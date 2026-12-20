@@ -29,12 +29,42 @@ export const skyProjection=`
     return vec2(longitude*.159155+.0412,(scaled+.046*cos(altitude))*.31831+.5);
   }`
 export const shutter=1/408
+export const shutterPath={value:new T.Vector3()}
 export const sunlight=4.62/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
 export const bodywork={value:null}
 export const overTank={value:new T.Vector3()}
 export const overStem={value:new T.Vector3()}
+// Filter passing scenery over at least half a 60 Hz frame. The road
+// shutter alone is short enough for a post to flash past in a glint.
+// Keep the filter independent of display cadence and replay speed.
+const reflectionSpan=Math.max(1,1/(120*shutter))
+export const exteriorReflection=`
+uniform vec3 shutterPath;
+vec3 exterior(vec3 ray,float lod){
+  // A curved surface can reflect many texels into a single pixel even
+  // on polished paint. Combine that footprint with the material lobe.
+  float scale=.5*float(textureSize(surroundings,0).x);
+  vec3 dx=dFdx(ray)*scale,dy=dFdy(ray)*scale;
+  lod=.5*log2(exp2(2.*lod)+max(dot(dx,dx),dot(dy,dy)));
+  vec4 centre=textureLod(surroundings,ray,lod);
+  // Alpha stores 1 + inverse range. Include the edges of passing objects
+  // on the sky side of the silhouette so both sides fade together.
+  float around=textureLod(surroundings,ray,max(lod,3.5)).a;
+  float invRange=max(0.,mix(centre.a,around,.58)-1.);
+  vec3 arc=(shutterPath-ray*dot(ray,shutterPath))*invRange*${reflectionSpan.toFixed(4)};
+  float extent=scale*length(arc)*exp2(-lod);
+  if(extent<.5)return centre.rgb;
+  // Combine the width of one third of the streak with the surface
+  // roughness. Three overlapping footprints span the full exposure.
+  float level=lod+.5*log2(1.+extent*extent/9.);
+  vec3 streak=textureLod(surroundings,ray-arc/3.,level).rgb
+             +textureLod(surroundings,ray,level).rgb
+             +textureLod(surroundings,ray+arc/3.,level).rgb;
+  return mix(centre.rgb,streak/3.,.88*smoothstep(.5,1.6,extent));
+}
+`
 // Use the depth stored in the probe to reproject nearby objects from
 // the reflecting surface. Misses see the distant environment.
 export const probeReflection=`
@@ -45,9 +75,12 @@ vec3 nearby(highp samplerCube photo,vec3 rel,vec3 dir,vec3 fallback,float lod,fl
   float z=-sample1.a;
   float q=z*z-dot(rel,rel)+d*d;
   float travel=sqrt(max(.0001,q))-d;
-  if(z<0.||travel<=.006||q<.0)return fallback;
+  if(z<=0.||travel<=.009||q<=0.)return fallback;
   vec4 hit=textureLod(photo,rel+dir*travel,lod);
-  float valid=(1.-smoothstep(.02,.147,abs(z+hit.a)))*smoothstep(.009,.072,travel);
+  // Fade tangential intersections and the boundary of the local
+  // capture instead of switching from bodywork to open sky in one pixel.
+  float valid=smoothstep(0.,.007,q)*smoothstep(0.,.065,-hit.a)
+    *(1.-smoothstep(.02,.147,abs(z+hit.a)))*smoothstep(.009,.072,travel);
   return mix(fallback,hit.rgb,valid*.947);
 }
 `
@@ -59,18 +92,19 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
   if(!Object.keys(extra).length)solid.add(mat)
   if(!extra.transparent)mat.onBeforeCompile=shader=>{
     shadeBikes(shader)
-    Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank})
+    Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank,shutterPath})
     shader.vertexShader='attribute float skyAccess; centroid varying float visibility;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n visibility=skyAccess;')
     shader.fragmentShader=`uniform highp samplerCube surroundings,controls,bodywork;
       uniform vec3 overStem,overTank;
       centroid varying float visibility;
+      ${exteriorReflection}
       ${probeReflection}
       `+shader.fragmentShader
       .replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace(
         'return envMapColor.rgb * envMapIntensity;',
         `float lod=clamp(log2(1.+88.*roughness*roughness),0.,8.);
-         vec3 r=textureLod(surroundings,reflectVec,lod).rgb;
+         vec3 r=exterior(reflectVec,lod);
          vec3 point=cameraPosition-transformDirectionByInverseViewMatrix(normalize(vViewPosition),viewMatrix)*length(vViewPosition);
          vec3 rel=point-overStem;
          vec3 dist=point-overTank;

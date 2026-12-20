@@ -8,6 +8,8 @@ const span=1280
 const toMap={value:new T.Vector4(1/span,-.5/span,.2,.05)}
 const sunSlope={value:new T.Vector2(skyDir.x,skyDir.z).divideScalar(skyDir.y)}
 const lightField={value:null}
+// Only the exterior reflection cube needs distance in its alpha channel.
+export const probeRange={value:false}
 export const sunFilter={lightField,toMap,sunSlope}
 export const cloudLight=`
   uniform highp sampler2D lightField;
@@ -114,8 +116,8 @@ export function lightCourse(renderer,scene,world,sky){
     m.customProgramCacheKey=()=>key+'-daylight'
     m.onBeforeCompile=function(shader,renderer){
       compile.call(this,shader,renderer)
-      Object.assign(shader.uniforms,sunFilter)
-      shader.fragmentShader=cloudLight+skyVisibility+shader.fragmentShader
+      Object.assign(shader.uniforms,sunFilter,{probeRange})
+      shader.fragmentShader='uniform bool probeRange;\n'+cloudLight+skyVisibility+shader.fragmentShader
         .replace('#include <clipping_planes_fragment>',`
           #include <clipping_planes_fragment>
           vec3 surfacePos=cameraPosition-vViewPosition*mat3(viewMatrix);
@@ -137,6 +139,7 @@ export function lightCourse(renderer,scene,world,sky){
             vec3 air=mix(vec3(.44,.505,.581),fogColor,smoothstep(16.,220.,path));
             gl_FragColor.rgb=mix(air,gl_FragColor.rgb,exp(-opticalDepth));
           #endif
+          if(probeRange) gl_FragColor.a=1.+1./max(.25,length(vViewPosition));
         `)
     }
   })

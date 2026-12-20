@@ -2,6 +2,7 @@ import * as T from 'three'
 import {bodywork} from './fairing.js'
 import {canvasMap, TAU, grid} from './geometry.js'
 import {smooth, rng, bank, grade} from './track.js'
+import {SAG} from './race.js'
 import {mesh, group, finish, bar, tube, box, ring, loft, weld, shutter} from './model.js'
 
 function slick(roadPlane){
@@ -710,7 +711,6 @@ export function superbike(parent,m) {
   const vertical=new T.Vector3(0,0,1)
   const contacts={rear:new T.Vector3(),front:new T.Vector3(),slider:new T.Vector3(),pipe:new T.Vector3(),can:new T.Vector3()}
   return {frame,contacts,update(b) {
-    const drop=smooth(.98,.31,b.load)*smooth(.0,.059,b.flight)
     sweep.value=b.frontSpeed*shutter/.318
     driven.value=b.rearSpeed*shutter/.336
     rear.rotation.x=b.rearRoll/.336
@@ -720,12 +720,15 @@ export function superbike(parent,m) {
     // Droop is limited independently by tyre contact at each axle.
     const rearY=support(angle,.105,rearProfile,contacts.rear)
     const frontY=support(angle,.063,profile,contacts.front)
-    const rake=.706*Math.sin(b.pitch-Math.atan(grade(b.s,b.x)))
-    const road=(b.air>0||b.landed>.008)?rake:0
+    const road=.706*Math.sin(b.pitch-Math.atan(grade(b.s,b.x)))
     normal.set(-Math.sin(angle),Math.cos(angle),-road/.706).applyQuaternion(parent.quaternion)
     roadPlane.value.set(normal.x,normal.y,normal.z,b.air-normal.dot(parent.position))
-    rear.position.y=rearY-Math.min(.031*drop,b.air-road)
-    front.position.y=frontY-Math.min(.017*drop,b.air+road)
+    // Each end follows the road until it runs out of extension. On
+    // landing, the lower tyre can touch while the other is still free.
+    const extension=b.heave-SAG
+    const pitchTravel=.706*Math.sin(b.dive)
+    rear.position.y=rearY+Math.max(extension-pitchTravel,road-b.air)
+    front.position.y=frontY+Math.max(extension+pitchTravel,-road-b.air)
     contacts.rear.y=b.air-road+rear.position.y-rearY
     contacts.front.y=b.air+road+front.position.y-frontY
     frame.position.y=(rearY+frontY)*.5-.318+b.heave

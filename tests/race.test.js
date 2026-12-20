@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace, STEP, step} from '../src/race.js'
+import {newRace, ridingPose, seatLift, SAG, STEP, step} from '../src/race.js'
 import {CREST, FINISH, elevation, width} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
@@ -133,6 +133,76 @@ test('a crossfall change on the landing does not launch either bike twice',()=>{
     }
   }
   assert.equal(touchdown.size,2)
+})
+
+test('the lead bike absorbs the raised lip and carries its momentum into the landing',()=>{
+  const r=newRace(),b=r.rival
+  let peak=0,airtime=0,landings=0
+  while(b.s<685&&!r.result&&r.time<14){
+    const velocity=b.vy+b.heaveV, height=b.y+b.heave, flying=b.air>0
+    step(r,open)
+    if(b.s<560)continue
+    const next=b.vy+b.heaveV
+    assert.ok(Math.abs(b.y+b.heave-height-.5*(velocity+next)*STEP)<1e-9)
+    if(flying)assert.ok(Math.abs(next-velocity+9.81*STEP)<1e-9)
+    if(!flying&&b.air>0)assert.ok(b.brace>.2,'take weight on the pegs before takeoff')
+    if(b.air>0){
+      assert.equal(b.heave,SAG)
+      peak=Math.max(peak,b.air)
+      airtime+=STEP
+    }else if(flying){
+      landings++
+      assert.ok(b.heaveV<0&&b.brace>.7)
+    }
+  }
+  assert.equal(landings,1)
+  assert.ok(peak>.7&&peak<1.1)
+  assert.ok(airtime>.55&&airtime<.85)
+})
+
+test('the rider folds on the descent and keeps weight on the pegs through touchdown',()=>{
+  const r=newRace(),b=r.rival
+  let apex=0,atApex=0
+  while(!b.closing&&r.time<12&&!r.result){
+    step(r,open)
+    if(b.air>apex){
+      apex=b.air
+      atApex=seatLift(b)
+    }
+  }
+  assert.ok(b.closing>0)
+  const atContact=seatLift(b)
+  assert.ok(atApex-atContact>.01,'knees should start bending before impact')
+  for(let i=0;i<Math.round(.1/STEP);i++)step(r,open)
+  const compressed=seatLift(b)
+  assert.ok(compressed>.01&&compressed<atContact)
+  assert.ok(atContact-compressed<.025,'rider collapsed onto the seat')
+  for(let i=0;i<Math.round(.5/STEP);i++)step(r,open)
+  assert.ok(Math.abs(seatLift(b))<.01)
+})
+
+test('the suspension, shoulders and helmet take the landing in sequence',()=>{
+  const r=newRace()
+  const traces=[[],[]]
+  while(r.player.s<675&&!r.result&&r.time<14){
+    const eye=ridingPose(r)
+    step(r,open)
+    if(r.player.s<565)continue
+    const next=ridingPose(r)
+    assert.ok(Math.abs(next.y-eye.y)<.3*STEP,'helmet jumped relative to the bars')
+    assert.ok(Math.abs(next.chin-eye.chin)<.23*STEP,'gaze snapped down at the landing')
+    for(const [i,b] of [r.player,r.rival].entries()){
+      if(b.closing||traces[i].length)traces[i].push([-b.heave,b.flex,b.nod])
+    }
+  }
+  for(const trace of traces){
+    assert.ok(trace.length>0)
+    const [shock,shoulders,neck]=[0,1,2].map(i=>{
+      const values=trace.map(row=>row[i])
+      return values.indexOf(Math.max(...values))*STEP
+    })
+    assert.ok(shock>0&&shock<shoulders&&shoulders<neck&&neck<.32)
+  }
 })
 
 test('free wheels respond to motor torque and brakes without changing the jump trajectory',()=>{

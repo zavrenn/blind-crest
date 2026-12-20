@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { SunLight } from 'three/addons/lights/SunLight.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import { smooth, point, heading, grade } from './track.js'
+import { smooth, point, heading, grade, surfaceY } from './track.js'
 
 import {slip,ridingPose} from './race.js'
 import {visibility} from './horizon.js'
 import {screenGlass} from './cowling.js'
 import {bikeShadows,bakeTerrain} from './contact.js'
-import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter } from './model.js'
+import {probeRange} from './daylight.js'
+import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath } from './model.js'
 
 
 const ahead = new T.Vector3()
@@ -509,28 +510,28 @@ export function cameraRig(canvas,maps) {
     const v=b.v/70
     // Road joints excite the fork. The helmet follows the lower
     // frequencies and carries a little vertical speed after compression.
-    const contact=v*smooth(.021,0,b.air)
+    const contact=v*smooth(.02,.8,b.load)*smooth(.021,0,b.air)
     const fine=.00173*Math.sin(s*.87+b.x)+.00129*Math.sin(s*2.25-1.83*b.x)
-    const vibration=contact*(.0021*Math.sin(s*.44+b.x)+fine)
-    const vib=vibration+.007*race.shock*Math.cos(s*.51)
-    const transfer=.013*(race.headV-b.heaveV)
-    const headPitch=.51*vib-.44*contact*fine+transfer
+    const vib=contact*(.0021*Math.sin(s*.44+b.x)+fine)
+    const headPitch=.51*vib-.44*contact*fine
     const judder=race.bump*.03*Math.sin(s*1.22)
     const rollInput=.024*b.rollRate-.417*vib-judder
     const pitch=b.pitch+b.dive
     bike.position.set(...point(s,b.x,b.air+b.heave))
-    const {roll,hang,x,y,z}=ridingPose(race)
+    const {roll,hang,x,y,z,chin}=ridingPose(race)
     bike.rotation.set(pitch,-a-slip(b),-roll,'YXZ')
     bike.rotateX(vib)
     camera.position.set(x,y,z)
     camera.position.applyQuaternion(bike.quaternion).add(bike.position)
     const lookThrough=heading(s+v*31)-heading(s)
     const exit=heading(s+v*69)-heading(s+v*31)
-    const slope=grade(s+v*14,b.x)
+    // Sight along a stretch of road, so a narrow ridge cannot flick
+    // the rider's gaze up and down as it passes the look-ahead point.
+    const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
     // Keep sight of the exit as the front unloads. A tucked rider looks
     // up past the screen in flight and down into the corner when hanging off.
-    const pitchView=b.pitch*.64+slope*.36-.28-.055*race.following+.141*race.lift
-      -.021*b.brake+.03*Math.abs(race.look)+.143*race.look*hang-.054*hang*hang
+    const pitchView=b.pitch*.64+slope*.36-.28+chin
+      +.03*Math.abs(race.look)+.143*race.look*hang-.054*hang*hang
     // When there is clear road, follow the next change in heading.
     // In a close chase keep the other rider within the field of view.
     const gap=race.rival.s-s
@@ -545,7 +546,8 @@ export function cameraRig(canvas,maps) {
       -b.lean*.163-(.028+.07*Math.abs(hang))*hang+.064*race.look+rollInput+.674*race.buffet,'YXZ')
     sky.position.copy(camera.position)
 
-    ahead.set(Math.sin(a),b.pitch,-Math.cos(a)).normalize().applyQuaternion(turn.copy(camera.quaternion).invert())
+    ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
+    shutterPath.value.copy(ahead).multiplyScalar(b.v*shutter)
     const dt=race.time-previousTime
     const omega=pass.uniforms.rotation.value
     omega.set(0,0,0)
@@ -554,7 +556,7 @@ export function cameraRig(canvas,maps) {
       omega.set(delta.x,delta.y,delta.z).multiplyScalar(2*Math.sign(delta.w)*shutter/dt).clampLength(0,.0055)
     }
     lastOrientation.copy(camera.quaternion)
-    pass.uniforms.velocity.value.copy(ahead).multiplyScalar(-b.v*shutter)
+    pass.uniforms.velocity.value.copy(shutterPath.value).negate().applyQuaternion(turn.copy(camera.quaternion).invert())
     pass.uniforms.frame.value=(race.time*61)%120
     const other=scene.getObjectByName('opponent')
     const visible=other.visible
@@ -592,7 +594,9 @@ export function cameraRig(canvas,maps) {
     world.visible=true
     bike.visible=other.visible=false
     probe.position.copy(camera.position)
+    probeRange.value=true
     probe.update(renderer,scene)
+    probeRange.value=false
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(exposed)

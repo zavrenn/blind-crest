@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { TAU, grid, canvasMap } from './geometry.js'
-import { smooth, rng, bank, grade, heading, curvature, clamp } from './track.js'
+import { smooth, rng, bank, grade, heading, curvature } from './track.js'
+import { seatLift } from './race.js'
 import { mesh, group, finish, ball, bar, box, loft, tube, weld } from './model.js'
 
 import {glove,gloveMaterials} from './gloves.js'
@@ -301,48 +302,40 @@ export function racer(frame,m) {
     const upper=k-.187*b.rollRate*release*smooth(.11,.57,Math.abs(b.lean))
     // Rise off the saddle as the load drops. Reach forward to check
     // pitch, then flex at the knees and elbows under the landing load.
-    const free=b.brace
-    // Ease over the bars on the descent, holding that posture until
-    // touchdown even as the gap between the tyres and the road closes.
-    const crest=free*smooth(3.4,-2.73,b.vy-b.v*grade(b.s,b.x)-6*b.landed)
-    const flex=.092*Math.tanh(b.flex/.092)
-    const rebound=b.heave*.853+.067*flex
-    const compression=clamp(b.flex,-.064,.079)*(1-free)*(1-smooth(.01,.067,b.landed))
+    const free=b.brace,crest=b.fold
+    const flex=.068*Math.tanh(b.flex/.068),nod=b.nod
+    const compression=Math.max(0,flex)
     // As load transfers rearwards, the shoulders lift. The arms yield
     // to the bumps transmitted through the bars and the chin stays low.
-    const extension=(1-free)*(1-b.brake)*(1-k*k)
-    const rise=-.169+.323*b.brake+.176*free-.118*crest-.51*b.dive+.17*k*k-.304*flex
-      +extension*(-.003+.953*b.dive-.065*b.heaveV*(1-b.landed)-.872*compression)
+    const extension=(1-free)*(1-b.posture)*(1-k*k)
+    const rise=-.169+.323*b.posture+.113*free-.069*crest-.51*b.dive+.17*k*k-.84*flex-.39*nod
+      +extension*(-.003+.953*b.dive)
     hips.position.x=k*.197+(upper-k)*.068
-    hips.position.z=.325-.041*b.brake-.034*free-.049*crest-.024*k*k-.005*extension
-    // Hold weight on the pegs until the tyres load. As the spring
-    // compresses, the knees yield instead of lifting the seat with it.
-    hips.position.y=.839+.032*b.brake+.102*free-.018*crest-.746*rebound*(1-smooth(.08,.42,b.landed))
+    hips.position.z=.325-.041*b.posture-.024*free-.039*crest-.024*k*k-.005*extension-.18*compression
+    hips.position.y=.839+.032*b.posture+seatLift(b)
     // Read the exit before the bike starts to stand up. The head
     // turns furthest, with a smaller rotation through the shoulders.
     const sight=heading(b.s+b.v*1.18)-heading(b.s)
     hips.rotation.set(rise+.034*Math.abs(b.check),-upper*.164-sight*.15-.048*b.check,-upper*.453,'ZXY')
-    // The helmet trails the torso as the arms take up the landing.
-    const nod=.103*Math.tanh(b.nod/.103)
     const gaze=Math.atan(grade(ahead))-b.pitch
     // The head turns towards the exit before the torso releases. As
     // drive returns, the chin comes down behind the top of the bubble.
-    const tuck=extension*smooth(.33,.97,b.gas)*smooth(16,46,b.v)
+    const tuck=extension*b.tuck
     const exit=heading(b.s+b.v*1.74)-heading(b.s)
     // Keep the eyes level over small course corrections. The shoulders
     // follow the tank while the neck takes up roll and pitching motion.
     const balance=extension*(b.lean-k)
-    // The hands and elbows take the initial shock. The chin follows
-    // the shoulder movement a little later as the neck restores the gaze.
-    const give=clamp(nod,-.05,.077)*extension
+    // As the shoulders fold forward, the helmet lags behind until the
+    // neck takes up the difference between the two displacements.
+    const give=nod*extension
     head.position.set(-.052*k+.078*exit-.091*balance,
-      1.298-.001*tuck+.024*release+.016*upper*upper+.023*free-.103*nod
-        +extension*(.027-.561*b.dive-.73*rebound-.047*gaze+.438*compression-.245*nod+.016*b.heaveV*(1-b.landed)),
-      -.227-.096*upper*upper-.034*Math.abs(exit)+.012*release-extension*.076+.054*tuck+.327*give)
+      1.298-.001*tuck+.024*release+.016*upper*upper+.014*free+.37*flex-.52*nod
+        +extension*(.027-.561*b.dive-.047*gaze),
+      -.227-.096*upper*upper-.034*Math.abs(exit)+.012*release-extension*.076+.054*tuck+.38*give+.15*(flex-nod))
     // Look along the chord to the exit in road coordinates. Yawing in
     // the shoulder frame would turn the chin down as the bike banks.
     head.rotation.set(-.54+.028*tuck+.346*k*k+.095*rise+.498*gaze+.236*b.dive
-        +extension*(.083+.081*b.diveV)-.008*b.heaveV*(1-b.landed)+.089*crest-.029*free-.359*nod-.706*give,
+        +extension*.083+.059*crest-.025*free-.87*nod-.706*give,
       -.57*exit-.038*b.rollRate-.172*b.check,
       -.46*b.lean+.052*b.rollRate-.036*b.check,'YXZ')
     toNeck.setFromAxisAngle(vertical,-b.lean).multiply(frame.quaternion).multiply(hips.quaternion).invert()
@@ -379,7 +372,7 @@ export function racer(frame,m) {
       foot.position.set(...ankle)
       const tuck=1-smooth(.01,.517,leg)
       const hip=[i*(.107-.012*tuck)+hips.position.x,.025+hips.position.y-.006*tuck,hips.position.z+.014*tuck]
-      const kn=[i*(.232+.484*leg+.019*free),.592+.038*tuck-.049*leg+.038*free-.38*rebound,-.064+.078*leg+.127*tuck]
+      const kn=[i*(.232+.484*leg+.019*free),.592+.038*tuck-.049*leg+.038*free-.38*flex,-.064+.078*leg+.127*tuck]
       limbsIK.bend(hip,kn,ankle,.407,.424)
       // Rotate the wear face towards the tarmac and fold the knee in
       // under the shoulder once the slider is carrying load. Express
@@ -414,8 +407,8 @@ export function racer(frame,m) {
       shoulder[2]-=.072*outside-.031*extension
       // The outside sleeve must clear the crown of the fuel tank as
       // the rider moves across it. Tuck the inside arm by the ribs.
-      const el=[i*(.339+.035*free+.033*crest+.226*b.flex+.220*outside+extension*(.116+.66*rebound+.444*compression+.044*b.heaveV*(1-b.landed)))+k*.239,
-        .782-.08*inside*(1-.87*release)+.23*rise+.091*free-.046*crest-.56*rebound-.174*b.flex+(.127+.229*release)*outside-extension*(.064+1.13*rebound+.581*compression),
+      const el=[i*(.339+.035*free+.033*crest+.72*flex+.220*outside+extension*.116)+k*.239,
+        .782-.08*inside*(1-.87*release)+.23*rise+.067*free-.046*crest-.61*flex+(.127+.229*release)*outside-extension*.064,
         -.018-.034*inside+.006*free-.061*crest-.046*outside]
       limbsIK.bend(shoulder,el,hand,.324,.37)
       limbsIK.clearKnee(el,knee.position)

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {TAU,canvasMap,grid} from './geometry.js'
 import {rng} from './track.js'
 import {cloudLight,sunFilter} from './daylight.js'
-import {mesh,tube,bar,finish,surroundings,controls,overStem,probeReflection} from './model.js'
+import {mesh,tube,bar,finish,surroundings,controls,overStem,probeReflection,exteriorReflection,shutterPath} from './model.js'
 
 // Radius tightens at the shoulders. The top and bottom rails meet at
 // the mounting ears, where the screen overlaps the painted glass fibre.
@@ -85,7 +85,7 @@ export function screenGlass(depth,direction){
     b.vertex(p,[1,1,1],u,t-reach/Math.max(.036,.206-.205*r*r))
   }),new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue()},surroundings,controls,overStem,toSun:{value:direction}},
+    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue()},surroundings,controls,overStem,shutterPath,toSun:{value:direction}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){
@@ -97,6 +97,7 @@ export function screenGlass(depth,direction){
       }`,
     fragmentShader:cloudLight+`uniform highp samplerCube surroundings, controls;
       uniform vec3 toSun,overStem;
+      ${exteriorReflection}
       ${probeReflection}
       layout(location=1) out highp vec4 deflection;
       uniform highp sampler2D roadDepth,grime;
@@ -143,23 +144,23 @@ export function screenGlass(depth,direction){
         uvShift+=shift*min(.86,(.003+.005*mount)/max(.001,length(shift)));
         deflection=vec4(uvShift*(1.+.86*rolled),0.,1.);
         vec3 refl=reflect(ray,lensN);
-        vec3 street=textureLod(surroundings,refl,1.37).rgb;
+        vec3 street=exterior(refl,1.37);
         // A reflected fork cap is only a few hand widths from the
         // bubble. Account for the offset from the steering stem.
         vec3 rel=cameraPosition+eye-overStem;
-        vec3 hardware=nearby(controls,rel,refl,textureLod(controls,refl,2.04).rgb,1.68,.211);
+        vec3 hardware=nearby(controls,rel,refl,street,1.68,.211);
         hardware/=1.+hardware*.48;
         float f=pow(1.-clamp(abs(dot(lensN,ray)),0.,1.),3.23);
         float glint=exp(-pow(abs(delta-.00316)*698.,2.));
         float rim=1.-smoothstep(.0058,.0094,delta);
         float rollR=exp(-pow(abs(delta-.00751)*1212.,2.));
         float blur=1.+37.*dot(fwidth(refl),fwidth(refl));
-        float light=sunshine(cameraPosition+eye)*smoothstep(.394,1.56,textureLod(surroundings,toSun,1.8).g);
+        float light=sunshine(cameraPosition+eye)*smoothstep(.394,1.56,exterior(toSun,1.8).g);
         float sun=light*pow(max(0.,dot(refl,toSun)),267./blur)/blur;
         // Two acrylic interfaces. A slight change in curvature across
         // the sheet doubles the reflection on the outside of a bend.
         vec3 second=reflect(ray,normalize(outN+.006*across));
-        vec3 reflection=mix(street,textureLod(surroundings,second,1.92).rgb,.374);
+        vec3 reflection=mix(street,exterior(second,1.92),.374);
         vec3 transmitted=mix(reflection,hardware,.547+.31*mount);
         float alpha=.335+.347*f+.047*pow(max(st.y,0.),5.);
         vec3 col=vec3(.014,.014,.013)+transmitted*(.073+.166*mount+.304*f)+1.88*sun;
@@ -172,7 +173,7 @@ export function screenGlass(depth,direction){
         // A thick clear flange seats the upper bolts. The return bends
         // towards the sky and picks up a narrow image of the controls.
         vec3 returnRay=reflect(ray,normalize(n+across*(.34+.22*st.y)));
-        vec3 lip=nearby(controls,rel,returnRay,textureLod(controls,returnRay,1.38).rgb,1.21,.22);
+        vec3 lip=nearby(controls,rel,returnRay,exterior(returnRay,1.38),1.21,.22);
         // Keep the very bright reflection of the fork adjusters in
         // the narrow return. A face-on view transmits most of the light.
         float angle=pow(1.-abs(dot(n,ray)),3.);
@@ -215,6 +216,7 @@ export function screenGlass(depth,direction){
     vertexShader:'attribute vec3 color; varying vec3 beadAxis;\n'+pane.material.vertexShader.replace(
       'face=mat3(modelMatrix)*normal;','face=mat3(modelMatrix)*normal; beadAxis=mat3(modelMatrix)*color;'),
     fragmentShader:cloudLight+`uniform highp samplerCube surroundings,controls;
+      ${exteriorReflection}
       uniform highp sampler2D roadDepth,grime;
       uniform vec3 toSun;
       varying vec3 eye,face;
@@ -234,10 +236,10 @@ export function screenGlass(depth,direction){
         // The cylindrical edge spans only a few pixels. Each one
         // reflects a much wider part of the world than the flat sheet.
         float lod=clamp(log2(103.*length(fwidth(ray))),2.1,5.67);
-        vec3 exterior=textureLod(surroundings,ray,lod).rgb;
+        vec3 street=exterior(ray,lod);
         vec3 instrument=textureLod(controls,ray,lod).rgb;
         vec3 through=textureLod(controls,leaving,max(2.36,lod-1.)).rgb;
-        vec3 glint=mix(instrument,exterior,.474);
+        vec3 glint=mix(instrument,street,.474);
         float light=max(glint.r,glint.g);
         glint*=.766+.441*smoothstep(.397,1.294,light);
         // Reflection off the cylindrical cross-section is narrow along
@@ -246,7 +248,7 @@ export function screenGlass(depth,direction){
         vec3 h=normalize(toSun-v);
         float axis=dot(normalize(beadAxis),h);
         float spread=1.-abs(dot(h,n));
-        float unshaded=sunshine(cameraPosition+eye)*smoothstep(.517,1.93,textureLod(surroundings,toSun,1.6).g);
+        float unshaded=sunshine(cameraPosition+eye)*smoothstep(.517,1.93,exterior(toSun,1.6).g);
         float sun=unshaded*exp(-1630.*axis*axis-14.32*spread);
         float t=2.*st.x-1.;
         vec3 c=vec3(.035,.034,.034)+glint*(.176+.863*f)+through*.063;

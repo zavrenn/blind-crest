@@ -2,7 +2,7 @@ import * as T from 'three'
 import {smooth} from './track.js'
 import {canvasMap,grid,vec} from './geometry.js'
 import {cloudLight,sunFilter} from './daylight.js'
-import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld} from './model.js'
+import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld,shutterPath,exteriorReflection,probeReflection} from './model.js'
 
 // Interpolating a net of section curves lets neighbouring laminates share a
 // flange. x is measured out from the chassis, negative z points to the nose.
@@ -202,7 +202,7 @@ function nose(frame,m,trim,inside){
   clear.name='rivalScreen'
   const optical=(rim=false)=>new T.ShaderMaterial({
     transparent:true,blending:T.NoBlending,side:T.DoubleSide,forceSinglePass:true,
-    uniforms:{...sunFilter,surroundings,tankProbe,overTank,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim}},
+    uniforms:{...sunFilter,surroundings,tankProbe,overTank,shutterPath,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){
@@ -215,6 +215,8 @@ function nose(frame,m,trim,inside){
     fragmentShader:cloudLight+`varying vec3 eye,face;
       varying vec2 st;
       uniform highp samplerCube surroundings,tankProbe;
+      ${exteriorReflection}
+      ${probeReflection}
       uniform highp sampler2D roadDepth;
       uniform vec3 toSun,overTank;
       uniform bool bead;
@@ -226,10 +228,9 @@ function nose(frame,m,trim,inside){
         vec3 n=faceforward(normalize(face),v,normalize(face));
         float f=.081+.752*pow(1.-max(0.,dot(n,-v)),4.);
         vec3 reflected=reflect(v,n);
-        vec3 env=textureLod(surroundings,reflected,1.4).rgb;
+        vec3 env=exterior(reflected,1.4);
         vec3 rel=cameraPosition-overTank+eye;
-        vec4 local=textureLod(tankProbe,rel+reflected*.308,1.6);
-        vec3 c=mix(env,local.rgb,local.a<0.?.683:0.);
+        vec3 c=nearby(tankProbe,rel,reflected,env,1.6,.308);
         vec3 inner=refract(v,n,1./1.58);
         vec3 from=mat3(viewMatrix)*eye;
         float thickness=bead?.019:.0037;
@@ -253,7 +254,7 @@ function nose(frame,m,trim,inside){
         float lip=smoothstep(.961,1.,st.y);
         vec3 hue=mix(c,env,.186)*f+vec3(.005,.008,.013)+vec3(3.9,3.64,3.2)*sun;
         if(bead){
-          vec3 through=textureLod(surroundings,normalize(inner*2.-v),2.32).rgb;
+          vec3 through=exterior(normalize(inner*2.-v),2.32);
           hue=.137*through+.284*c+.113*env+vec3(.023,.029,.037)+sun*11.8;
           a=.887;
         }else{

@@ -18,11 +18,11 @@ const previous=newRace(), pose=newRace()
 function remember(){
   Object.assign(previous.player,race.player)
   Object.assign(previous.rival,race.rival)
-  for(const k of ['head','headV','buffet','reach','lift','following','look','bump','shock','time'])previous[k]=race[k]
+  for(const k of ['head','buffet','reach','lift','following','look','bump','time'])previous[k]=race[k]
 }
 function interpolate(){
   const t=bank/STEP
-  for(const k of ['head','headV','buffet','reach','lift','following','look','bump','shock','time'])pose[k]=previous[k]+t*(race[k]-previous[k])
+  for(const k of ['head','buffet','reach','lift','following','look','bump','time'])pose[k]=previous[k]+t*(race[k]-previous[k])
   for(const name of ['player','rival']){
     const a=previous[name],b=race[name],out=pose[name]
     for(const k in b)out[k]=a[k]+t*(b[k]-a[k])
