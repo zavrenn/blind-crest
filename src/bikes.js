@@ -9,7 +9,7 @@ import {racer} from './rider.js'
 
 export async function motorcycles(scene,bike,maps,renderer,race){
   const m=materials(maps)
-  const ride=cockpit(bike,m)
+  const ride=cockpit(bike,m,renderer)
   const rival=group(scene)
   const machine=superbike(rival,m)
   const animate=racer(machine.frame,m)

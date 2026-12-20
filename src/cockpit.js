@@ -44,7 +44,7 @@ function gaugeShape(w,h,brow){
   path.quadraticCurveTo(-w,-h,-w,-h*.61)
   return path
 }
-function dash(bike,m) {
+function dash(bike,m,renderer) {
   const o=group(bike,[0,.873,-.592])
   o.rotation.x=-1.061
   const backing=finish(0x0a0c0e,.268,.291,{specularIntensity:.754})
@@ -125,6 +125,9 @@ function dash(bike,m) {
     ctx.font='bold 127px Arial';ctx.fillStyle='#96a798';ctx.fillText(b.gear,522,225)
     ctx.fillStyle='#283131';ctx.font='bold 21px monospace';ctx.fillText('GEAR',529,265)
     lcd.needsUpdate=true
+    // Upload before the scene draws so a changed digit can't stall the
+    // first reflection face that samples the LCD.
+    renderer.initTexture(lcd)
   }
 }
 // The jig and fork tubes follow the steering axis. The hex flats are
@@ -243,7 +246,7 @@ function reservoir(cap,attitude,side,nylon,plastic){
 }
 
 
-export function cockpit(bike,m) {
+export function cockpit(bike,m,renderer) {
 
   const weave=carbon(m.suede.normalMap)
   const peening=machined()
@@ -260,7 +263,7 @@ export function cockpit(bike,m) {
   const levels=[]
   const resin=finish(0x0a0909,.106,.441,{normalMap:peening,normalScale:new T.Vector2(.482,.443)})
   const nylon=finish(0x100f0e,.178,.348,{normalMap:peening,normalScale:new T.Vector2(.282,.232)})
-  const readout=dash(bike,m)
+  const readout=dash(bike,m,renderer)
   const barMount=group(bike,[0,-.013,0])
   const handles=[],cloth=gloveMaterials(m,true)
   fairing(bike,m,weave)

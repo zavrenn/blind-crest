@@ -399,6 +399,9 @@ export function racer(frame,m) {
           .applyAxisAngle(vertical,-angle)
         slider.y+=b.air
       }
+      // The road still needs the slider position when the rival is
+      // hidden. The suit has no history and can resume on any pose.
+      if(!frame.parent.visible)continue
       legSkin(hip,kn,ankle)
       const shoulder=local.copy(off.position).applyMatrix4(jacket).toArray()
       // The outside shoulder reaches around the rib cage as the rider leans.

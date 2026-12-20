@@ -77,7 +77,11 @@ export function cameraRig(canvas,maps) {
     side:T.BackSide,depthWrite:false,
     uniforms:{sky:{value:maps.sky},lightPos:{value:skyDir}},
     vertexShader:`varying vec3 ray;
-      void main(){ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      void main(){
+        ray=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position.z=gl_Position.w;
+      }`,
     fragmentShader:`varying vec3 ray;uniform sampler2D sky;uniform vec3 lightPos;
       ${skyProjection}
       void main(){
@@ -115,7 +119,9 @@ export function cameraRig(canvas,maps) {
         gl_FragColor=vec4(mix(vec3(.711,.841,1.161),skyColor+blue+halo,smoothstep(-.006,.027,d.y)),1.);
       }`
   }))
-  sky.renderOrder=-100
+  // Let the opaque scenery reject covered sky pixels in the helmet
+  // and all six reflection views before running the sky shader.
+  sky.renderOrder=100
   scene.add(sky)
   const sun=new SunLight(0xfff5e8,sunlight)
   sun.castShadow=true

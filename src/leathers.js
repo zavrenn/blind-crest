@@ -200,7 +200,26 @@ export function leather(m,kind){
 function updateNormals(g,segments){
   const normal=g.attributes.normal
   const a=new T.Vector3(),b=new T.Vector3()
-  g.computeVertexNormals()
+  // The suit is an indexed grid with packed xyz buffers. Accumulate the
+  // same area-weighted face normals in triangle order as computeVertexNormals,
+  // without unpacking six vectors per triangle on every bend of a joint.
+  const p=g.attributes.position.array,n=normal.array,index=g.index.array
+  n.fill(0)
+  for(let i=0;i<index.length;i+=3){
+    const u=3*index[i],v=3*index[i+1],w=3*index[i+2]
+    const ax=p[w]-p[v],ay=p[w+1]-p[v+1],az=p[w+2]-p[v+2]
+    const bx=p[u]-p[v],by=p[u+1]-p[v+1],bz=p[u+2]-p[v+2]
+    const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
+    n[u]+=x;n[u+1]+=y;n[u+2]+=z
+    n[v]+=x;n[v+1]+=y;n[v+2]+=z
+    n[w]+=x;n[w+1]+=y;n[w+2]+=z
+  }
+  for(let i=0;i<n.length;i+=3){
+    const x=n[i],y=n[i+1],z=n[i+2]
+    const scale=1/(Math.sqrt(x*x+y*y+z*z)||1)
+    n[i]=x*scale;n[i+1]=y*scale;n[i+2]=z*scale
+  }
+  normal.needsUpdate=true
   for(let j=0;j<normal.count;j+=segments+1){
     a.fromBufferAttribute(normal,j).add(b.fromBufferAttribute(normal,j+segments)).normalize()
     normal.setXYZ(j,a.x,a.y,a.z)
@@ -254,11 +273,11 @@ export function limb(frame,material,side,kind) {
     const t=mix(profileRows[0][0],profileRows.at(-1)[0],v)
     const angle=(u-.5)*TAU,cos=Math.cos(angle),sin=Math.sin(angle)
     const [w,d]=profile(profileRows,t),raise=wrinkles(t,angle,leg)
-    if(!j)rows.push({t,points:[]})
+    if(!j)rows.push({t,points:new Float64Array(4*(n+1))})
     // The slack panels in the crook of the arm bunch up as the
     // elbow closes. The outer seam and protective cup stay taut.
     const slack=leg?0:raise*bell(t-1,.385)*smooth(.492,-.54,sin)
-    rows[k].points.push([(w+raise)*cos,(d+raise)*sin,slack*cos,slack*sin])
+    rows[k].points.set([(w+raise)*cos,(d+raise)*sin,slack*cos,slack*sin],4*j)
     b.vertex([0,t,0],[1,1,1],u,v)
   })
   const pos=g.attributes.position
@@ -322,8 +341,8 @@ export function limb(frame,material,side,kind) {
       }
       const shell=leg||Math.abs(along)>=inset?0:.032*(1-(along/inset)**2)**3
       const padX=shell*radial.dot(out),padY=shell*bin.dot(out)
-      for(const [u,v,dx,dy] of points){
-        const x=u+bunch*dx,y=v+bunch*dy
+      for(let k=0;k<points.length;k+=4){
+        const x=points[k]+bunch*points[k+2],y=points[k+1]+bunch*points[k+3]
         const pad=Math.max(0,x*padX+y*padY)*14
         pos.setXYZ(j++,q.x+x*radial.x+y*bin.x+out.x*pad,
           q.y+x*radial.y+y*bin.y+out.y*pad,q.z+x*radial.z+y*bin.z+out.z*pad)
