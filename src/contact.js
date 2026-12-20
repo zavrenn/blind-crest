@@ -52,6 +52,7 @@ depth.compareFunction=T.LessEqualCompare
 depth.minFilter=depth.magFilter=T.LinearFilter
 const atlas=new T.WebGLRenderTarget(4096,2048,{depthTexture:depth})
 const sun=new T.OrthographicCamera(-1,1,1,-1,.1,5)
+const lightDistance=2.45,riderRadius=1.357
 sun.layers.set(5)
 const mask=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false})
 const target=new T.Vector3()
@@ -61,7 +62,7 @@ export function bikeShadows(renderer,scene,bike,rival,direction,playerDistance,r
   riderTravel.value.set(0,0,-rivalDistance).applyQuaternion(rival.quaternion)
   const draw=(object,matrix,x,y,z,radius,index)=>{
     target.set(x,y,z).applyQuaternion(object.quaternion).add(object.position)
-    sun.position.copy(target).addScaledVector(direction,2.45)
+    sun.position.copy(target).addScaledVector(direction,lightDistance)
     sun.zoom=1/radius
     sun.lookAt(target)
     sun.updateProjectionMatrix()
@@ -76,13 +77,17 @@ export function bikeShadows(renderer,scene,bike,rival,direction,playerDistance,r
   renderer.setRenderTarget(atlas)
   renderer.clear()
   draw(bike,chaser,0,.961,-.361,.724,0)
-  if(rival.visible)draw(rival,rider,0,.683,0,1.357,1)
+  if(rival.visible)draw(rival,rider,0,.683,0,riderRadius,1)
   else rider.makeTranslation(10000,0,0)
   renderer.autoClear=true
   scene.overrideMaterial=null
 }
 
 export const bikeDepth={motorDepth:{value:depth},riderLight:{value:rider}}
+// Convert light-space depth to the radius of the solar disc on the
+// receiver, using the centre of the moving bike as the blocker plane.
+export const shadowDisk=new T.Vector2(sun.far-sun.near,sun.near-lightDistance)
+  .multiplyScalar(.00465/(2*riderRadius))
 
 // The sun spans about half a degree. At 11 metres a wire only covers a
 // fraction of its disc, whereas the tyre touching the road cuts a sharp

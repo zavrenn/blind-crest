@@ -63,14 +63,15 @@ export function cameraRig(canvas,maps) {
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const scene = new T.Scene()
-  scene.fog = new T.FogExp2(0xb5c6da,.000833)
+  scene.fog = new T.FogExp2(0xaec2db,.00052)
   const camera = new T.PerspectiveCamera(61,1,.046,6200)
   // Window panes sample the moving environment probe. Keep them out
   // of that probe so the glass only reflects the view behind the rider.
   camera.layers.enable(4)
   scene.environment=maps.environment
-  scene.environmentIntensity=.378
-  scene.environmentRotation.y=-.505
+  scene.environmentIntensity=.348
+  // Align the bright bank around the sun in the original panorama.
+  scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{sky:{value:maps.sky},lightPos:{value:skyDir}},
@@ -115,7 +116,7 @@ export function cameraRig(canvas,maps) {
   }))
   sky.renderOrder=-100
   scene.add(sky)
-  const sun=new SunLight(0xfff7ee,sunlight)
+  const sun=new SunLight(0xfff5e8,sunlight)
   sun.castShadow=true
   sun.shadow.mapSize.set(4096,4096)
   sun.position.copy(skyDir)
@@ -123,7 +124,7 @@ export function cameraRig(canvas,maps) {
   sun.shadow.bias=-.000032
   sun.shadow.normalBias=.00361
   sun.shadow.radius=.894
-  const diffuse=new T.HemisphereLight(0xd8e4ff,0xcebda4,.655)
+  const diffuse=new T.HemisphereLight(0xcfe3ff,0xe0c6a5,.674)
   sun.layers.enable(3)
   sun.layers.enable(7)
   const drivingLayers=camera.layers.mask
@@ -175,19 +176,24 @@ export function cameraRig(canvas,maps) {
     fragmentShader:`uniform sampler2D colorMap,riderMap,history;
     uniform float interval;
     void main(){
-      float logSum=0.;
-      for(int y=0;y<8;y++)for(int x=0;x<12;x++){
-        vec2 p=vec2(.073+.077*float(x),.32+.085*float(y));
+      // Centre-weight the road ahead. A passing white wall or a sliver
+      // of sky at the edge of a turn should have less pull on the iris.
+      float logSum=0.,weight=0.;
+      for(int y=0;y<14;y++)for(int x=0;x<24;x++){
+        vec2 q=(vec2(x,y)+.5)/vec2(24.,14.)-.5;
+        vec2 p=vec2(.5,.625)+q*vec2(.94,.69);
         vec4 bike=textureLod(riderMap,p,0.);
         vec3 color=bike.rgb+(1.-bike.a)*textureLod(colorMap,p,0.).rgb;
         float light=dot(color,vec3(.2126,.7152,.0722));
-        logSum+=log2(clamp(light,.022,.85));
+        float w=1./(1.+5.*dot(q,q));
+        logSum+=w*log2(clamp(light,.022,.85));
+        weight+=w;
       }
-      float targetEv=clamp(exp2( .37*(-2.69-logSum/96.)),.937,1.23);
-      float old=textureLod(history,vec2(.5),0.).r;
-      float speed=targetEv>old?3.9:7.4;
-      float exposure=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
-      gl_FragColor=vec4(exposure,0.,0.,1.);
+      float targetEv=clamp(.4*(-2.79-logSum/weight),-.22,.38);
+      float old=log2(max(.01,textureLod(history,vec2(.5),0.).r));
+      float speed=targetEv>old?3.4:6.7;
+      float ev=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
+      gl_FragColor=vec4(exp2(ev),0.,0.,1.);
     }`
   }))
   meter.frustumCulled=false
@@ -328,9 +334,9 @@ export function cameraRig(canvas,maps) {
       c=max(c,vec3(0.));
       c*=c/(c+.00596);
       float peak=max(max(c.r,c.g),c.b);
-      float hi=max(0.,peak-.779);
-      c*=(peak-hi+.324*hi/(hi+.309))/max(peak,.0001);
-      return mix(c,vec3(1.),hi/(hi+6.82));
+      float hi=max(0.,peak-.613);
+      c*=(peak-hi+.433*hi/(hi+.433))/max(peak,.0001);
+      return mix(c,vec3(1.),hi/(hi+5.5));
     }
     void main(){
       vec2 p=v-.5;
@@ -411,8 +417,8 @@ export function cameraRig(canvas,maps) {
         }
         c+=(1.-bike.a)*road*(shade/count);
       }
-      vec3 bloom=.05*scatter(uv,0.)+.042*scatter(uv,1.)+.034*scatter(uv,2.)
-        +.021*scatter(uv,3.)+.017*scatter(uv,4.)+.009*scatter(uv,5.);
+      vec3 bloom=.036*scatter(uv,0.)+.035*scatter(uv,1.)+.034*scatter(uv,2.)
+        +.029*scatter(uv,3.)+.024*scatter(uv,4.)+.015*scatter(uv,5.);
       c=((c+bloom)*(1.-pane.a)+pane.rgb)*(1.294-.425*r2)*texture2D(metering,vec2(.5)).r;
       c=filmic(c);
       // Low-end toe and a small black level retain shape in the fairing.

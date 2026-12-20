@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {skyDir,skyProjection} from './model.js'
 import {terrainLight,terrainDepth} from './contact.js'
+import {cloudLight,sunFilter} from './daylight.js'
 import {END, width, point, smooth, mix, rng, seaY} from './track.js'
 import {TAU, grid, Batch, color} from './geometry.js'
 
@@ -376,8 +377,8 @@ const waterVert=`uniform mat4 terrainMatrix;
 
 function ocean(clock,sky){
   const m=new T.ShaderMaterial({
-    uniforms:{clock,...terrainDepth,toSun:{value:skyDir},sky:{value:sky}},vertexShader:waterVert,
-    fragmentShader:currents+`
+    uniforms:{clock,...terrainDepth,...sunFilter,toSun:{value:skyDir},sky:{value:sky}},vertexShader:waterVert,
+    fragmentShader:currents+cloudLight+`
     uniform sampler2D sky;
     uniform vec3 toSun;
     ${skyProjection}
@@ -426,7 +427,7 @@ function ocean(clock,sky){
       // Light scattered by wave faces outside the narrow specular lobe.
       float scatter=smoothstep(-.928,-.182,alignment);
       float sunTrail=.004+.108*scatter*scatter+1.08*pow(axis,mix(36.,14.,roughness));
-      float sun=daylight();
+      float sun=daylight()*sunshine(pos);
       vec3 waterN=normalize(vec3(.076*(chop-.91),1.,.138*(n-.91)));
       vec3 reflection=reflect(d/dist,waterN);
       float litSky=texture2D(sky,skyUv(reflection)).g;
@@ -468,8 +469,8 @@ function ocean(clock,sky){
 function breaker(clock){
   return new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,
-    uniforms:{clock,...terrainDepth},vertexShader:waterVert,
-    fragmentShader:currents+`
+    uniforms:{clock,...terrainDepth,...sunFilter},vertexShader:waterVert,
+    fragmentShader:currents+cloudLight+`
       void main(){
         // Swell advances along the same wind as the open sea. Only the
         // section over a shallow shelf curls, leaving streaks in the wash.
@@ -490,7 +491,7 @@ function breaker(clock){
         float lace=smoothstep(.338,.715,run+.226*chop-.171*set);
         float a=surge*(.278+.712*foam)*smoothstep(.209,.524,run+.247*shore);
         vec3 spray=mix(vec3(.038,.232,.285),vec3(1.42,1.594,1.769),foam*(.473+.527*lace));
-        spray*=mix(vec3(.416,.515,.673),vec3(1.),daylight());
+        spray*=mix(vec3(.416,.515,.673),vec3(1.),daylight()*sunshine(pos));
         float mist=smoothstep(236.,1217.,length(pos-cameraPosition));
         gl_FragColor=vec4(mix(spray,vec3(.54,.702,.843),mist*.819),a);
       }`
@@ -578,7 +579,6 @@ function slate(maps){
         vec3 grassN=mat3(viewMatrix)*vec3(reliefN.x,0.,reliefN.y);
         normal=normalize(mix(normal,planeN,.923-.668*moss)+grassN*max(moss,vColor.b));
       `)
-      .replace('#include <fog_fragment>',T.ShaderChunk.fog_fragment.replace('fogDensity * fogDensity','(.912-.36*smoothstep(465.,1137.,vFogDepth)) * fogDensity * fogDensity'))
   }
   return material
 }

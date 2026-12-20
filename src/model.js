@@ -12,7 +12,7 @@ export const group=(parent,p=[0,0,0])=>{
 
 // The sea and the sky share one projection. Cloud fields compress
 // towards the far horizon where they catch light on the wave faces.
-export const skyDir=new T.Vector3(.828,1,1.419).normalize()
+export const skyDir=new T.Vector3(1.14,1,1.13).normalize()
 const skySpan=3.054
 const alignSun=Math.atan2(skyDir.x,-skyDir.z)-2*Math.atan(Math.tan(Math.PI*(1.0412-.59497))/skySpan)
 export const skyProjection=`
@@ -29,7 +29,7 @@ export const skyProjection=`
     return vec2(longitude*.159155+.0412,(scaled+.046*cos(altitude))*.31831+.5);
   }`
 export const shutter=1/408
-export const sunlight=4.087/skyDir.y
+export const sunlight=4.62/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
 export const bodywork={value:null}
@@ -82,8 +82,8 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
          if(e<1.3) r=mix(r,nearby(bodywork,dist,reflectVec,r,lod,.51),1.-smoothstep(.57,1.3,e));
          // Preserve the sky reflected in polished metal without clipping
          // it to the same value as a glint of direct sunlight.
-         float contrast=.327+.748*smoothstep(.143,.972,max(r.b,r.r));
-         return mix(r*(1.384-.61*smoothstep(.183,.427,roughness))*contrast,envMapColor.rgb*envMapIntensity,smoothstep(.445,.81,roughness));`))
+         float contrast=.406+.619*smoothstep(.143,.972,max(r.b,r.r));
+         return mix(r*(1.30-.52*smoothstep(.183,.427,roughness))*contrast,envMapColor.rgb*envMapIntensity,smoothstep(.445,.81,roughness));`))
       // The probes already contain the sky, road and shaded interior.
       // Adding the hemispheric light again lifts every specular black.
       .replace('#include <lights_fragment_maps>',`
@@ -113,7 +113,7 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
         // rises out of the shadow of the bike and returns to the road.
         float down=1.-smoothstep(-.72,.36,nw.y);
         vec3 ground=textureLod(surroundings,vec3(.28*nw.x,-1.,.28*nw.z),6.5).rgb;
-        vec3 roadBounce=min(bounce,vec3(.75))*vec3(.713,.731,.802)+min(ground,vec3(.415))*(.295+.953*down);
+        vec3 roadBounce=min(bounce,vec3(.75))*vec3(.517,.535,.57)+min(ground,vec3(.415))*(.239+.916*down);
         reflectedLight.indirectDiffuse+=roadBounce*diffuseColor.rgb*(1.-metalnessFactor);
         float access=.139+.861*pow(saturate(visibility),1.317);
         reflectedLight.indirectDiffuse *= access;

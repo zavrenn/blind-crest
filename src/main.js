@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cameraRig, textures} from './render.js'
+import {lightCourse} from './daylight.js'
 import {newRace, step, STEP} from './race.js'
 import {landscape} from './landscape.js'
 import {village} from './village.js'
@@ -167,6 +168,7 @@ async function main(){
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,race)
   await next(90)
+  lightCourse(renderer,scene,world,maps.sky)
   await renderer.compileAsync(scene,camera)
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){

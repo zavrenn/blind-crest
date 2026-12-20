@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {TAU,canvasMap,grid} from './geometry.js'
 import {rng} from './track.js'
+import {cloudLight,sunFilter} from './daylight.js'
 import {mesh,tube,bar,finish,surroundings,controls,overStem,probeReflection} from './model.js'
 
 // Radius tightens at the shoulders. The top and bottom rails meet at
@@ -84,7 +85,7 @@ export function screenGlass(depth,direction){
     b.vertex(p,[1,1,1],u,t-reach/Math.max(.036,.206-.205*r*r))
   }),new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{roadDepth:{value:depth},grime:{value:residue()},surroundings,controls,overStem,toSun:{value:direction}},
+    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue()},surroundings,controls,overStem,toSun:{value:direction}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){
@@ -94,7 +95,7 @@ export function screenGlass(depth,direction){
         st=uv;
         gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader:`uniform highp samplerCube surroundings, controls;
+    fragmentShader:cloudLight+`uniform highp samplerCube surroundings, controls;
       uniform vec3 toSun,overStem;
       ${probeReflection}
       layout(location=1) out highp vec4 deflection;
@@ -153,7 +154,7 @@ export function screenGlass(depth,direction){
         float rim=1.-smoothstep(.0058,.0094,delta);
         float rollR=exp(-pow(abs(delta-.00751)*1212.,2.));
         float blur=1.+37.*dot(fwidth(refl),fwidth(refl));
-        float light=smoothstep(.394,1.56,textureLod(surroundings,toSun,1.8).g);
+        float light=sunshine(cameraPosition+eye)*smoothstep(.394,1.56,textureLod(surroundings,toSun,1.8).g);
         float sun=light*pow(max(0.,dot(refl,toSun)),267./blur)/blur;
         // Two acrylic interfaces. A slight change in curvature across
         // the sheet doubles the reflection on the outside of a bend.
@@ -213,7 +214,7 @@ export function screenGlass(depth,direction){
     side:T.DoubleSide,uniforms:pane.material.uniforms,
     vertexShader:'attribute vec3 color; varying vec3 beadAxis;\n'+pane.material.vertexShader.replace(
       'face=mat3(modelMatrix)*normal;','face=mat3(modelMatrix)*normal; beadAxis=mat3(modelMatrix)*color;'),
-    fragmentShader:`uniform highp samplerCube surroundings,controls;
+    fragmentShader:cloudLight+`uniform highp samplerCube surroundings,controls;
       uniform highp sampler2D roadDepth,grime;
       uniform vec3 toSun;
       varying vec3 eye,face;
@@ -245,7 +246,7 @@ export function screenGlass(depth,direction){
         vec3 h=normalize(toSun-v);
         float axis=dot(normalize(beadAxis),h);
         float spread=1.-abs(dot(h,n));
-        float unshaded=smoothstep(.517,1.93,textureLod(surroundings,toSun,1.6).g);
+        float unshaded=sunshine(cameraPosition+eye)*smoothstep(.517,1.93,textureLod(surroundings,toSun,1.6).g);
         float sun=unshaded*exp(-1630.*axis*axis-14.32*spread);
         float t=2.*st.x-1.;
         vec3 c=vec3(.035,.034,.034)+glint*(.176+.863*f)+through*.063;

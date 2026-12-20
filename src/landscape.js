@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {slip} from './race.js'
-import {terrainLight,bikeDepth,sunShadows} from './contact.js'
-import {sunlight} from './model.js'
+import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
 import {FINISH, CREST, END, smooth, point, width,sill,SUMMIT_WALL_END,fieldTrack,terraces,resurfaced} from './track.js'
 import {grid,Batch} from './geometry.js'
 import {coast, pasture, moor, heatherBank, shoreline, grassColor, turfShader} from './coast.js'
@@ -25,6 +24,7 @@ function asphalt(maps) {
     silencer.value.copy(contacts.can)
   }
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},rider,tread,axles,steer,slider,pipe,silencer})
     shader.vertexShader='uniform mat4 riderLight; varying vec3 rayToBike;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`
@@ -33,6 +33,7 @@ function asphalt(maps) {
         rayToBike=local*vec3(.25,.5,.5)+vec3(.75,.5,.5);
       `)
     shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
+      uniform vec2 shadowDisk;
       varying vec3 rayToBike;
       uniform sampler2D broad, patches;
       uniform vec4 rider,tread;
@@ -292,6 +293,7 @@ function asphalt(maps) {
       // Carry their attenuation in alpha for the shutter integration.
       vec2 dBike=p-rider.xy;
       dBike.x-=steer*dBike.y;
+      vec2 pixelRadius=.5*fwidth(rayToBike.xy);
       float contact=1.;
       if(abs(dBike.y)<6.2 && abs(dBike.x)<6.2){
         vec2 wheel=dBike.y<0.?tread.xy:tread.zw;
@@ -323,17 +325,33 @@ function asphalt(maps) {
         float movingLight=1.;
         if(abs(rayToBike.x-.75)<.246 && abs(rayToBike.y-.5)<.492){
           vec3 q=vec3(rayToBike.xy,min(.999,rayToBike.z-.001));
-          vec3 d=vec3(.002,.004,0.);
-          movingLight=.25*(texture(motorDepth,q+d)+texture(motorDepth,q-d)
-            +texture(motorDepth,q+vec3(d.x,-d.y,0.))+texture(motorDepth,q-vec3(d.x,-d.y,0.)));
+          // Grow the penumbra during flight, but retain a crisp edge at
+          // the contact patch. Each bike occupies half of the atlas.
+          float penumbra=max(.00055,rayToBike.z*shadowDisk.x+shadowDisk.y);
+          penumbra=mix(penumbra,.00055,gap*exp(-touch*.12));
+          // Integrate the projected pixel too, especially where a
+          // grazing view compresses the shadow into just a few rows.
+          vec2 disc=vec2(.5,1.)*penumbra;
+          vec2 radiusUV=min(vec2(.004,.008),sqrt(disc*disc+pixelRadius*pixelRadius));
+          float angle=interleavedGradientNoise(gl_FragCoord.xy)*PI2;
+          movingLight=0.;
+          for(int j=0;j<16;j++){
+            vec2 tap=vogelDiskSample(j,16,angle)*radiusUV;
+            movingLight+=texture(motorDepth,q+vec3(tap,0.))/16.;
+          }
         }
         // The tyre occludes diffuse skylight. Preserve direct sunlight
         // wherever it reaches the road beside the contact patch.
         // A wire or pole can be the closest caster in the sun cascade.
         // It cannot admit light through the silhouette behind it.
-        float visibility=directLight.color.r/${sunlight.toFixed(3)};
-        float shade=mix(.328,1.,movingLight);
+        float visibility=directLight.color.r/sunLight.color.r;
         vec3 sun=reflectedLight.directDiffuse+reflectedLight.directSpecular;
+        // Only carry the broad ratio of sky to sun with the bike. The
+        // grit, paint and glints have to move with the road. Allow for
+        // the average reflection of the sky off the dark aggregate.
+        float fill=1.4*reflectedLight.indirectDiffuse.g/max(.001,material.diffuseColor.g);
+        float beam=sunLight.color.g*max(0.,dot(nonPerturbedNormal,directLight.direction))*RECIPROCAL_PI;
+        float shade=mix(fill/(fill+beam),1.,movingLight);
         vec3 direct=sun*min(1.,movingLight/max(.0001,visibility))*smoothstep(.015,.78,contact);
         gl_FragColor.rgb+=direct-sun;
         float fraction=clamp(direct.g/max(.0001,gl_FragColor.g),0.,1.);

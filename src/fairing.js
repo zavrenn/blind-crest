@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {smooth} from './track.js'
 import {canvasMap,grid,vec} from './geometry.js'
+import {cloudLight,sunFilter} from './daylight.js'
 import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld} from './model.js'
 
 // Interpolating a net of section curves lets neighbouring laminates share a
@@ -201,7 +202,7 @@ function nose(frame,m,trim,inside){
   clear.name='rivalScreen'
   const optical=(rim=false)=>new T.ShaderMaterial({
     transparent:true,blending:T.NoBlending,side:T.DoubleSide,forceSinglePass:true,
-    uniforms:{surroundings,tankProbe,overTank,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim}},
+    uniforms:{...sunFilter,surroundings,tankProbe,overTank,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){
@@ -211,7 +212,7 @@ function nose(frame,m,trim,inside){
         eye=p.xyz*mat3(viewMatrix);
         gl_Position=projectionMatrix*p;
       }`,
-    fragmentShader:`varying vec3 eye,face;
+    fragmentShader:cloudLight+`varying vec3 eye,face;
       varying vec2 st;
       uniform highp samplerCube surroundings,tankProbe;
       uniform highp sampler2D roadDepth;
@@ -247,7 +248,7 @@ function nose(frame,m,trim,inside){
         }
         deflection=vec4(bend,1.,1.);
         float cone=1.+66.*dot(fwidth(reflected),fwidth(reflected));
-        float sun=pow(max(0.,dot(reflected,toSun)),768./cone)/cone;
+        float sun=sunshine(cameraPosition+eye)*pow(max(0.,dot(reflected,toSun)),768./cone)/cone;
         float a=f+.216;
         float lip=smoothstep(.961,1.,st.y);
         vec3 hue=mix(c,env,.186)*f+vec3(.005,.008,.013)+vec3(3.9,3.64,3.2)*sun;
