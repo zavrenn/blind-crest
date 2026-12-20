@@ -205,7 +205,7 @@ function floatingDisc(sweep,rear){
         normal=normalize(normal+band*ridge*across);
         vec3 along=normalize(cross(normal,across));
         tbn=mat3(cross(along,normal),along,normal);
-      `).replace('gl_FragColor.a=overTank.x>9000.?-length(vViewPosition):-12.;','gl_FragColor.a=diffuseColor.a;')
+      `)
   }
   return material
 }

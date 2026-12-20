@@ -126,7 +126,14 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
           clearcoatSpecularIndirect *= mix(1.,access,.246+.754*smoothstep(.089,.476,material.clearcoatRoughness));
         #endif
       `)
-      .replace('#include <opaque_fragment>','#include <opaque_fragment>\n gl_FragColor.a=overTank.x>9000.?-length(vViewPosition):-12.;')
+      .replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        // Only the local reflection probes need distance in alpha.
+        // The main camera keeps the actual coverage of each part.
+        #ifdef OPAQUE
+          if(overTank.x>9000.)gl_FragColor.a=-length(vViewPosition);
+        #endif
+      `)
   }
   return mat
 }
