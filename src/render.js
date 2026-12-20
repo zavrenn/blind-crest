@@ -1,0 +1,647 @@
+import * as T from 'three'
+import { SunLight } from 'three/addons/lights/SunLight.js'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
+import { smooth, point, heading, grade } from './track.js'
+
+import {slip,ridingPose} from './race.js'
+import {visibility} from './horizon.js'
+import {screenGlass} from './cowling.js'
+import {bikeShadows,bakeTerrain} from './contact.js'
+import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter } from './model.js'
+
+
+const ahead = new T.Vector3()
+
+export async function textures() {
+  const maps={}
+  const loader=new T.TextureLoader()
+  await Promise.all(Object.entries({
+    road:'asphalt_02_diff_2k',roadN:'asphalt_02_nor_gl_1k', broad:'aerial_asphalt_01_diff_2k',
+    damage:'road_damaged_diff_1k', stone:'rock_wall_08_diff_2k',stoneN:'rock_wall_08_nor_gl_1k',
+    lichen:'lichen_rock_diff_2k',lichenN:'lichen_rock_nor_gl_2k',
+    relief:'rock_wall_08_disp_1k', moss:'mossy_stone_wall_diff_1k',mossN:'mossy_stone_wall_nor_gl_1k',
+    lime:'white_stucco_02_diff_1k',limeN:'white_stucco_02_nor_gl_1k',
+    slate:'roof_slates_02_diff_1k',slateN:'roof_slates_02_nor_gl_1k',
+    lawn:'leafy_grass_diff_1k', field:'aerial_grass_rock_diff_2k', cliff:'aerial_rocks_02_diff_2k',
+    bark:'bark_willow_diff_1k', leatherN:'leather_red_02_nor_gl_1k', grass:'grass_ground_diff_1k',
+    leaf:'island_tree_01_leaves_diff_2k',leafAlpha:'island_tree_01_leaves_alpha_2k',
+    sprig:'shrub_01_diff_2k',sprigAlpha:'shrub_01_alpha_2k',
+    blades:'grass_medium_02_diff_2k',bladesAlpha:'grass_medium_02_alpha_2k',
+    sky:'sky.hdr', environment:'environment.hdr'
+  }).map(async([key,name])=>{
+    if(name.endsWith('.hdr')){
+      const tex=await new HDRLoader().loadAsync('/textures/'+name)
+      // The analytic sun and its shadow maps already supply the direct
+      // beam. Keep the sky and cloud radiance in the environment map,
+      // without a second, unshadowed solar disc in every glossy surface.
+      if(key==='environment'){
+        const pixels=tex.image.data
+        const limit=T.DataUtils.toHalfFloat(5.2)
+        for(let i=0;i<pixels.length;i+=4){
+          const peak=Math.max(pixels[i],pixels[i+1],pixels[i+2])
+          if(peak<=limit)continue
+          const k=5.2/T.DataUtils.fromHalfFloat(peak)
+          for(let j=i;j<i+3;j++)pixels[j]=T.DataUtils.toHalfFloat(T.DataUtils.fromHalfFloat(pixels[j])*k)
+        }
+      }
+      tex.mapping=T.EquirectangularReflectionMapping
+      tex.wrapS=T.RepeatWrapping
+      maps[key]=tex
+    } else {
+      const tex=await loader.loadAsync('/textures/'+name+(key.endsWith('Alpha')?'.png':'.jpg'))
+      if(!key.endsWith('N') && key!=='relief') tex.colorSpace=T.SRGBColorSpace
+      tex.wrapS=tex.wrapT=T.RepeatWrapping
+      tex.anisotropy=12
+      maps[key]=tex
+    }
+  }))
+  return maps
+}
+
+export function cameraRig(canvas,maps) {
+  const renderer = new T.WebGLRenderer({ canvas, powerPreference:'high-performance' })
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFShadowMap
+  const scene = new T.Scene()
+  scene.fog = new T.FogExp2(0xb5c6da,.000833)
+  const camera = new T.PerspectiveCamera(61,1,.046,6200)
+  // Window panes sample the moving environment probe. Keep them out
+  // of that probe so the glass only reflects the view behind the rider.
+  camera.layers.enable(4)
+  scene.environment=maps.environment
+  scene.environmentIntensity=.378
+  scene.environmentRotation.y=-.505
+  const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    uniforms:{sky:{value:maps.sky},lightPos:{value:skyDir}},
+    vertexShader:`varying vec3 ray;
+      void main(){ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 ray;uniform sampler2D sky;uniform vec3 lightPos;
+      ${skyProjection}
+      void main(){
+        vec3 d=normalize(ray);
+        vec2 uv=skyUv(d);
+        vec3 raw=texture2D(sky,uv).rgb;
+        vec2 pixel=1./vec2(textureSize(sky,0));
+        vec2 q=pixel*vec2(1.,-1.);
+        vec3 soft=.25*(texture2D(sky,uv+pixel).rgb+texture2D(sky,uv-pixel).rgb+
+          texture2D(sky,uv+q).rgb+texture2D(sky,uv-q).rgb);
+        // Haze scatters the light of low cloud banks over a wider angle.
+        vec2 span=pixel*vec2(5.7,3.2);
+        vec3 bank=.25*(texture2D(sky,uv+span).rgb+texture2D(sky,uv-span).rgb+
+          texture2D(sky,uv+span*vec2(-1.,1.)).rgb+texture2D(sky,uv-span*vec2(-1.,1.)).rgb);
+        vec3 cloud=mix(max(vec3(0.),mix(raw,soft,-.141)),bank,.57*(1.-smoothstep(.019,.082,d.y)));
+        cloud*=2.61/max(2.61,max(max(cloud.r,cloud.g),cloud.b));
+        // Thin high cloud strands above the cumulus layer.
+        vec2 high=vec2(uv.x*.699+.098,uv.y*1.471+.178*uv.x-.328);
+        high.y+=.015*sin(27.*high.x+1.5*high.y)+.003*sin(26.*high.y);
+        float cirrus=smoothstep(.237,.853,texture2D(sky,high).g)*smoothstep(.042,.168,d.y)*(1.-smoothstep(.732,.851,high.y));
+        float lum=dot(cloud,vec3(.24,.71,.05));
+        float mist=mix(.127,.0,smoothstep(.0,.273,d.y));
+        float height=smoothstep(.018,.089,d.y);
+        float white=smoothstep(.292,.774,lum);
+        // Light scattered through the longest paths near the sea softens
+        // the underside of far cloud banks before the highlights clip.
+        cloud*=mix(.763,1.,height);
+        white*=mix(.437,.988,height);
+        vec3 c=cloud*vec3(.904,1.48,1.823)+white*vec3(.817,.614,.414);
+        c=mix(c,vec3(.752,.829,1.175),cirrus*.079*(1.-white));
+        vec3 skyColor=mix(c,vec3(.581,.866,1.247),mist+.019);
+        float nearSun=clamp(dot(d,lightPos),0.,1.);
+        vec3 halo=vec3(1.,.928,.791)*(.28*pow(nearSun,9.)+.707*pow(nearSun,72.)+3.48*pow(nearSun,644.));
+        vec3 blue=vec3(.024,.047,.086)*smoothstep(-.09,.19,d.y)*(1.-white);
+        gl_FragColor=vec4(mix(vec3(.711,.841,1.161),skyColor+blue+halo,smoothstep(-.006,.027,d.y)),1.);
+      }`
+  }))
+  sky.renderOrder=-100
+  scene.add(sky)
+  const sun=new SunLight(0xfff7ee,sunlight)
+  sun.castShadow=true
+  sun.shadow.mapSize.set(4096,4096)
+  sun.position.copy(skyDir)
+  sun.shadow.camera.far=91
+  sun.shadow.bias=-.000032
+  sun.shadow.normalBias=.00361
+  sun.shadow.radius=.894
+  const diffuse=new T.HemisphereLight(0xd8e4ff,0xcebda4,.655)
+  sun.layers.enable(3)
+  sun.layers.enable(7)
+  const drivingLayers=camera.layers.mask
+  sun.shadow.camera.layers.mask=drivingLayers
+  sun.shadow.camera.layers.enable(5)
+  diffuse.layers.enable(3)
+  scene.add(sun,diffuse)
+
+  // Sample the road, trees, sunlit walls and sky as the bikes pass them.
+  const reflections=new T.WebGLCubeRenderTarget(256,{
+    type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
+  const probe=new T.CubeCamera(.09,5200,reflections)
+  surroundings.value=reflections.texture
+  const cockpitMap=new T.WebGLCubeRenderTarget(256,{
+    type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
+  const rivalMap=new T.WebGLCubeRenderTarget(384,{
+    type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
+  const field=new T.Frustum(),view=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.62)
+  const fairingProbe=new T.CubeCamera(.018,3.02,rivalMap)
+  fairingProbe.layers.set(3)
+  const stemProbe=new T.CubeCamera(.022,.86,cockpitMap)
+  stemProbe.layers.set(3)
+  const helmet=new T.Mesh(new T.SphereGeometry(1,48,32,0,Math.PI*2,0,2.38),
+    new T.MeshStandardMaterial({color:0x0e121c,metalness:.59,roughness:.19}))
+  helmet.scale.set(.153,.158,.17)
+  helmet.layers.set(3)
+  helmet.layers.enable(5)
+  scene.add(helmet)
+  let ready=false,world,cull,otherPane,bonnet
+  const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+  const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2})
+  const {screen:visor,pane}=screenGlass(target.depthTexture,skyDir)
+  const film=new T.Scene(), screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  // Meter the road, sky and shadows above the dash. Retain just one
+  // exposure value on the GPU and adapt over elapsed simulation time.
+  let reading=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
+  let lastReading=reading.clone(), previousTime=-1
+  const meter=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{colorMap:{value:target.texture},history:{value:null},interval:{value:0}},
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform sampler2D colorMap,history;
+    uniform float interval;
+    void main(){
+      float logSum=0.;
+      for(int y=0;y<8;y++)for(int x=0;x<12;x++){
+        vec2 p=vec2(.073+.077*float(x),.32+.085*float(y));
+        float light=dot(textureLod(colorMap,p,0.).rgb,vec3(.2126,.7152,.0722));
+        logSum+=log2(clamp(light,.022,.85));
+      }
+      float targetEv=clamp(exp2( .37*(-2.69-logSum/96.)),.937,1.23);
+      float old=textureLod(history,vec2(.5),0.).r;
+      float speed=targetEv>old?3.9:7.4;
+      float exposure=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
+      gl_FragColor=vec4(exposure,0.,0.,1.);
+    }`
+  }))
+  meter.frustumCulled=false
+  // Extract bright reflections before filtering so a pin-sized specular
+  // hit can scatter light across a continuous patch of the sensor.
+  const glareMap=new T.WebGLRenderTarget(1,1,{
+    depthBuffer:false,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
+  const planes={value:new T.Vector2(camera.near,camera.far)}
+  // Store the fastest static surface in each 2x2 footprint alongside
+  // the bloom. A fragment of a leaf can sweep into an empty sky pixel.
+  const highlights=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{source:{value:target.texture},depth:{value:target.depthTexture},planes},
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform highp sampler2D source,depth;
+    uniform vec2 planes;
+    vec4 sampleLight(ivec2 p){
+      vec4 c=texelFetch(source,p,0);
+      float x=max(max(c.r,c.g),c.b);
+      float z=texelFetch(depth,p,0).r;
+      float inv=mix(1./planes.x,1./planes.y,z);
+      return vec4(min(c.rgb,vec3(10.))*smoothstep(.78,1.96,x),c.a>0.?inv:0.);
+    }
+    void main(){
+      ivec2 p=ivec2(gl_FragCoord.xy)*2;
+      vec4 a=sampleLight(p),b=sampleLight(p+ivec2(1,0));
+      vec4 c=sampleLight(p+ivec2(0,1)),d=sampleLight(p+ivec2(1,1));
+      gl_FragColor=vec4(.25*(a+b+c+d).rgb,max(max(a.w,b.w),max(c.w,d.w)));
+    }`
+  }))
+  highlights.frustumCulled=false
+  // Occlusion belongs to the object being exposed. Apply it before opening
+  // the shutter so stone seams, leaf edges and the verge smear with the road.
+  const exposed=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
+  const lens={value:new T.Vector2()},invSize={value:new T.Vector2()}
+  const darken=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{planes,lens,invSize,zMap:{value:target.depthTexture},source:{value:target.texture}},
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform highp sampler2D zMap,source;
+    uniform vec2 lens,invSize,planes;
+    varying vec2 v;
+    float hash(vec2 p){
+      vec3 n=fract(p.xyx*vec3(.1031,.11369,.13787));
+      n+=dot(n,n.yzx+19.19);
+      return fract((n.x+n.y)*n.z);
+    }
+    float depthAt(vec2 uv) {
+      return planes.x*planes.y/mix(planes.y,planes.x,textureLod(zMap,uv,0.).x);
+    }
+    vec3 unproject(vec2 uv,float z){
+      return vec3((uv-.5)/lens,-1.)*z;
+    }
+    // Short-range horizon samples in view space, with the projection radius
+    // scaled in metres. This brings out hardware seams and tyre contacts.
+    float occlusion(vec2 uv,float z,float seed) {
+      if(z>64.)return 1.;
+      uv=(floor(uv/invSize)+.5)*invSize;
+      vec3 pos=unproject(uv,z);
+      vec2 dx=vec2(invSize.x,0.),dy=vec2(0.,invSize.y);
+      vec3 l=pos-unproject(uv-dx,depthAt(uv-dx)),r=unproject(uv+dx,depthAt(uv+dx))-pos;
+      vec3 b=pos-unproject(uv-dy,depthAt(uv-dy)),t=unproject(uv+dy,depthAt(uv+dy))-pos;
+      vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
+      float radius=clamp(z*.112,.045,1.06);
+      vec2 stepSize=lens*radius/z;
+      vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
+      float sum=0.;
+      for(int i=0;i<28;i++){
+        float t=(float(i)+.7)/28.;
+        vec2 q=uv+floor(dir*stepSize*(.035+t*t)/invSize+.5)*invSize;
+        vec3 d=unproject(q,depthAt(q))-pos;
+        float lengthD=length(d);
+        sum+=max(0.,dot(normal,d)/max(lengthD,.0001)-.065)*(1.-smoothstep(.12,1.,lengthD/radius));
+        dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
+      }
+      return max(.28,1.-sum*.104);
+    }
+
+    void main(){
+      vec4 c=texelFetch(source,ivec2(gl_FragCoord.xy),0);
+      float z=depthAt(v);
+      float ao=occlusion(v,z,hash(floor(gl_FragCoord.xy)));
+      // After resolving coverage, foliage is stationary like the road.
+      // Any opaque bike sample leaves a negative value in this channel.
+      gl_FragColor=vec4(c.rgb*ao,c.a>0.?max(c.a,1.):c.a);
+    }`
+  }))
+  darken.frustumCulled=false
+  const pass=new T.ShaderMaterial({
+    uniforms:{
+      metering:{value:null},colorMap:{value:exposed.texture},zMap:{value:target.depthTexture},
+      windshield:{value:shield.texture},warp:{value:shield.textures[1]},glare:{value:glareMap.texture},velocity:{value:new T.Vector3()},
+      rotation:{value:new T.Vector3()},invSize,lens,planes,frame:{value:0}
+    },
+    vertexShader:`varying vec2 v;
+    void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+    fragmentShader:`uniform highp sampler2D colorMap, zMap, metering, glare, windshield, warp;
+    vec3 scatter(vec2 uv,float lod){
+      vec2 d=.626/vec2(textureSize(glare,int(lod)));
+      return .25*(textureLod(glare,uv-d,lod).rgb+textureLod(glare,uv+d,lod).rgb
+        +textureLod(glare,uv-vec2(d.x,-d.y),lod).rgb+textureLod(glare,uv+vec2(d.x,-d.y),lod).rgb);
+    }
+    uniform vec3 velocity,rotation;
+    uniform vec2 invSize, lens, planes;
+    uniform float frame;
+    varying vec2 v;
+    float hash(vec2 p){
+      vec3 n=fract(p.xyx*vec3(.1031,.11369,.13787));
+      n+=dot(n,n.yzx+19.19);
+      return fract((n.x+n.y)*n.z);
+    }
+    // For forward travel the direction of translation is independent
+    // of the depth at a pixel. Look both ways along that line for nearer
+    // surfaces that can cross the pixel while the shutter is open.
+    float crossing(vec2 uv,vec2 translation,float original){
+      float inverseRange=original;
+      vec2 size=vec2(textureSize(glare,0));
+      vec2 h=uv*size;
+      vec2 travel=translation*size*.5;
+      float pixels=length(travel);
+      // Sample at least once per texel across the first part of the
+      // exposure. Otherwise thin rails can slip between adjacent taps.
+      float stepSize=min(.033,.865/max(1.,pixels));
+      for(int i=0;i<=28;i++){
+        float tail=max(0.,float(i)-21.);
+        float near=min(float(i),21.)*stepSize+(.81-21.*stepSize)*tail*tail/49.;
+        vec2 gap=travel*near;
+        vec2 hi=size-1.;
+        float a=texelFetch(glare,ivec2(clamp(h+gap,vec2(0.),hi)),0).a;
+        float b=texelFetch(glare,ivec2(clamp(h-gap,vec2(0.),hi)),0).a;
+        float rate=min(.93,max(a,b));
+        float overlap=smoothstep(-2.51,-.76,(rate-near)*pixels);
+        inverseRange=max(inverseRange,rate*overlap);
+      }
+      return inverseRange;
+    }
+    // Highlight shoulder. Preserve midtone contrast and carry bright specular
+    // reflections towards the white of an exposed action-camera sensor.
+    vec3 filmic(vec3 c) {
+      c=max(c,vec3(0.));
+      c*=c/(c+.00596);
+      float peak=max(max(c.r,c.g),c.b);
+      float hi=max(0.,peak-.779);
+      c*=(peak-hi+.324*hi/(hi+.309))/max(peak,.0001);
+      return mix(c,vec3(1.),hi/(hi+6.82));
+    }
+    void main(){
+      vec2 p=v-.5;
+      float r2=dot(p,p);
+      vec2 uv=.5+p*(.946+.113*r2);
+      // The visor sits between the focus plane and the top yoke.
+      // Filter both the rim glints and their refracted image together.
+      vec4 pane=texture2D(windshield,uv);
+      vec3 distortion=texture2D(warp,uv).xyz;
+      vec2 offset=distortion.xy;
+      // A highlight on the round return is often narrower than one
+      // photosite. Resolve the image over the lens aperture before ISP.
+      const float samples=29.;
+      vec2 pixel=invSize*2.;
+      float edge=max(textureLod(windshield,uv+pixel,0.).a,textureLod(windshield,uv-pixel,0.).a);
+      if(pane.a>0. || edge>0. || textureLod(windshield,uv+vec2(pixel.x,-pixel.y),0.).a>0. ||
+         textureLod(windshield,uv-vec2(pixel.x,-pixel.y),0.).a>0.){
+        float remote=max(distortion.z,max(textureLod(warp,uv+pixel,0.).z,textureLod(warp,uv-pixel,0.).z));
+        float coc=mix(.00241,.00055,smoothstep(.01,.26,remote));
+        vec2 d=vec2(.851,.526)*coc*lens;
+        for(int i=0;i<29;i++){
+          vec2 p=uv+d*sqrt((float(i)+.4)/samples);
+          pane+=textureLod(windshield,p,0.);
+          offset+=textureLod(warp,p,0.).xy;
+          d=mat2(-.73737,-.67549,.67549,-.73737)*d;
+        }
+        offset/=samples+1.;
+        pane/=samples+1.;
+      }
+      uv+=offset*lens;
+      float z=textureLod(zMap,uv,0.).x;
+      float range=planes.x*planes.y/mix(planes.y,planes.x,z);
+      vec4 tex=texture2D(colorMap,uv);
+      // Rotational blur follows the helmet as it looks into the turn.
+      // Translation varies with depth, in contrast to rotation.
+      vec3 ray=vec3((uv-.5)/lens,-1.);
+      vec3 spin=cross(ray,rotation);
+      vec2 translation=(velocity.xy+ray.xy*velocity.z)*lens;
+      vec2 angular=(spin.xy+ray.xy*spin.z)*lens;
+      vec3 c=tex.rgb;
+      float seed=hash(gl_FragCoord.xy+frame);
+      if(tex.a>.987) {
+        float inv=1./max(.32,range);
+        float rate=crossing(uv,translation,inv);
+        vec2 smear=translation*rate+angular;
+        smear/=max(1.,length(smear)*9.48);
+        // Stationary surfaces carry 1, bikes carry less than 1, and
+        // moving shadows carry more than 1. MSAA coverage at silhouettes
+        // can no longer masquerade as a deep shadow on the road.
+        float shade=clamp(2.-tex.a,.074,1.);
+        c/=shade;
+        // Keep at least one sample per pixel along long, bright streaks.
+        float taps=ceil(clamp(1.36*length(smear/invSize),38.,192.));
+        float count=.087;
+        c*=count;
+        for(int i=0;i<int(taps);i++) {
+          float t=(float(i)+.25+.5*seed)/taps-.5;
+          vec4 b=textureLod(colorMap,uv+smear*(1.12*t),0.);
+          float w=smoothstep(.936,.999,b.a)*(1.-smoothstep(.381,.5,abs(t)));
+          float limit=b.a<.998?1.96:96.;
+          c+=min(b.rgb,vec3(limit))*w/clamp(2.-b.a,.074,1.); count+=w;
+        }
+        float occluder=1.;
+        // Avoid pulling bright asphalt into a mixed MSAA sample where
+        // the rubber meets its own shadow.
+        if(range<12. && tex.a>.988){
+          vec2 q=invSize*.81;
+          float mask=min(min(textureLod(colorMap,uv+q,0.).a,textureLod(colorMap,uv-q,0.).a),
+                         min(textureLod(colorMap,uv+vec2(q.x,-q.y),0.).a,textureLod(colorMap,uv+vec2(-q.x,q.y),0.).a));
+          occluder=smoothstep(-1.,.97,mask);
+        }
+        c=mix(tex.rgb,c*shade/count,occluder);
+      }
+      if(tex.a<.58 && range<1.72){
+        // The lens is focused down the road. The fork caps sit inside the
+        // near focus limit of the small, wide-aperture helmet camera.
+        float radius=.811*lens.y*(1./max(.246,range)-.58)*.00121;
+        vec2 d=vec2(.921,.389)*radius;
+        float weight=1.;
+        for(int i=0;i<13;i++){
+          vec4 tap=textureLod(colorMap,uv+d*sqrt((float(i)+.7)/13.),0.);
+          float w=1.-smoothstep(.52,.74,tap.a);
+          c+=tap.rgb*w;
+          weight+=w;
+          d=mat2(-.73737,-.67549,.67549,-.73737)*d;
+        }
+        c/=weight;
+      }
+      vec3 bloom=.05*scatter(uv,0.)+.042*scatter(uv,1.)+.034*scatter(uv,2.)
+        +.021*scatter(uv,3.)+.017*scatter(uv,4.)+.009*scatter(uv,5.);
+      c=((c+bloom)*(1.-pane.a)+pane.rgb)*(1.294-.425*r2)*texture2D(metering,vec2(.5)).r;
+      c=filmic(c);
+      // Low-end toe and a small black level retain shape in the fairing.
+      // Ease back the chroma before bringing up the deepest shadows.
+      c=pow(c*vec3(1.013,.992,.973),vec3(.489));
+      float lum=dot(c,vec3(.221,.697,.082));
+      float mid=smoothstep(.11,.38,lum)*(1.-smoothstep(.683,.99,lum));
+      c-=mid*(c-lum)*.023;
+      c=vec3(.014,.014,.016)+.986*c*(.771+.241*smoothstep(.055,.514,c));
+      gl_FragColor=vec4(c,1.);
+    }`
+  })
+  film.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
+  // The image processor sees the exposed frame through the lens. Apply
+  // acutance after the shutter and refraction, including the near field.
+  const negative=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
+  const develop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{source:{value:negative.texture},invSize,frame:pass.uniforms.frame},
+    vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform sampler2D source;
+    uniform vec2 invSize;
+    uniform float frame;
+    varying vec2 uv0;
+    const vec3 y=vec3(.228,.684,.088);
+    vec3 box(vec2 p,vec2 d) {
+      vec2 q=vec2(-d.x,d.y);
+      return .25*(texture2D(source,p+d).rgb+texture2D(source,p-d).rgb+
+                   texture2D(source,p+q).rgb+texture2D(source,p-q).rgb);
+    }
+    float noise(vec2 p){
+      vec3 n=fract(p.xyx*vec3(.1031,.11369,.13787));
+      n+=dot(n,n.yzx+19.19);
+      return fract((n.x+n.y)*n.z);
+    }
+    void main(){
+      vec2 p=uv0-.5;
+      vec2 shift=p*dot(p,p)*invSize*1.82;
+      vec3 c=texture2D(source,uv0).rgb;
+      c.r=mix(c.r,texture2D(source,uv0+shift).r,.45);
+      c.b=mix(c.b,texture2D(source,uv0-shift).b,.45);
+      // Sample the neighbouring photosites before the wider unsharp
+      // mask. This also integrates thin leaf edges and distant sunflecks.
+      vec3 adjacent=box(uv0,invSize*.746);
+      float fine=dot(y,c-adjacent);
+      c=mix(c,adjacent,.228+.14*smoothstep(.018,.089,abs(fine)));
+      float l=dot(y,c);
+      float medium=l-.5*dot(y,box(uv0,invSize*vec2(4.312,1.713))+box(uv0,invSize*vec2(1.713,4.312)));
+      // Small high-contrast glints on the horizon are below the
+      // resolving power of the lens. Retain the wider edges.
+      float local=fine*.292+medium*.161;
+      float gain=local/(1.+abs(local)*11.);
+      c+=gain*mix(.33,1.06,smoothstep(.015,.195,l))*(1.-.52*smoothstep(.834,.976,l));
+      vec2 pos=gl_FragCoord.xy+frame;
+      float n=noise(pos)+noise(pos.yx*1.754)-1.;
+      float detail=smoothstep(.002,.023,abs(fine)+abs(medium));
+      c+=mix(.007,.029,detail)*n;
+      gl_FragColor=vec4(c,1.);
+    }`
+  }))
+  develop.frustumCulled=false
+  function resize() {
+    const w=innerWidth,h=innerHeight
+    camera.aspect=w/h
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(.553, Math.min(1.19,.982/camera.aspect))))
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(devicePixelRatio)
+    renderer.setSize(w,h,false)
+    const size=renderer.getDrawingBufferSize(new T.Vector2())
+    target.setSize(size.x,size.y)
+    negative.setSize(size.x,size.y)
+    exposed.setSize(size.x,size.y)
+    shield.setSize(size.x,size.y)
+    glareMap.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
+    pass.uniforms.invSize.value.set(1/size.x,1/size.y)
+    const m=camera.projectionMatrix.elements
+    pass.uniforms.lens.value.set(m[0]*.5,m[5]*.5)
+  }
+  resize()
+  addEventListener('resize',resize)
+  const bike=new T.Group()
+  scene.add(bike)
+  const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
+  function render(race) {
+    const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
+    const v=b.v/70
+    // Road joints excite the fork. The helmet follows the lower
+    // frequencies and carries a little vertical speed after compression.
+    const contact=v*smooth(.021,0,b.air)
+    const fine=.00173*Math.sin(s*.87+b.x)+.00129*Math.sin(s*2.25-1.83*b.x)
+    const vibration=contact*(.0021*Math.sin(s*.44+b.x)+fine)
+    const vib=vibration+.007*race.shock*Math.cos(s*.51)
+    const transfer=.013*(race.headV-b.heaveV)
+    const headPitch=.51*vib-.44*contact*fine+transfer
+    const judder=race.bump*.03*Math.sin(s*1.22)
+    const rollInput=.024*b.rollRate-.417*vib-judder
+    const pitch=b.pitch+b.dive
+    bike.position.set(...point(s,b.x,b.air+b.heave))
+    const {roll,hang,x,y,z}=ridingPose(race)
+    bike.rotation.set(pitch,-a-slip(b),-roll,'YXZ')
+    bike.rotateX(vib)
+    camera.position.set(x,y,z)
+    camera.position.applyQuaternion(bike.quaternion).add(bike.position)
+    const lookThrough=heading(s+v*31)-heading(s)
+    const exit=heading(s+v*69)-heading(s+v*31)
+    const slope=grade(s+v*14,b.x)
+    // Keep sight of the exit as the front unloads. A tucked rider looks
+    // up past the screen in flight and down into the corner when hanging off.
+    const pitchView=b.pitch*.64+slope*.36-.28-.055*race.following+.141*race.lift
+      -.021*b.brake+.03*Math.abs(race.look)+.143*race.look*hang-.054*hang*hang
+    // When there is clear road, follow the next change in heading.
+    // In a close chase keep the other rider within the field of view.
+    const gap=race.rival.s-s
+    const clear=(1-smooth(-3,-.4,gap)*smooth(17,8,gap))*smooth(.89,.33,Math.abs(b.lean))
+    // Sight over the next rise on open road. The helmet begins to
+    // follow the far gradient before the wheels reach it.
+    const hill=clear*.185*(grade(s+v*46,b.x)-slope)
+    const trackYaw=-a-.28*lookThrough+.353*hang-clear*(.538*exit+.156*hang)
+    const glance=race.look*(.799-.238*smooth(.264,.754,Math.abs(race.look)))
+    camera.rotation.set(pitchView+hill+headPitch+judder+.085*b.dive,
+      trackYaw-glance+.001*race.lift+vib*.32-.47*race.buffet,
+      -b.lean*.163-(.028+.07*Math.abs(hang))*hang+.064*race.look+rollInput+.674*race.buffet,'YXZ')
+    sky.position.copy(camera.position)
+
+    ahead.set(Math.sin(a),b.pitch,-Math.cos(a)).normalize().applyQuaternion(turn.copy(camera.quaternion).invert())
+    const dt=race.time-previousTime
+    const omega=pass.uniforms.rotation.value
+    omega.set(0,0,0)
+    if(dt>0&&dt<.095){
+      delta.copy(lastOrientation).invert().multiply(camera.quaternion)
+      omega.set(delta.x,delta.y,delta.z).multiplyScalar(2*Math.sign(delta.w)*shutter/dt).clampLength(0,.0055)
+    }
+    lastOrientation.copy(camera.quaternion)
+    pass.uniforms.velocity.value.copy(ahead).multiplyScalar(-b.v*shutter)
+    pass.uniforms.frame.value=(race.time*61)%120
+    const other=scene.getObjectByName('opponent')
+    const visible=other.visible
+    if(!cull){
+      world=scene.getObjectByName('terrain')
+      bakeTerrain(renderer,scene,world,skyDir)
+      cull=visibility(world)
+      scene.matrixWorldAutoUpdate=false
+    }
+    cull(camera.position)
+    world.visible=true
+    scene.updateMatrixWorld()
+
+    // Resolve the sun at the current helmet position before taking
+    // reflections. All views share the same moving casters for this frame.
+    renderer.shadowMap.autoUpdate=false
+    renderer.shadowMap.needsUpdate=true
+    camera.layers.set(7)
+    renderer.setRenderTarget(reading)
+    renderer.render(scene,camera)
+    camera.layers.mask=drivingLayers
+    bike.visible=other.visible=false
+    probe.position.copy(camera.position)
+    probe.update(renderer,scene)
+    world.visible=false
+    if(!ready){
+      otherPane=other.getObjectByName('rivalScreen')
+      bonnet=otherPane.parent
+      otherPane.matrixAutoUpdate=false
+      for(const part of otherPane.children)part.material.uniforms.roadDepth.value=target.depthTexture
+      visor.add(otherPane)
+      ready=true
+    }
+    bike.visible=true
+    helmet.position.copy(camera.position)
+    helmet.quaternion.copy(camera.quaternion)
+    helmet.translateZ(.119)
+    helmet.translateY(.036)
+    helmet.updateMatrixWorld()
+    other.visible=visible
+    bikeShadows(renderer,scene,bike,other,skyDir,b.v*shutter,race.rival.v*shutter)
+    other.visible=false
+    bodywork.value=controls.value=reflections.texture
+    overTank.value.set(10000,10000,10000)
+    overStem.value.set(10000,10000,10000)
+    scene.background=reflections.texture
+    stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
+    stemProbe.update(renderer,scene)
+    other.visible=visible
+    // Only the rival and nearby cockpit surfaces can sample this map.
+    // Keep drawing the rival's road shadow even after it leaves the lens.
+    field.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    bounds.center.set(0,.72,0).applyMatrix4(other.matrixWorld)
+    fairingProbe.position.set(.207,.917,-.126).applyMatrix4(other.matrixWorld)
+    if(visible&&(field.intersectsSphere(bounds)||fairingProbe.position.distanceTo(stemProbe.position)<2.39)){
+      fairingProbe.update(renderer,scene)
+      overTank.value.copy(fairingProbe.position)
+      bodywork.value=rivalMap.texture
+    }else overTank.value.set(-10000,0,0)
+    world.visible=true
+    overStem.value.copy(stemProbe.position)
+    controls.value=cockpitMap.texture
+    scene.background=null
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(exposed)
+    renderer.render(darken,screen)
+    renderer.setRenderTarget(shield)
+    renderer.setClearAlpha(0)
+    otherPane.visible=visible
+    if(visible){
+      otherPane.matrix.copy(bonnet.matrixWorld)
+      otherPane.matrixWorldNeedsUpdate=true
+    }
+    pane.position.copy(bike.position)
+    pane.quaternion.copy(bike.quaternion)
+    renderer.render(visor,camera)
+    renderer.setClearAlpha(1)
+    renderer.setRenderTarget(glareMap)
+    renderer.render(highlights,screen)
+    meter.material.uniforms.interval.value=(dt<0||dt>.25||previousTime<0)?-1:dt
+    previousTime=race.time
+    meter.material.uniforms.history.value=lastReading.texture
+    renderer.setRenderTarget(reading)
+    renderer.render(meter,screen)
+    pass.uniforms.metering.value=reading.texture
+    const swap=reading
+    reading=lastReading
+    lastReading=swap
+    renderer.setRenderTarget(negative)
+    renderer.render(film,screen)
+    renderer.setRenderTarget(null)
+    renderer.render(develop,screen)
+  }
+  return {renderer,scene,camera,bike,render}
+}
+
