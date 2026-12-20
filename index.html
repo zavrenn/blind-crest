@@ -9,11 +9,24 @@
   <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Blind Crest. Hold W for throttle, S for brakes, A and D to steer. R restarts and Escape pauses."></canvas>
+  <canvas id="game" aria-label="Blind Crest. Enter to start. Hold W for throttle, S for brakes, A and D to steer. R restarts and Escape pauses."></canvas>
   <section id="load"><div><span class="flag"></span>BLIND CREST</div><progress max="100" value="0"></progress><small></small></section>
   <div id="intro" hidden>
-    <div id="wordmark"><span class="flag"></span>BLIND CREST</div>
-    <div class="keys"><strong><kbd>W</kbd> Hold to race</strong><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>S</kbd> Brake</span></div>
+    <div class="event">
+      <div class="details">1.87 km <i></i> Rolling start <i></i> vs No. 27</div>
+      <div id="wordmark"><span class="flag"></span>BLIND CREST</div>
+    </div>
+    <div class="start">
+      <button id="launch">Start race <svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h6l6 8-6 8H2l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor"/></svg></button>
+      <div class="keys"><span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span></div>
+    </div>
+  </div>
+  <div id="countdown" hidden>
+    <div class="signal">
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="count" role="status"></div>
+    </div>
+    <div class="throttle">Hold <kbd>W</kbd><b>Gas</b> for throttle</div>
   </div>
   <div id="touch"><button data-control="left" aria-label="Lean left">‹</button><button data-control="right" aria-label="Lean right">›</button><button data-control="brake">Brake</button><button data-control="gas">Gas</button></div>
   <section id="result" hidden>

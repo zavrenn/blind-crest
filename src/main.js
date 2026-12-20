@@ -32,15 +32,18 @@ function interpolate(){
 const frontages=[]
 const audioEngine=audio(frontages)
 const progress=$('progress')
+const countdown=$('#countdown')
+const count=$('#count')
 const keyMap={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'}
 let tester
-function changeMode(state) {
+function changeMode(state,time=performance.now()) {
   if(state==='play')remember()
   mode=state
   document.body.className=state
   $('#intro').hidden=mode!=='ready'
+  countdown.hidden=true
   $('#result').hidden=mode!=='paused'&&mode!=='end'
-  if(mode!=='play') {
+  if(mode!=='play'&&mode!=='countdown') {
     held.clear()
     for(const button of document.querySelectorAll('#touch button'))button.classList.remove('active')
     audioEngine.stop()
@@ -58,20 +61,45 @@ function changeMode(state) {
     $('#next').textContent=mode==='paused'?'Resume':'Race again'
   }
   dirty=true
-  then=performance.now()
+  then=time
 }
 function reset(){
   if(mode==='loading')return
   race=newRace();bank=0
   changeMode('ready')
 }
+function signal(n){
+  countdown.dataset.count=n
+  count.textContent=n||'GO!'
+  countdown.hidden=false
+  audioEngine.signal(n===0)
+}
 function start(){
-  audioEngine.start()
-  changeMode('play')
+  if(mode==='end')reset()
+  if(mode==='ready'){
+    changeMode('countdown')
+    signal(3)
+    then=performance.now()+3000
+  }else if(mode==='paused'){
+    audioEngine.start()
+    changeMode('play')
+  }
+}
+// During the countdown, then is the time of the green light. Use that
+// instant as the origin for physics on both input and display frames.
+function updateLights(now){
+  const left=Math.max(0,Math.ceil((then-now)/1000))
+  if(left>=Number(countdown.dataset.count))return
+  if(left===0){
+    changeMode('play',then)
+    audioEngine.start()
+  }
+  signal(left)
 }
 // Advance to each input change before applying it. A tap between two
 // display frames must affect just the physics ticks while it was held.
 function advance(now){
+  if(mode==='countdown')updateLights(now)
   if(mode!=='play'||now<=then)return
   bank+=Math.min((now-then)/1000,.25)
   then=now
@@ -88,13 +116,18 @@ function key(k,down,time){
   if(!k)return
   if(down && k==='gas' && (mode==='ready'||mode==='paused')){
     start()
-    then=time
+    if(mode==='play')then=time
   }else advance(time)
-  if(down && mode==='play')held.add(k)
+  if(down && (mode==='countdown'||mode==='play'))held.add(k)
   else if(!down)held.delete(k)
 }
+function pause(){
+  if(mode==='countdown')reset()
+  else if(mode==='play')changeMode('paused')
+}
 addEventListener('keydown',e=>{
-  if(e.code in keyMap || e.code==='Space')e.preventDefault()
+  const launch=e.code==='Enter'||e.code==='Space'
+  if(e.code in keyMap || launch)e.preventDefault()
   if(e.repeat)return
   if(e.code==='KeyR'){
     const throttle=held.has('gas')
@@ -103,15 +136,15 @@ addEventListener('keydown',e=>{
   }
   if(e.code==='Escape'||e.code==='KeyP'){
     if(mode==='paused')start()
-    else if(mode==='play')changeMode('paused')
+    else pause()
   }
-  if(e.code==='Enter' && (mode==='paused'||mode==='end'))$('#next').click()
+  if(launch)start()
   if(e.code in keyMap)key(keyMap[e.code],true,e.timeStamp)
 })
 addEventListener('keyup',e=>key(keyMap[e.code],false,e.timeStamp))
-addEventListener('blur',()=>{if(mode==='play'&&!tester)changeMode('paused')})
+addEventListener('blur',()=>{if(!tester)pause()})
 addEventListener('resize',()=>dirty=true)
-$('#next').onclick=()=>mode==='paused'?start():reset()
+$('#launch').onclick=$('#next').onclick=start
 for(const b of document.querySelectorAll('#touch button')){
   b.onpointerdown=e=>{
     b.setPointerCapture(e.pointerId)
@@ -143,9 +176,9 @@ async function main(){
   const animate=now=>{
     const dt=Math.max(0,(now-lastFrame)/1000)
     lastFrame=now
+    if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){
-      advance(now)
-      if(mode==='play')audioEngine.update(race)
+      audioEngine.update(race)
       dirty=true
     }
     if(dirty){

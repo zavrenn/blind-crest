@@ -2,7 +2,7 @@ import {clamp,smooth,rng,boundaries,wallEdge} from './track.js'
 
 export function audio(frontages){
   let outside, paths, buffet
-  let ctx, output, wind, tires, impact, motor, opponent, slap
+  let ctx, limiter, output, wind, tires, impact, motor, opponent, slap
   let lastLanding=0, lastShift=0
   function gain(destination,value=0){
     const node=ctx.createGain()
@@ -141,7 +141,7 @@ export function audio(frontages){
   }
   function init() {
     ctx=new AudioContext()
-    const limiter=ctx.createDynamicsCompressor()
+    limiter=ctx.createDynamicsCompressor()
     limiter.threshold.value=-13
     limiter.knee.value=15
     limiter.ratio.value=4
@@ -157,10 +157,28 @@ export function audio(frontages){
     impact=airflow(output,24,168)
     slap=airflow(output,115,950)
   }
+  function unlock(){
+    if(!ctx)init()
+    if(ctx.state!=='running')ctx.resume()
+  }
   return {
+    signal(go){
+      unlock()
+      // The start tones bypass the muted engines until the green light.
+      const tone=ctx.createOscillator(), volume=gain(limiter)
+      const t=ctx.currentTime, end=t+(go?.34:.14)
+      const level=go?.24:.1
+      tone.frequency.value=go?1320:660
+      tone.connect(volume)
+      volume.gain.setValueAtTime(0,t)
+      volume.gain.linearRampToValueAtTime(level,t+.006)
+      volume.gain.setValueAtTime(level,t+(go?.21:.06))
+      volume.gain.exponentialRampToValueAtTime(.0001,end)
+      tone.start(t)
+      tone.stop(end)
+    },
     start(){
-      if(!ctx)init()
-      if(ctx.state!=='running')ctx.resume()
+      unlock()
       vary(output.gain,.56,.04)
     },
     stop(){if(ctx)vary(output.gain,0,.038)},
