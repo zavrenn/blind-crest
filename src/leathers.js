@@ -18,17 +18,20 @@ function emblem(c,x,y,w,h) {
 
 // Pattern pieces share borders. Piping and raised seams are carried into
 // the tangent-space normal map, including the bellows above the knee.
-function suitMap(kind) {
+function suitMap(kind,{number,kit}) {
   const random=rng(2488)
   const map=canvasMap(1024,1536,(c,w,h)=>{
-    const red='#a10b1a',scarlet='#b90318',white='#d4d0c5',black='#0d0e10'
+    const apex=number===27,orange=number===8
+    const red=apex?'#a10b1a':orange?kit.paint:kit.dark
+    const scarlet=apex?'#b90318':orange?'#ed4d07':kit.paint
+    const white=apex?'#d4d0c5':kit.accent,black=number===64?'#0a1727':'#0d0e10'
     const panel=(path,tint,weight=1)=>{
       const p=new Path2D(path)
       c.fillStyle=tint;c.fill(p)
       c.lineWidth=13*weight;c.strokeStyle='#0d000732';c.stroke(p)
       c.lineWidth=7*weight;c.strokeStyle='#0e0305a2';c.stroke(p)
-      c.lineWidth=3.65*weight;c.strokeStyle='#612229b4';c.stroke(p)
-      c.lineWidth=1.44*weight;c.strokeStyle='#f2ab96ab'
+      c.lineWidth=3.65*weight;c.strokeStyle=apex?'#612229b4':'#17212b95';c.stroke(p)
+      c.lineWidth=1.44*weight;c.strokeStyle=apex?'#f2ab96ab':'#e6e2d9a6'
       c.setLineDash([7,6]);c.stroke(p);c.setLineDash([])
     }
     const pleats=(x,y,span,interval,count,shift)=>{
@@ -48,11 +51,17 @@ function suitMap(kind) {
       panel('M204 26Q530 69 847 21L746 340Q568 196 292 376Z',white)
       panel('M342 357Q451 247 591 259L728 309L677 442Q522 455 386 433Z',red)
       pleats(244,226,158,10,15,15)
-      emblem(c,490,365,102,41)
+      if(apex)emblem(c,490,365,102,41)
+      else{
+        panel(orange?'M220 361L760 273L746 385L264 462Z':'M270 231L745 310L688 432L322 364Z',orange?black:kit.paint,.73)
+        c.textAlign='center'
+        c.font='italic 900 81px Arial';c.fillStyle=orange?white:black
+        c.fillText(number,510,381)
+      }
       panel('M503 435Q524 497 503 576L479 697L440 822L444 1243L550 1234L594 889L579 734L601 577Q626 495 633 448Z',white,.75)
       panel('M291 410L404 663L318 800L274 695Z','#321b20',.55)
       panel('M563 931L628 803L714 922L656 1251L577 1228Z',scarlet,.72)
-      panel('M606 719Q661 661 707 699L749 856L710 944Q637 1014 571 943L610 854Z','#610814',.79)
+      panel('M606 719Q661 661 707 699L749 856L710 944Q637 1014 571 943L610 854Z',apex?'#610814':red,.79)
       pleats(227,477,178,13,13,7)
       pleats(657,391,104,9,8,13)
       panel('M23 1204L617 1236L1010 1158V1540H23Z',black)
@@ -60,20 +69,20 @@ function suitMap(kind) {
       panel('M-8 -8H284L358 709L307 1302H-8Z',black)
       panel('M742 -6H1032V1544H704L626 763L729 380Z',black)
       panel('M238 56L622 1Q629 246 696 538L573 639L395 588Z',scarlet)
-      panel('M245 84L414 109L420 477L377 544L315 398Z','#84101a')
+      panel('M245 84L414 109L420 477L377 544L315 398Z',apex?'#84101a':red)
       panel('M410 286L434 268L456 482L430 512Z',white,.68)
       panel('M626 2L861 69L778 540L666 498Z',red)
       panel('M672 164L839 150L728 419L682 348Z',white,.58)
       // Stretch gusset around the seat, stitched into the thigh panel.
       panel('M-6 -5H1034V262L857 283Q607 199 487 256L314 357L229 417L-6 342Z','#30191d')
-      panel('M334 324Q521 182 696 220L777 277Q593 218 442 313Z','#770710',.75)
+      panel('M334 324Q521 182 696 220L777 277Q593 218 442 313Z',apex?'#770710':red,.75)
       pleats(279,68,397,11,15,-18)
-      panel('M284 539Q540 457 748 561L729 707Q517 583 295 724Z','#88101b')
+      panel('M284 539Q540 457 748 561L729 707Q517 583 295 724Z',apex?'#88101b':red)
       pleats(319,549,399,10,15,-1)
-      panel('M341 699Q493 584 679 717L642 907Q529 944 423 867Z','#910516')
+      panel('M341 699Q493 584 679 717L642 907Q529 944 423 867Z',apex?'#910516':red)
       panel('M270 886L383 807Q552 955 709 798L795 849L740 1053H308Z',scarlet)
       panel('M-7 1012L293 929Q505 1028 711 943L1030 1009V1540H-7Z',black)
-      panel('M374 969L694 951L730 1152Q565 1210 474 1128L368 1073Z','#990714')
+      panel('M374 969L694 951L730 1152Q565 1210 474 1128L368 1073Z',apex?'#990714':red)
       panel('M312 957Q413 957 512 963L488 1148L260 1132Z','#1b161a',.59)
       // A padded cuff and articulated shin guard sit over the leathers.
       panel('M-8 1135H1032V1545H-8Z','#101114')
@@ -98,24 +107,43 @@ function suitMap(kind) {
         pleats(219,658,64,14,12,-29)
         c.restore()
       }
-      panel('M302 201Q489 145 706 198L706 414Q512 324 319 416Z','#760816')
+      panel('M302 201Q489 145 706 198L706 414Q512 324 319 416Z',apex?'#760816':red)
       pleats(346,241,325,16,8,7)
-      panel('M350 406Q510 323 676 405L635 971Q506 1038 383 970Z','#ac091c',.72)
+      panel('M350 406Q510 323 676 405L635 971Q506 1038 383 970Z',apex?'#ac091c':red,.72)
       panel('M328 497Q313 801 399 958L393 994Q261 869 328 497Z',black,.61)
       panel('M696 497Q711 801 625 958L631 994Q763 869 696 497Z',black,.61)
       panel('M358 1393Q374 1083 510 941Q652 1081 688 1393Z',red)
       panel('M282 838Q471 990 733 854L807 1356L687 1489Q516 1294 337 1498L214 1377Z',white,.79)
-      panel('M405 889Q515 924 618 886C572 974 561 1096 582 1449Q515 1417 437 1451C451 1125 448 994 405 889Z','#a6111c',.58)
-      panel('M229 712Q333 812 389 943L279 1168L209 1127Z','#870212',.76)
-      panel('M795 712Q691 812 635 943L745 1168L815 1127Z','#870212',.76)
+      panel('M405 889Q515 924 618 886C572 974 561 1096 582 1449Q515 1417 437 1451C451 1125 448 994 405 889Z',apex?'#a6111c':red,.58)
+      panel('M229 712Q333 812 389 943L279 1168L209 1127Z',apex?'#870212':red,.76)
+      panel('M795 712Q691 812 635 943L745 1168L815 1127Z',apex?'#870212':red,.76)
       // Bellows open out behind the shoulders, where the armholes
       // pull forward. Leave the centre pad and its binding smooth.
       pleats(271,855,94,12,17,36)
       pleats(660,891,94,12,17,-36)
       pleats(355,391,312,10,13,3)
-      emblem(c,512,733,84,71)
+      if(apex)emblem(c,512,733,84,71)
+      else{
+        // Sew the race bib into the back hump. Its UVs run up from
+        // the waist, so the number turns with the tucked rider.
+        if(orange){
+          panel('M315 784L692 572L717 681L303 901Z',black)
+          panel('M308 912L713 695L724 769L313 982Z',white,.58)
+          panel('M313 1067L705 852L701 945L322 1151Z',kit.paint,.61)
+        }else{
+          panel('M299 1064L512 898L729 1064L680 802L512 634L348 803Z',kit.paint)
+          panel('M355 1060L512 962L673 1060L663 1013L512 916L365 1013Z',white,.65)
+          panel('M232 845L326 746L418 935L279 1074Z',kit.paint)
+          panel('M792 845L698 746L606 935L745 1074Z',kit.paint)
+        }
+        c.save();c.translate(512,735);c.scale(.85,-1)
+        c.textAlign='center';c.textBaseline='middle';c.font='italic 1000 199px Arial'
+        c.strokeStyle=black;c.lineWidth=18;c.lineJoin='round'
+        c.strokeText(number,-4,0,226);c.fillStyle=white;c.fillText(number,-4,0,226)
+        c.restore()
+      }
       c.save();c.translate(514,552);c.scale(1,-1)
-      c.font='900 italic 43px Arial';c.fillStyle='#f8f2e6';c.textAlign='center';c.fillText('APEX',0,0)
+      c.font='900 italic 43px Arial';c.fillStyle='#f8f2e6';c.textAlign='center';c.fillText(apex?'APEX':orange?'FORGE':'TIDE',0,0)
       c.restore()
     }
     for(let j=0;j<128;j++)for(let i=0;i<86;i++){
@@ -184,10 +212,10 @@ function embossed(hide,panel,kind) {
   return grain
 }
 export function leather(m,kind){
-  const map=suitMap(kind)
+  const map=suitMap(kind,m)
   const grain=embossed(m.hide.normalMap,map,kind)
   const relief=kind==='leg'?1.035:1.147
-  const suit=finish(0xaaa5a0,kind==='leg'?.896:kind==='back'?.94:.822,0,{map,normalMap:grain,
+  const suit=finish(m.number===27?0xaaa5a0:0xc7c7c4,kind==='leg'?.896:kind==='back'?.94:.822,0,{map,normalMap:grain,
     normalScale:new T.Vector2(relief,relief),specularIntensity:kind==='leg'?.59:kind==='back'?.64:.681})
   const compile=suit.onBeforeCompile
   suit.onBeforeCompile=shader=>{

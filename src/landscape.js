@@ -10,41 +10,49 @@ function asphalt(maps) {
   const nearestGate=side=>gates(side).map(([s])=>'abs(y-'+s.toFixed(2)+')').reduce((a,b)=>'min('+a+','+b+')')
   const mat=new T.MeshStandardMaterial({map:maps.road,normalMap:maps.roadN,
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
-  const rider={value:new T.Vector4()},tread={value:new T.Vector4()},axles={value:new T.Vector2()}
-  const slider={value:new T.Vector3()}
-  const axleLoad={value:new T.Vector2()}
-  const steer={value:0},pipe={value:new T.Vector3()},silencer={value:new T.Vector3()}
+  const array=type=>({value:Array.from({length:3},()=>new type())})
+  const riders=array(T.Vector4),treads=array(T.Vector4),bases=array(T.Vector2),loads=array(T.Vector2)
+  const knees=array(T.Vector3),pipes=array(T.Vector3),cans=array(T.Vector3),angles={value:new Float32Array(3)}
+  const twin={value:-1},leftPipe={value:new T.Vector3()},leftCan={value:new T.Vector3()}
   function track(race,contacts){
-    const b=race.rival,k=Math.sin(b.lean)
-    rider.value.set(b.x,b.s,b.air,k)
-    const {rear,front}=contacts
-    steer.value=b.vx/Math.max(1,b.v)+slip(b)
-    tread.value.set(rear.x,rear.y,front.x,front.y)
-    axles.value.set(-rear.z,-front.z)
-    axleLoad.value.set(b.load-b.frontLoad,b.frontLoad)
-    slider.value.copy(contacts.slider)
-    pipe.value.copy(contacts.pipe)
-    silencer.value.copy(contacts.can)
+    for(const [i,b] of race.rivals.entries()){
+      const {rear,front,slider,pipe,can}=contacts[i]
+      riders.value[i].set(b.x,b.s,b.wheelLift,Math.sin(b.lean))
+      angles.value[i]=b.vx/Math.max(1,b.v)+slip(b)
+      treads.value[i].set(rear.x,rear.y,front.x,front.y)
+      bases.value[i].set(-rear.z,-front.z)
+      loads.value[i].set(b.load-b.frontLoad,b.frontLoad)
+      knees.value[i].copy(slider)
+      pipes.value[i].copy(pipe)
+      cans.value[i].copy(can)
+      if(contacts[i].leftCan){
+        twin.value=i
+        leftPipe.value.copy(contacts[i].leftPipe)
+        leftCan.value.copy(contacts[i].leftCan)
+      }
+    }
   }
   mat.onBeforeCompile=shader=>{
     shader.uniforms.shadowDisk={value:shadowDisk}
-    Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},rider,tread,axles,axleLoad,steer,slider,pipe,silencer})
-    shader.vertexShader='uniform mat4 riderLight; varying vec3 rayToBike; attribute vec3 crossing; varying vec3 service;\n'+shader.vertexShader.replace(
+    Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
+    shader.vertexShader='uniform mat4 lights[3]; uniform vec2 tiles[3]; varying vec3 rays[3]; attribute vec3 crossing; varying vec3 service;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`
         #include <project_vertex>
         service=crossing;
-        vec3 local=(riderLight*modelMatrix*vec4(transformed,1.)).xyz;
-        rayToBike=local*vec3(.25,.5,.5)+vec3(.75,.5,.5);
+        vec4 world=modelMatrix*vec4(transformed,1.);
+        for(int i=0;i<3;i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i],.5);
       `)
     shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
       uniform vec2 shadowDisk;
-      varying vec3 rayToBike;
+      varying vec3 rays[3]; uniform vec2 tiles[3];
       varying vec3 service;
       uniform sampler2D broad, patches;
-      uniform vec4 rider,tread;
-      uniform vec2 axles,axleLoad;
-      uniform vec3 slider,pipe,silencer;
-      uniform float steer;
+      uniform vec4 riders[3],treads[3];
+      uniform vec2 bases[3],loads[3];
+      uniform vec3 knees[3],pipes[3],cans[3];
+      uniform float angles[3];
+      uniform int twin;
+      uniform vec3 leftPipe,leftCan;
       // Fraction of the diffuse sky obscured by the exhaust. Evaluate
       // the solid angle along the pipe in the local plane of the road.
       float occludePipe(vec2 p,vec3 a,vec3 b){
@@ -340,11 +348,20 @@ function asphalt(maps) {
       #include <opaque_fragment>
       // The contact patch and the bike's sun shadow travel with it.
       // Carry their attenuation in alpha for the shutter integration.
-      vec2 dBike=p-rider.xy;
-      dBike.x-=steer*dBike.y;
-      vec2 pixelRadius=.5*fwidth(rayToBike.xy);
-      float contact=1.;
-      if(abs(dBike.y)<6.2 && abs(dBike.x)<6.2){
+      // All three projections share the sun direction and texel scale.
+      vec2 pixelRadius=.5*max(fwidth(rays[0].xy),max(fwidth(rays[1].xy),fwidth(rays[2].xy)));
+      float shadow=1.,occlusion=1.;
+      for(int i=0;i<3;i++){
+        vec4 rider=riders[i];
+        vec2 dBike=p-rider.xy;
+        if(abs(dBike.y)>=6.2)continue;
+        dBike.x-=angles[i]*dBike.y;
+        if(abs(dBike.x)>=6.2)continue;
+        // ANGLE on Direct3D needs literal indices for interpolated inputs.
+        vec3 rayToBike=i==0?rays[0]:i==1?rays[1]:rays[2];
+        vec3 slider=knees[i],pipe=pipes[i],silencer=cans[i];
+        vec4 tread=treads[i];
+        vec2 axles=bases[i],axleLoad=loads[i];
         vec2 wheel=dBike.y<0.?tread.xy:tread.zw;
         vec2 axle=dBike-vec2(wheel.x,dBike.y<0.?axles.x:axles.y);
         // The loaded footprint lengthens as weight moves between axles.
@@ -356,7 +373,7 @@ function asphalt(maps) {
         // soft penumbra towards the leading and trailing edges.
         float gap=1.-smoothstep(.003,.117,wheel.y);
         float underside=dot(footprint,footprint);
-        contact=(1.-.996*exp(-touch*min(1.731,touch*.947))*gap)
+        float contact=(1.-.996*exp(-touch*min(1.731,touch*.947))*gap)
           *(1.-.435*exp(-touch*.286)*(1.-smoothstep(.003,.283,wheel.y)))
           *(1.-.618*exp(-underside*(.755+.197*underside))*(1.-smoothstep(.02,.69,rider.z)));
         vec2 knee=dBike-vec2(slider.x,-slider.z);
@@ -369,21 +386,22 @@ function asphalt(maps) {
         vec2 mass=(dBike-vec2(.711*rider.w,.017))*vec2(2.64,1.368);
         float belly=exp(-dot(mass,mass))*(1.-smoothstep(.01,.61,rider.z));
         float exhaust=occludePipe(dBike*vec2(1.,-1.),pipe,silencer);
+        if(i==twin)exhaust+=occludePipe(dBike*vec2(1.,-1.),leftPipe,leftCan);
         contact*=(1.-(.187+.428*rider.w*rider.w)*belly)*(1.-.905*min(exhaust,1.));
         // Stationary shade moves across the lens with the tarmac. Only
         // carry the moving silhouette through the exposure, including
         // where a tyre and the shadow of the wall overlap.
         float movingLight=1.;
-        if(abs(rayToBike.x-.75)<.246 && abs(rayToBike.y-.5)<.492){
+        if(all(lessThan(abs(rayToBike.xy-tiles[i]),vec2(.246)))){
           vec3 q=vec3(rayToBike.xy,min(.999,rayToBike.z-.001));
           // Grow the penumbra during flight, but retain a crisp edge at
-          // the contact patch. Each bike occupies half of the atlas.
+          // the contact patch. Each bike occupies one quadrant of the atlas.
           float penumbra=max(.00055,rayToBike.z*shadowDisk.x+shadowDisk.y);
           penumbra=mix(penumbra,.00055,gap*exp(-touch*.12));
           // Integrate the projected pixel too, especially where a
           // grazing view compresses the shadow into just a few rows.
-          vec2 disc=vec2(.5,1.)*penumbra;
-          vec2 radiusUV=min(vec2(.004,.008),sqrt(disc*disc+pixelRadius*pixelRadius));
+          vec2 disc=vec2(.5)*penumbra;
+          vec2 radiusUV=min(vec2(.004),sqrt(disc*disc+pixelRadius*pixelRadius));
           float angle=interleavedGradientNoise(gl_FragCoord.xy)*PI2;
           movingLight=0.;
           for(int j=0;j<16;j++){
@@ -391,6 +409,11 @@ function asphalt(maps) {
             movingLight+=texture(motorDepth,q+vec3(tap,0.))/16.;
           }
         }
+        occlusion*=contact;
+        shadow=min(shadow,movingLight);
+      }
+      if(occlusion<1.||shadow<1.){
+        float contact=occlusion,movingLight=shadow;
         // The tyre occludes diffuse skylight. Preserve direct sunlight
         // wherever it reaches the road beside the contact patch.
         // A wire or pole can be the closest caster in the sun cascade.

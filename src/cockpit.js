@@ -104,7 +104,7 @@ function dash(bike,m,renderer) {
     const kmh=Math.round(b.v*3.6)
     const ticks=Math.floor(rpm*38)
     lamps.forEach((mat,j)=>mat.emissiveIntensity=rpm>.708+j*.049?6.1:.003)
-    const id=[kmh,ticks,b.gear].join(' ')
+    const id=[kmh,ticks,b.gear,b.position].join(' ')
     if(id===last)return
     last=id
     const back=ctx.createLinearGradient(0,0,0,300)
@@ -120,6 +120,7 @@ function dash(bike,m,renderer) {
       ctx.globalAlpha=1
     }
     ctx.fillRect(84,105,554,3)
+    ctx.font='bold 55px Arial';ctx.fillText('P'+b.position,398,176)
     ctx.font='bold 26px Arial';ctx.fillText('km/h',396,234)
     ctx.font='italic bold 166px Arial';ctx.fillText(String(kmh).padStart(3,' '),108,235)
     ctx.fillRect(504,113,109,129)

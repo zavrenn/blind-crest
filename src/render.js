@@ -6,7 +6,7 @@ import { smooth, point, heading } from './track.js'
 import {slip,ridingPose} from './race.js'
 import {visibility} from './horizon.js'
 import {screenGlass} from './cowling.js'
-import {bikeShadows,bakeTerrain} from './contact.js'
+import {bikeShadows,bakeTerrain,riderLights} from './contact.js'
 import {probeRange,sunFilter,cloudLight} from './daylight.js'
 import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath } from './model.js'
 
@@ -149,12 +149,15 @@ export function cameraRig(canvas,maps) {
   const cockpitMap=new T.WebGLCubeRenderTarget(256,{
     type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
-  const rivalMap=new T.WebGLCubeRenderTarget(384,{
-    type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
-  })
   const field=new T.Frustum(),view=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.62)
-  const fairingProbe=new T.CubeCamera(.018,3.02,rivalMap)
-  fairingProbe.layers.set(3)
+  const fairings=riderLights.map(light=>{
+    const map=new T.WebGLCubeRenderTarget(384,{
+      type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+    })
+    const camera=new T.CubeCamera(.018,3.02,map)
+    camera.layers.set(3)
+    return {light,map,camera}
+  })
   const stemProbe=new T.CubeCamera(.022,.86,cockpitMap)
   stemProbe.layers.set(3)
   const helmet=new T.Mesh(new T.SphereGeometry(1,48,32,0,Math.PI*2,0,2.38),
@@ -163,7 +166,7 @@ export function cameraRig(canvas,maps) {
   helmet.layers.set(3)
   helmet.layers.enable(5)
   scene.add(helmet)
-  let world,cull,other,otherPane,bonnet
+  let world,cull,pack
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2})
   const {screen:visor,pane}=screenGlass(target.depthTexture,skyDir)
@@ -570,18 +573,19 @@ export function cameraRig(canvas,maps) {
     pass.uniforms.velocity.value.copy(shutterPath.value).negate().applyQuaternion(turn.copy(camera.quaternion).invert())
     pass.uniforms.frame.value=(race.time*61)%120
     if(!cull){
-      other=scene.getObjectByName('opponent')
+      pack=scene.getObjectByName('opponents')
       world=scene.getObjectByName('terrain')
       bakeTerrain(renderer,scene,world,skyDir)
       cull=visibility(world)
       scene.matrixWorldAutoUpdate=false
-      otherPane=other.getObjectByName('rivalScreen')
-      bonnet=otherPane.parent
-      otherPane.matrixAutoUpdate=false
-      for(const part of otherPane.children)part.material.uniforms.roadDepth.value=target.depthTexture
-      visor.add(otherPane)
+      for(const [i,root] of pack.children.entries()){
+        const glass=root.getObjectByName('rivalScreen')
+        Object.assign(fairings[i],{root,glass,mount:glass.parent})
+        glass.matrixAutoUpdate=false
+        for(const part of glass.children)part.material.uniforms.roadDepth.value=target.depthTexture
+        visor.add(glass)
+      }
     }
-    const visible=other.visible
     cull(camera.position)
     world.visible=true
     helmet.position.copy(camera.position)
@@ -601,9 +605,9 @@ export function cameraRig(canvas,maps) {
     // The asphalt samples the bikes' depth atlas even in the environment
     // probe. Populate it before the first road draw and keep it in sync.
     world.visible=false
-    bikeShadows(renderer,scene,bike,other,skyDir,b.v*shutter,race.rival.v*shutter)
+    bikeShadows(renderer,scene,bike,pack.children,skyDir,race,shutter)
     world.visible=true
-    bike.visible=other.visible=false
+    bike.visible=pack.visible=false
     probe.position.copy(camera.position)
     probeRange.value=true
     probe.update(renderer,scene)
@@ -618,20 +622,51 @@ export function cameraRig(canvas,maps) {
     bodywork.value=controls.value=reflections.texture
     overTank.value.set(10000,10000,10000)
     overStem.value.set(10000,10000,10000)
+    // A local capture samples the world, never its own render target.
+    for(const light of riderLights){
+      light.bodywork.value=reflections.texture
+      light.overTank.value.set(10000,10000,10000)
+    }
     scene.background=reflections.texture
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
     stemProbe.update(renderer,scene)
-    other.visible=visible
-    // Only the rival and nearby cockpit surfaces can sample this map.
-    // Keep drawing the rival's road shadow even after it leaves the lens.
+    pack.visible=true
     field.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    bounds.center.set(0,.72,0).applyMatrix4(other.matrixWorld)
-    fairingProbe.position.set(.207,.917,-.126).applyMatrix4(other.matrixWorld)
-    if(visible&&(field.intersectsSphere(bounds)||fairingProbe.position.distanceTo(stemProbe.position)<2.39)){
-      fairingProbe.update(renderer,scene)
-      overTank.value.copy(fairingProbe.position)
-      bodywork.value=rivalMap.texture
-    }else overTank.value.set(-10000,0,0)
+    let nearest=Infinity
+    for(const f of fairings){
+      f.visible=f.root.visible
+      bounds.center.set(0,.72,0).applyMatrix4(f.root.matrixWorld)
+      f.camera.position.set(.207,.917,-.126).applyMatrix4(f.root.matrixWorld)
+      f.distance=f.camera.position.distanceTo(stemProbe.position)
+      f.active=f.visible&&(f.distance<2.39||field.intersectsSphere(bounds))
+    }
+    // The corner of a 90° cube face reaches sqrt(3) times the far
+    // distance. Reject whole machines beyond that plus their bounds
+    // before traversing their individual parts on each of six faces.
+    for(const f of fairings){
+      if(f.active){
+        const reach=f.camera.children[0].far*Math.sqrt(3)+2
+        for(const other of fairings){
+          other.root.visible=other.visible&&other.camera.position.distanceTo(f.camera.position)<reach
+        }
+        bike.visible=helmet.visible=f.distance<reach
+        f.camera.update(renderer,scene)
+        if(f.distance<nearest){
+          nearest=f.distance
+          bodywork.value=f.map.texture
+        }
+      }
+    }
+    bike.visible=helmet.visible=true
+    overTank.value.set(-10000,0,0)
+    for(const {light,map,camera,active,root,visible} of fairings){
+      root.visible=visible
+      if(active){
+        light.overTank.value.copy(camera.position)
+        light.bodywork.value=map.texture
+        if(map.texture===bodywork.value)overTank.value.copy(camera.position)
+      }else light.overTank.value.set(-10000,0,0)
+    }
     overStem.value.copy(stemProbe.position)
     controls.value=cockpitMap.texture
     scene.background=null
@@ -647,10 +682,11 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(riders)
     renderer.render(darken,screen)
     renderer.setRenderTarget(shield)
-    otherPane.visible=visible
-    if(visible){
-      otherPane.matrix.copy(bonnet.matrixWorld)
-      otherPane.matrixWorldNeedsUpdate=true
+    for(const {root,glass,mount} of fairings){
+      glass.visible=root.visible
+      if(!glass.visible)continue
+      glass.matrix.copy(mount.matrixWorld)
+      glass.matrixWorldNeedsUpdate=true
     }
     pane.position.copy(bike.position)
     pane.quaternion.copy(bike.quaternion)

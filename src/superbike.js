@@ -343,7 +343,7 @@ function wheel(parent,m,tire,z,rear,sweep) {
   const well=[[.224,-bead-.006],[.215,-bead],[.214,-bead+.019],[.201,-bead*.49],
     [.20,bead*.49],[.214,bead-.019],[.215,bead],[.224,bead+.006]]
   mesh(o,new T.LatheGeometry(well.map(p=>new T.Vector2(...p)),144),rim).rotation.z=Math.PI*.5
-  const pinstripe=finish(0xc7a226,.389,.477)
+  const pinstripe=finish(m.number===27?0xc7a226:m.kit.paint,.389,.477)
   for(const sign of [-1,1]){
     const d=(bead+.005)*sign
     ring(o,m.black,[d,0,0],.218,.0082)
@@ -360,7 +360,7 @@ function wheel(parent,m,tire,z,rear,sweep) {
       ring(o,m.alloy,[dh,0,0],disc-.0015,.0014)
       ring(o,m.steel,[dh,0,0],disc*.77,.0017)
     }
-    spokes(o,sweep,sign*w*.68,.043,.217,6,.196)
+    spokes(o,sweep,sign*w*.68,.043,.217,m.number===8?5:m.number===64?7:6,m.number===8?.31:.196)
     ring(o,m.gun,[sign*bead,0,0],.211,.0044)
     bar(o,m.gun,[dh-sign*.015,0,0],[dh,0,0],.048,.052,24)
     ring(o,m.steel,[dh,0,0],.047,.004)
@@ -618,7 +618,7 @@ export function superbike(parent,m) {
       c.beginPath();c.ellipse(random()*w,random()*h,random()*4,random()*2,random()*6,0,TAU);c.fill()
     }
   })
-  const shell=finish(0xf2efeb,.265,.842,{map:sheet,anisotropy:.32,specularIntensity:.86})
+  const shell=finish(m.number===8?0x524a42:m.number===64?0x45494e:0xf2efeb,.265,.842,{map:sheet,anisotropy:.32,specularIntensity:.86})
   tube(frame,straw,[[.064,.221,-.294],[.105,.203,-.119],[.127,.219,-.028],
     [.143,.209,.058],[.17,.228,.181]],.032,24)
   for(const s of [-1,1]){
@@ -627,6 +627,18 @@ export function superbike(parent,m) {
   const can=group(frame,[.212,.298,.33])
   can.rotation.set(-.427,.274,0,'YXZ')
   can.scale.set(.954,.954,1.032)
+  if(m.number===8){
+    can.scale.set(.81,.78,.89)
+    can.position.set(.21,.283,.314)
+    can.rotation.x=-.37
+    // A second short outlet runs up the other side of the swingarm.
+    tube(frame,heat,[[-.112,.225,-.141],[-.133,.192,.01],[-.17,.223,.184]],.031,24)
+    bar(frame,carbon,[-.186,.322,.281],[-.181,.401,.284],.01)
+  }else if(m.number===64){
+    can.position.set(.23,.32,.383)
+    can.scale.set(.89,.82,1.46)
+    can.rotation.x=-.46
+  }
   const cap=(m,z,length,r,end=r,open=false)=>bar(can,m,[0,0,z],[0,0,z+length],r,end,64,open)
   cap(heat,-.171,.022,.036,.042)
   cap(straw,-.168,.043,.039,.052)
@@ -655,6 +667,10 @@ export function superbike(parent,m) {
     const a=i*TAU/9
     const x=Math.cos(a),y=Math.sin(a)
     for(const [z,r] of [[-.113,.053],[.04,.063],[.109,.071]])bar(can,m.gold,[x*r,y*r,z],[x*(r+.0025),y*(r+.0025),z],.0028,.0024,6)
+  }
+  if(m.number!==27){
+    const band=finish(m.kit.paint,.32,.29)
+    for(const z of [.059,.073])cap(band,z,.007,.067,.068,true)
   }
   const strap=finish(0x645f59,.197,.841)
   cap(strap,-.042,.026,.059,.061,true)
@@ -717,9 +733,23 @@ export function superbike(parent,m) {
       bar(ax,m.ti,[i*.112,y-.057,z],[i*.131,y-.057,z],.007,.007,6)
     }
   }
-  weld(can);weld(ax);weld(lower);weld(frame)
+  weld(can)
+  if(m.number===8){
+    const twin=can.clone()
+    // Each side gets its own occlusion bake and per-view draw range.
+    twin.traverse(part=>{if(part.isMesh)part.geometry=part.geometry.clone()})
+    twin.scale.x*=-1
+    twin.position.x*=-1
+    twin.rotation.y*=-1
+    frame.add(twin)
+  }
+  weld(ax);weld(lower);weld(frame)
   const vertical=new T.Vector3(0,0,1)
   const contacts={rear:new T.Vector3(),front:new T.Vector3(),slider:new T.Vector3(),pipe:new T.Vector3(),can:new T.Vector3()}
+  if(m.number===8){
+    contacts.leftPipe=new T.Vector3()
+    contacts.leftCan=new T.Vector3()
+  }
   return {frame,contacts,update(b) {
     sweep.value=b.frontSpeed*shutter/.318
     driven.value=b.rearSpeed*shutter/.336
@@ -763,7 +793,13 @@ export function superbike(parent,m) {
     shock.rotation.x=Math.atan2(topZ-z,topY-y)
     shock.scale.y=Math.hypot(topY-y,topZ-z)/.271
     rear.position.z=contacts.rear.z=pivotZ+.611*Math.cos(swing)-.132*Math.sin(swing)
-    for(const part of [contacts.pipe.set(.149,.213,.091),contacts.can.copy(can.position)]){
+    const exhaust=[contacts.pipe.set(.149,.213,.091),contacts.can.copy(can.position)]
+    if(contacts.leftCan){
+      contacts.leftCan.copy(can.position)
+      contacts.leftCan.x*=-1
+      exhaust.push(contacts.leftPipe.set(-.149,.213,.091),contacts.leftCan)
+    }
+    for(const part of exhaust){
       part.applyQuaternion(frame.quaternion).add(frame.position).applyAxisAngle(vertical,-angle)
       part.y+=b.air
     }

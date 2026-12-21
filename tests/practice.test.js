@@ -13,11 +13,11 @@ function practice(input=corner){
   return r
 }
 
-test('a practice retry restores both bikes exactly as they arrive in a full race',()=>{
+test('a practice retry restores all four bikes exactly as they arrive in a full race',()=>{
   const race=newRace(),r=practiceStart()
   rollIn(r,1)
   while(race.player.s<r.player.s&&!race.result)step(race,open)
-  for(const key of ['player','rival','head','lift','horizon','pressure','sight'])assert.deepEqual(r[key],race[key])
+  for(const key of ['player','rival','riders','head','lift','horizon','pressure','sight'])assert.deepEqual(r[key],race[key])
   const missed=practice(()=>open)
   assert.equal(missed.result,'Contact')
   assert.match(feedback(missed),/150 and 100/)

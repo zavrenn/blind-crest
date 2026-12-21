@@ -24,7 +24,7 @@ export function personalBest(kind,seconds){
 export function feedback(r){
   const p=r.player
   if(r.practiceTime)return r.practiceTime.toFixed(3)+' s from the crest approach to the exit'
-  if(r.result==='Victory'||r.result==='Second place'){
+  if(r.standings){
     const split=Math.abs(r.gap).toFixed(3)
     return p.finish.toFixed(3)+' s   /   '+split+' s '+(r.gap>=0?'ahead of':'behind')+' No. 27'
   }

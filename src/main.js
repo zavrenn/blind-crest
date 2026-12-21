@@ -23,17 +23,17 @@ let race=rollingStart(),mode='loading',dirty=true,then=0,bank=0,coasting=false
 const previous=newRace(), pose=newRace()
 const poseKeys=['head','buffet','reach','lift','following','look','bump','time','sight','horizon','tilt','sway']
 function remember(){
-  Object.assign(previous.player,race.player)
-  Object.assign(previous.rival,race.rival)
+  for(const [i,b] of race.riders.entries())Object.assign(previous.riders[i],b)
   for(const k of poseKeys)previous[k]=race[k]
 }
 function interpolate(){
   const t=bank/STEP
   for(const k of poseKeys)pose[k]=previous[k]+t*(race[k]-previous[k])
-  for(const name of ['player','rival']){
-    const a=previous[name],b=race[name],out=pose[name]
+  for(const [i,b] of race.riders.entries()){
+    const a=previous.riders[i],out=pose.riders[i]
     for(const k in b)out[k]=a[k]+t*(b[k]-a[k])
     out.gear=b.gear
+    out.position=b.position
   }
   return pose
 }
@@ -61,10 +61,26 @@ function shortcuts(){
   $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'B')
   if(mode==='paused')$('#result p').textContent=pauseHelp()
 }
+function showStandings(order){
+  const list=$('#standings')
+  list.hidden=!order
+  if(!order)return
+  list.replaceChildren()
+  for(const {number,time} of order){
+    const row=document.createElement('li')
+    row.dataset.number=number
+    const label=document.createElement('strong')
+    label.textContent=number?'No. '+number:'You'
+    const split=document.createElement('span')
+    split.textContent=time.toFixed(3)+' s'
+    row.append(label,split)
+    list.append(row)
+  }
+}
 function changeMode(state,time=performance.now()) {
   if(state==='countdown'||state==='play'&&mode!=='countdown')remember()
   mode=state
-  coasting=mode==='end'&&(race.result==='Victory'||race.result==='Second place'||!!race.practiceTime)
+  coasting=mode==='end'&&(!!race.standings||!!race.practiceTime)
   if(coasting&&bank>=STEP){remember();bank=0}
   document.body.className=state
   document.body.classList.toggle('finished',coasting)
@@ -83,6 +99,7 @@ function changeMode(state,time=performance.now()) {
     $('#event-name').textContent=race.practice?'BEND PRACTICE':'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=paused?pauseHelp():feedback(race)
+    showStandings(race.standings)
     $('#record').textContent=coasting&&!tester?personalBest(race.practice?'bend':'race',race.practiceTime??race.player.finish):''
     $('#telemetry').textContent=paused||coasting&&!race.practice?'':braking(race)
     $('#next').textContent=paused?'Resume':race.practice?'Retry bend':'Race again'
@@ -310,11 +327,11 @@ async function main(){
   // shadow/reflective variants. Draw representative views under the
   // loading screen. Nothing advances the player's clock or controls.
   const preview=newRace()
-  const lead=preview.rival.s-preview.player.s
+  const leads=preview.rivals.map(b=>b.s-preview.player.s)
   preview.time=-1 // reset the exposure history for the actual start
   for(const s of [1230,570,196,17,0]){
     preview.player.s=s
-    preview.rival.s=s+lead
+    for(const [i,b] of preview.rivals.entries())b.s=s+leads[i]
     draw(preview)
     await next(progress.value+1.8)
   }

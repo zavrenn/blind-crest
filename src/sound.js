@@ -2,7 +2,7 @@ import {clamp,smooth,rng,boundaries,wallEdge,resurfaced} from './track.js'
 
 export function audio(frontages){
   let outside, paths, buffet, wake, passing, scrape
-  let ctx, limiter, output, wind, tires, impact, motor, opponent, slap
+  let ctx, limiter, output, wind, tires, impact, motor, opponents, slap
   let lastLanding=-1, lastGear=0, lastTime=-1, lastBump=0
   let noise,offset=0
   function gain(destination,value=0){
@@ -79,15 +79,15 @@ export function audio(frontages){
     }
   }
   // Each four-stroke cycle takes two crank revolutions. Firing order
-  // sets the intake and exhaust rhythm independently for the two bikes.
-  function engine(order,seed) {
+  // sets the intake and exhaust rhythm independently for each bike.
+  function engine(order,seed,delay,resonance=1) {
     const rnd=rng(seed)
     const pan=ctx.createStereoPanner()
     pan.connect(output)
     const master=gain(pan)
     master.connect(gain(outside,seed===881?1:.58))
     const exhaust=filter(master,'lowpass',2700,.54)
-    const body=filter(exhaust,'peaking',228,.83)
+    const body=filter(exhaust,'peaking',228*resonance,.83)
     const intake=filter(exhaust,'bandpass',840,1.04)
     const overrun=gain(body)
     const outlets=[gain(body,.87),gain(intake,.54),overrun]
@@ -116,7 +116,7 @@ export function audio(frontages){
             const x=t/pulseWidth
             air=.6*air+.4*(rnd()*2-1)
             const pulse=(1-x)*Math.exp(-x)
-            const ring=Math.sin(2*Math.PI*(side?1080:487)*t)*Math.exp(-t*790)
+            const ring=Math.sin(2*Math.PI*(side?1080:487)*resonance*t)*Math.exp(-t*790)
             const p=pressure*(pulse+ring*.19+air*.67*Math.exp(-t*623))
             wave[k]+=p
           }
@@ -131,13 +131,13 @@ export function audio(frontages){
     // Pressure returns from the collector with inverse polarity at a
     // fixed time delay even as the crank turns faster.
     const pipe=ctx.createDelay(.02)
-    pipe.delayTime.value=seed===881?.0034:.0027
+    pipe.delayTime.value=delay
     voices[0].connect(pipe)
     pipe.connect(filter(gain(body,-.37),'lowpass',1650))
     const chatter=airflow(exhaust,140,2100)
     // A broad airbox resonance follows the induction pulses. Fixed
     // intake tuning colours the note as the firing frequency sweeps by.
-    const box=filter(master,'bandpass',412,1.64)
+    const box=filter(master,'bandpass',412*resonance,1.64)
     const induction=gain(box)
     voices[1].connect(induction)
     const whine=ctx.createOscillator()
@@ -157,7 +157,7 @@ export function audio(frontages){
       vary(pan.pan,stereo)
       vary(overrun.gain,(1-power)*(.31+1.25*b.brake+.65*b.cut/.067),.023)
       vary(exhaust.frequency,1190+power*1560+pitch*4+blip*1150,.023)
-      vary(intake.frequency,706+375*power+pitch*2.37)
+      vary(intake.frequency,(706+375*power+pitch*2.37)*resonance)
       vary(induction.gain,.15+.42*power,.078)
       vary(body.gain,4.8+1.4*power-1.45*b.brake)
       vary(chatter.node.gain,.205+.19*power+.26*b.brake)
@@ -185,8 +185,13 @@ export function audio(frontages){
     passing.connect(output)
     wake=airflow(passing,76,597)
     scrape=airflow(output,194,2350)
-    motor=engine([0,270,450,540],881)
-    opponent=engine([0,180,360,540],115)
+    motor=engine([0,270,450,540],881,.0034)
+    // Even inline four, paired V4 pulses and a lower, even-firing triple.
+    opponents={
+      27:engine([0,180,360,540],115,.0027),
+      8:engine([0,90,290,380],373,.0022,1.21),
+      64:engine([0,240,480],642,.0041,.82)
+    }
     wind=airflow(output,58,1060)
     tires=airflow(output,565,4200)
     impact=airflow(output,24,168)
@@ -199,7 +204,7 @@ export function audio(frontages){
   return {
     signal(go,race){
       unlock()
-      // Both engines are already under load on the rolling start.
+      // All engines are already under load on the rolling start.
       if(!go&&race){
         this.update(race)
         vary(output.gain,.163,.14)
@@ -223,24 +228,31 @@ export function audio(frontages){
     stop(fade=.038){if(ctx)vary(output.gain,0,fade)},
     update(r){
       if(!ctx)return
-      const b=r.player,o=r.rival
+      const b=r.player
       if(r.time<lastTime||!r.time){lastLanding=-1;lastGear=b.gear;lastBump=0}
       lastTime=r.time
-      const dx=o.x-b.x,dz=o.s-b.s,dist=Math.hypot(dx,dz)
       for(const bounce of paths)bounce(b)
       const speed=b.v/72
-      const draft=smooth(15,2,dz)*smooth(1.63,.5,Math.abs(dx))*smooth(0,1,dz)
+      let draft=0,rush=0,pan=0
+      for(const o of r.rivals){
+        const dx=o.x-b.x,dz=o.s-b.s,dist=Math.hypot(dx,dz)
+        const stereo=clamp(dx/(.5+dist),-.86,.86)
+        const closing=((b.v-o.v)*dz+(b.vx-o.vx)*dx)/Math.max(.58,dist)
+        const close=smooth(5,.93,dist)
+        const volume=(.61+.32*close)/(1+dist*.22)
+        opponents[o.number](o,volume,stereo,clamp(1+closing/343,.8,1.2))
+        draft=Math.max(draft,smooth(15,2,dz)*smooth(1.63,.5,Math.abs(dx))*smooth(0,1,dz))
+        const gust=close*(.36+Math.min(.54,.058*Math.abs(closing)))
+        rush+=gust
+        pan+=stereo*gust
+      }
       const roll=b.load*smooth(.065,0,b.air)
       const pulse=.119*Math.sin(b.s*.289+.926*Math.cos(r.time*4.2))+.121*Math.sin(b.s*.087)+.071*Math.cos(b.s*.79)
       const exposed=.24*b.posture+.23*Math.abs(r.look)+.28*Math.abs(b.hips)+.14*b.brace
-      const stereo=clamp(dx/(.5+dist),-.86,.86)
-      const closing=((b.v-o.v)*dz+(b.vx-o.vx)*dx)/Math.max(.58,dist)
-      const close=smooth(5,.93,dist)
       vary(buffet.node.gain,(1.85+2.66*exposed+.95*draft+2.58*pulse+45*r.buffet)*speed**2,.026)
       motor(b,.806,0,1)
-      opponent(o,(.64+.32*close)/(1+dist*.22),stereo,clamp(1+closing/343,.8,1.2))
-      vary(passing.pan,stereo)
-      vary(wake.node.gain,close*speed**2*(.36+Math.min(.54,.058*Math.abs(closing))))
+      vary(passing.pan,rush?pan/rush:0)
+      vary(wake.node.gain,Math.min(1,rush)*speed**2)
       vary(wind.node.gain,(.76-.252*draft+1.47*exposed+pulse)*speed**2)
       vary(wind.range.frequency,198+856*speed+1090*exposed+268*pulse)
       let seal=0

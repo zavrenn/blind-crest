@@ -43,20 +43,25 @@ export function shadowCasters(root){
 
 // The cascades cover trees and buildings. Here the nearest texels are
 // smaller than a millimetre, so a brake hose can shade the clamp below it.
-const rider=new T.Matrix4(),chaser=new T.Matrix4()
-const depth=new T.DepthTexture(4096,2048,T.FloatType)
+const chaser=new T.Matrix4()
+export const riderLights=Array.from({length:3},(_,i)=>({
+  riderLight:{value:new T.Matrix4()},
+  riderTravel:{value:new T.Vector3()},
+  riderTile:{value:new T.Vector2(i===1?.25:.75,i===0?.25:.75)},
+  overTank:{value:new T.Vector3()},bodywork:{value:null}
+}))
+const depth=new T.DepthTexture(4096,4096,T.FloatType)
 depth.compareFunction=T.LessEqualCompare
 depth.minFilter=depth.magFilter=T.LinearFilter
-const atlas=new T.WebGLRenderTarget(4096,2048,{depthTexture:depth})
+const atlas=new T.WebGLRenderTarget(4096,4096,{depthTexture:depth})
 const sun=new T.OrthographicCamera(-1,1,1,-1,.1,5)
 const lightDistance=2.45,riderRadius=1.357
 sun.layers.set(5)
 const mask=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false})
 const target=new T.Vector3()
-const handTravel={value:new T.Vector3()},riderTravel={value:new T.Vector3()}
-export function bikeShadows(renderer,scene,bike,rival,direction,playerDistance,rivalDistance){
-  handTravel.value.set(0,0,-playerDistance).applyQuaternion(bike.quaternion)
-  riderTravel.value.set(0,0,-rivalDistance).applyQuaternion(rival.quaternion)
+const handTravel={value:new T.Vector3()}
+export function bikeShadows(renderer,scene,bike,field,direction,race,shutter){
+  handTravel.value.set(0,0,-race.player.v*shutter).applyQuaternion(bike.quaternion)
   const draw=(object,matrix,x,y,z,radius,index)=>{
     target.set(x,y,z).applyQuaternion(object.quaternion).add(object.position)
     sun.position.copy(target).addScaledVector(direction,lightDistance)
@@ -65,22 +70,26 @@ export function bikeShadows(renderer,scene,bike,rival,direction,playerDistance,r
     sun.updateProjectionMatrix()
     sun.updateMatrixWorld()
     matrix.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
-    atlas.viewport.set(index*2048,0,2048,2048)
+    atlas.viewport.set((index%2)*2048,(index>>1)*2048,2048,2048)
     renderer.setRenderTarget(atlas)
     renderer.render(scene,sun)
   }
   scene.overrideMaterial=mask
   renderer.autoClear=false
   renderer.setRenderTarget(atlas)
-  renderer.clear()
+  renderer.clear(false,true,false)
   draw(bike,chaser,0,.961,-.361,.724,0)
-  if(rival.visible)draw(rival,rider,0,.683,0,riderRadius,1)
-  else rider.makeTranslation(10000,0,0)
+  for(const [i,rival] of field.entries()){
+    const {riderLight,riderTravel}=riderLights[i]
+    riderTravel.value.set(0,0,-race.rivals[i].v*shutter).applyQuaternion(rival.quaternion)
+    if(rival.visible)draw(rival,riderLight.value,0,.683,0,riderRadius,i+1)
+    else riderLight.value.makeScale(0,0,0).setPosition(10,0,0)
+  }
   renderer.autoClear=true
   scene.overrideMaterial=null
 }
 
-export const bikeDepth={motorDepth:{value:depth},riderLight:{value:rider}}
+export const bikeDepth={motorDepth:{value:depth},lights:{value:riderLights.map(o=>o.riderLight.value)},tiles:{value:riderLights.map(o=>o.riderTile.value)}}
 // Convert light-space depth to the radius of the solar disc on the
 // receiver, using the centre of the moving bike as the blocker plane.
 export const shadowDisk=new T.Vector2(sun.far-sun.near,sun.near-lightDistance)
@@ -101,7 +110,7 @@ export function sunShadows(moving){
     // parts cast sharp shadows on one another in a separate atlas.
     vec3 motion=vec3(0.);
     ${moving?`
-      vec3 travel=localLight.x<.5?handTravel:riderTravel;
+      vec3 travel=max(localLight.x,localLight.y)<.5?handTravel:riderTravel;
       motion=mat3(projection)*travel;
       q.z-=scale.z*(.024+length(travel)*.87);
     `:''}
@@ -122,9 +131,10 @@ export function sunShadows(moving){
   `)
 }
 
-export function shadeBikes(shader){
-  Object.assign(shader.uniforms,bikeDepth,{handTravel,riderTravel,stemLight:{value:chaser}})
-  shader.vertexShader='uniform mat4 riderLight,stemLight; varying vec3 localLight;\n'+shader.vertexShader.replace(
+export function shadeBikes(shader,light=riderLights[0]){
+  const {riderLight,riderTravel,riderTile}=light
+  Object.assign(shader.uniforms,{motorDepth:bikeDepth.motorDepth,riderLight,riderTravel,riderTile,handTravel,stemLight:{value:chaser}})
+  shader.vertexShader='uniform mat4 riderLight,stemLight; uniform vec2 riderTile; varying vec3 localLight;\n'+shader.vertexShader.replace(
     '#include <project_vertex>',`
       #include <project_vertex>
       vec3 n=normalize(transformedNormal*mat3(viewMatrix));
@@ -132,13 +142,13 @@ export function shadeBikes(shader){
       vec3 front=(stemLight*vec4(p+.00132*n,1.)).xyz;
       bool mount=max(max(abs(front.x),abs(front.y)),abs(front.z)*2.87)<.997;
       vec3 q=mount?front:(riderLight*vec4(p+.00235*n,1.)).xyz;
-      localLight=q*vec3(.25,.5,.5)+vec3(mount?.25:.75,.5,.499897);
+      localLight=q*vec3(.25,.25,.5)+vec3(mount?vec2(.25):riderTile,.499897);
     `)
   shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
     uniform vec3 handTravel,riderTravel;
     varying vec3 localLight;
     float closeShadow(){
-      vec2 t=vec2(.82/4096.,.82/2048.);
+      vec2 t=vec2(.82/4096.);
       vec3 a=vec3(t.x,t.y*.334,0.);
       vec3 b=vec3(t.x*.334,-t.y,0.);
       return .247*(texture(motorDepth,localLight-a)+texture(motorDepth,localLight+a)+

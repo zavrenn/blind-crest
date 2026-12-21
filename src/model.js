@@ -91,8 +91,8 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
   const mat=new ctor({color,roughness,metalness,...extra})
   if(!Object.keys(extra).length)solid.add(mat)
   if(!extra.transparent)mat.onBeforeCompile=shader=>{
-    shadeBikes(shader)
-    Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank,shutterPath})
+    shadeBikes(shader,mat.userData.lighting)
+    Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank,shutterPath},mat.userData.lighting)
     shader.vertexShader='attribute float skyAccess; centroid varying float visibility;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n visibility=skyAccess;')
     shader.fragmentShader=`uniform highp samplerCube surroundings,controls,bodywork;
@@ -239,15 +239,34 @@ export function loft(o,m,sections,power=1,axis='z',segments=40,rings=4) {
 // Bolts, collars and painted fittings use the same shading model. Carry
 // the three constant surface parameters on the rigid assembly instead
 // of submitting a new draw for every alloy on every cube face.
-const hardware=finish(0xffffff,1,1,{vertexColors:true})
-const shadeMetal=hardware.onBeforeCompile
-hardware.onBeforeCompile=shader=>{
-  shadeMetal(shader)
-  shader.vertexShader='attribute vec2 surface; flat varying vec2 finishRG;\n'+
-    shader.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nfinishRG=surface;')
-  shader.fragmentShader='flat varying vec2 finishRG;\n'+shader.fragmentShader
-    .replace('#include <roughnessmap_fragment>','float roughnessFactor=finishRG.x;')
-    .replace('#include <metalnessmap_fragment>','float metalnessFactor=finishRG.y;')
+function fittings(){
+  const hardware=finish(0xffffff,1,1,{vertexColors:true})
+  const shadeMetal=hardware.onBeforeCompile
+  hardware.onBeforeCompile=shader=>{
+    shadeMetal(shader)
+    shader.vertexShader='attribute vec2 surface; flat varying vec2 finishRG;\n'+
+      shader.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nfinishRG=surface;')
+    shader.fragmentShader='flat varying vec2 finishRG;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=finishRG.x;')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=finishRG.y;')
+  }
+  return hardware
+}
+const hardware=fittings()
+
+// The welded fittings normally share one material with the cockpit.
+// Each machine needs its own light and reflection uniforms.
+export function lightBike(root,lighting){
+  const metal=fittings()
+  root.traverse(part=>{
+    if(!part.isMesh)return
+    if(part.material===hardware)part.material=metal
+    const mat=part.material
+    if(mat.uniforms?.tankProbe){
+      mat.uniforms.tankProbe=lighting.bodywork
+      mat.uniforms.overTank=lighting.overTank
+    }else if(!mat.transparent)mat.userData.lighting=lighting
+  })
 }
 
 function setFinish(g,mat){

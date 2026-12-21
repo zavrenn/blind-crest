@@ -9,11 +9,11 @@
   <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Blind Crest. Enter to start, B to practice the bend. Hold W for throttle, S for brakes, A and D to steer. R restarts and Escape pauses."></canvas>
+  <canvas id="game" aria-label="Blind Crest. Race three riders. Enter to start, B to practice the bend. Hold W for throttle, S for brakes, A and D to steer. R restarts and Escape pauses."></canvas>
   <section id="load"><div><span class="flag"></span>BLIND CREST</div><progress max="100" value="0"></progress><small></small></section>
   <div id="intro" hidden>
     <div class="event">
-      <div class="details">1.87 km <i></i> Rolling start <i></i> vs No. 27</div>
+      <div class="details">1.87 km <i></i> Rolling start <i></i> 4 riders</div>
       <div id="wordmark"><span class="flag"></span>BLIND CREST</div>
     </div>
     <div class="start">
@@ -38,6 +38,7 @@
   <section id="result" hidden>
     <div><small><span class="flag"></span><span id="event-name">BLIND CREST</span></small>
     <h1></h1><p></p>
+    <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
     <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button></div></div>
   </section>

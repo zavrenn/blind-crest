@@ -31,7 +31,7 @@ function skin(frame,mat,side,sections,project,form) {
   mesh(frame,geo,mat)
 }
 
-function flankLivery() {
+function flankLivery(m) {
   const map=canvasMap(2048,1280,(c,w,h)=>{
     c.fillStyle='#97000d'
     c.fillRect(0,0,w,h)
@@ -42,16 +42,27 @@ function flankLivery() {
     stripe('M0 879L1210 149L1331 113L0 914Z','#8f0a14')
     stripe('M176 1178L1327 848L1221 973L0 1265Z','#7c0611')
     stripe('M621 829L725 526Q740 481 792 478L1217 435Q1231 434 1217 495L1157 809Q1152 847 1128 851L637 863Q612 863 621 829Z','#760918')
+    if(m.number!==27){
+      const {paint,accent,dark}=m.kit
+      c.fillStyle=paint;c.fillRect(0,0,w,h)
+      stripe('M0 0H2048L0 873Z',dark)
+      stripe('M0 858L2048 0V88L0 932Z',accent)
+      stripe('M0 948L2048 119V153L0 990Z',dark)
+      stripe('M534 890L681 422L1347 391L1181 855Z',dark)
+      c.fillStyle=dark;c.fillRect(1540,887,417,189)
+      c.fillStyle=accent;c.font='italic 900 111px Arial'
+      c.fillText(m.number===8?'FORGE':'TIDE',1561,1023,374)
+    }
     c.translate(905,817)
     c.transform(.909,-.04,-.182,1.,0,0)
-    c.fillStyle='#c7c9d2'
+    c.fillStyle=m.number===27?'#c7c9d2':m.kit.accent
     c.font='900 463px Arial';c.textAlign='center'
-    c.fillText('27',0,0)
+    c.fillText(m.number,0,0)
     c.resetTransform()
     c.save()
     c.translate(950,1010);c.rotate(-.225)
     c.fillStyle='#f5f2df';c.fillRect(-92,-32,184,64)
-    c.font='italic 1000 47px Arial';c.fillStyle='#080b0c';c.fillText('R / 4',0,18)
+    c.font='italic 1000 47px Arial';c.fillStyle='#080b0c';c.fillText(m.number===8?'V / 4':m.number===64?'R / 3':'R / 4',0,18)
     c.restore()
   })
   return finish(0x94a0a2,.168,.213,{map,side:T.DoubleSide,clearcoat:.964,clearcoatRoughness:.061})
@@ -63,16 +74,21 @@ function tail(chassis,m,trim){
   const frame=group(subframe,[0,-.773,-.329])
   loft(frame,trim,[[0,.896,.773,.026,.027],[0,.878,.746,.091,.05],[0,.82,.645,.106,.084],[0,.766,.499,.112,.071],[0,.717,.218,.126,.061]],.62)
   const map=canvasMap(2048,640,(c,w,h)=>{
-    c.fillStyle='#a70615';c.fillRect(0,0,w,h)
-    c.fillStyle='#880419'
+    c.fillStyle=m.kit.paint;c.fillRect(0,0,w,h)
+    c.fillStyle=m.number===27?'#880419':m.kit.dark
     c.fill(new Path2D('M0 0 H2048 V235 L1024 72 L0 235Z'))
     c.fillStyle='#fbefe7'
     c.fill(new Path2D('M0 26L1024 75L2048 26V48L1024 80L0 48Z'))
+    if(m.number!==27){
+      c.fillStyle=m.kit.dark
+      c.fill(new Path2D(m.number===8?'M88 126H596L720 520H155Z M1960 126H1452L1328 520H1893Z':'M0 323L1024 109L2048 323V540L1024 349L0 540Z'))
+      c.fillStyle=m.kit.accent
+    }
     c.font='italic 1000 351px Arial'
     c.textAlign='center'
-    c.fillText('27',1571,468,305)
-    c.fillText('27',418,468,305)
-    c.fillStyle='#5f0012';c.fill(new Path2D('M0 635 L1024 536L2048 635Z'))
+    c.fillText(m.number,1571,468,305)
+    c.fillText(m.number,418,468,305)
+    c.fillStyle=m.number===27?'#5f0012':m.kit.dark;c.fill(new Path2D('M0 635 L1024 536L2048 635Z'))
   })
   const paint=finish(0xb6b9b7,.244,.127,{map,clearcoat:.641,clearcoatRoughness:.152})
   // Broad seat cowl. The flanks roll inwards into the undertray, leaving
@@ -91,6 +107,13 @@ function tail(chassis,m,trim){
     x*=1-.161*waist
     const side=Math.abs(x)
     y-=side*side*1.083
+    if(m.number!==27){
+      const tip=smooth(.57,.86,z)
+      // A high, tapered single seat and a flatter, broad short tail.
+      x*=1+tip*(m.number===8?-.15:.083)
+      y+=tip*(m.number===8?.038:-.012)
+      z+=tip*(m.number===8?.042:-.021)
+    }
     position.setXYZ(i,x,y,z)
     uv.setXY(i,.496+x*(2.132+1.86*(.816-z)),.5+(y-.899+.213*side+.234*(.817-z))*5.18)
   }
@@ -106,7 +129,7 @@ function tail(chassis,m,trim){
   loft(frame,panel,[[0,.839,.852,.063,.009],[0,.829,.847,.074,.032],
     [0,.827,.819,.092,.049],[0,.806,.769,.092,.053],[0,.796,.715,.102,.053],
     [0,.779,.649,.118,.043],[0,.76,.543,.12,.036]],.548,'z',64,7)
-  const well=group(frame,[0,.813,.843])
+  const well=group(frame,[0,m.number===8?.843:.813,m.number===8?.877:m.number===64?.827:.843])
   well.rotation.x=.254
   box(well,m.suede,[0,0,0],[.126,.069,.019],.008)
   box(well,panel,[0,0,.009],[.114,.061,.009],.004)
@@ -120,7 +143,7 @@ function tail(chassis,m,trim){
 function nose(frame,m,trim,inside){
   // Each side of the intake turns in towards the headstock. A swept
   // return flange connects the painted brow and the bubble screen.
-  const enamel=finish(0x790212,.127,.267,{side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.067})
+  const enamel=finish(m.number===27?0x790212:m.kit.paint,.127,.267,{side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.067})
   const metal=finish(0x171719,.165,.597,{side:T.DoubleSide})
   const glassPoint=(u,v)=>{
     const t=(u-.5)*Math.PI
@@ -305,9 +328,9 @@ function nose(frame,m,trim,inside){
   bar(frame,m.gun,[-.127,.91,-.476],[.127,.91,-.476],.03)
 }
 export function bodywork(frame,m,trim){
-  const paint=flankLivery()
+  const paint=flankLivery(m)
   const inside=finish(0x09090b,.55,.1,{side:T.DoubleSide})
-  const lacquer=finish(0x790618,.201,.281,{side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.08})
+  const lacquer=finish(m.number===27?0x790618:m.kit.dark,.201,.281,{side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.08})
   const rail0=[[.22,.456,.071],[.22,.425,.004],[.22,.393,-.081],[.22,.357,-.196],[.22,.338,-.26],[.21,.352,-.327]]
   const rail1=[[.22,.465,.066],[.22,.459,-.002],[.23,.422,-.129],[.23,.374,-.229],[.22,.35,-.294],[.19,.395,-.348]]
   const rail2=[[.22,.476,.045],[.24,.484,-.109],[.25,.482,-.211],[.25,.49,-.297],[.24,.499,-.364],[.19,.506,-.408]]
@@ -377,7 +400,7 @@ export function bodywork(frame,m,trim){
     }
   }
   // The top of the fuel cell has indents for the rider's elbows.
-  const lacquerTank=finish(0x500009,.141,.271,{specularIntensity:.281,clearcoat:.504,clearcoatRoughness:.051})
+  const lacquerTank=finish(m.number===27?0x500009:m.kit.dark,.141,.271,{specularIntensity:.281,clearcoat:.504,clearcoatRoughness:.051})
   const tank=loft(frame,lacquerTank,[[0,.788,.157,.05,.048],[0,.812,.104,.135,.093],[0,.839,.021,.175,.139],
     [0,.821,-.084,.189,.142],[0,.811,-.203,.187,.145],[0,.817,-.262,.171,.138],
     [0,.812,-.348,.142,.121],[0,.82,-.413,.111,.068],[0,.796,-.425,.083,.032]],.897,'z',128,11)

@@ -67,6 +67,20 @@ button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
 #result p{margin-bottom:.46em}
 #result .actions{margin-top:clamp(16px,3.7vh,40px)}
 #record,#telemetry{font-size:clamp(13px,1.19vw,19px);line-height:1.6;font-variant-numeric:tabular-nums}
+#standings{width:min(100%,24em);margin:1em 0;padding:0;font-size:clamp(14px,1.25vw,20px);font-variant-numeric:tabular-nums;counter-reset:place}
+#standings li{display:flex;align-items:center;gap:1em;padding:.44em .6em;border-bottom:1px solid #ffffff2b;background:#0b0e138f}
+#standings li::before{counter-increment:place;content:counter(place);font-weight:900;font-style:italic}
+#standings strong{flex:1;border-left:.28em solid #f23c47;padding-left:.64em}
+#standings [data-number="8"] strong{border-color:#ff8934}
+#standings [data-number="64"] strong{border-color:#3ee5ce}
+#standings [data-number="0"]{color:#e0ff34;background:#131709d9;font-weight:700}
+#standings [data-number="0"] strong{border-color:currentColor}
+@media(max-height:535px){
+  .finished h1{font-size:clamp(30px,10vh,52px);margin:.12em 0}
+  #standings{margin:.4em 0;font-size:13px}
+  #standings li{padding-block:.21em}
+  .finished #result .actions{margin-top:10px}
+}
 #record{color:#e0ff34;font-weight:700}
 #telemetry{color:#e7e7e8}
 #coach{position:fixed;top:3vh;left:2vw;display:grid;gap:.4em;font:bold clamp(12px,1.15vw,18px) Arial;background:#090c12bf;padding:.7em 1em;border-left:3px solid #e0ff34;pointer-events:none}

@@ -34,6 +34,31 @@ function helmet(o,m) {
       c.fillStyle='#22252a'
       for(let j=0;j<13;j++)c.fillRect(x-32+j*5,571,1+j%3,14)
     }
+    if(m.number!==27){
+      const {helmet,dark,paint,accent}=m.kit
+      c.fillStyle=helmet;c.fillRect(0,0,w,h)
+      // Wrap the seam at the rear of the shell. The two patterns
+      // stay recognisable even with the chin down on the tank.
+      for(const x of [0,w]){
+        for(const i of [-1,1]){
+          c.save();c.translate(x,0);c.scale(i,1)
+          const band=(p,col)=>{c.fillStyle=col;c.fill(new Path2D(p))}
+          if(m.number===8){
+            band('M-2 765V42L246 67L524 412L221 213L82 270L105 720Z',dark)
+            band('M-1 132L114 201L81 691L-1 749Z',paint)
+            band('M156 270L513 466L379 513L481 569L141 452L289 412Z',paint)
+            band('M128 485L405 602L372 635L123 538Z',dark)
+            band('M-1 289L78 318L68 368L-1 337Z',accent)
+          }else{
+            band('M-2 17L413 51L523 282L199 165L330 473L-2 279Z',dark)
+            band('M-2 186L209 332L130 181L522 317L333 301L372 473L-2 246Z',accent)
+            band('M-2 578L371 345L557 310L364 435L-2 761Z',dark)
+            band('M-2 533L188 455L-2 593Z',accent)
+          }
+          c.restore()
+        }
+      }
+    }
     const rnd=rng(827)
     for(let j=0;j<1500;j++){
       c.fillStyle=j%2?'#1d130886':'#ffffff42'
@@ -45,7 +70,7 @@ function helmet(o,m) {
       c.beginPath();c.ellipse(x,y,2+rnd(),rnd()*2.1,rnd()*4,0,TAU);c.fill()
     }
   })
-  const paint=finish(0xadbd46,.212,.029,{map:shellMap,specularIntensity:.36,clearcoat:.66,clearcoatRoughness:.104})
+  const paint=finish(m.number===27?0xadbd46:0xcacccc,.212,.029,{map:shellMap,specularIntensity:.36,clearcoat:.66,clearcoatRoughness:.104})
   const sections=[
     [-.108,.113,.153,-.025],[-.089,.13,.168,-.015],[-.06,.14,.171,-.009],
     [-.015,.149,.17,-.004],[.035,.15,.166,.002],[.078,.14,.154,.004],
@@ -332,7 +357,7 @@ export function racer(frame,m) {
     const giveAtBars=free*flex
     // Keep the chest low behind the screen. Let the bike pitch beneath
     // the rider and leave room for the elbows to open on impact.
-    const rise=-.17+.387*b.posture+.112*free-.16*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod-2.06*giveAtBars
+    const rise=(m.number===8?-.13:m.number===64?-.205:-.17)+.387*b.posture+.112*free-.16*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod-2.06*giveAtBars
       +extension*(.038-.083*b.tuck+.913*b.dive)-.82*b.surge
     hips.position.x=k*.197+(upper-k)*.068
     hips.position.z=.325-.036*b.posture+.008*free-.062*crest-.024*k*k-.005*extension-.18*compression-.45*b.surge
