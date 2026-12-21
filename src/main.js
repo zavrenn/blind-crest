@@ -235,6 +235,29 @@ async function main(){
   await next(90)
   lightCourse(renderer,scene,world,maps.sky)
   await renderer.compileAsync(scene,camera)
+  // Group opaque finishes that share one shader across each cube face.
+  scene.traverse(obj=>{
+    if(!obj.isMesh||obj.material.transparent||!obj.layers.isEnabled(3))return
+    const program=renderer.properties.get(obj.material).currentProgram
+    if(program)obj.renderOrder=program.id
+  })
+  function draw(frame){
+    const contacts=machines(frame)
+    sea(frame,contacts)
+    observe(frame)
+    render(frame)
+  }
+  // First use still uploads geometry and mip chains, and compiles the
+  // shadow/reflective variants. Draw representative views under the
+  // loading screen. Nothing advances the player's clock or controls.
+  const preview=newRace()
+  preview.time=-1 // reset the exposure history for the actual start
+  for(const s of [1230,570,196,17,0]){
+    preview.player.s=s
+    preview.rival.s=s+3.73
+    draw(preview)
+    await next(progress.value+1.8)
+  }
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
     tester=(await import('./review.js')).review(()=>race,reset,changeMode)
@@ -251,10 +274,7 @@ async function main(){
     }
     if(dirty){
       const frame=mode==='play'?interpolate():race
-      const contacts=machines(frame)
-      sea(frame,contacts)
-      observe(frame)
-      render(frame)
+      draw(frame)
       tester?.report(dt)
       dirty=false
       $('#load').hidden=true

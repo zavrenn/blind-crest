@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clipRange} from './culling.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // The sun sees a rigid assembly as one silhouette, regardless of how
@@ -15,7 +16,7 @@ export function shadowCasters(root){
     if(o.isMesh&&o.geometry.attributes.position.usage===T.StaticDrawUsage){
       const box=new T.Box3()
       o.geometry.computeBoundingBox()
-      o.intersectsFrustum=f=>f.intersectsObject(o)&&f.intersectsBox(box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld))
+      o.intersectsFrustum=clipRange(o,f=>f.intersectsObject(o)&&f.intersectsBox(box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)))
     }
   })
   for(const group of groups){

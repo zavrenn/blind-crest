@@ -214,11 +214,22 @@ function updateNormals(g,segments){
     n[v]+=x;n[v+1]+=y;n[v+2]+=z
     n[w]+=x;n[w+1]+=y;n[w+2]+=z
   }
+  // The deformed positions are hot in cache. Bound them here instead
+  // of scanning each sleeve and trouser leg twice again for a sphere.
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity
   for(let i=0;i<n.length;i+=3){
+    x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i])
+    y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1])
+    z0=Math.min(z0,p[i+2]);z1=Math.max(z1,p[i+2])
     const x=n[i],y=n[i+1],z=n[i+2]
     const scale=1/(Math.sqrt(x*x+y*y+z*z)||1)
     n[i]=x*scale;n[i+1]=y*scale;n[i+2]=z*scale
   }
+  g.boundingBox??=new T.Box3()
+  g.boundingSphere??=new T.Sphere()
+  g.boundingBox.min.set(x0,y0,z0)
+  g.boundingBox.max.set(x1,y1,z1)
+  g.boundingBox.getBoundingSphere(g.boundingSphere)
   normal.needsUpdate=true
   for(let j=0;j<normal.count;j+=segments+1){
     a.fromBufferAttribute(normal,j).add(b.fromBufferAttribute(normal,j+segments)).normalize()
@@ -283,7 +294,8 @@ export function limb(frame,material,side,kind) {
   const pos=g.attributes.position
   pos.setUsage(T.DynamicDrawUsage)
   g.attributes.normal.setUsage(T.DynamicDrawUsage)
-  mesh(frame,g,material)
+  const skin=mesh(frame,g,material),box=new T.Box3()
+  skin.intersectsFrustum=f=>f.intersectsBox(box.copy(g.boundingBox).applyMatrix4(skin.matrixWorld))
   const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),radial=new T.Vector3(),bin=new T.Vector3(),q=new T.Vector3()
   const axis=new T.Vector3(),inside=new T.Vector3(),out=new T.Vector3()
   const seam=new T.Vector3(),top=new T.Vector3(),back=new T.Vector3()
@@ -350,7 +362,6 @@ export function limb(frame,material,side,kind) {
     }
     pos.needsUpdate=true
     updateNormals(g,n)
-    g.computeBoundingSphere()
   }
 }
 

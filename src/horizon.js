@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clipRange} from './culling.js'
 
 // A row of vertices across the terrain is an opaque skyline for objects
 // behind it. Keep the lowest elevation and farthest depth in each angular
@@ -35,7 +36,7 @@ export function visibility(world){
     // The shadow cascades and six reflection views share these static
     // bounds. Roadside strips are much longer than they are wide.
     const boxLimit=box.expandByScalar(obj.geometry.hasAttribute('joint')?1.25:.014)
-    obj.intersectsFrustum=f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit)
+    obj.intersectsFrustum=clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true)
     obj.matrixAutoUpdate=false
     obj.matrixWorldAutoUpdate=false
     // Fill depth from the nearby road, banks, walls and buildings first.
