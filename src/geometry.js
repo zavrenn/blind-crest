@@ -3,10 +3,10 @@ import * as T from 'three'
 export const TAU = Math.PI*2
 export const vec = (a) => new T.Vector3(...a)
 export const color = c => new T.Color(c)
-export function canvasMap(w,h,paint) {
+export function canvasMap(w,h,paint,options) {
   const c=document.createElement('canvas')
   c.width=w; c.height=h
-  paint(c.getContext('2d'),w,h)
+  paint(c.getContext('2d',options),w,h)
   const t=new T.CanvasTexture(c)
   t.colorSpace=T.SRGBColorSpace
   t.anisotropy=8

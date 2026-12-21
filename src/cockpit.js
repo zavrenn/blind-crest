@@ -74,7 +74,8 @@ function dash(bike,m,renderer) {
     ball(o,mat,[x,y,.0261],[.0016,.0016,.00145])
     return mat
   })
-  const lcd=canvasMap(720,300,()=>{})
+  // WebGL reads back the painted canvas each time a digit changes.
+  const lcd=canvasMap(720,300,()=>{},{willReadFrequently:true})
   const ctx=lcd.image.getContext('2d')
   // The cover is bonded to the LCD. Its outer surface reflects the
   // passing sky, independently of the contrast of the digits beneath.
