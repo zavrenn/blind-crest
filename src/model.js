@@ -30,7 +30,7 @@ export const skyProjection=`
   }`
 export const shutter=1/408
 export const shutterPath={value:new T.Vector3()}
-export const sunlight=4.62/skyDir.y
+export const sunlight=5.01/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
 export const bodywork={value:null}

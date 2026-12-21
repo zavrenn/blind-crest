@@ -135,7 +135,10 @@ export function lightCourse(renderer,scene,world,sky){
         .replace('#include <fog_fragment>',`
           #ifdef USE_FOG
             float path=max(0.,length(vViewPosition)-4.);
-            float opticalDepth=fogDensity*path+.027*(1.-exp(-.018*path));
+            // The marine layer lies below the upland road. Distant cliff
+            // bases soften more than ridges viewed through clear air.
+            float marine=exp(-.028*max(0.,surfacePos.y)) * smoothstep(105.,454.,path);
+            float opticalDepth=fogDensity*path+.024*(1.-exp(-.018*path))+.135*marine;
             vec3 air=mix(vec3(.44,.505,.581),fogColor,smoothstep(16.,220.,path));
             gl_FragColor.rgb=mix(air,gl_FragColor.rgb,exp(-opticalDepth));
           #endif

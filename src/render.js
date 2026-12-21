@@ -64,13 +64,13 @@ export function cameraRig(canvas,maps) {
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const scene = new T.Scene()
-  scene.fog = new T.FogExp2(0xaec2db,.00052)
+  scene.fog = new T.FogExp2(0xb1c5dc,.00065)
   const camera = new T.PerspectiveCamera(61,1,.046,6200)
   // Window panes sample the moving environment probe. Keep them out
   // of that probe so the glass only reflects the view behind the rider.
   camera.layers.enable(4)
   scene.environment=maps.environment
-  scene.environmentIntensity=.348
+  scene.environmentIntensity=.323
   // Align the bright bank around the sun in the original panorama.
   scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
@@ -131,7 +131,7 @@ export function cameraRig(canvas,maps) {
   sun.shadow.bias=-.000032
   sun.shadow.normalBias=.00361
   sun.shadow.radius=.894
-  const diffuse=new T.HemisphereLight(0xcfe3ff,0xe0c6a5,.674)
+  const diffuse=new T.HemisphereLight(0xdceaff,0xe0c6a5,.622)
   sun.layers.enable(3)
   sun.layers.enable(7)
   const drivingLayers=camera.layers.mask
@@ -196,7 +196,7 @@ export function cameraRig(canvas,maps) {
         logSum+=w*log2(clamp(light,.022,.85));
         weight+=w;
       }
-      float targetEv=clamp(.4*(-2.79-logSum/weight),-.22,.38);
+      float targetEv=clamp(.44*(-2.71-logSum/weight),-.25,.41);
       float old=log2(max(.01,textureLod(history,vec2(.5),0.).r));
       float speed=targetEv>old?3.4:6.7;
       float ev=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
@@ -430,11 +430,11 @@ export function cameraRig(canvas,maps) {
       c=filmic(c);
       // Low-end toe and a small black level retain shape in the fairing.
       // Ease back the chroma before bringing up the deepest shadows.
-      c=pow(c*vec3(1.013,.992,.973),vec3(.489));
+      c=pow(c*vec3(1.024,1.,.981),vec3(.494));
       float lum=dot(c,vec3(.221,.697,.082));
       float mid=smoothstep(.11,.38,lum)*(1.-smoothstep(.683,.99,lum));
-      c-=mid*(c-lum)*.023;
-      c=vec3(.014,.014,.016)+.986*c*(.771+.241*smoothstep(.055,.514,c));
+      c-=mid*(c-lum)*.064;
+      c=vec3(.012,.013,.016)+.987*c*(.748+.282*smoothstep(.055,.514,c));
       gl_FragColor=vec4(c,bike.a);
     }`
   })
@@ -483,7 +483,7 @@ export function cameraRig(canvas,maps) {
       vec2 pos=gl_FragCoord.xy+frame;
       float n=noise(pos)+noise(pos.yx*1.754)-1.;
       float detail=smoothstep(.002,.023,abs(fine)+abs(medium));
-      c+=mix(.007,.029,detail)*n;
+      c+=mix(.006,.021,detail)*n;
       gl_FragColor=vec4(c,1.);
     }`
   }))

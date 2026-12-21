@@ -397,6 +397,9 @@ function ocean(clock,sky){
       float size=.327*min(1.,length(fw));
       float lit=1.-smoothstep(.011,radius+size,d);
       float fade=radius/(radius+size*.57);
+      // Unresolved glints merge into the sheen of the water. Retain
+      // their average luminance instead of flashing single distant cells.
+      fade*=mix(1.,fade, smoothstep(.16,1.05,length(fw)));
       return lit*fade*(.237+.763*strength)*(.45+.55*abs(cos(clock*2.88+phase+strength*84.)));
     }
 
@@ -425,8 +428,8 @@ function ocean(clock,sky){
       float alignment=dot(ray,normalize(toSun.xz));
       float axis=max(alignment,0.);
       // Light scattered by wave faces outside the narrow specular lobe.
-      float scatter=smoothstep(-.928,-.182,alignment);
-      float sunTrail=.004+.108*scatter*scatter+1.08*pow(axis,mix(36.,14.,roughness));
+      float scatter=smoothstep(-.18,.76,alignment);
+      float sunTrail=.001+.074*scatter*scatter+1.08*pow(axis,mix(36.,14.,roughness));
       float sun=daylight()*sunshine(pos);
       vec3 waterN=normalize(vec3(.076*(chop-.91),1.,.138*(n-.91)));
       vec3 reflection=reflect(d/dist,waterN);
@@ -442,18 +445,19 @@ function ocean(clock,sky){
       float band=smoothstep(.864,1.243,n+.29*wind-.226*cloud+.221*shafts);
       glare*=.024+band*(.047+2.736*shoreWind)*(.29+.923*smoothstep(.073,.84,spray));
       float shimmer=smoothstep(1.241,1.55,chop*.71+.31*n);
-      vec3 blue=vec3(.084,.176,.334);
-      vec3 base=mix(vec3(.044,.251,.304),blue,smoothstep(41.,216.,dist+t*64.));
-      base*=.353+.34*t+n*.368+.22*chop+.151*wind;
-      vec3 swellColor=vec3(.159,.285,.511)*(.912+.155*cloud);
+      vec3 blue=vec3(.061,.156,.237);
+      vec3 base=mix(vec3(.033,.205,.217),blue,smoothstep(41.,216.,dist+t*64.));
+      base*=.378+.29*t+n*.283+.238*chop+.193*wind;
+      vec3 swellColor=vec3(.126,.247,.357)*(.912+.155*cloud);
       base=mix(base,swellColor,smoothstep(143.,1608.,dist));
-      base+=vec3(.412,.562,.713)*shimmer*(1.-smoothstep(206.,763.,dist));
+      base+=vec3(.236,.292,.319)*shimmer*(1.-smoothstep(206.,763.,dist));
       float facing=clamp(-d.y/dist,0.,1.);
       float fresnel=.021+.979*pow(1.-facing,5.);
-      float gleam=glare*mix(16.93,12.94,spread)*roughness*(.032+2.22*sunTrail+.412*cumulus)
+      float gleam=glare*mix(12.73,6.81,spread)*roughness*(.016+2.22*sunTrail+.112*cumulus)
         *(.322+chop*.86)*(.098+1.946*shafts)*(.39+1.31*fresnel);
       base+=sunTrail*vec3(.043,.052,.055)*(.31+.75*roughness)+pow(axis,18.)*vec3(.135,.122,.114)*smoothstep(300.,1706.,dist);
-      base+=vec3(.058,.065,.079)*cumulus*(1.-smoothstep(140.,936.,dist));
+      base+=vec3(.086,.104,.132)*cumulus*(.42+.58*fresnel)*(1.-smoothstep(140.,936.,dist));
+      base+=vec3(.024,.034,.036)*wind*spread;
       base*=mix(vec3(.612,.688,.777),vec3(1.),sun);
       base+=vec3(1.,1.04,1.13)*mix(.083,1.,sun)*gleam*(1.-smoothstep(337.,1126.,dist));
       base=mix(base,vec3(.415,.567,.771),.51*smoothstep(345.,1724.,dist)+.49*smoothstep(1448.,4842.,dist));

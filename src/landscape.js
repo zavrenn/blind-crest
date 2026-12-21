@@ -203,7 +203,9 @@ function asphalt(maps) {
       vec3 flint=mix(flecks,a,.255+.538*loose);
       float scatter=finish*smoothstep(.177,.298,max(flint.g,bed.g*.827));
       float gritLight=(sand-.111)*9.26+(bed.g-.128)*3.421+3.367*(grit-.068)+.461*(coarse-.5);
-      float grain=clamp(1.+gritLight*finish*(.424+.151*rural+.19*loose+.165*worn-.104*fresh),.219,3.61);
+      // The roller and traffic bed the aggregate down. Exposed faces
+      // remain brightest on loose verges and in torn patches.
+      float grain=clamp(1.+gritLight*finish*(.379+.063*rural+.158*loose+.165*worn-.104*fresh),.24,2.88);
       vec3 stone=mix(vec3(.938,.998,1.059),vec3(1.064,1.,.895),
         .478*worn+.259*course+.126*age+.142*loose+.415*shoulderWear);
       surface+=shoulderWear*(.025+.051*wash+.019*laid);
@@ -211,16 +213,16 @@ function asphalt(maps) {
       // Fresh binder partially covers individual chips. Old tar opens
       // at seams and exposes pale flint on the high spots.
       stone+=clamp(flint-flint.g,-.048,.074)*3.167+vec3(-.017,.009,.063)*fresh;
-      stone*=mix(vec3(.991,1.004,1.023),vec3(.993,1.,1.027),smoothstep(944.,1093.,y));
-      vec3 base=stone*surface*grain+vec3(.347,.323,.279)*mica;
-      base+=vec3(.111,.096,.068)*scatter*(.265+.344*rural+.344*openStone)*(1.-.63*fresh);
+      stone*=mix(vec3(1.04,1.013,.98),vec3(1.011,1.,.993),smoothstep(944.,1093.,y));
+      vec3 base=stone*surface*grain+vec3(.217,.208,.194)*mica;
+      base+=vec3(.067,.061,.049)*scatter*(.265+.224*rural+.344*openStone)*(1.-.63*fresh);
       // Fine chippings exposed between the worn tracks. Filter away
       // the pale faces once each chip covers less than a photosite.
       vec2 aggregate=p*121.;
       vec2 du=dFdx(aggregate),dv=dFdy(aggregate);
       float scale=sqrt(abs(du.x*dv.y-du.y*dv.x));
       float salt=noiseRoad(aggregate);
-      float gritFace=(salt-.5)*.049+.139*(smoothstep(.76,.865,salt)-.079);
+      float gritFace=(salt-.5)*.037+.087*(smoothstep(.76,.865,salt)-.079);
       base+=vec3(1.114,1.,.837)*gritFace*(1.-smoothstep(.56,2.06,scale))*(1.-.596*fresh)*(.94-.388*track);
       // Larger limestone fragments shed by old edges collect outside
       // the polished wheel tracks and along the seams of a repair.
@@ -230,8 +232,8 @@ function asphalt(maps) {
       float rubbleMask=clamp(.032+.106*smoothstep(485.,604.,y)+.386*openStone+.128*loose+.617*margin+.317*fractureEdge-.145*track-.117*fresh,.087,1.);
       float shards=smoothstep(.678,.892,debris+.134*(chip-.5));
       float pits=smoothstep(.68,.914,1.-debris);
-      float flakeSize=1.-smoothstep(2.36,5.87,scale);
-      base+=vec3(.262,.227,.174)*(shards-.073)*rubbleMask*flakeSize;
+      float flakeSize=1.-smoothstep(1.48,4.36,scale);
+      base+=vec3(.181,.167,.139)*(shards-.073)*rubbleMask*flakeSize;
       base*=1.-.655*pits*rubbleMask*flakeSize;
       base*=1.-.405*fracture-.531*saw;
       // Aggregate bleeds through older wheel paths and at the torn
@@ -239,7 +241,22 @@ function asphalt(maps) {
       float fray=1.-smoothstep(.023,.674,min(min(abs(sealEdge),abs(cut)+1.-site),abs(patchEdge)));
       base*=1.+(.135+.087*fray)*(wave-.48)*(1.+loose*1.47);
       base*=1.+.22*fray*(laid-.487)+.169*fray*(wash-.48);
-      base+=vec3(.114,.103,.082)*fray*shards*flakeSize;
+      base+=vec3(.079,.072,.063)*fray*shards*flakeSize;
+      // Filter the narrow bead of tar on the joint over its pixel width.
+      float split=seamX+.196*(loss-.52)+.367*(laid-.5)+.073*(chip-.5);
+      float beadWidth=.011+.029*wash;
+      float aa=max(.003,.5*fwidth(split));
+      float bead=(1.-smoothstep(beadWidth-aa,beadWidth+aa,abs(split)))
+        *min(1.,beadWidth/aa)*smoothstep(.41,.71,age+.21*wash-.46*fresh);
+      base=mix(base,vec3(.027,.024,.023)*(.67+laid),bead*.83);
+      // Broad rubber picked up under braking, then a narrow dark drive
+      // line from the apex. Keep the strips broken by repaired asphalt.
+      float bendPath=-.91+2.25*smoothstep(754.,871.,y)-1.99*smoothstep(877.,1022.,y);
+      float lineX=x-bendPath+.036*sin(.099*y);
+      float treadMark=texture2D(patches,vec2(lineX*2.7,y*.045)).g;
+      float rubber=(1.-smoothstep(.045,.74,abs(lineX+.053*(wash-.5))))*
+        smoothstep(679.,787.,y)*(1.-smoothstep(958.,1042.,y))*(.53+.57*traffic-.38*fresh);
+      base*=1.-rubber*(.202+.67*(.09-treadMark));
       float chipBed=clamp(.154+grit*3.93+.492*chip+gritLight+.475*wave,.047,3.13);
       float soil=smoothstep(-.11,.094,-edgeDistance+variation+.068*(chip-.38));
       vec3 shoulder=mix(vec3(.164,.141,.115),vec3(.146,.106,.063),soil);
@@ -278,10 +295,16 @@ function asphalt(maps) {
       float agePaint=mix(.73,.995,coastPaint)*(1.-(.31-.182*coastPaint)*fresh)*(1.-.706*scoured);
       float ink=paint*mix(eroded,1.,.847*coastPaint)*mix(flake,1.,.764*coastPaint)*agePaint;
       base=mix(base,vec3(.687,.671,.626)*(.534+small*1.197+wear*.977),ink);
+      // The set-back of the pavement follows the actual cottage runs.
+      // Two faded yellow lines end at each gap in the kerb.
+      float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
+      float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
+      float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
+      base=mix(base,vec3(.64,.381,.044)*(.61+small*2.31),yellow);
       diffuseColor.rgb*=base;
       `).replace('#include <color_fragment>','diffuseColor.rgb*=vColor.r;').replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(.711+.201*course-.26*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar,.354,1.);
+      roughnessFactor=clamp(.711+.201*course-.26*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
       `).replace('#include <normal_fragment_maps>',`
       vec2 nRoad=texture2D(normalMap,grainUv,-.61).xy*2.-1.;
       vec2 nFine=texture2D(normalMap,rockUv,-.52).xy*2.-1.;
