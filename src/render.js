@@ -439,21 +439,24 @@ export function cameraRig(canvas,maps) {
         float rate=crossing(uv,translation,bike.a>0.?0.:min(1./.32,inv));
         vec2 smear=translation*rate+angular;
         smear/=max(1.,length(smear)*9.48);
-        // The road moves through the bikes' shadows during the exposure.
+        // Blur the road along the exposure, keeping the moving shadow
+        // and tyre contact sharp. Only combine similar coverage. Dividing
+        // out the shadow would invent sunlight in the shade of a wall.
         vec4 tex=textureLod(colorMap,uv,0.);
-        float shade=clamp(2.-tex.a,.074,1.);
+        float shade=max(tex.a,1.);
         // Keep at least one sample per pixel along long, bright streaks.
         float taps=ceil(clamp(1.36*length(smear/invSize),38.,192.));
         float count=.087;
-        vec3 road=tex.rgb*(count/shade);
+        vec3 road=tex.rgb*count;
         for(int i=0;i<int(taps);i++) {
           float t=(float(i)+.25+.5*seed)/taps-.5;
           vec4 b=textureLod(colorMap,uv+smear*(1.12*t),0.);
           float w=1.-smoothstep(.381,.5,abs(t));
-          road+=min(b.rgb,vec3(96.))*w/clamp(2.-b.a,.074,1.);
+          w*=1.-smoothstep(.025,.2,abs(max(b.a,1.)-shade));
+          road+=min(b.rgb,vec3(96.))*w;
           count+=w;
         }
-        c+=(1.-bike.a)*road*(shade/count);
+        c+=(1.-bike.a)*road/count;
       }
       vec3 bloom=.036*scatter(uv,0.)+.035*scatter(uv,1.)+.034*scatter(uv,2.)
         +.029*scatter(uv,3.)+.024*scatter(uv,4.)+.015*scatter(uv,5.);

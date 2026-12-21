@@ -100,7 +100,8 @@ export const shadowDisk=new T.Vector2(sun.far-sun.near,sun.near-lightDistance)
 // silhouette. Split the casters by depth in each SunLight cascade.
 export function sunShadows(moving){
   const count=moving?7:4
-  return T.ShaderChunk.shadowmap_pars_fragment.replace(/float cascadeShadow = getShadow\([\s\S]*?\);/,`
+  const road=moving?'':'float roadSun=1.;\n'
+  return road+T.ShaderChunk.shadowmap_pars_fragment.replace(/float cascadeShadow = getShadow\([\s\S]*?\);/,`
     mat4 projection=sunShadowMatrix[cascadeOffset+i];
     mat3 axes=transpose(mat3(projection));
     vec3 scale=vec3(length(axes[0]),length(axes[1]),length(axes[2]));
@@ -127,7 +128,14 @@ export function sunShadows(moving){
       vec2 offset=vogelDiskSample(j,13,angle)*max(texel,.05*scale.xy);
       highLight+=texture(shadowMap,q-split+vec3(offset,0.)+motion*((float(j)-6.)/13.));
     }
-    float cascadeShadow=mix(1.,(1.-closeCover/${count}.)*highLight/13.,sunLightShadow.shadowIntensity);
+    highLight/=13.;
+    ${moving?'':`
+      // Keep the light above the bikes for the road's motion blur.
+      // Match the cascade fade used for the combined shadow below.
+      float openSun=mix(1.,highLight,sunLightShadow.shadowIntensity);
+      roadSun=mix(openSun,roadSun,smoothstep(cascade.z,cascade.y,viewDepth));
+    `}
+    float cascadeShadow=mix(1.,(1.-closeCover/${count}.)*highLight,sunLightShadow.shadowIntensity);
   `)
 }
 

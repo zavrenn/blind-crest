@@ -425,8 +425,10 @@ function asphalt(maps) {
         // the average reflection of the sky off the dark aggregate.
         float fill=1.4*reflectedLight.indirectDiffuse.g/max(.001,material.diffuseColor.g);
         float beam=sunLight.color.g*max(0.,dot(nonPerturbedNormal,directLight.direction))*RECIPROCAL_PI;
-        float shade=mix(fill/(fill+beam),1.,movingLight);
-        vec3 direct=sun*min(1.,movingLight/max(.0001,visibility))*smoothstep(.015,.78,contact);
+        // In building or tree shade there is no direct sun for the bike
+        // to block. Only tyre and body contact should follow it there.
+        float shade=mix(fill/max(.0001,fill+beam*roadSun),1.,movingLight);
+        vec3 direct=sun*min(1.,roadSun*movingLight/max(.0001,visibility))*smoothstep(.015,.78,contact);
         gl_FragColor.rgb+=direct-sun;
         float fraction=clamp(direct.g/max(.0001,gl_FragColor.g),0.,1.);
         gl_FragColor.rgb=mix(direct,gl_FragColor.rgb,contact);
