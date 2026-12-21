@@ -60,15 +60,18 @@ export function tree(wood,leaves,p,h,broad=false,wind=0){
   rings.splice(1,0,radius*1.129)
   branch(wood,trunk,rings,13,stem,angle)
 
-  const growth=range(.71,1.08)
-  const green=color(0xe3e9d9).lerp(color(0xb3d6b9),range(0,.71))
+  const growth=range(.68,1.07)
+  const green=color(0xebe2b4).lerp(color(0x9fc3b2),range(0,.93))
+  // Young leaves at the end of a bough catch more light. The deeper
+  // clusters stay cooler, particularly on trees in the lee of the wall.
+  const tips=green.clone().lerp(color(0xffeda0),.39)
   leaves.normals??=[]
   function crown(pivot,direction,rise,length,scale=1){
     const tilt=range(.067,.181)
     // Branchlets have a common origin, with individual shoots twisting
     // away from it. Small gaps between them remain open to the sun.
     const shade=(.211+.958*Math.min(1.18,(pivot.y-p[1])/h))*range(.56,1.38)*growth
-    const tint=green.clone().multiplyScalar(shade)
+    const tint=green.clone().lerp(tips,Math.max(0,(pivot.y-p[1])/h-.53)).multiplyScalar(shade)
     const variant=rand()*4|0
     const axis=offset(direction,1,rise).normalize()
     const x=offset(direction+Math.PI*.5,1,0)

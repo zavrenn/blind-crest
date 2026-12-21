@@ -709,6 +709,41 @@ function weather(material,maps,key){
   }
 }
 
+// Farm roofs are visible across the bays, beyond the village. Set each
+// foundation separately on the shelf between the field walls.
+function farmstead(batch,s,d,angle,barn=false){
+  const x=d+Math.sign(d)*width(s)
+  const [cx,cy,cz]=point(s,x,ground(s,x))
+  const a=heading(s)+angle,c=Math.cos(a),k=Math.sin(a)
+  const p=(u,h,v)=>[cx+u*c-v*k,cy+h,cz+v*c+u*k]
+  const box=(u,h,v,w,height,l,tint,base)=>batch.box(p(u,h,v),w,height,l,a,tint,base)
+  const w=barn?4.46:3.24,l=barn?8.67:6.93,h=barn?3.33:5.28
+  const peak=h+(barn?1.67:2.45)
+  const walls=barn?color(0x8d8676):color(0xe7e1d1)
+  const slate=color(barn?(s%2?0x634234:0x4e5650):0x3e444b)
+  box(0,-2.3,0,2*w,h+2.3,2*l,walls,grey)
+  for(const i of [-1,1]){
+    const v=i*l
+    batch.quad(p(-w,h,v),p(w,h,v),p(.01,peak,v),p(-.01,peak,v),walls)
+    batch.quad(p(0,peak,-l-.19),p(i*(w+.21),h-.109,-l-.19),
+      p(i*(w+.21),h-.109,l+.19),p(0,peak,l+.19),slate)
+    box(i*w,h-.17,0,.27,.135,2*l+.38,grey)
+    if(barn){
+      box(-.76,-.47,v*1.003,4.18,3.54,.12,black)
+      for(let j=-3;j<=3;j++)box(i*w,.17,j*2.36,.19,3.17,.208,grey)
+    }else{
+      box(0,peak-.83,v*.887,1.09,2.03,.94,stone)
+      box(0,peak+1.17,v*.887,1.26,.208,1.12,grey)
+      box(0,h+.29,v,.69,.89,.124,grey)
+      for(const u of [-4.86,-2.41,0,2.41,4.86])for(const y of [.73,3.29]){
+        const door=!u&&y<1
+        box(i*w,door?-.56:y,u,.165,door?2.79:1.39,1.068,door?color(0x33453e):grey)
+        if(!door)box(i*w,y-.059,u,.347,.112,1.291,white)
+      }
+    }
+  }
+}
+
 function stockFence(at,side){
   const rand=rng(side+3464)
   const zinc=color(0x807c6f)
@@ -870,6 +905,10 @@ export function village(scene,maps,frontages) {
     for(const [start,end,h] of boundaries(side))for(let s=start;s<end;s+=48)
       wall(scene,mats,side,s,Math.min(end,s+48),h)
     stockFence(at,side)
+  }
+  for(const [s,d,a,barn] of [[1478,56,.38,true],[1630,-93,.12],[1619,-104,1.69,true],[1642,-108,.15,true],
+    [2058,-97,-.28],[2044,-93,1.31,true],[2362,-208,.91],[2351,-193,-.66,true],[2446,-150,-.23]]){
+    farmstead(at(s).trim,s,d,a,barn)
   }
   // A whitewashed pier caps the return into the first driveway.
   const pier=at(4).milk

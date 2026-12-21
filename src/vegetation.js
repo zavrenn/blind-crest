@@ -23,6 +23,7 @@ function shelter(s,d){
 }
 // Exposed shoulder burnt back by the wind off the bay.
 const floweringBank=s=>s<1316||s>1740||shelter(s,3.9)>.82&&s<1645
+const inFlower=(s,d)=>.56*Math.cos(.066*s+.28*d)+.33*Math.cos(.183*s-.47*d)+.18*Math.sin(s*.44)>-.19
 const exposure=s=>smooth(1017,1054,s)*smooth(1183,1126,s)
 const headland=(s,side)=>(1-fieldTrack(s,side,1))*(1-.814*smooth(692,703,s)*smooth(711,709,s))*(side===-1&&s>SUMMIT_WALL_END-3&&s<694?.132:s<980?1-(side<0?.553*cutback(s):0):side===-1?(.341+.357*shelter(s,.5)+.126*Math.sin(s*.312)+.069*Math.cos(s*.535))*(1-.377*smooth(1003,1034,s)*smooth(1165,1114,s)):.534+.417*shelter(s,2.)+.101*Math.sin(.137*s))
 
@@ -231,7 +232,7 @@ function verges(s0,side,bloom,leaves,grass,field){
     const h=(.736+rnd()*1.274)*Math.min(1,d*.37)*(s<965?1-.757*cutback(s):.304+.78*bush+.284*exposure(s))
     if(s>975&&bush<.36||s<441&&d<(s<426?5.58:4.33)||d<4.36 && (s>627&&s<650||s>554&&s<574||s>682&&s<748))continue
     clump(bloom,field(s,d,-.218),1.542+rnd()*.83,h,
-      (flowering?gold:dark).clone().multiplyScalar((.486+.688*rnd())*(1+.638*exposure(s))),flowering?3:0,4)
+      (flowering?gold:dark).clone().multiplyScalar((.486+.688*rnd())*(1+.638*exposure(s))),flowering&&inFlower(s,d)?3:0,4)
   }
 }
 
@@ -267,6 +268,17 @@ export function vegetation(scene,maps) {
         [1324,5.41,8.124],[1329,4.68,6.72],[1372,5.32,10.4],[1382,6.38,7.25],
         [1583,2.36,6.35],[1647,2.66,11.41],[1651,4.1,8.62],[1656,5.739,9.11],[1810,2.45,11.29]]:[[59.61,2.62,9.171],[159.1,2.72,10.83],[230.43,3.2,9.27],[822,7.53,5.12],[902.37,1.93,10.017],[912,2.48,13.76],[927,6.54,12.79]]
       for(const [s,d,h] of specials)if(s>=s0&&s<s0+45)tree(wood,crowns,field(s,d,-.68),h,s===902.37||s===912||s===3.623||s===59.61||s===1647,s>1220?.69+.316*Math.cos(.034*s):0)
+      // Small, wind-pruned groups follow field corners and the lee of
+      // the folds. Keep the exposed crests open to the sea.
+      const copses=side>0?[[517,8,9.1],[721,11,6.7],[966,6,8.2],[1174,12,5.8],[1396,9,7.3],[1492,32,6.8],[1786,6,7.6]]:
+        [[507,9,7.4],[1016,5.9,4.1],[1293,12,5.7],[1589,24,7.3],[1622,81,7.1],[1752,18,7.4]]
+      for(const [s,d,h] of copses)if(s>=s0&&s<s0+45){
+        const rand=rng(s)
+        for(const shift of [-4.4,0,3.4]){
+          const v=d+rand()*2.7
+          tree(wood,crowns,field(s+shift,v,-.48),shift?h*(.48+.37*rand()):h,false,s>940?.91:.41)
+        }
+      }
       for(let s=s0;s<s0+45;s+=.39+random()*.52){
         const village=s<464
         const garden=village?(side===1&&(s<42||s>85&&s<111||s>214&&s<244||s>350&&s<380||s>428)
@@ -296,7 +308,8 @@ export function vegetation(scene,maps) {
         for(let j=0;j<9;j++){
           const head=[position[0]+noise()*w*.144,position[1],position[2]+noise()*w*.19]
           const variant=b===leaves?Math.floor(4*random()):flower?(1+Math.floor(3*random()))*(s<985||floweringBank(s)&&shelter(s,d)>(ocean?.72:.555)):0
-          spray(b,head,w*(.51+.47*random()),h*(.78+.46*random()),j*2.39+s,noise()*(garden?.34:.46)*h,tint,.23,side>0&&s>610&&s<683?0:variant)
+          const evergreen=b===bloom&&(!inFlower(s,d)||side>0&&s>610&&s<683)
+          spray(b,head,w*(.51+.47*random()),h*(.78+.46*random()),j*2.39+s,noise()*(garden?.34:.46)*h,tint,.23,evergreen?0:variant)
         }
       }
       for(let s=s0;s<s0+45;s+=.143+random()*.22){
@@ -326,7 +339,7 @@ export function vegetation(scene,maps) {
         const flowering=random()<.521+.269*Math.sin(.08*s+.16*d)
         const cover=headland(s,side)*(s>983?.441+1.273*shelter(s,d):1)*(1-fieldTrack(s,side,d))
         for(let i=0;i<3;i++){
-          const k=flowering?(1+(random()*3|0))*(s<983||floweringBank(s)&&shelter(s,d)>.608):0
+          const k=flowering?(1+(random()*3|0))*((s<983||floweringBank(s)&&shelter(s,d)>.608)&&inFlower(s,d)):0
           spray(bloom,p,1.52+random()*2.23,(side<0?.58:1.14-.453*cutback(s)-.476*exposure(s))*(.71+random()*1.63)*cover,s+i*2.11,noise()*1.2,tint,.36,s>610&&s<683?0:k)
         }
       }
