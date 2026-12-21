@@ -1,5 +1,26 @@
 import {clamp} from './track.js'
 
+export const keyMap={
+  ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',
+  ArrowLeft:-1,KeyA:-1,KeyQ:-.3,ArrowRight:1,KeyD:1,KeyE:.3
+}
+
+export function readControls(held,pad,input){
+  input.gas=pad?.gas??0
+  input.brake=pad?.brake??0
+  let left=0,right=0,touch=0
+  for(const [id,v] of held){
+    if(v==='gas')input.gas=1
+    else if(v==='brake')input.brake=1
+    else if(typeof id==='number')touch+=v
+    else if(v<0)left=Math.min(left,v)
+    else right=Math.max(right,v)
+  }
+  // Use the strongest key on each side. Opposing keys cancel.
+  const steer=left&&right?0:left+right
+  input.steer=clamp((steer+touch)||pad?.steer||0,-1,1)
+}
+
 // A quiet centre for worn sticks with enough sensitivity to trim the line.
 export function stick(x){
   const u=clamp((Math.abs(x)-.09)/.91)

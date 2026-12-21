@@ -11,6 +11,7 @@ Use Node.js 22.20 or a compatible later release and a browser with hardware-acce
 | W or ↑ | Start and hold the throttle |
 | S or ↓ | Brake |
 | A / D or ← / → | Steer left or right |
+| Q / E | Make small left or right corrections at 30% steering input |
 | Escape or P | Pause or resume |
 | R | Return to the rolling start |
 

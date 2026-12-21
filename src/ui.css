@@ -89,10 +89,12 @@ button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
   #intro .secondary{font-size:13px;padding:.5em .69em}
   #launch{gap:.74em;padding:.86em 1.05em}
   #intro{padding-inline:3vw}
+  .keys{gap:.75em}
   #result{padding-right:5vw}
 }
 @media(max-width:685px){
   .start .actions{flex-direction:column-reverse}
+  .keys{display:grid;grid-template-columns:auto auto;gap:.55em 1.45em}
   #wordmark{font-size:5vw}
 }
 @media(max-width:540px){

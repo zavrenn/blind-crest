@@ -8,7 +8,7 @@ import {village} from './village.js'
 import {vegetation} from './vegetation.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
-import {readPad,touchSteer} from './controls.js'
+import {keyMap,readControls,readPad,touchSteer} from './controls.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -49,12 +49,11 @@ function coachBend(){
   const tip=s<710?'Brake between 150 and 100':s<915?'Hold right at the first chevron':'Stand the bike up and accelerate'
   if(cue.textContent!==tip)cue.textContent=tip
 }
-const keyMap={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'}
 let tester
 function pauseHelp(){
   if(usingPad)return 'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   '+(race.practice?'X  Retry':'Y  Restart')
   if(matchMedia('(any-pointer:coarse)').matches)return 'Slide between the arrows to fine-tune your line.'
-  return 'W  Throttle     /     S  Brake     /     A D  Steer     /     '+(race.practice?'B  Retry':'R  Restart')
+  return 'W  Throttle   /   S  Brake   /   A D  Steer   /   Q E  Fine steer   /   '+(race.practice?'B  Retry':'R  Restart')
 }
 function shortcuts(){
   $('#practice kbd').textContent=usingPad?'X':'B'
@@ -166,15 +165,7 @@ function advance(now){
   if(mode!=='play'||now<=then)return
   bank+=Math.min((now-then)/1000,.25)*(tester?.rate??1)
   then=now
-  input.gas=pad?.gas??0
-  input.brake=pad?.brake??0
-  let steer=0
-  for(const v of held.values()){
-    if(v==='gas')input.gas=1
-    else if(v==='brake')input.brake=1
-    else steer+=v
-  }
-  input.steer=Math.max(-1,Math.min(1,steer||pad?.steer||0))
+  readControls(held,pad,input)
   while(bank>=STEP&&!race.result){
     if(bank<2*STEP)remember()
     step(race,tester?.drive()??input)

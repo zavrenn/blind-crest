@@ -1,7 +1,53 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {stick,readPad,touchSteer} from '../src/controls.js'
+import {keyMap,readControls,stick,readPad,touchSteer} from '../src/controls.js'
 import {newRace,step,STEP} from '../src/race.js'
+
+test('fine steering yields to full steering and resumes when the full key lifts',()=>{
+  const held=new Map([['KeyW',keyMap.KeyW]]),input={}
+  for(const [fine,full,arrow,sign] of [['KeyQ','KeyA','ArrowLeft',-1],['KeyE','KeyD','ArrowRight',1]]){
+    function check(steer){
+      readControls(held,undefined,input)
+      assert.deepEqual(input,{gas:1,brake:0,steer})
+    }
+    held.set(fine,keyMap[fine])
+    check(.3*sign)
+    held.set(full,keyMap[full])
+    check(sign)
+    held.set(arrow,keyMap[arrow])
+    held.delete(full)
+    check(sign)
+    held.delete(arrow)
+    check(.3*sign)
+    held.delete(fine)
+    check(0)
+  }
+})
+
+test('opposing steering keys cancel across strengths and release independently',()=>{
+  const held=new Map([['KeyQ',keyMap.KeyQ],['KeyE',keyMap.KeyE]]),input={}
+  readControls(held,undefined,input)
+  assert.equal(input.steer,0)
+  held.set('KeyD',keyMap.KeyD)
+  readControls(held,undefined,input)
+  assert.equal(input.steer,0)
+  held.delete('KeyQ')
+  readControls(held,undefined,input)
+  assert.equal(input.steer,1)
+})
+
+test('releasing a steering key restores analog input without losing throttle or brake',()=>{
+  const pad={gas:.6,brake:0,steer:.42},input={}
+  const held=new Map([['KeyS',keyMap.KeyS],['KeyQ',keyMap.KeyQ]])
+  readControls(held,pad,input)
+  assert.deepEqual(input,{gas:.6,brake:1,steer:-.3})
+  held.delete('KeyQ')
+  readControls(held,pad,input)
+  assert.deepEqual(input,{gas:.6,brake:1,steer:.42})
+  held.set(1,-.25)
+  readControls(held,pad,input)
+  assert.deepEqual(input,{gas:.6,brake:1,steer:-.25})
+})
 
 test('standard pads have proportional triggers, a quiet centre and full lock',()=>{
   const pad={connected:true,mapping:'standard',axes:[-.04],buttons:[]}
@@ -49,9 +95,11 @@ test('short steering inputs adjust the line progressively with bounded roll acce
     return r.player.x
   }
   const zero=tap(0,0),trim=tap(.1,.35),short=tap(.1,1),long=tap(.25,1)
+  const left=tap(.1,keyMap.KeyA),fineLeft=tap(.1,keyMap.KeyQ),fineRight=tap(.1,keyMap.KeyE)
+  assert.ok(left<fineLeft&&fineLeft<zero&&zero<fineRight&&fineRight<trim)
   assert.ok(zero<trim&&trim<short&&short<long)
   assert.ok(short-zero>.12&&short-zero<.32)
-  assert.ok(tap(.1,-1)<zero-.12)
+  assert.ok(left<zero-.12)
 })
 
 test('a quick direction reversal settles without an extra weave',()=>{
