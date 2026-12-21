@@ -294,8 +294,7 @@ export function limb(frame,material,side,kind) {
   const pos=g.attributes.position
   pos.setUsage(T.DynamicDrawUsage)
   g.attributes.normal.setUsage(T.DynamicDrawUsage)
-  const skin=mesh(frame,g,material),box=new T.Box3()
-  skin.intersectsFrustum=f=>f.intersectsBox(box.copy(g.boundingBox).applyMatrix4(skin.matrixWorld))
+  mesh(frame,g,material)
   const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),radial=new T.Vector3(),bin=new T.Vector3(),q=new T.Vector3()
   const axis=new T.Vector3(),inside=new T.Vector3(),out=new T.Vector3()
   const seam=new T.Vector3(),top=new T.Vector3(),back=new T.Vector3()

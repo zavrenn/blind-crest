@@ -3,6 +3,21 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {clipRange} from '../src/culling.js'
 
+test('a leaning part is culled by its actual orientation even when the world box overlaps',()=>{
+  const camera=new T.PerspectiveCamera(90,1,.1,15)
+  const view=new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+  const mesh=new T.Mesh(new T.BoxGeometry(4,.1,.1))
+  const visible=clipRange(mesh,f=>f.intersectsObject(mesh))
+  mesh.position.set(3.3,0,-3)
+  mesh.scale.set(1.36,.86,.91)
+  for(const sign of [1,-1]){
+    mesh.rotation.y=sign*Math.PI/4
+    mesh.updateMatrixWorld()
+    assert.ok(view.intersectsBox(new T.Box3().setFromObject(mesh)))
+    assert.equal(visible(view),sign<0)
+  }
+})
+
 test('partial draws keep every visible triangle when changing views',()=>{
   const view=new T.Frustum(),matrix=new T.Matrix4()
   const camera=new T.OrthographicCamera(-1,1,1,-1,.01,40)

@@ -163,7 +163,7 @@ export function cameraRig(canvas,maps) {
   helmet.layers.set(3)
   helmet.layers.enable(5)
   scene.add(helmet)
-  let world,cull,otherPane,bonnet
+  let world,cull,other,otherPane,bonnet
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2})
   const {screen:visor,pane}=screenGlass(target.depthTexture,skyDir)
@@ -550,9 +550,8 @@ export function cameraRig(canvas,maps) {
     lastOrientation.copy(camera.quaternion)
     pass.uniforms.velocity.value.copy(shutterPath.value).negate().applyQuaternion(turn.copy(camera.quaternion).invert())
     pass.uniforms.frame.value=(race.time*61)%120
-    const other=scene.getObjectByName('opponent')
-    const visible=other.visible
     if(!cull){
+      other=scene.getObjectByName('opponent')
       world=scene.getObjectByName('terrain')
       bakeTerrain(renderer,scene,world,skyDir)
       cull=visibility(world)
@@ -563,6 +562,7 @@ export function cameraRig(canvas,maps) {
       for(const part of otherPane.children)part.material.uniforms.roadDepth.value=target.depthTexture
       visor.add(otherPane)
     }
+    const visible=other.visible
     cull(camera.position)
     world.visible=true
     helmet.position.copy(camera.position)

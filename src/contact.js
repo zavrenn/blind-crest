@@ -13,11 +13,7 @@ export function shadowCasters(root){
     if(o.castShadow)o.layers.enable(5)
     // A thin component can miss four of the six faces of the reflection
     // cube while its bounding sphere still overlaps all of them.
-    if(o.isMesh&&o.geometry.attributes.position.usage===T.StaticDrawUsage){
-      const box=new T.Box3()
-      o.geometry.computeBoundingBox()
-      o.intersectsFrustum=clipRange(o,f=>f.intersectsObject(o)&&f.intersectsBox(box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)))
-    }
+    if(o.isMesh)o.intersectsFrustum=clipRange(o,f=>f.intersectsObject(o))
   })
   for(const group of groups){
     const buckets=new Map()
