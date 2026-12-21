@@ -7,7 +7,7 @@ import {slip,ridingPose} from './race.js'
 import {visibility} from './horizon.js'
 import {screenGlass} from './cowling.js'
 import {bikeShadows,bakeTerrain} from './contact.js'
-import {probeRange} from './daylight.js'
+import {probeRange,sunFilter,cloudLight} from './daylight.js'
 import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath } from './model.js'
 
 
@@ -64,7 +64,7 @@ export function cameraRig(canvas,maps) {
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const scene = new T.Scene()
-  scene.fog = new T.FogExp2(0xb1c5dc,.00065)
+  scene.fog = new T.FogExp2(0xb1c5dc,.00081)
   const camera = new T.PerspectiveCamera(61,1,.046,6200)
   // Window panes sample the moving environment probe. Keep them out
   // of that probe so the glass only reflects the view behind the rider.
@@ -123,7 +123,7 @@ export function cameraRig(canvas,maps) {
   // and all six reflection views before running the sky shader.
   sky.renderOrder=100
   scene.add(sky)
-  const sun=new SunLight(0xfff5e8,sunlight)
+  const sun=new SunLight(0xfff0d9,sunlight)
   sun.castShadow=true
   sun.shadow.mapSize.set(4096,4096)
   sun.position.copy(skyDir)
@@ -131,7 +131,7 @@ export function cameraRig(canvas,maps) {
   sun.shadow.bias=-.000032
   sun.shadow.normalBias=.00361
   sun.shadow.radius=.894
-  const diffuse=new T.HemisphereLight(0xdceaff,0xe0c6a5,.622)
+  const diffuse=new T.HemisphereLight(0xc7dfff,0xd6b994,.535)
   sun.layers.enable(3)
   sun.layers.enable(7)
   const drivingLayers=camera.layers.mask
@@ -198,7 +198,7 @@ export function cameraRig(canvas,maps) {
       }
       float targetEv=clamp(.44*(-2.71-logSum/weight),-.25,.41);
       float old=log2(max(.01,textureLod(history,vec2(.5),0.).r));
-      float speed=targetEv>old?3.4:6.7;
+      float speed=targetEv>old?2.6:4.9;
       float ev=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
       gl_FragColor=vec4(exp2(ev),0.,0.,1.);
     }`
@@ -237,9 +237,14 @@ export function cameraRig(canvas,maps) {
   // the shutter so stone seams, leaf edges and the verge smear with the road.
   const lens={value:new T.Vector2()},invSize={value:new T.Vector2()}
   const darken=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms:{planes,lens,invSize,zMap:{value:target.depthTexture},source:{value:target.texture}},
+    uniforms:{planes,lens,invSize,zMap:{value:target.depthTexture},source:{value:target.texture},
+      ...sunFilter,eye:{value:camera.matrixWorld},sunAtlas:{value:null},
+      nearLight:{value:sun.shadow.getMatrix(0)},farLight:{value:sun.shadow.getMatrix(1)}},
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform highp sampler2D zMap,source;
+    ${cloudLight}
+    uniform highp sampler2DShadow sunAtlas;
+    uniform mat4 eye,nearLight,farLight;
     uniform vec2 lens,invSize,planes;
     varying vec2 v;
     float hash(vec2 p){
@@ -252,6 +257,26 @@ export function cameraRig(canvas,maps) {
     }
     vec3 unproject(vec2 uv,float z){
       return vec3((uv-.5)/lens,-1.)*z;
+    }
+    // Integrate sunlight in the first stretch of air up to the actual
+    // surface. The two shadow cascades include the moving bikes and leaves.
+    vec3 scatterAir(vec3 rgb,float z,float seed){
+      vec3 ray=mat3(eye)*unproject(v,min(z,74.));
+      if(length(ray)<3.)return rgb;
+      float through=sunshine(eye[3].xyz+.5*ray);
+      float lit=0.;
+      for(int i=0;i<12;i++){
+        float f=(float(i)+seed)/12.;
+        vec4 p=vec4(eye[3].xyz+f*ray,1.);
+        // The 91 m shadow range splits at 23.8 m with a short overlap.
+        vec4 q=f*min(z,74.)<22.?nearLight*p:farLight*p;
+        lit+=textureLod(sunAtlas,q.xyz,0.);
+      }
+      float mu=dot(normalize(ray),normalize(vec3(sunSlope.x,1.,sunSlope.y)));
+      float phase=.51+.31/pow(1.25-mu,1.5);
+      float depth=.00069*(length(ray)-3.);
+      vec3 beam=vec3(1.,.898,.763)*through*(lit/12.)*phase;
+      return mix(rgb,beam,1.-exp(-depth));
     }
     // Short-range horizon samples in view space, with the projection radius
     // scaled in metres. This brings out hardware seams and tyre contacts.
@@ -282,8 +307,9 @@ export function cameraRig(canvas,maps) {
       vec4 c=texelFetch(source,ivec2(gl_FragCoord.xy),0);
       if(c.a==0.){gl_FragColor=c;return;}
       float z=depthAt(v);
-      float ao=occlusion(v,z,hash(floor(gl_FragCoord.xy)));
-      gl_FragColor=vec4(c.rgb*ao,c.a);
+      float seed=hash(floor(gl_FragCoord.xy));
+      float ao=occlusion(v,z,seed);
+      gl_FragColor=vec4(scatterAir(c.rgb*ao,z,seed),c.a);
     }`
   }))
   darken.frustumCulled=false
@@ -592,6 +618,7 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(exposed)
+    darken.material.uniforms.sunAtlas.value=sun.shadow.map.depthTexture
     renderer.render(darken,screen)
     world.visible=false
     bike.visible=true

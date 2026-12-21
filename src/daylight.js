@@ -19,7 +19,7 @@ export const cloudLight=`
     vec2 uv=(p.xz-sunSlope*p.y)*toMap.xy+toMap.zw;
     vec2 edge=min(uv,1.-uv);
     float cover=textureLod(lightField,uv,4.).g;
-    return 1.-.52*cover*smoothstep(0.,.05,min(edge.x,edge.y));
+    return 1.-.816*cover*smoothstep(0.,.05,min(edge.x,edge.y));
   }
 `
 
@@ -60,7 +60,7 @@ function survey(renderer,world,sky){
           vec2 at=p.xz-vec2(600.,-500.)+490.*sunSlope;
           vec3 ray=normalize(vec3(at.x,490.,at.y));
           vec3 cloud=texture2D(sky,skyUv(ray)).rgb;
-          float density=smoothstep(.53,.92,cloud.r/max(.001,cloud.b));
+          float density=smoothstep(.48,.89,cloud.r/max(.001,cloud.b));
           gl_FragColor=vec4(p.y,density,0.,1.);
         }`
     }))
@@ -145,17 +145,17 @@ export function lightCourse(renderer,scene,world,sky){
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
           float cover=shelter(surfacePos,nonPerturbedNormal*mat3(viewMatrix));
-          reflectedLight.indirectDiffuse*=1.-cover*vec3(.57,.59,.64);
-          reflectedLight.indirectSpecular*=1.-cover*.46;
+          reflectedLight.indirectDiffuse*=1.-cover*vec3(.74,.766,.802);
+          reflectedLight.indirectSpecular*=1.-cover*.63;
         `)
         .replace('#include <fog_fragment>',`
           #ifdef USE_FOG
             float path=max(0.,length(vViewPosition)-4.);
             // The marine layer lies below the upland road. Distant cliff
             // bases soften more than ridges viewed through clear air.
-            float marine=exp(-.028*max(0.,surfacePos.y)) * smoothstep(105.,454.,path);
-            float opticalDepth=fogDensity*path+.024*(1.-exp(-.018*path))+.135*marine;
-            vec3 air=mix(vec3(.44,.505,.581),fogColor,smoothstep(16.,220.,path));
+            float marine=exp(-.043*max(0.,surfacePos.y))*smoothstep(48.,406.,path);
+            float opticalDepth=fogDensity*path+.244*marine;
+            vec3 air=mix(vec3(.316,.421,.595),fogColor,smoothstep(64.,539.,path));
             gl_FragColor.rgb=mix(air,gl_FragColor.rgb,exp(-opticalDepth));
           #endif
           if(probeRange) gl_FragColor.a=1.+1./max(.25,length(vViewPosition));

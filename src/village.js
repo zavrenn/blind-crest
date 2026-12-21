@@ -4,6 +4,7 @@ import {width, point, rng, heading, FINISH, mix, smooth, boundaries, wallEdge, g
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {spectators} from './spectators.js'
+import {raceDay} from './raceday.js'
 import {ground} from './landscape.js'
 import {surroundings} from './model.js'
 
@@ -744,6 +745,38 @@ function farmstead(batch,s,d,angle,barn=false){
   }
 }
 
+// The light and the keeper's cottage stand on the same headland.
+// Its stepped gallery stays legible across the water on the climb.
+function lighthouse(batch){
+  const s=1618,x=-139
+  const [cx,cy,cz]=point(s,x,ground(s,x))
+  const red=color(0xa82d1b),glass=color(0x394555)
+  const p=(y,r=0,a=0)=>[cx+Math.cos(a)*r,cy+y,cz+Math.sin(a)*r]
+  const ring=(h,r,to,top,tint)=>batch.line(p(h),p(to),r,tint,top,32)
+  ring(-2.7,4.88,1.6,4.5,grey)
+  ring(1.6,4.55,2,4.37,stone)
+  ring(2,4.27,12.5,3.4,white)
+  ring(12.5,3.4,17,3.05,red)
+  ring(17,3.05,21.4,2.7,white)
+  ring(21.4,2.7,22.4,3.61,stone)
+  ring(22.4,3.61,22.75,3.61,black)
+  ring(22.75,2.28,23.9,2.19,red)
+  ring(23.9,2.18,26.52,2.18,glass)
+  ring(26.52,2.53,27.8,1.32,red)
+  ring(27.8,1.33,28.16,.01,red)
+  ring(28,.094,29.7,.06,black)
+  for(let i=0;i<16;i++){
+    const a=TAU*i/16
+    batch.line(p(22.72,3.54,a),p(23.9,3.54,a),.048,black)
+    batch.line(p(23.9,3.54,a),p(23.9,3.54,a+TAU/16),.064,black)
+    batch.line(p(23.86,2.18,a),p(26.61,2.18,a),.078,stone)
+  }
+  for(const y of [4,8.2,13.9,18.4])for(const a of [0,Math.PI/2]){
+    batch.box(p(y,4.42-.082*y,a),.46,1.49,.93,a,black)
+    batch.box(p(y,4.42-.082*y,a),.73,.157,1.17,a,stone)
+  }
+}
+
 function stockFence(at,side){
   const rand=rng(side+3464)
   const zinc=color(0x807c6f)
@@ -906,6 +939,7 @@ export function village(scene,maps,frontages) {
       wall(scene,mats,side,s,Math.min(end,s+48),h)
     stockFence(at,side)
   }
+  lighthouse(at(1618).trim)
   for(const [s,d,a,barn] of [[1478,56,.38,true],[1630,-93,.12],[1619,-104,1.69,true],[1642,-108,.15,true],
     [2058,-97,-.28],[2044,-93,1.31,true],[2362,-208,.91],[2351,-193,-.66,true],[2446,-150,-.23]]){
     farmstead(at(s).trim,s,d,a,barn)
@@ -952,6 +986,7 @@ export function village(scene,maps,frontages) {
     pole(at(s),s,-width(s)-.566,[crossing,top])
   }
   const observe=spectators(scene,at)
+  const wind=raceDay(scene,at)
   // Short timber uprights protect the exposed ends of the stone walls.
   for(const end of [12.48,97,263,320,391,472]){
     const s=end-.204,x=-wallEdge(end,-1)-.183
@@ -979,5 +1014,5 @@ export function village(scene,maps,frontages) {
     if(part&&key==='window')part.layers.set(4)
     if(part&&b.heights)part.geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
   }
-  return observe
+  return race=>{observe(race);wind(race.time)}
 }

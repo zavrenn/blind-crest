@@ -268,6 +268,12 @@ export function vegetation(scene,maps) {
         [1324,5.41,8.124],[1329,4.68,6.72],[1372,5.32,10.4],[1382,6.38,7.25],
         [1583,2.36,6.35],[1647,2.66,11.41],[1651,4.1,8.62],[1656,5.739,9.11],[1810,2.45,11.29]]:[[59.61,2.62,9.171],[159.1,2.72,10.83],[230.43,3.2,9.27],[822,7.53,5.12],[902.37,1.93,10.017],[912,2.48,13.76],[927,6.54,12.79]]
       for(const [s,d,h] of specials)if(s>=s0&&s<s0+45)tree(wood,crowns,field(s,d,-.68),h,s===902.37||s===912||s===3.623||s===59.61||s===1647,s>1220?.69+.316*Math.cos(.034*s):0)
+      // Mature trees overhang the gaps between terraces. The lane opens
+      // onto the exposed brow just beyond the last stand of trees.
+      const avenue=side>0?[[103,3.8,14.9],[222,4,15.7],[234,3.4,16.7],[363,4.6,15.1],
+        [445,3.1,16.8],[459,3.9,14],[491,4.2,17],[503,3.8,15.4]]:
+        [[113,3.5,15.2],[322,3.7,16.4],[338,4,13.8],[397,3.3,16.4],[469,3.1,15.7],[486,3.6,16.8]]
+      for(const [s,d,h] of avenue)if(s>=s0&&s<s0+45)tree(wood,crowns,field(s,d,-.4),h,true)
       // Small, wind-pruned groups follow field corners and the lee of
       // the folds. Keep the exposed crests open to the sea.
       const copses=side>0?[[517,8,9.1],[721,11,6.7],[966,6,8.2],[1174,12,5.8],[1396,9,7.3],[1492,32,6.8],[1786,6,7.6]]:
