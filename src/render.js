@@ -230,8 +230,11 @@ export function cameraRig(canvas,maps) {
     }
     void main(){
       ivec2 p=ivec2(gl_FragCoord.xy)*2;
-      vec4 a=sampleLight(p),b=sampleLight(p+ivec2(1,0));
-      vec4 c=sampleLight(p+ivec2(0,1)),d=sampleLight(p+ivec2(1,1));
+      // Repeat the last pixel of a partial 2x2 block. An out-of-bounds
+      // depth of zero would put a fast foreground strip along the edge.
+      ivec2 q=min(p+1,textureSize(depth,0)-1);
+      vec4 a=sampleLight(p),b=sampleLight(ivec2(q.x,p.y));
+      vec4 c=sampleLight(ivec2(p.x,q.y)),d=sampleLight(q);
       gl_FragColor=vec4(.25*(a+b+c+d).rgb,max(max(a.w,b.w),max(c.w,d.w)));
     }`
   }))
@@ -346,7 +349,9 @@ export function cameraRig(canvas,maps) {
     // surfaces that can cross the pixel while the shutter is open.
     float crossing(vec2 uv,vec2 translation,float original){
       float inverseRange=original;
-      vec2 size=vec2(textureSize(glare,0));
+      // Each cell spans two source pixels even when the final cell is partial.
+      vec2 size=.5*vec2(textureSize(zMap,0));
+      vec2 hi=vec2(textureSize(glare,0))-1.;
       vec2 h=uv*size;
       vec2 travel=translation*size*.5;
       float pixels=length(travel);
@@ -357,7 +362,6 @@ export function cameraRig(canvas,maps) {
         float tail=max(0.,float(i)-21.);
         float near=min(float(i),21.)*stepSize+(.81-21.*stepSize)*tail*tail/49.;
         vec2 gap=travel*near;
-        vec2 hi=size-1.;
         float a=texelFetch(glare,ivec2(clamp(h+gap,vec2(0.),hi)),0).a;
         float b=texelFetch(glare,ivec2(clamp(h-gap,vec2(0.),hi)),0).a;
         float rate=min(.93,max(a,b));
