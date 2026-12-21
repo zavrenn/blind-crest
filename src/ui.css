@@ -61,6 +61,30 @@ h1{font-weight:1000;font-style:italic;font-size:clamp(40px,8vw,130px);letter-spa
 p{font-size:clamp(13px,1.32vw,22px);margin:0 0 1.85em;line-height:1.4;font-variant-numeric:tabular-nums}
 button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
 #next{background:#e0ff34;color:#151811;border-radius:4px;padding:1.02em 1.6em}
+.actions{display:flex;align-items:center;gap:clamp(12px,1.4vw,23px)}
+.secondary{border:1px solid #ffffff66;background:#0a0d13b3;display:flex;gap:.62em;align-items:center;justify-content:center;min-height:45px;padding:.65em 1em;border-radius:4px}
+.secondary:hover{background:#343940df}
+#result p{margin-bottom:.46em}
+#result .actions{margin-top:clamp(16px,3.7vh,40px)}
+#record,#telemetry{font-size:clamp(13px,1.19vw,19px);line-height:1.6;font-variant-numeric:tabular-nums}
+#record{color:#e0ff34;font-weight:700}
+#telemetry{color:#e7e7e8}
+#coach{position:fixed;top:3vh;left:2vw;display:grid;gap:.4em;font:bold clamp(12px,1.15vw,18px) Arial;background:#090c12bf;padding:.7em 1em;border-left:3px solid #e0ff34;pointer-events:none}
+#coach strong{font-weight:1000;color:#e0ff34;font-size:.83em;text-transform:uppercase;letter-spacing:.08em}
+@media(max-width:820px){
+  #intro .secondary{font-size:13px;padding:.5em .69em}
+  #launch{gap:.74em;padding:.86em 1.05em}
+  #intro{padding-inline:3vw}
+  #result{padding-right:5vw}
+}
+@media(max-width:685px){
+  .start .actions{flex-direction:column-reverse}
+  #wordmark{font-size:5vw}
+}
+@media(max-width:540px){
+  #coach{left:4vw;max-width:62vw;top:22vh}
+  .actions button{font-size:13px}
+}
 #touch,#pause,.pad-keys,.throttle span{display:none}
 body[data-pad] .keys,body[data-pad] .throttle :is(b,kbd){display:none}
 body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
@@ -75,6 +99,7 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
   #result{padding:6vw}
 }
 @media(any-pointer:coarse){
+  body:not([data-pad]) .secondary kbd{display:none}
   .keys,.throttle kbd{display:none}
   .throttle b{display:inline-grid}
   body{--pad:clamp(55px,10vw,90px);--bottom:max(4vh,env(safe-area-inset-bottom))}

@@ -14,7 +14,7 @@ export function readPad(pad){
   return {
     gas:trigger(7),brake:trigger(6),
     steer:Number(down(15))-Number(down(14))||stick(axes[0]??0),
-    start:down(0),pause:down(9),reset:down(3)
+    start:down(0),pause:down(9),reset:down(3),practice:down(2)
   }
 }
 

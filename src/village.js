@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch, canvasMap, color, vec, TAU} from './geometry.js'
-import {width, point, rng, heading, FINISH, mix, smooth, boundaries, wallEdge, gateStation, terraces} from './track.js'
+import {width, point, rng, heading, FINISH, BRAKE_BOARD, TURN_IN, mix, smooth, boundaries, wallEdge, gateStation, terraces} from './track.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {spectators} from './spectators.js'
@@ -664,7 +664,7 @@ function board(scene,trim,s,side,label,w,h) {
     }
   })
   const m=new T.Mesh(new T.BoxGeometry(w,h,.026),new T.MeshLambertMaterial({map}))
-  const a=heading(s)+side*.23,x=side*(width(s)+.83),y=s===708?.748:1.43
+  const a=heading(s)+side*.23,x=side*(width(s)+.83),y=s===BRAKE_BOARD?.748:1.43
   const [cx,cy,cz]=point(s,x,y)
   const behind=(d,v)=>[cx+d*Math.sin(a),cy+v,cz-d*Math.cos(a)]
   m.rotation.y=-a
@@ -998,11 +998,11 @@ export function village(scene,maps,frontages) {
     at(s).bark.line(point(s,x,-.28),point(s,x,h+.013),.111,color(0xb6a28b),.11,12)
     pad(at(s),s,x,0,h)
   }
-  for(const s of [708,758,810,843,868,921,946]){
+  for(const s of [BRAKE_BOARD-50,BRAKE_BOARD,BRAKE_BOARD+50,TURN_IN,843,868,921,946]){
     // With the two bikes nose to tail a single left-hand board can be
     // invisible until the last instant. Pair the distance markers.
-    for(const side of s<800?[-1,1]:[-1]){
-      board(scene,at(s).trim,s,side,s<800?String(808-s):'>',s<800?1.44:.904,s<800?1:.798)
+    for(const side of s<TURN_IN?[-1,1]:[-1]){
+      board(scene,at(s).trim,s,side,s<TURN_IN?String(BRAKE_BOARD+100-s):'>',s<TURN_IN?1.44:.904,s<TURN_IN?1:.798)
     }
   }
   for(const side of [-1,1]){

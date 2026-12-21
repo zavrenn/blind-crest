@@ -5,7 +5,9 @@ import {newRace,step,STEP} from '../src/race.js'
 
 test('standard pads have proportional triggers, a quiet centre and full lock',()=>{
   const pad={connected:true,mapping:'standard',axes:[-.04],buttons:[]}
-  assert.deepEqual(readPad(pad),{gas:0,brake:0,steer:0,start:false,pause:false,reset:false})
+  assert.deepEqual(readPad(pad),{gas:0,brake:0,steer:0,start:false,pause:false,reset:false,practice:false})
+  pad.buttons[2]={pressed:true}
+  assert.ok(readPad(pad).practice)
   for(const sign of [-1,1]){
     assert.equal(stick(sign),sign)
     assert.ok(stick(sign*.25)*sign>0)

@@ -1,5 +1,8 @@
 export const FINISH = 1870
 export const CREST = 585.5
+export const BRAKE_BOARD = 708
+export const TURN_IN = 810
+export const BEND_EXIT = 1013
 export const SUMMIT_WALL_END = 630.12
 export const summitGap = [586.94,590.74]
 export const END = FINISH + 950
@@ -137,7 +140,7 @@ export function width(s){
 export function* boundaries(side){
   const ranges=side<0?[[-49,-6.5],[12.48,16.88],[26.9,30.37],[57.8,62],[97,126],[128,146],[148,168],[171,186],[263,295],[298,317],[320,345],[391,427],[429,452],[454,470],[472,summitGap[0]],[summitGap[1],SUMMIT_WALL_END]]:
     [[-51,3.39],[4.31,9.93],[11.02,43],[48,62],[64,78],[81,111],[165,182],[215,245],[295,303],[310,323],[326,345],[360,397],[399,416],[419,440],[442,529],
-      [711,755],[790,1013],[1054,1172],[1184,1270],[1282,1422],[1510,1650],[1740,2260]]
+      [711,755],[790,BEND_EXIT],[1054,1172],[1184,1270],[1282,1422],[1510,1650],[1740,2260]]
   for(const [start,end] of ranges)yield [start,end,side>0&&start>1000?.754:side<0&&start>470?1.435:1.054+.063*Math.sin(start)]
 }
 // Gaps in the gorse above the lower courses on the bend.

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {cameraRig, textures} from './render.js'
 import {lightCourse} from './daylight.js'
-import {newRace, rollingStart, rollIn, rollOut, step, STEP} from './race.js'
+import {newRace, rollingStart, practiceStart, rollIn, rollOut, step, STEP} from './race.js'
+import {personalBest,feedback,braking} from './results.js'
 import {landscape} from './landscape.js'
 import {village} from './village.js'
 import {vegetation} from './vegetation.js'
@@ -41,21 +42,35 @@ const audioEngine=audio(frontages)
 const progress=$('progress')
 const countdown=$('#countdown')
 const count=$('#count')
+const coach=$('#coach')
+const cue=$('#coach span')
+function coachBend(){
+  const s=race.player.s
+  const tip=s<710?'Brake between 150 and 100':s<915?'Hold right at the first chevron':'Stand the bike up and accelerate'
+  if(cue.textContent!==tip)cue.textContent=tip
+}
 const keyMap={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'}
 let tester
 function pauseHelp(){
-  if(usingPad)return 'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   Y  Restart'
+  if(usingPad)return 'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   '+(race.practice?'X  Retry':'Y  Restart')
   if(matchMedia('(any-pointer:coarse)').matches)return 'Slide between the arrows to fine-tune your line.'
-  return 'W  Throttle     /     S  Brake     /     A D  Steer     /     R  Restart'
+  return 'W  Throttle     /     S  Brake     /     A D  Steer     /     '+(race.practice?'B  Retry':'R  Restart')
+}
+function shortcuts(){
+  $('#practice kbd').textContent=usingPad?'X':'B'
+  $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'B')
+  if(mode==='paused')$('#result p').textContent=pauseHelp()
 }
 function changeMode(state,time=performance.now()) {
   if(state==='countdown'||state==='play'&&mode!=='countdown')remember()
   mode=state
-  coasting=mode==='end'&&(race.result==='Victory'||race.result==='Second place')
+  coasting=mode==='end'&&(race.result==='Victory'||race.result==='Second place'||!!race.practiceTime)
   if(coasting&&bank>=STEP){remember();bank=0}
   document.body.className=state
   document.body.classList.toggle('finished',coasting)
   $('#intro').hidden=mode!=='ready'
+  coach.hidden=!race.practice||(mode!=='play'&&mode!=='countdown')
+  if(!coach.hidden)coachBend()
   countdown.hidden=true
   $('#result').hidden=mode!=='paused'&&mode!=='end'
   if(mode!=='play'&&mode!=='countdown') {
@@ -64,16 +79,15 @@ function changeMode(state,time=performance.now()) {
     audioEngine.stop(coasting?.32:.038)
   }
   if(mode==='paused'||mode==='end'){
-    const p=race.player
-    const advice=race.result==='Contact'?'Leave a bike’s width before pulling alongside.':
-      p.s>810&&p.s<920&&p.x>0?'Turn in later, just before the first chevron.':
-      p.s>760&&p.s<990&&p.x<0?'Brake before the 100 board. Hold right through the bend.':
-      'Keep both wheels on the road.'
+    const paused=mode==='paused'
+    $('#event-name').textContent=race.practice?'BEND PRACTICE':'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
-    $('#result p').textContent=mode==='paused'?pauseHelp():
-      coasting?p.finish.toFixed(3)+' s    /    '+Math.abs(race.gap).toFixed(3)+' s '+(race.gap>=0?'ahead of':'behind')+' No. 27':
-      Math.floor(p.s)+' m    /    '+advice
-    $('#next').textContent=mode==='paused'?'Resume':'Race again'
+    $('#result p').textContent=paused?pauseHelp():feedback(race)
+    $('#record').textContent=coasting&&!tester?personalBest(race.practice?'bend':'race',race.practiceTime??race.player.finish):''
+    $('#telemetry').textContent=paused||coasting&&!race.practice?'':braking(race)
+    $('#next').textContent=paused?'Resume':race.practice?'Retry bend':'Race again'
+    $('#alternate span').textContent=race.practice?'Race menu':'Practice bend'
+    shortcuts()
   }
   dirty=true
   then=time
@@ -89,15 +103,27 @@ function signal(n){
   countdown.hidden=false
   audioEngine.signal(n===0,race)
 }
-function start(){
-  if(mode==='end')reset()
+function start(practice=false){
+  if(mode==='end'||practice)reset()
   if(mode==='ready'){
+    if(practice)race=practiceStart()
     changeMode('countdown')
-    signal(3)
-    then=performance.now()+3000
+    const seconds=practice?2:3
+    signal(seconds)
+    then=performance.now()+seconds*1000
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')
+  }
+}
+function launch(){
+  start(mode==='end'&&race.practice)
+}
+function practiceBend(){
+  if(mode==='ready'||mode==='paused'||mode==='end'||mode==='play'&&race.practice){
+    const throttle=Array.from(held).find(([,v])=>v==='gas')
+    start(true)
+    if(throttle)held.set(...throttle)
   }
 }
 // During the countdown, then is the time of the green light. Use that
@@ -145,7 +171,7 @@ function advance(now){
 function finishShot(now){
   const elapsed=Math.min(1.6,(now-then)/1000)
   const tail=Math.max(0,elapsed-.4)/1.2
-  const until=race.player.finish+elapsed-1.2*tail**3*(1-.5*tail)
+  const until=(race.practiceTime??race.player.finish)+elapsed-1.2*tail**3*(1-.5*tail)
   while(race.time+STEP<=until){
     if(race.time+STEP*2>until)remember()
     rollOut(race)
@@ -173,7 +199,7 @@ function usePad(active){
   if(usingPad===active)return
   usingPad=active
   document.body.toggleAttribute('data-pad',active)
-  if(mode==='paused')$('#result p').textContent=pauseHelp()
+  shortcuts()
 }
 function pollController(){
   if(padIndex<0||document.hidden||!document.hasFocus())return
@@ -185,13 +211,15 @@ function pollController(){
     usePad(false)
     return
   }
-  const launch=pad.start&&!prev?.start||pad.gas>.15&&!(prev?.gas>.15)
+  const go=pad.start&&!prev?.start||pad.gas>.15&&!(prev?.gas>.15)
+  const practice=pad.practice&&!prev?.practice
   const menu=pad.pause&&!prev?.pause
   const restart=pad.reset&&!prev?.reset
-  if(launch||menu||restart||pad.steer||pad.brake)usePad(true)
+  if(go||menu||practice||restart||pad.steer||pad.brake)usePad(true)
   if(restart)reset()
+  else if(practice)practiceBend()
   else if(menu&&(mode==='play'||mode==='countdown'))pause()
-  else if(menu||launch)start()
+  else if(menu||go)launch()
 }
 addEventListener('gamepadconnected',e=>{
   if(e.gamepad.mapping==='standard'){
@@ -201,10 +229,12 @@ addEventListener('gamepadconnected',e=>{
   }
 })
 addEventListener('keydown',e=>{
-  const launch=e.code==='Enter'||e.code==='Space'
-  if(e.code in keyMap || launch)e.preventDefault()
+  const go=e.code==='Enter'||e.code==='Space'
+  if(go&&e.target instanceof HTMLButtonElement)return
+  if(e.code in keyMap||go)e.preventDefault()
   if(e.repeat)return
-  if(launch||e.code in keyMap||e.code==='KeyR')usePad(false)
+  if(go||e.code in keyMap||e.code==='KeyR'||e.code==='KeyB')usePad(false)
+  if(e.code==='KeyB')practiceBend()
   if(e.code==='KeyR'){
     const throttle=Array.from(held).find(([,v])=>v==='gas')
     reset()
@@ -214,13 +244,15 @@ addEventListener('keydown',e=>{
     if(mode==='paused')start()
     else pause()
   }
-  if(launch)start()
+  if(go)launch()
   if(e.code in keyMap)key(e.code,keyMap[e.code],e.timeStamp)
 })
 addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
 addEventListener('blur',()=>{if(!tester)pause()})
 addEventListener('resize',()=>dirty=true)
-$('#launch').onclick=$('#next').onclick=start
+$('#launch').onclick=$('#next').onclick=launch
+$('#practice').onclick=practiceBend
+$('#alternate').onclick=()=>race.practice?reset():practiceBend()
 $('#pause').onclick=pause
 for(const b of arrows){
   const control=b.dataset.control
@@ -298,6 +330,7 @@ async function main(){
     if(coasting)finishShot(now)
     if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){
+      if(race.practice)coachBend()
       audioEngine.update(race)
       dirty=true
     }

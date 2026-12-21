@@ -295,7 +295,7 @@ export function vegetation(scene,maps) {
         if(!garden&&(village||ocean&&random()>.163))continue
         const close=nearWall||garden||sheltered
         const d=close?(garden?2.22:1.54)+random()*1.23:ocean?1.93+random()*3.7:1.79+random()**1.34*5.7
-        const nearBoard=[708,758,810,843,868,921,946].some(x=>s>x-10&&s<x+3)
+        const nearBoard=[658,708,758,810,843,868,921,946].some(x=>s>x-10&&s<x+3)
         const crowd=side>0&&(s>84&&s<101||s>366&&s<388||s>472&&s<487||s>559&&s<566||s>633&&s<650||s>1844&&s<1864)||side<0&&s>1861&&s<1879
         const position=field(s,d+(crowd?3.13:nearBoard?2.4:0),-.27)
         const tall=garden||sheltered

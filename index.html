@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Blind Crest. Enter to start. Hold W for throttle, S for brakes, A and D to steer. R restarts and Escape pauses."></canvas>
+  <canvas id="game" aria-label="Blind Crest. Enter to start, B to practice the bend. Hold W for throttle, S for brakes, A and D to steer. R restarts and Escape pauses."></canvas>
   <section id="load"><div><span class="flag"></span>BLIND CREST</div><progress max="100" value="0"></progress><small></small></section>
   <div id="intro" hidden>
     <div class="event">
@@ -17,7 +17,10 @@
       <div id="wordmark"><span class="flag"></span>BLIND CREST</div>
     </div>
     <div class="start">
-      <button id="launch">Start race <svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h6l6 8-6 8H2l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor"/></svg></button>
+      <div class="actions">
+        <button id="practice" class="secondary"><kbd>B</kbd> Practice bend</button>
+        <button id="launch">Start race <svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h6l6 8-6 8H2l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor"/></svg></button>
+      </div>
       <div class="keys"><span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span></div>
       <div class="pad-keys">RT Gas &nbsp; LT Brake &nbsp; Left stick Steer</div>
     </div>
@@ -29,11 +32,14 @@
     </div>
     <div class="throttle">Hold <kbd>W</kbd><b>Gas</b><span>RT</span> for throttle</div>
   </div>
+  <div id="coach" hidden><strong>Practice</strong><span></span></div>
   <div id="touch"><button data-control="left" aria-label="Lean left">‹</button><button data-control="right" aria-label="Lean right">›</button><button data-control="brake">Brake</button><button data-control="gas">Gas</button></div>
   <button id="pause" aria-label="Pause race">Ⅱ</button>
   <section id="result" hidden>
-    <div><small><span class="flag"></span>BLIND CREST</small>
-    <h1></h1><p></p><button id="next"></button></div>
+    <div><small><span class="flag"></span><span id="event-name">BLIND CREST</span></small>
+    <h1></h1><p></p>
+    <div id="record"></div><div id="telemetry"></div>
+    <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button></div></div>
   </section>
   <script type="module" src="/src/main.js"></script>
 </body>

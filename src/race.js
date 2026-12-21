@@ -1,4 +1,4 @@
-import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, boundaries, wallEdge, wallTop, camber} from './track.js'
+import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT, boundaries, wallEdge, wallTop, camber} from './track.js'
 
 export const STEP = 1/180
 const G = 9.81
@@ -44,6 +44,18 @@ export function newRace(){
   const race=rollingStart()
   rollIn(race,1)
   return race
+}
+
+// Reproduce the full-throttle approach including tyre loads, suspension,
+// rider posture and the other bike. Keep the cached run independent of retries.
+let checkpoint
+export function practiceStart(){
+  if(!checkpoint){
+    const r=newRace()
+    while(!r.result&&r.player.s<463)step(r,approach)
+    checkpoint={...r,time:-.5,practice:true}
+  }
+  return structuredClone(checkpoint)
 }
 function spring(o,k,to,hz,zeta,dt) {
   const omega = 2*Math.PI*hz
@@ -406,6 +418,7 @@ function hitsWall(race) {
 export function step(race, input, dt=STEP) {
   if(race.result) return
   const {rival:o,player:p}=race
+  const start=p.s, speed=p.v
   const delta=o.s-p.s
   const draft=tow(delta,o.x-p.x)
   engine(p,input.gas,input.brake,draft,dt)
@@ -425,6 +438,28 @@ export function step(race, input, dt=STEP) {
   if(o.s<FINISH+175)opponent(o,race.time,dt,p,-delta)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
+  contact(race,delta)
+  const limit=width(p.s)+.04
+  if(Math.abs(p.x)>limit || Math.abs(p.x+.67*Math.sin(p.lean))>limit+.09 ||
+    Math.abs(p.x)>limit-1.61&&hitsWall(race)) race.result='Off course'
+  if(start>=CREST&&start<TURN_IN&&input.brake>.12)race.brakeAt??=start
+  if(start<TURN_IN&&p.s>=TURN_IN)race.entrySpeed=speed+(p.v-speed)*(TURN_IN-start)/(p.s-start)
+  if(race.practice&&p.s>=BEND_EXIT&&!race.result){
+    race.practiceTime=race.time-dt*(p.s-BEND_EXIT)/(p.s-start)
+    race.result='Bend clear'
+  }
+  if(p.finish && !race.result) {
+    race.result=(!o.finish || o.finish>p.finish)?'Victory':'Second place'
+    // Get an exact split even when the other rider has not crossed yet.
+    const chasing={...o}
+    for(let t=race.time;!chasing.finish;t+=dt) opponent(chasing,t,dt)
+    race.gap=chasing.finish-p.finish
+  }
+  follow(race,dt)
+}
+
+function contact(race,delta){
+  const {rival:o,player:p}=race
   const diff=o.s-p.s, dx=p.x-o.x
   const gap=Math.abs(diff), side=Math.sign(dx)||1
   if(gap<2.05){
@@ -435,7 +470,7 @@ export function step(race, input, dt=STEP) {
     const clearance=.174+body*Math.max(.23,.638+.72*lean)
     if(Math.abs(dx)<clearance){
       const closing=side*(o.vx-p.vx)
-      if ((diff>0 && p.v-o.v>5.4)||closing>4.6) race.result='Contact'
+      if (!race.result&&((diff>0 && p.v-o.v>5.4)||closing>4.6)) race.result='Contact'
       else {
         if(Math.abs(delta)>=2.05){
           const rear=diff>0?p:o, front=diff>0?o:p
@@ -460,34 +495,34 @@ export function step(race, input, dt=STEP) {
       }
     }
   }
-  const limit=width(p.s)+.04
-  if(Math.abs(p.x)>limit || Math.abs(p.x+.67*Math.sin(p.lean))>limit+.09 ||
-    Math.abs(p.x)>limit-1.61&&hitsWall(race)) race.result='Off course'
-  if(p.finish && !race.result) {
-    race.result=(!o.finish || o.finish>p.finish)?'Victory':'Second place'
-    // Get an exact split even when the other rider has not crossed yet.
-    const chasing={...o}
-    for(let t=race.time;!chasing.finish;t+=dt) opponent(chasing,t,dt)
-    race.gap=chasing.finish-p.finish
-  }
-  follow(race,dt)
 }
 
 // Ride on through the timing beam. The result and splits are locked
 // while the riders roll out of the throttle and straighten up.
 export function rollOut(race,dt=STEP){
-  for(const b of [race.player,race.rival]){
-    if(b===race.rival&&!b.finish){
+  const {player:p,rival:o}=race
+  const delta=o.s-p.s,gap=Math.abs(delta)
+  const front=delta>0?o:p,rear=delta>0?p:o
+  // Leave room for the rider ahead to roll off. Once alongside, hold
+  // separate lines until both rear tyres have cleared the other bike.
+  const dx=p.x-o.x
+  const room=Math.abs(dx+.33*(p.vx-o.vx))
+  const pullClear=smooth(5.9,2.3,gap)*smooth(1.2,.53,room)
+  const brake=smooth(1.12,.46,room)*smooth(4.6,2.2,gap-.51*(rear.v-front.v))
+  const space=Math.sign(dx||1)*smooth(5,1.6,gap)*smooth(1.55,.74,room)
+  for(const b of [p,o]){
+    if(b===o&&!b.finish&&!race.practice){
       opponent(b,race.time,dt)
       continue
     }
-    engine(b,0,0,0,dt,b===race.rival)
+    engine(b,b===front?pullClear:0,b===rear?brake:0,0,dt,b===o)
     const margin=Math.max(0,Math.abs(b.x)-1.9)
-    steer(b,-Math.sign(b.x)*margin*1.63,dt)
+    steer(b,(b===p?space:-space)-Math.sign(b.x)*margin*1.63,dt)
     travel(b,race.time,dt)
   }
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
+  contact(race,delta)
   follow(race,dt)
 }
 
