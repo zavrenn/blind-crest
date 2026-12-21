@@ -1,9 +1,10 @@
-import {clamp,smooth,rng,boundaries,wallEdge} from './track.js'
+import {clamp,smooth,rng,boundaries,wallEdge,resurfaced} from './track.js'
 
 export function audio(frontages){
-  let outside, paths, buffet
+  let outside, paths, buffet, wake, passing, scrape
   let ctx, limiter, output, wind, tires, impact, motor, opponent, slap
-  let lastLanding=0, lastShift=0
+  let lastLanding=-1, lastGear=0, lastTime=-1, lastBump=0
+  let noise,offset=0
   function gain(destination,value=0){
     const node=ctx.createGain()
     node.gain.value=value
@@ -24,15 +25,21 @@ export function audio(frontages){
   function airflow(destination,from,to) {
     const node=gain(destination)
     const n=ctx.createBufferSource()
-    const samples=n.buffer=ctx.createBuffer(2,5*ctx.sampleRate,ctx.sampleRate)
-    for(let ch=0;ch<2;ch++){
-      const a=samples.getChannelData(ch)
-      for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1
+    // Tap uncorrelated sections of one stereo noise bed for the wind,
+    // induction hiss and road noise. Keep first-input setup short.
+    if(!noise){
+      noise=ctx.createBuffer(2,9*ctx.sampleRate,ctx.sampleRate)
+      for(let ch=0;ch<2;ch++){
+        const a=noise.getChannelData(ch)
+        for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1
+      }
     }
+    n.buffer=noise
     n.loop=true
     const range=filter(node,'lowpass',to)
     n.connect(filter(range,'highpass',from))
-    n.start()
+    n.start(0,offset)
+    offset=(offset+2.618)%noise.duration
     return {node,range}
   }
 
@@ -79,27 +86,29 @@ export function audio(frontages){
     pan.connect(output)
     const master=gain(pan)
     master.connect(gain(outside,seed===881?1:.58))
-    const exhaust=filter(master,'lowpass',3800,.51)
-    const body=filter(exhaust,'peaking',253,1.045)
-    body.gain.value=4
-    const intake=filter(exhaust,'bandpass',1230,1.396)
+    const exhaust=filter(master,'lowpass',2700,.54)
+    const body=filter(exhaust,'peaking',228,.83)
+    const intake=filter(exhaust,'bandpass',840,1.04)
+    const overrun=gain(body)
+    const outlets=[gain(body,.87),gain(intake,.54),overrun]
     // A bank of successive combustion cycles. Pressure, timing and the
     // reflected pulse in the header vary a little from firing to firing.
     const voices=[]
-    for(let side=0;side<2;side++){
-      const out=gain(side?intake:body,side?.74:1)
+    for(const [side,out] of outlets.entries()){
       const src=ctx.createBufferSource()
       const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
       const wave=buffer.getChannelData(0)
       const period=ctx.sampleRate/100
       let timing=0
       for(let i=0;i<200;i++){
-        timing=.86*timing+.018*(rnd()-.5)
+        timing=.81*timing+.029*(rnd()-.5)
         for(const angle of order){
+          // Individual cylinders stop firing cleanly as the throttles
+          // shut. Let isolated pulses through the exhaust on overrun.
+          if(side===2&&rnd()<.74)continue
           const start=Math.round(period*(i+angle/720+timing+.015*(rnd()-.5)))
-          const pressure=.46+.5*rnd()
-          const pulseWidth=.00021+.00013*rnd()
-          const echo=Math.floor(ctx.sampleRate*(.003+side*.0005+rnd()*.00027))
+          const pressure=.43+.58*rnd()
+          const pulseWidth=.00027+.00018*rnd()
           let air=0
           for(let j=0;j<period*.81;j++){
             const t=j/ctx.sampleRate
@@ -107,10 +116,9 @@ export function audio(frontages){
             const x=t/pulseWidth
             air=.6*air+.4*(rnd()*2-1)
             const pulse=(1-x)*Math.exp(-x)
-            const ring=Math.sin(2*Math.PI*(side?1090:634)*t)*Math.exp(-t*855)
-            const p=pressure*(pulse+ring*.32+air*.45*Math.exp(-t*530))
+            const ring=Math.sin(2*Math.PI*(side?1080:487)*t)*Math.exp(-t*790)
+            const p=pressure*(pulse+ring*.19+air*.67*Math.exp(-t*623))
             wave[k]+=p
-            wave[(k+echo)%wave.length]-=p*.31
           }
         }
       }
@@ -120,36 +128,63 @@ export function audio(frontages){
       src.start()
       voices.push(src)
     }
+    // Pressure returns from the collector with inverse polarity at a
+    // fixed time delay even as the crank turns faster.
+    const pipe=ctx.createDelay(.02)
+    pipe.delayTime.value=seed===881?.0034:.0027
+    voices[0].connect(pipe)
+    pipe.connect(filter(gain(body,-.37),'lowpass',1650))
     const chatter=airflow(exhaust,140,2100)
+    // A broad airbox resonance follows the induction pulses. Fixed
+    // intake tuning colours the note as the firing frequency sweeps by.
+    const box=filter(master,'bandpass',412,1.64)
+    const induction=gain(box)
+    voices[1].connect(induction)
     const whine=ctx.createOscillator()
-    whine.connect(gain(master,.006))
+    const gearbox=gain(master)
+    whine.connect(gearbox)
     whine.start()
+    let gear=0,lastBlip=-1
     return (b,volume,stereo,doppler)=>{
-      const pitch=b.rpm/120*doppler
-      const power=b.power
-      const load=.395+.605*power
-      vary(master.gain,volume*load,.013)
+      // A rev match on a downshift is audible even with a closed throttle.
+      if(gear>b.gear)lastBlip=ctx.currentTime
+      gear=b.gear
+      const blip=smooth(.125,.021,ctx.currentTime-lastBlip)
+      const pitch=b.rpm/120*doppler*(1+.033*blip)
+      const power=Math.max(b.power,blip*.84)
+      const load=.47+.51*power-.17*smooth(.001,.05,b.cut)*(1-blip)
+      vary(master.gain,volume*load,b.cut>0?.009:.038)
       vary(pan.pan,stereo)
-      vary(exhaust.frequency,1089+power*3160+pitch*4)
-      vary(intake.frequency,946+335*power+pitch*2.37)
-      vary(body.gain,3.8+1.4*power-1.45*b.brake)
-      vary(chatter.node.gain,.103+.103*power)
-      vary(voices[0].playbackRate,pitch*.01,.012)
-      vary(voices[1].playbackRate,pitch*.010024,.014)
-      vary(whine.frequency,pitch*9.97)
+      vary(overrun.gain,(1-power)*(.31+1.25*b.brake+.65*b.cut/.067),.023)
+      vary(exhaust.frequency,1190+power*1560+pitch*4+blip*1150,.023)
+      vary(intake.frequency,706+375*power+pitch*2.37)
+      vary(induction.gain,.15+.42*power,.078)
+      vary(body.gain,4.8+1.4*power-1.45*b.brake)
+      vary(chatter.node.gain,.205+.19*power+.26*b.brake)
+      // Keep the two tracts phase locked. A drifting pitch offset
+      // between them makes a steady throttle sound like a flanger.
+      for(const voice of voices)vary(voice.playbackRate,pitch*.01,.011)
+      vary(whine.frequency,b.rearSpeed*14.2*doppler)
+      vary(gearbox.gain,(.008+.019*(1-power))*smooth(7,27,b.v))
     }
   }
   function init() {
     ctx=new AudioContext()
     limiter=ctx.createDynamicsCompressor()
-    limiter.threshold.value=-13
+    limiter.threshold.value=-14
     limiter.knee.value=15
     limiter.ratio.value=4
-    limiter.connect(ctx.destination)
+    limiter.attack.value=.002
+    limiter.release.value=.134
+    limiter.connect(gain(ctx.destination,.78))
     output=gain(limiter)
     outside=ctx.createGain()
     paths=[echoes(-1,true),echoes(1,true),echoes(-1,false),echoes(1,false)]
-    buffet=airflow(output,28,143)
+    buffet=airflow(output,33,166)
+    passing=ctx.createStereoPanner()
+    passing.connect(output)
+    wake=airflow(passing,76,597)
+    scrape=airflow(output,194,2350)
     motor=engine([0,270,450,540],881)
     opponent=engine([0,180,360,540],115)
     wind=airflow(output,58,1060)
@@ -162,12 +197,16 @@ export function audio(frontages){
     if(ctx.state!=='running')ctx.resume()
   }
   return {
-    signal(go){
+    signal(go,race){
       unlock()
-      // The start tones bypass the muted engines until the green light.
+      // Both engines are already under load on the rolling start.
+      if(!go&&race){
+        this.update(race)
+        vary(output.gain,.163,.14)
+      }
       const tone=ctx.createOscillator(), volume=gain(limiter)
       const t=ctx.currentTime, end=t+(go?.34:.14)
-      const level=go?.24:.1
+      const level=go?.27:.16
       tone.frequency.value=go?1320:660
       tone.connect(volume)
       volume.gain.setValueAtTime(0,t)
@@ -179,36 +218,50 @@ export function audio(frontages){
     },
     start(){
       unlock()
-      vary(output.gain,.56,.04)
+      vary(output.gain,.51,.054)
     },
     stop(){if(ctx)vary(output.gain,0,.038)},
     update(r){
       if(!ctx)return
       const b=r.player,o=r.rival
+      if(r.time<lastTime||!r.time){lastLanding=-1;lastGear=b.gear;lastBump=0}
+      lastTime=r.time
       const dx=o.x-b.x,dz=o.s-b.s,dist=Math.hypot(dx,dz)
       for(const bounce of paths)bounce(b)
       const speed=b.v/72
       const draft=smooth(15,2,dz)*smooth(1.63,.5,Math.abs(dx))*smooth(0,1,dz)
       const roll=b.load*smooth(.065,0,b.air)
       const pulse=.119*Math.sin(b.s*.289+.926*Math.cos(r.time*4.2))+.121*Math.sin(b.s*.087)+.071*Math.cos(b.s*.79)
-      const exposed=.17*b.brake+.23*Math.abs(r.look)+.19*b.lean*b.lean+.14*smooth(0,.2,b.air)
-      vary(buffet.node.gain,(1.21+2.66*exposed+.85*draft+1.82*pulse)*speed**2,.026)
-      motor(b,.891,0,1)
-      opponent(o,.666/(1+dist*.175),clamp(dx/(.5+dist),-.86,.86),clamp(1+((b.v-o.v)*dz+(b.vx-o.vx)*dx)/(343*Math.max(.58,dist)),.8,1.2))
-      vary(wind.node.gain,(.926-.284*draft+.94*exposed+pulse)*speed**2)
-      vary(wind.range.frequency,275+965*speed+844*exposed+157*pulse)
-      vary(tires.node.gain,(.087+.036*Math.abs(b.lean))*speed*roll)
+      const exposed=.24*b.posture+.23*Math.abs(r.look)+.28*Math.abs(b.hips)+.14*b.brace
+      const stereo=clamp(dx/(.5+dist),-.86,.86)
+      const closing=((b.v-o.v)*dz+(b.vx-o.vx)*dx)/Math.max(.58,dist)
+      const close=smooth(5,.93,dist)
+      vary(buffet.node.gain,(1.85+2.66*exposed+.95*draft+2.58*pulse+45*r.buffet)*speed**2,.026)
+      motor(b,.806,0,1)
+      opponent(o,(.64+.32*close)/(1+dist*.22),stereo,clamp(1+closing/343,.8,1.2))
+      vary(passing.pan,stereo)
+      vary(wake.node.gain,close*speed**2*(.36+Math.min(.54,.058*Math.abs(closing))))
+      vary(wind.node.gain,(.76-.252*draft+1.47*exposed+pulse)*speed**2)
+      vary(wind.range.frequency,198+856*speed+1090*exposed+268*pulse)
+      let seal=0
+      for(const [s,half] of resurfaced)seal+=smooth(half+1,half-1,Math.abs(s-b.s))
+      vary(tires.node.gain,(.083+.046*seal+.124*b.scrub)*speed*Math.sqrt(roll),.018)
+      vary(tires.range.frequency,2840+1120*seal+1660*b.scrub)
+      if(r.bump>lastBump){
+        scrape.node.gain.setValueAtTime(.73,ctx.currentTime)
+        scrape.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.19)
+      }
+      lastBump=r.bump
       if(b.landed>.04&&r.time-lastLanding>.5){
         lastLanding=r.time
         impact.node.gain.setValueAtTime(3.7*b.landed,ctx.currentTime)
         impact.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.29)
       }
-      if(b.cut>.018&&Math.abs(lastShift-r.time)>.14){
-        lastShift=r.time
-        slap.node.gain.setValueAtTime(.91,ctx.currentTime)
-        slap.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.075)
+      if(lastGear&&lastGear!==b.gear){
+        slap.node.gain.setValueAtTime(b.gear>lastGear?.85:1.17,ctx.currentTime)
+        slap.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.095)
       }
-      if(lastLanding>r.time)lastLanding=0
+      lastGear=b.gear
     }
   }
 }

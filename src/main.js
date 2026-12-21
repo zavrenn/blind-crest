@@ -82,7 +82,7 @@ function signal(n){
   countdown.dataset.count=n
   count.textContent=n||'GO!'
   countdown.hidden=false
-  audioEngine.signal(n===0)
+  audioEngine.signal(n===0,race)
 }
 function start(){
   if(mode==='end')reset()
