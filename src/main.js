@@ -43,6 +43,11 @@ const countdown=$('#countdown')
 const count=$('#count')
 const keyMap={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'}
 let tester
+function pauseHelp(){
+  if(usingPad)return 'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   Y  Restart'
+  if(matchMedia('(any-pointer:coarse)').matches)return 'Slide between the arrows to fine-tune your line.'
+  return 'W  Throttle     /     S  Brake     /     A D  Steer     /     R  Restart'
+}
 function changeMode(state,time=performance.now()) {
   if(state==='play')remember()
   mode=state
@@ -62,10 +67,7 @@ function changeMode(state,time=performance.now()) {
       p.s>760&&p.s<990&&p.x<0?'Brake before the 100 board. Hold right through the bend.':
       'Keep both wheels on the road.'
     $('h1').textContent=race.result||'Paused'
-    const help=usingPad?'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   Y  Restart':
-      matchMedia('(any-pointer:coarse)').matches?'Slide between the arrows to fine-tune your line.':
-      'W  Throttle     /     S  Brake     /     A D  Steer     /     R  Restart'
-    $('#result p').textContent=mode==='paused'?help:
+    $('#result p').textContent=mode==='paused'?pauseHelp():
       p.finish?p.finish.toFixed(3)+' s    /    '+Math.abs(race.gap).toFixed(3)+' s '+(race.gap>=0?'ahead of':'behind')+' No. 27':
       Math.floor(p.s)+' m    /    '+advice
     $('#next').textContent=mode==='paused'?'Resume':'Race again'
@@ -147,9 +149,10 @@ function usePad(active){
   if(usingPad===active)return
   usingPad=active
   document.body.toggleAttribute('data-pad',active)
+  if(mode==='paused')$('#result p').textContent=pauseHelp()
 }
 function pollController(){
-  if(padIndex<0||document.hidden)return
+  if(padIndex<0||document.hidden||!document.hasFocus())return
   const prev=pad
   pad=readPad(navigator.getGamepads()[padIndex])
   if(!pad){
@@ -177,7 +180,7 @@ addEventListener('keydown',e=>{
   const launch=e.code==='Enter'||e.code==='Space'
   if(e.code in keyMap || launch)e.preventDefault()
   if(e.repeat)return
-  if(launch||e.code in keyMap)usePad(false)
+  if(launch||e.code in keyMap||e.code==='KeyR')usePad(false)
   if(e.code==='KeyR'){
     const throttle=Array.from(held).find(([,v])=>v==='gas')
     reset()
