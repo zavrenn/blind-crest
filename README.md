@@ -14,7 +14,9 @@ Use Node.js 22.20 or a compatible later release and a browser with hardware-acce
 | Escape or P | Pause or resume |
 | R | Return to the rolling start |
 
-On a touch screen, hold Gas, Brake or the left and right arrows. Landscape orientation gives the widest view.
+On a touch screen, hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view.
+
+On a standard gamepad, use the left stick to steer and the right and left triggers for throttle and brake. Press A to start, Menu to pause or resume, and Y to reset. Disconnecting the active pad pauses the race.
 
 Stay in the slipstream through the village. After the crest, roll off and brake just before the **100** boards. Aim for roughly 160 km/h at the first chevron. Release the brake, lean right and pick up the throttle as the bend opens. Allow space for No. 27 on the exit.
 

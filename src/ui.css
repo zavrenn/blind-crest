@@ -54,7 +54,11 @@ h1{font-weight:1000;font-style:italic;font-size:clamp(40px,8vw,130px);letter-spa
 p{font-size:clamp(13px,1.32vw,22px);margin:0 0 1.85em;line-height:1.4;font-variant-numeric:tabular-nums}
 button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
 #next{background:#e0ff34;color:#151811;border-radius:4px;padding:1.02em 1.6em}
-#touch{display:none}
+#touch,#pause,.pad-keys,.throttle span{display:none}
+body[data-pad] .keys,body[data-pad] .throttle :is(b,kbd){display:none}
+body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
+.pad-keys{font-size:clamp(12px,1.05vw,17px);font-weight:600;text-shadow:0 1px 8px #000}
+.throttle span{font-weight:900;background:#e0ff34;color:#10140a;text-shadow:none;border-radius:4px;padding:.1em .5em}
 @media(max-width:615px){
   #intro{flex-direction:column;align-items:center;justify-content:space-between;padding:7vh 0;background:linear-gradient(#04070bbf,transparent 35%,transparent 60%,#04070bc9)}
   .start,.event{justify-items:center}
@@ -63,18 +67,20 @@ button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
   .keys{gap:.83em}
   #result{padding:6vw}
 }
-@media(pointer:coarse){
+@media(any-pointer:coarse){
   .keys,.throttle kbd{display:none}
   .throttle b{display:inline-grid}
   body{--pad:clamp(55px,10vw,90px);--bottom:max(4vh,env(safe-area-inset-bottom))}
   #intro{padding-bottom:calc(var(--pad) + var(--bottom) + 3vh)}
   .throttle{bottom:calc(var(--bottom) + var(--pad) / 2);transform:translate(-50%,50%)}
-  #touch{position:fixed;bottom:var(--bottom);left:3vw;right:3vw;display:flex;gap:1.3vw}
+  #touch{position:fixed;bottom:var(--bottom);left:max(3vw,env(safe-area-inset-left));right:max(3vw,env(safe-area-inset-right));gap:1.3vw}
+  body:is(.ready,.countdown,.play) #touch{display:flex}
+  .play #pause{display:block;position:fixed;right:max(2vw,env(safe-area-inset-right));top:max(2vh,env(safe-area-inset-top));width:44px;height:44px;background:#0004;border-radius:50%;font-size:19px}
   #touch button{border:1px solid #fff6;border-radius:50%;background:#0006;width:var(--pad);aspect-ratio:1;text-transform:uppercase;font-size:11px;letter-spacing:.06em}
   #touch button:nth-child(-n+2){font-size:30px}
   #touch button:nth-child(3){margin-left:auto}
   #touch button.active{background:#e0ff3499;color:black}
 }
-@media(pointer:coarse) and (max-width:440px){
+@media(any-pointer:coarse) and (max-width:440px){
   .throttle{bottom:calc(var(--bottom) + var(--pad) + 3vh);transform:translateX(-50%)}
 }

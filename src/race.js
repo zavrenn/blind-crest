@@ -8,7 +8,7 @@ const vmax = [0, 30, 42, 52, 62, 71, 81]
 
 function bike(s, x,v=62) {
   return { s,x,v, vx:0, y:surfaceY(s,x), vy:v*grade(s), air:0, flight:0, closing:0,
-    lean:Math.atan(62**2*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0,
+    lean:Math.atan(62**2*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive:0, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1,
@@ -16,6 +16,7 @@ function bike(s, x,v=62) {
 }
 export function newRace() {
   return {time:0, player:bike(0,-.34), rival:{...bike(3.73,-1.113,62.41),lean:.259,vx:.312,check:0,checkV:0},
+    pressure:0, effort:0,
     result:'', gap:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
 }
 function spring(o,k,to,hz,zeta,dt) {
@@ -73,21 +74,34 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   b.rearRoll-=b.rearSpeed*dt
 }
 
-// Accelerate across the road as well as around the bend. Both use
-// the same available grip and the same finite roll rate.
-function steer(b, correction, dt) {
+// Aim along the road a roll response time ahead. The bars initiate
+// a bank, then steer back under the mass as the bike takes a set.
+function steer(b, sideSpeed, dt) {
   const k=curvature(b.s), g=G*Math.cos(b.pitch)
   const demand=b.v*b.v*k/(1-k*b.x)
   const gravityAssist=-G*bank(b.s,b.x)
+  const ahead=curvature(b.s+.175*b.v)
+  const bend=b.v*b.v*ahead/(1-ahead*b.x)
+  const crossing=g*Math.tan(b.lean)+gravityAssist-demand
+  // Account for how much sideways speed the current bank will add
+  // while the rider stands the bike up. This damps the return stroke.
+  const error=sideSpeed-b.vx-.15*crossing
+  const correction=4.3*Math.tanh(3.45*error/4.3)
   const capacity=17.8*Math.sqrt(1-.57*b.brake**2)
-  const aim=clamp(demand+correction-gravityAssist,-capacity,capacity)
+  const aim=clamp(bend+correction-gravityAssist,-capacity,capacity)
   const target=Math.atan(aim/g)*smooth(0,9,b.v)
-  const diff=clamp((target-b.lean)*9,-2.7,2.7)
+  const rate=2.15-.65*smooth(35,77,b.v)
+  const request=rate*Math.tanh((target-b.lean)*6.17/rate)
+  // Roll damping helps arrest a bank when pushing the opposite grip.
+  const damping=7*b.rollRate
+  const torque=clamp(18.8*(request-b.rollRate),-10-Math.max(0,damping),10-Math.min(0,damping))
   // Preserve angular momentum in free flight. A steering input only
   // produces a force while the contact patch carries load.
-  if(!b.air)b.rollRate=damp(b.rollRate,diff,18,dt)
+  if(!b.air)b.rollRate+=torque*dt
   else b.rollRate*=Math.exp(-2.78*dt)
   b.lean=clamp(b.lean+b.rollRate*dt,-1.096,1.096)
+  const steerAngle=1.41*g*Math.tan(b.lean)/Math.max(80,b.v*b.v)
+  b.bar=damp(b.bar,b.air?0:steerAngle-torque*1.21/Math.max(430,b.v*b.v),26,dt)
   if(!b.air){
     const lateral=clamp(g*Math.tan(b.lean),-capacity,capacity)+gravityAssist
     b.vx+=(lateral-demand)*dt
@@ -214,7 +228,7 @@ function opponent(b,time,dt) {
   engine(b,throttle,braking,0,dt,true)
   const offset = racingLine(s+Math.min(25,b.v*.43))
   const sideSpeed=clamp((offset-b.x)*2.5,-2.6,2.6)
-  steer(b,3.9*(sideSpeed-b.vx),dt)
+  steer(b,sideSpeed,dt)
   travel(b,time,dt)
 }
 
@@ -268,15 +282,13 @@ export function step(race, input, dt=STEP) {
   const delta=o.s-p.s
   const draft=smooth(26,2,delta)*smooth(0,2,delta)*smooth(1.5,0,Math.abs(o.x-p.x))
   engine(p,input.gas,input.brake,draft,dt)
-  // Assist with small course corrections. As lateral acceleration builds,
-  // the rider has to supply more of the steering through the bend.
-  const demand = curvature(p.s)*p.v*p.v
-  const assist = .82/(1+(demand/8)**4)
-  const sideSpeed=input.steer*Math.min(3.4,p.v*.0727)
-  // Limit the rider's initial push on the bar. An abrupt lateral
-  // acceleration here made the bike stand up again before the apex.
-  const correction=3.9*(sideSpeed-p.vx)-(1-assist)*demand
-  steer(p,4.76*Math.tanh(correction/4.76),dt)
+  // A light touch chooses a line on the straights. Sustained cornering
+  // takes deliberate pressure, leaving the entry and exit to the rider.
+  const demand=curvature(p.s+.14*p.v)*p.v*p.v
+  const effort=1.12*Math.sign(demand)*smooth(3.8,12.4,Math.abs(demand))
+  race.pressure=damp(race.pressure,input.steer,15,dt)
+  race.effort=damp(race.effort,effort,Math.abs(effort)>Math.abs(race.effort)?45:4,dt)
+  steer(p,Math.min(3,p.v*.064)*(race.pressure-race.effort),dt)
   travel(p,race.time,dt)
   if(o.s<FINISH+175)opponent(o,race.time,dt)
   race.time+=dt

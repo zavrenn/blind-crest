@@ -7,10 +7,15 @@ import {village} from './village.js'
 import {vegetation} from './vegetation.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
+import {readPad,touchSteer} from './controls.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
-const held=new Set()
+// Track bindings separately so releasing an arrow key or a thumb
+// cannot release a second binding still held on the same control.
+const held=new Map()
+const arrows=document.querySelectorAll('#touch button')
+let pad, padIndex=-1, usingPad=false
 let race=newRace(),mode='loading',dirty=true,then=0,bank=0
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
@@ -46,7 +51,7 @@ function changeMode(state,time=performance.now()) {
   $('#result').hidden=mode!=='paused'&&mode!=='end'
   if(mode!=='play'&&mode!=='countdown') {
     held.clear()
-    for(const button of document.querySelectorAll('#touch button'))button.classList.remove('active')
+    for(const button of arrows)button.classList.remove('active')
     audioEngine.stop()
   }
   if(mode==='paused'||mode==='end'){
@@ -56,7 +61,10 @@ function changeMode(state,time=performance.now()) {
       p.s>760&&p.s<990&&p.x<0?'Brake before the 100 board. Hold right through the bend.':
       'Keep both wheels on the road.'
     $('h1').textContent=race.result||'Paused'
-    $('#result p').textContent=mode==='paused'?'W  Throttle     /     S  Brake     /     A D  Steer     /     R  Restart':
+    const help=usingPad?'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   Y  Restart':
+      matchMedia('(any-pointer:coarse)').matches?'Slide between the arrows to fine-tune your line.':
+      'W  Throttle     /     S  Brake     /     A D  Steer     /     R  Restart'
+    $('#result p').textContent=mode==='paused'?help:
       p.finish?p.finish.toFixed(3)+' s    /    '+Math.abs(race.gap).toFixed(3)+' s '+(race.gap>=0?'ahead of':'behind')+' No. 27':
       Math.floor(p.s)+' m    /    '+advice
     $('#next').textContent=mode==='paused'?'Resume':'Race again'
@@ -104,8 +112,15 @@ function advance(now){
   if(mode!=='play'||now<=then)return
   bank+=Math.min((now-then)/1000,.25)
   then=now
-  input.gas=+held.has('gas');input.brake=+held.has('brake')
-  input.steer=+held.has('right')-held.has('left')
+  input.gas=pad?.gas??0
+  input.brake=pad?.brake??0
+  let steer=0
+  for(const v of held.values()){
+    if(v==='gas')input.gas=1
+    else if(v==='brake')input.brake=1
+    else steer+=v
+  }
+  input.steer=Math.max(-1,Math.min(1,steer||pad?.steer||0))
   while(bank>=STEP&&!race.result){
     if(bank<2*STEP)remember()
     step(race,tester?.drive()??input)
@@ -113,45 +128,94 @@ function advance(now){
   }
   if(race.result)changeMode('end')
 }
-function key(k,down,time){
-  if(!k)return
-  if(down && k==='gas' && (mode==='ready'||mode==='paused')){
+function key(id,k,time){
+  if(k==null&&!held.has(id))return
+  if(k==='gas' && (mode==='ready'||mode==='paused')){
     start()
     if(mode==='play')then=time
   }else advance(time)
-  if(down && (mode==='countdown'||mode==='play'))held.add(k)
-  else if(!down)held.delete(k)
+  if(k!=null && (mode==='countdown'||mode==='play')){
+    held.set(id,k==='left'?-1:k==='right'?1:k)
+  }else held.delete(id)
 }
 function pause(){
   if(mode==='countdown')reset()
   else if(mode==='play')changeMode('paused')
 }
+function usePad(active){
+  if(usingPad===active)return
+  usingPad=active
+  document.body.toggleAttribute('data-pad',active)
+}
+function pollController(){
+  if(padIndex<0||document.hidden)return
+  const prev=pad
+  pad=readPad(navigator.getGamepads()[padIndex])
+  if(!pad){
+    padIndex=-1
+    if(usingPad)pause()
+    usePad(false)
+    return
+  }
+  const launch=pad.start&&!prev?.start||pad.gas>.15&&!(prev?.gas>.15)
+  const menu=pad.pause&&!prev?.pause
+  const restart=pad.reset&&!prev?.reset
+  if(launch||menu||restart||pad.steer||pad.brake)usePad(true)
+  if(restart)reset()
+  else if(menu&&(mode==='play'||mode==='countdown'))pause()
+  else if(menu||launch)start()
+}
+addEventListener('gamepadconnected',e=>{
+  if(e.gamepad.mapping==='standard'){
+    padIndex=e.gamepad.index
+    pad=undefined
+    usePad(true)
+  }
+})
 addEventListener('keydown',e=>{
   const launch=e.code==='Enter'||e.code==='Space'
   if(e.code in keyMap || launch)e.preventDefault()
   if(e.repeat)return
+  if(launch||e.code in keyMap)usePad(false)
   if(e.code==='KeyR'){
-    const throttle=held.has('gas')
+    const throttle=Array.from(held).find(([,v])=>v==='gas')
     reset()
-    if(throttle)key('gas',true,e.timeStamp)
+    if(throttle)key(throttle[0],'gas',e.timeStamp)
   }
   if(e.code==='Escape'||e.code==='KeyP'){
     if(mode==='paused')start()
     else pause()
   }
   if(launch)start()
-  if(e.code in keyMap)key(keyMap[e.code],true,e.timeStamp)
+  if(e.code in keyMap)key(e.code,keyMap[e.code],e.timeStamp)
 })
-addEventListener('keyup',e=>key(keyMap[e.code],false,e.timeStamp))
+addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
 addEventListener('blur',()=>{if(!tester)pause()})
 addEventListener('resize',()=>dirty=true)
 $('#launch').onclick=$('#next').onclick=start
-for(const b of document.querySelectorAll('#touch button')){
+$('#pause').onclick=pause
+for(const b of arrows){
+  const control=b.dataset.control
+  const steering=control==='left'||control==='right'
   b.onpointerdown=e=>{
+    usePad(false)
     b.setPointerCapture(e.pointerId)
-    b.classList.add('active'); key(b.dataset.control,true,e.timeStamp)
+    b.classList.add('active')
+    key(e.pointerId,control,e.timeStamp)
   }
-  b.onlostpointercapture=e=>{b.classList.remove('active');key(b.dataset.control,false,e.timeStamp)}
+  if(steering)b.onpointermove=e=>{
+    if(!held.has(e.pointerId))return
+    const left=arrows[0].getBoundingClientRect(),right=arrows[1].getBoundingClientRect()
+    const value=touchSteer(e.clientX,left.x+left.width/2,right.x+right.width/2)
+    key(e.pointerId,value,e.timeStamp)
+    arrows[0].classList.toggle('active',value<-.05)
+    arrows[1].classList.toggle('active',value>.05)
+  }
+  b.onlostpointercapture=e=>{
+    key(e.pointerId,null,e.timeStamp)
+    b.classList.remove('active')
+    if(steering)for(let i=0;i<2;i++)arrows[i].classList.remove('active')
+  }
 }
 T.DefaultLoadingManager.onProgress=(_,done,total)=>progress.value=67*done/total
 async function main(){
@@ -178,6 +242,7 @@ async function main(){
   const animate=now=>{
     const dt=Math.max(0,(now-lastFrame)/1000)
     lastFrame=now
+    pollController()
     if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){
       audioEngine.update(race)

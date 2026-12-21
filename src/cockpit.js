@@ -264,7 +264,9 @@ export function cockpit(bike,m,renderer) {
   const resin=finish(0x0a0909,.106,.441,{normalMap:peening,normalScale:new T.Vector2(.482,.443)})
   const nylon=finish(0x100f0e,.178,.348,{normalMap:peening,normalScale:new T.Vector2(.282,.232)})
   const readout=dash(bike,m,renderer)
-  const barMount=group(bike,[0,-.013,0])
+  const stem=group(bike,[0,.916,-.423])
+  const steerAxis=new T.Vector3(0,Math.cos(.398),Math.sin(.398))
+  const barMount=group(stem,[0,-.929,.423])
   const handles=[],cloth=gloveMaterials(m,true)
   fairing(bike,m,weave)
   // Tank, headstock, top yoke and steering stem.
@@ -486,7 +488,7 @@ export function cockpit(bike,m,renderer) {
     for(const {level,cap} of levels){
       level.value.set(residual-cap.rotation.z,b.dive*10.68+cap.rotation.x)
     }
-    barMount.rotation.y=-b.vx*.0027+b.rollRate*.0045
+    stem.quaternion.setFromAxisAngle(steerAxis,-b.bar)
     for(const {hand,lever,squeeze} of handles){
       const reach=Math.sin(b.lean)*smooth(.17,.88,Math.abs(b.lean))
       hand.rotation.y=.398*reach
