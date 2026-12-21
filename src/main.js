@@ -257,7 +257,7 @@ async function main(){
   preview.time=-1 // reset the exposure history for the actual start
   for(const s of [1230,570,196,17,0]){
     preview.player.s=s
-    preview.rival.s=s+3.73
+    preview.rival.s=s+race.rival.s
     draw(preview)
     await next(progress.value+1.8)
   }

@@ -17,7 +17,7 @@ function bike(s, x,v=62) {
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
 export function newRace() {
-  const race={time:0, player:bike(0,-.34), rival:{...bike(3.73,-1.113,63.15),lean:.259,vx:.312,check:0,checkV:0,passSide:0},
+  const race={time:0, player:bike(0,-.34), rival:{...bike(3.98,-1.113,63.15),lean:.259,vx:.312,check:0,checkV:0,passSide:0},
     pressure:0, effort:0,
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
     result:'', gap:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
@@ -32,8 +32,8 @@ function spring(o,k,to,hz,zeta,dt) {
 }
 
 function engine(b, gas, brake, draft, dt, rival=false) {
-  b.gas = damp(b.gas,gas*(1-brake),21,dt)
-  b.brake = damp(b.brake,brake,15,dt)
+  b.gas = damp(b.gas,gas*(1-brake),gas>b.gas?11:15,dt)
+  b.brake = damp(b.brake,brake,12,dt)
   b.cut = Math.max(0,b.cut-dt)
   const ratio=b.v/vmax[b.gear]
   const contact=b.air===0
@@ -51,7 +51,9 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   const drive=Math.min(rival?11.1:10.7,power/Math.max(1,b.v))*torque
   const drag = (.001075-draft*.000074)*b.v*b.v + .25
   const limit=contact?1:smooth(1,.976,b.rearSpeed/vmax[b.gear])
-  b.power=b.cut>.025?0:b.gas*limit
+  // Unload the dogs, then feed torque back through the driveline.
+  const shift=smooth(.006,.035,b.cut)*smooth(.067,.045,b.cut)
+  b.power=b.gas*limit*(1-shift)
   const engineForce=b.power*drive - 1.5*(1-b.gas)
   // The fork and shock carry the pitch couple. Express the load on each
   // axle in units of bike + rider weight. Only the rear can drive.
@@ -64,7 +66,11 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   const available=Math.sqrt(Math.max(.16*grip*grip,grip*grip-lateral*lateral))
   const driveGrip=available*rear/Math.max(.001,b.load)
   const request=engineForce-(12.1-drag-1.5)*b.brake
-  const force=clamp(request,-Math.min(available,b.v/dt),driveGrip)
+  // Round the last part of the drive curve as the contact patch
+  // starts sliding. Meet the grip ceiling with zero slope.
+  const margin=.13*driveGrip
+  const transition=margin>0?Math.max(0,1-Math.abs(request-driveGrip)/margin):0
+  const force=clamp(request,-Math.min(available,b.v/dt),driveGrip)-.25*margin*transition*transition
   b.thrust=force
   b.cornerGrip=Math.sqrt(Math.max(0,grip*grip-force*force))
   b.accel = force-drag-G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
@@ -103,21 +109,22 @@ function steer(b, sideSpeed, dt) {
   const k=curvature(b.s), g=G*Math.cos(b.pitch)
   const demand=b.v*b.v*k/(1-k*b.x)
   const gravityAssist=-G*bank(b.s,b.x)
-  const ahead=curvature(b.s+.175*b.v)
+  const ahead=curvature(b.s+.243*b.v)
   const bend=b.v*b.v*ahead/(1-ahead*b.x)
   const crossing=g*Math.tan(b.lean)+gravityAssist-demand
   // Account for how much sideways speed the current bank will add
   // while the rider stands the bike up. This damps the return stroke.
-  const error=sideSpeed-b.vx-.15*crossing
-  const correction=4.3*Math.tanh(3.45*error/4.3)
+  const error=sideSpeed-b.vx-.205*crossing
+  const correction=4.3*Math.tanh(3.22*error/4.3)
   const capacity=17.8
   const aim=clamp(bend+correction-gravityAssist,-capacity,capacity)
   const target=Math.atan(aim/g)*smooth(0,9,b.v)
-  const rate=2.15-.65*smooth(35,77,b.v)
-  const request=rate*Math.tanh((target-b.lean)*6.17/rate)
-  // Roll damping helps arrest a bank when pushing the opposite grip.
-  const damping=7*b.rollRate
-  const torque=clamp(18.8*(request-b.rollRate),-10-Math.max(0,damping),10-Math.min(0,damping))
+  const rate=1.56-.12*smooth(33,77,b.v)
+  const request=rate*Math.tanh((target-b.lean)*5.14/rate)
+  // A rider can catch a falling bike faster than they can start a
+  // lean. Reserve that damping for torque opposing the existing roll.
+  const limit=6.2+2.6*Math.max(0,b.rollRate*(b.rollRate-request))
+  const torque=limit*Math.tanh(16*(request-b.rollRate)/limit)
   // Preserve angular momentum in free flight. A steering input only
   // produces a force while the contact patch carries load.
   if(!b.air)b.rollRate+=torque*smooth(0,.47,b.load)*dt
@@ -209,13 +216,13 @@ function travel(b,time,dt) {
   // Reach over the tank as the flight path turns down relative to the
   // frame. A change of road slope under free wheels cannot move the rider.
   spring(b,'fold',b.brace*smooth(.01,.085,b.pitch-Math.atan2(vy,horizontal)),1.38,.935,dt)
-  spring(b,'posture',b.brake*smooth(2,13,b.v),1.74,.93,dt)
+  spring(b,'posture',b.brake*smooth(2,13,b.v),1.19,.99,dt)
   spring(b,'tuck',smooth(.33,.97,b.gas)*smooth(16,46,b.v),1.34,.95,dt)
   // Begin moving across the seat as the machine rolls in. Moving back
   // takes longer, so the bike can stand up under the rider on exit.
-  const angle=b.lean+.105*b.rollRate
+  const angle=b.lean+.155*b.rollRate
   const across=Math.sin(angle)*smooth(.09,.97,Math.abs(angle))
-  spring(b,'hips',across,Math.abs(across)>Math.abs(b.hips)?2.66:1.84,.94,dt)
+  spring(b,'hips',across,Math.abs(across)>Math.abs(b.hips)?1.82:1.42,1,dt)
   // Shoulders keep moving as the suspension takes the load. The
   // helmet follows through the neck, independently of wheel travel.
   b.flexV+=.43*(support-G)*dt
@@ -286,7 +293,7 @@ function opponent(b,time,dt,player=null,gap=Infinity) {
       const room=clamp(1.08+.61*overlap,.9,1.7)
       const alongside=smooth(-2.05,-.8,gap)*smooth(3.5,1.5,gap)
       const attack=smooth(6+1.27*Math.max(0,closing),3,gap)*smooth(-.2,1.4,gap)
-      const space=room+.34*attack
+      const space=room+.34*attack*smooth(0,1.5,closing)
       const move=clamp(space-side*(offset-path),0,2.9)
       offset=clamp(offset+side*move*Math.max(alongside,attack),-edge,edge)
       // If the gap is shutting faster than we can get alongside, roll
@@ -300,7 +307,7 @@ function opponent(b,time,dt,player=null,gap=Infinity) {
     }
   }else b.passSide=0
   engine(b,throttle,braking,draft,dt,true)
-  const sideSpeed=clamp((offset-b.x)*2.5,-2.6,2.6)
+  const sideSpeed=clamp((offset-b.x-.14*b.vx)*2.5,-2.6,2.6)
   steer(b,sideSpeed,dt)
   travel(b,time,dt)
 }
@@ -309,23 +316,23 @@ function opponent(b,time,dt,player=null,gap=Infinity) {
 // between the rider's eye and the clearance test at the stone walls.
 export function ridingPose(race) {
   const b=race.player
-  const lean=Math.sin(b.lean)
   // On a fast sweeper stay tucked into the bubble. The chassis
   // carries more of the lean when the upper body stays over the tank.
   const bankAngle=Math.abs(b.lean)
   const tuck=smooth(54,72,b.v)*(1-smooth(.61,.906,bankAngle))
-  const roll=b.lean-(.333-.079*tuck)*lean*smooth(.25,.76,bankAngle)
+  const roll=b.lean-(.327-.079*tuck)*b.hips
   const hang=b.hips*(1-.443*tuck)
   const room=smooth(.996,1.529,width(b.s)-Math.abs(b.x))
   // Keep sight over the inside edge of the screen when the rival
   // is outside our line. Stay up as the bike tips beneath the rider.
   const outside=smooth(.016,.147,-race.look*Math.sign(hang))
   const reach=hang*outside*(.53+.47*room)
-  const lift=smooth(.21,.61,bankAngle)*(1-smooth(.638,1.02,bankAngle))*(1-.656*tuck)
-  const x=.266*hang+.124*hang*room+.109*reach+.138*race.look+.016*race.lift+race.sway+.68*race.buffet
-  const y=1.245-.019*b.tuck+.043*race.following+race.head+.21*seatLift(b)-.05*b.flex-.59*b.nod+.087*b.posture-.012*race.lift
-    +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.066*lift*(1-b.posture)-.068*Math.abs(race.look)
-  const forward=.093*hang*hang+.156*outside*Math.abs(hang)+.078*lift*(1-b.posture)
+  const across=Math.abs(b.hips)
+  const lift=smooth(.015,.51,across)*(1-smooth(.49,.92,across))*(1-.656*tuck)
+  const x=(.244+.116*room)*hang+.109*reach+.096*race.look+.016*race.lift+race.sway+.68*race.buffet
+  const y=1.245-.019*b.tuck+.043*race.following+race.head+.21*seatLift(b)-.05*b.flex-.59*b.nod+.086*b.posture-.012*race.lift
+    +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.043*lift*(1-b.posture)-.068*Math.abs(race.look)
+  const forward=.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
   const z=-.041-.023*b.tuck+.078*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following+.54*race.head
   const chin=.106*race.lift-.055*race.following-.38*b.nod-.021*b.posture
   return {x,y,z,roll,hang,forward,chin}
@@ -344,18 +351,17 @@ function helmet(r,dt){
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
   const pitch=.6*b.pitch+.4*slope-.281+chin+hill+.135*b.dive
     +.03*Math.abs(r.look)+.143*r.look*hang-.042*hang*hang
-  const glance=r.look*(.799-.238*smooth(.264,.754,Math.abs(r.look)))
-  const yaw=-Math.atan2(b.vx,b.v||1)-.32*(near-heading(s))+.285*hang
-    -clear*(.538*exit+.156*hang)-glance
+  const yaw=-Math.atan2(b.vx,b.v||1)-.43*(near-heading(s))+.202*hang
+    -clear*(.385*exit+.082*hang)-.76*r.look
   const roll=-.201*b.lean-(.031+.093*Math.abs(hang))*hang+.064*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
     return
   }
-  spring(r,'sway',-.038*b.rollRate,3.74,.91,dt)
-  spring(r,'sight',yaw,3.35,.92,dt)
-  spring(r,'horizon',pitch,3.03,.84,dt)
-  spring(r,'tilt',roll,2.68,.85,dt)
+  spring(r,'sway',-.026*b.rollRate,2.72,.94,dt)
+  spring(r,'sight',yaw,2.08,.98,dt)
+  spring(r,'horizon',pitch,2.51,.9,dt)
+  spring(r,'tilt',roll,2.02,.96,dt)
 }
 
 function hitsWall(race) {
@@ -384,11 +390,16 @@ export function step(race, input, dt=STEP) {
   engine(p,input.gas,input.brake,draft,dt)
   // A light touch chooses a line on the straights. Sustained cornering
   // takes deliberate pressure, leaving the entry and exit to the rider.
-  const demand=curvature(p.s+.14*p.v)*p.v*p.v
-  const effort=1.12*Math.sign(demand)*smooth(3.8,12.4,Math.abs(demand))
-  race.pressure=damp(race.pressure,input.steer,15,dt)
-  race.effort=damp(race.effort,effort,Math.abs(effort)>Math.abs(race.effort)?45:4,dt)
-  steer(p,Math.min(3,p.v*.064)*(race.pressure-race.effort),dt)
+  const bend=curvature(p.s+.28*p.v),demand=bend*p.v*p.v
+  const effort=Math.sign(bend)*smooth(3.16,12,Math.abs(demand))*smooth(.0014,.004,Math.abs(bend))
+  race.pressure=damp(race.pressure,input.steer,10,dt)
+  race.effort=damp(race.effort,effort,Math.abs(effort)>Math.abs(race.effort)?18:3.65,dt)
+  // On exit part of the pressure holds the existing arc as the bike
+  // stands up. Don't turn it all into a sudden dash for the inside wall.
+  const line=race.pressure-race.effort
+  const release=Math.abs(demand)-Math.abs(curvature(p.s+.45*p.v)*p.v*p.v)
+  const opening=smooth(.02,.52,line*Math.sign(bend))*smooth(.18,1.7,release)
+  steer(p,Math.min(3,p.v*.064)*line*(1-.62*opening),dt)
   travel(p,race.time,dt)
   if(o.s<FINISH+175)opponent(o,race.time,dt,p,-delta)
   race.time+=dt
@@ -446,7 +457,9 @@ export function step(race, input, dt=STEP) {
   // A moving rival draws a brief look. The rider returns focus to the
   // road ahead as soon as the exit line or another turn needs attention.
   race.attention=clamp(race.attention+dt*(alongside-.36)*1.398,0,2.43)
-  const glance=clamp(Math.atan2(-dx,Math.max(.5,diff)),-.804,.804)
+  // A rider can check an approaching bike with their eyes. Only a
+  // fraction of a peripheral glance should turn the entire helmet.
+  const glance=.317*Math.tanh(Math.atan2(-dx,Math.max(.5,diff))/.317)
   const clear=smooth(.48,.046,Math.abs(p.lean))
   const focus=(1-.883*smooth(1.43,2.41,race.attention))*(.162+.838*clear)
   // Follow the other frame's rise above our sight line. Measuring
@@ -460,8 +473,8 @@ export function step(race, input, dt=STEP) {
   // In the turn keep the rear tyre and the exit in peripheral view.
   const chase=smooth(.241,.843,Math.abs(p.lean))*smooth(1,2.11,diff)*smooth(9,4,diff)
   const watch=alongside*focus+(1-alongside)*pursuit*.127
-  spring(race,'look',glance*(watch+(.497-watch)*chase),2.08,.913,dt)
-  spring(race,'reach',ridingPose(race).forward,2.93,.871,dt)
+  spring(race,'look',glance*(watch+(.403-watch)*chase),1.21,1,dt)
+  spring(race,'reach',ridingPose(race).forward,1.97,.96,dt)
   // Return to the tow as the rider ahead settles back onto the seat.
   spring(race,'following',pursuit*p.gas*(1-o.brace),1.95,.962,dt)
   // Turbulence from the screen and the edge of the slipstream.

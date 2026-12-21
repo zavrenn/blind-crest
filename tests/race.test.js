@@ -297,12 +297,31 @@ test('a blocked rival checks speed and commits to an open side',()=>{
 
 test('an early turn-in can catch the inside wall with both tyres on the road',()=>{
   const corner=entry=>run(p=>({...controls(p),steer:p.s>entry&&p.s<925?1:0}))
-  const tight=corner(784)
-  assert.equal(tight.result,'Off course')
-  const b=tight.player
-  assert.ok(b.s>845&&b.s<875)
-  assert.ok(b.x<width(b.s)-.7)
+  // With the smoother roll-in, the second line clears the first
+  // stones but clips the return where the wall recess ends.
+  for(const [entry,from,to] of [[780,860,871],[784,875,883]]){
+    const tight=corner(entry)
+    assert.equal(tight.result,'Off course')
+    const b=tight.player
+    assert.ok(b.s>from&&b.s<to)
+    assert.ok(b.x>0&&b.x<width(b.s)-.7)
+  }
   assert.equal(corner(800).result,'Victory')
+})
+
+test('rolling out of the bend keeps the road in view during a pass',()=>{
+  let peak=0,opposite=0,glance=0,alongside=false
+  const r=run(controls,({player:p,rival:o,sight,lookV})=>{
+    peak=Math.max(peak,Math.abs(p.rollRate))
+    if(p.s>=940&&p.s<1040)opposite=Math.min(opposite,p.lean)
+    if(p.s>990&&p.s<1430){
+      if(Math.abs(o.s-p.s)<1)alongside=true
+      glance=Math.max(glance,Math.abs(sight))
+      assert.ok(Math.abs(lookV)<.5)
+    }
+  })
+  assert.ok(peak<1.43&&opposite>-.13)
+  assert.ok(r.player.finish&&alongside&&glance>.08&&glance<.23)
 })
 
 test('a full stop, downshift and restart work without reverse travel',()=>{
