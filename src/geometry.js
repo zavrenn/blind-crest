@@ -12,6 +12,31 @@ export function canvasMap(w,h,paint,options) {
   t.anisotropy=8
   return t
 }
+// Keep transforms and draw ranges independent, but upload repeated static
+// data only once. The key finds candidates. An exact comparison protects
+// subtle differences such as paint seams and baked light on each bike.
+export function shareStaticBuffers(root){
+  const cache=new Map()
+  function shared(attr){
+    if(attr.usage!==T.StaticDrawUsage||attr.isInterleavedBufferAttribute)return attr
+    const a=attr.array
+    const key=[a.constructor.name,attr.itemSize,attr.normalized,a.length,a[0],a[a.length>>1],a[a.length-1]].join('/')
+    const match=cache.get(key)
+    if(!match){cache.set(key,attr);return attr}
+    if(match===attr||match.constructor!==attr.constructor||match.gpuType!==attr.gpuType)return attr
+    const bytes=new Uint8Array(a.buffer,a.byteOffset,a.byteLength)
+    const other=new Uint8Array(match.array.buffer,match.array.byteOffset,a.byteLength)
+    for(let i=0;i<bytes.length;i++)if(bytes[i]!==other[i])return attr
+    return match
+  }
+  root.traverse(o=>{
+    if(!o.isMesh)return
+    const g=o.geometry
+    if(g.index)g.setIndex(shared(g.index))
+    for(const name in g.attributes)g.setAttribute(name,shared(g.attributes[name]))
+  })
+}
+
 export function surface(colors,uvs,vertices,indices,normals) {
   const g=new T.BufferGeometry()
   g.setIndex(indices)

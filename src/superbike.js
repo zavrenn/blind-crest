@@ -5,7 +5,10 @@ import {smooth, rng, bank, grade} from './track.js'
 import {SAG} from './race.js'
 import {mesh, group, finish, bar, tube, box, ring, loft, weld, shutter} from './model.js'
 
-function slick(roadPlane){
+// All three machines use the same rubber and rotors. The contact plane
+// and angular sweep remain independent uniforms on each material.
+let rubberMaps,frontDisc,rearDisc
+function tireMaps(){
   const rnd=rng(7924)
   const map=canvasMap(2048,1024,(ctx,w,h)=>{
     const g=ctx.createLinearGradient(0,0,0,h)
@@ -47,6 +50,10 @@ function slick(roadPlane){
   })
   wear.wrapS=T.RepeatWrapping
   wear.colorSpace=T.NoColorSpace
+  return {map,wear}
+}
+function slick(roadPlane){
+  const {map,wear}=rubberMaps??=tireMaps()
   const rubber=finish(0x98999c,.883,.007,{map,roughnessMap:wear,specularIntensity:.682,shadowSide:T.BackSide})
   // A spinning tyre sees less reflected light as the gap to the road
   // closes. The lower sidewall opens back up to the sky in flight.
@@ -118,9 +125,9 @@ function spokes(parent,sweep,width,r0,r1,count,twist){
 // The aluminium spider, bobbins and steel track are locked to the hub.
 // Integrate each texel through its angular travel during the exposure.
 // The swept cut-outs reveal the spokes and the opposite disc behind them.
-function floatingDisc(sweep,rear){
+function discMap(rear){
   const random=rng(457)
-  const face=canvasMap(1024,1024,c=>{
+  return canvasMap(1024,1024,c=>{
     c.translate(512,512)
     const circle=(x,y,r,color)=>{
       c.beginPath();c.arc(x,y,r,0,TAU);c.fillStyle=color;c.fill()
@@ -174,6 +181,10 @@ function floatingDisc(sweep,rear){
       circle(161,0,15,'#aa9267');circle(161,0,8,'#171616')
     }
   })
+}
+
+function floatingDisc(sweep,rear){
+  const face=rear?(rearDisc??=discMap(true)):(frontDisc??=discMap(false))
   const material=finish(0xc9c7c2,.28,.848,{anisotropy:.386,specularIntensity:1,map:face,side:T.DoubleSide})
   material.transparent=true
   material.depthWrite=false
@@ -371,7 +382,7 @@ function wheel(parent,m,tire,z,rear,sweep) {
     ring(o,m.alloy,[dh+sign*.007,0,0],.031,.006)
   }
   bar(o,m.gun,[-w-.026,0,0],[w+.026,0,0],.055)
-  weld(o)
+  if(!rear)weld(o)
   return o
 }
 
@@ -455,6 +466,8 @@ export function superbike(parent,m) {
       bar(ax,m.steel,[-.122,h,dz],[-.15,h,dz],.009)
     }
   }
+  // The chain carrier and all its fasteners rotate with the rear wheel.
+  weld(rear)
   box(ax,m.steel,[.119,.376,.594],[.056,.104,.122],.023).rotation.x=-.21
   tube(ax,black,[[.147,.38,.589],[.148,.426,.52],[.143,.432,.392],[.155,.511,.148]],.005)
   bar(frame,black,[-.195,.444,-.032],[.195,.444,-.032],.188)

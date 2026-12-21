@@ -13,6 +13,12 @@ import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,s
 
 const ahead = new T.Vector3()
 
+// The local probes sit among the bars and bodywork. Fill the depth
+// of the nearest opaque surfaces before shading the machines behind.
+function nearFirst(a,b){
+  return (a.z>.92)-(b.z>.92)||a.renderOrder-b.renderOrder||a.material.id-b.material.id||a.z-b.z||a.id-b.id
+}
+
 export async function textures() {
   const maps={}
   const loader=new T.TextureLoader()
@@ -168,7 +174,8 @@ export function cameraRig(canvas,maps) {
   scene.add(helmet)
   let world,cull,pack
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
-  const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2})
+  // The shield needs depth testing, but only its two colour outputs are sampled.
+  const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2,resolveDepthBuffer:false})
   const {screen:visor,pane}=screenGlass(target.depthTexture,skyDir)
   const film=new T.Scene(), screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
   // Keep the moving motorcycles separate from the scenery until after
@@ -635,6 +642,7 @@ export function cameraRig(canvas,maps) {
       light.overTank.value.set(10000,10000,10000)
     }
     scene.background=reflections.texture
+    renderer.setOpaqueSort(nearFirst)
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
     stemProbe.update(renderer,scene)
     pack.visible=true
@@ -676,6 +684,7 @@ export function cameraRig(canvas,maps) {
     }
     overStem.value.copy(stemProbe.position)
     controls.value=cockpitMap.texture
+    renderer.setOpaqueSort(null)
     scene.background=null
     // Clear only colour. The original per-sample depths still hide
     // anything behind the road crest, including partially visible tyres.

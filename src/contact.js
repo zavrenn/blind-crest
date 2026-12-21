@@ -53,7 +53,8 @@ export const riderLights=Array.from({length:3},(_,i)=>({
 const depth=new T.DepthTexture(4096,4096,T.FloatType)
 depth.compareFunction=T.LessEqualCompare
 depth.minFilter=depth.magFilter=T.LinearFilter
-const atlas=new T.WebGLRenderTarget(4096,4096,{depthTexture:depth})
+// Only depth is sampled. WebGLRenderer still requires a colour attachment.
+const atlas=new T.WebGLRenderTarget(4096,4096,{depthTexture:depth,format:T.RedFormat})
 const sun=new T.OrthographicCamera(-1,1,1,-1,.1,5)
 const lightDistance=2.45,riderRadius=1.357
 sun.layers.set(5)
@@ -175,7 +176,7 @@ const relief=new T.DepthTexture(6144,3072,T.UnsignedIntType)
 relief.compareFunction=T.LessEqualCompare
 relief.minFilter=relief.magFilter=T.LinearFilter
 export function bakeTerrain(renderer,scene,land,direction){
-  const map=new T.WebGLRenderTarget(relief.image.width,relief.image.height,{depthTexture:relief})
+  const map=new T.WebGLRenderTarget(relief.image.width,relief.image.height,{depthTexture:relief,format:T.RedFormat})
   const light=new T.OrthographicCamera()
   light.layers.set(6)
   light.position.copy(direction).multiplyScalar(3100)

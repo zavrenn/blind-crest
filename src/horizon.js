@@ -26,17 +26,37 @@ export function visibility(world){
     if(z<0)cell=samples/2-1-cell
     return x<0?-1-cell:cell
   }
-  const parts=[]
+  // Use small bounds for distant terrain. A tall tree at the back of
+  // a long bank should not force the entire bank over the skyline.
+  function bound(box){
+    const p=box.getCenter(new T.Vector3())
+    return {x:p.x,z:p.z,y:box.max.y+.39,r:Math.hypot(box.max.x-p.x,box.max.z-p.z)+.72}
+  }
+  function hidden({x,z,y,r},eye){
+    const dx=x-eye.x,dz=z-eye.z,d=Math.sqrt(dx*dx+dz*dz)
+    const close=d-r
+    if(close<142)return false
+    const h=horizons[Math.min(6,Math.floor(Math.log2(close/64)))]
+    const slope=(y-eye.y)/(y>eye.y?close:d+r)
+    const mid=Math.atan2(dx,dz)*scale,id=Math.floor(mid)
+    if(h[id&(samples-1)]<slope)return false
+    const radius=Math.asin(r/d)*scale+1
+    for(let i=Math.floor(mid-radius);i<=mid+radius;i++){
+      if(h[i&(samples-1)]<slope)return false
+    }
+    return true
+  }
+  const parts=[],blocksPerRun=6
   const masks=[T.FrontSide,T.BackSide,T.DoubleSide].map(side=>new T.MeshDepthMaterial({side,colorWrite:false}))
   world.updateMatrixWorld()
   for(const obj of world.children){
     const box=new T.Box3().setFromObject(obj)
-    const p=box.getCenter(new T.Vector3())
-    const y=box.max.y+.39,r=Math.hypot(box.max.x-p.x,box.max.z-p.z)+.72
+    const whole=bound(box)
     // The shadow cascades and six reflection views share these static
     // bounds. Roadside strips are much longer than they are wide.
     const boxLimit=box.expandByScalar(obj.geometry.hasAttribute('joint')?1.25:.014)
-    obj.intersectsFrustum=clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true)
+    const trim={start:0,end:Infinity}
+    obj.intersectsFrustum=clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
     obj.matrixAutoUpdate=false
     obj.matrixWorldAutoUpdate=false
     // Fill depth from the nearby road, banks, walls and buildings first.
@@ -53,7 +73,15 @@ export function visibility(world){
       depth.intersectsFrustum=obj.intersectsFrustum
       obj.add(depth)
     }
-    parts.push({obj,depth,x:p.x,z:p.z,y,r})
+    const runs=[]
+    if(whole.r>12&&trim.blocks){
+      for(let i=0;i<trim.blocks.length;i+=blocksPerRun){
+        const box=trim.blocks[i].clone()
+        for(let j=i+1;j<i+blocksPerRun&&j<trim.blocks.length;j++)box.union(trim.blocks[j])
+        runs.push(bound(box))
+      }
+    }
+    parts.push({obj,depth,whole,runs,trim})
   }
   const rows=world.userData.ridges
   return eye=>{
@@ -97,21 +125,19 @@ export function visibility(world){
       const h=horizons[j],prev=horizons[j-1]
       for(let i=0;i<samples;i++)if(h[i]<prev[i])h[i]=prev[i]
     }
-    for(const {obj,depth,x,z,y,r} of parts){
-      obj.visible=true
-      const dx=x-eye.x,dz=z-eye.z,d=Math.sqrt(dx*dx+dz*dz)
-      const close=d-r
-      if(depth)depth.visible=close<142
-      if(close<142)continue
-      const h=horizons[Math.min(6,Math.floor(Math.log2(close/64)))]
-      const slope=(y-eye.y)/(y>eye.y?close:d+r)
-      const mid=Math.atan2(dx,dz)*scale,id=Math.floor(mid)
-      if(h[id&(samples-1)]<slope)continue
-      const radius=Math.asin(r/d)*scale+1
-      obj.visible=false
-      for(let i=Math.floor(mid-radius);i<=mid+radius;i++){
-        if(h[i&(samples-1)]<slope){obj.visible=true;break}
-      }
+    for(const {obj,depth,whole,runs,trim} of parts){
+      const dx=whole.x-eye.x,dz=whole.z-eye.z
+      const near=dx*dx+dz*dz<(142+whole.r)**2
+      if(depth)depth.visible=near
+      obj.visible=near||!hidden(whole,eye)
+      trim.start=0;trim.end=Infinity
+      if(!obj.visible||near||runs.length<2)continue
+      let first=0,last=runs.length-1
+      while(first<=last&&hidden(runs[first],eye))first++
+      if(first>last){obj.visible=false;continue}
+      while(last>first&&hidden(runs[last],eye))last--
+      trim.start=blocksPerRun*first
+      trim.end=blocksPerRun*(last+1)
     }
   }
 }

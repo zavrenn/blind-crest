@@ -18,7 +18,7 @@ function localView(f,matrix){
 // Trim whole runs of off-screen triangles from the ends of a draw.
 // Long banks, walls and welded bike assemblies often cross several
 // reflection faces. Keep the original order, buffers and draw count.
-export function clipRange(mesh,visible,fixed=false){
+export function clipRange(mesh,visible,fixed=false,trim=null){
   const g=mesh.geometry,index=g.index?.array,p=g.attributes.position
   if(mesh.isInstancedMesh||g.hasAttribute('joint'))return visible
   const stride=3*(fixed?768:256)
@@ -33,12 +33,16 @@ export function clipRange(mesh,visible,fixed=false){
     if(fixed)bounds.applyMatrix4(mesh.matrixWorld)
     spans.push(bounds.expandByScalar(fixed?.014:.0001))
   }
+  // The skyline can rule out a shared prefix and suffix for all views.
+  // Each frustum can then narrow that range independently.
+  if(trim&&split)trim.blocks=spans
   return f=>{
     if(!visible(f))return false
     const view=fixed?f:localView(f,mesh.matrixWorld)
     if(!fixed&&!view.intersectsBox(g.boundingBox))return false
     if(!split)return true
-    let first=0,last=spans.length-1
+    let first=trim?.start??0
+    let last=(trim?Math.min(trim.end,spans.length):spans.length)-1
     while(first<=last&&!view.intersectsBox(spans[first]))first++
     if(first>last)return false
     while(last>first&&!view.intersectsBox(spans[last]))last--

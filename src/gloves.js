@@ -57,7 +57,9 @@ function hideMap(blue){
   return paint
 }
 
+let rivalHide
 export function gloveMaterials(m,blue) {
+  const map=blue?hideMap(true):(rivalHide??=hideMap(false))
   const grain=m.suede.normalMap.clone()
   grain.repeat.set(blue?.559:1.437,blue?.491:1.624);grain.needsUpdate=true
   const grainScale=new T.Vector2().setScalar(blue?1.38:.89)
@@ -67,7 +69,7 @@ export function gloveMaterials(m,blue) {
   shellGrain.repeat.set(blue?.21:.172,blue?.089:.239)
   shellGrain.needsUpdate=true
   return {
-    skin:finish(blue?0xe6e2de:0xf3efe8,blue?.392:.347,.059,{map:hideMap(blue),...options}),
+    skin:finish(blue?0xe6e2de:0xf3efe8,blue?.392:.347,.059,{map,...options}),
     trim:finish(blue?0x18181d:0x18171b,blue?.556:.39,.04,options),
     stitch:finish(blue?0x806959:0xb79e68,.483,.093),
     shell:finish(blue?0x252428:0x1f1d1d,blue?.333:.382,.027,{specularIntensity:.635,clearcoat:.157,clearcoatRoughness:.244,
@@ -186,7 +188,14 @@ export function glove(owner,m,cloth,i,center,player=false){
     for(let k=0;k<3;k++){
       tube(finger,m.rubber,[[-.011,.028-k*.003,-.024-k*.003],[0,.037-k*.003,-.024-k*.003],[.01,.029-k*.003,-.024-k*.003]],.00141)
     }
-    weld(finger)
+    // These fingers stay wrapped around the grip. Only the two brake
+    // fingers below need separate joints and draws.
+    finger.updateMatrix()
+    for(const part of [...finger.children]){
+      part.applyMatrix4(finger.matrix)
+      o.add(part)
+    }
+    o.remove(finger)
   }
   // The web of the thumb follows the grip underneath the index finger.
   // Bind the outer edge where the two folded pieces meet.

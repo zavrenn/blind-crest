@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {clipRange} from '../src/culling.js'
+import {visibility} from '../src/horizon.js'
 
 test('a leaning part is culled by its actual orientation even when the world box overlaps',()=>{
   const camera=new T.PerspectiveCamera(90,1,.1,15)
@@ -49,6 +50,37 @@ test('partial draws keep every visible triangle when changing views',()=>{
         }
         assert.ok(!view.intersectsBox(bounds))
       }
+    }
+  }
+})
+
+test('a ridge hides only the low ends of a bank and releases them on approach',()=>{
+  const world=new T.Group()
+  // The ridge spans the full width of the bank. Its centre rises above it.
+  world.userData.ridges=[new Float32Array([-40,5,50,-32,5,50,-21,5,50,21,5,50,32,5,50,40,5,50])]
+  const g=new T.PlaneGeometry(4,36,48,144)
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getY(i)
+    p.setXYZ(i,x,Math.abs(x)<5?44:0,260+p.getX(i))
+  }
+  const bank=new T.Mesh(g,new T.MeshBasicMaterial())
+  world.add(bank)
+  const cull=visibility(world)
+  const all=new T.Frustum()
+  for(const plane of all.planes)plane.constant=1e4
+  for(const far of [true,false,true]){
+    cull(new T.Vector3(0,1,far?0:200))
+    assert.ok(bank.visible&&bank.intersectsFrustum(all))
+    const {start,count}=g.drawRange
+    if(far){
+      assert.ok(start>0&&start+count<g.index.count)
+      for(let i=0;i<g.index.count;i++){
+        if(i<start||i>=start+count)assert.equal(p.getY(g.index.getX(i)),0)
+      }
+    }else{
+      assert.equal(start,0)
+      assert.equal(count,g.index.count)
     }
   }
 })

@@ -227,20 +227,28 @@ export function leather(m,kind){
 }
 function updateNormals(g,segments){
   const normal=g.attributes.normal
-  const a=new T.Vector3(),b=new T.Vector3()
-  // The suit is an indexed grid with packed xyz buffers. Accumulate the
-  // same area-weighted face normals in triangle order as computeVertexNormals,
-  // without unpacking six vectors per triangle on every bend of a joint.
-  const p=g.attributes.position.array,n=normal.array,index=g.index.array
+  const p=g.attributes.position.array,n=normal.array
+  // Each grid cell has corners A B across the row and D C below.
+  // Share the four position reads across ABC and ACD. The two writes
+  // to the common diagonal retain the original Float32 rounding order.
+  const stride=(segments+1)*3
   n.fill(0)
-  for(let i=0;i<index.length;i+=3){
-    const u=3*index[i],v=3*index[i+1],w=3*index[i+2]
-    const ax=p[w]-p[v],ay=p[w+1]-p[v+1],az=p[w+2]-p[v+2]
-    const bx=p[u]-p[v],by=p[u+1]-p[v+1],bz=p[u+2]-p[v+2]
-    const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
-    n[u]+=x;n[u+1]+=y;n[u+2]+=z
-    n[v]+=x;n[v+1]+=y;n[v+2]+=z
-    n[w]+=x;n[w+1]+=y;n[w+2]+=z
+  for(let row=0;row<p.length-stride;row+=stride){
+    for(let a=row;a<row+stride-3;a+=3){
+      const b=a+3,d=a+stride,c=d+3
+      const ax=p[c]-p[b],ay=p[c+1]-p[b+1],az=p[c+2]-p[b+2]
+      const bx=p[a]-p[b],by=p[a+1]-p[b+1],bz=p[a+2]-p[b+2]
+      const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
+      n[a]+=x;n[a+1]+=y;n[a+2]+=z
+      n[b]+=x;n[b+1]+=y;n[b+2]+=z
+      n[c]+=x;n[c+1]+=y;n[c+2]+=z
+      const dx=p[d]-p[c],dy=p[d+1]-p[c+1],dz=p[d+2]-p[c+2]
+      const cx=p[a]-p[c],cy=p[a+1]-p[c+1],cz=p[a+2]-p[c+2]
+      const u=dy*cz-dz*cy,v=dz*cx-dx*cz,w=dx*cy-dy*cx
+      n[a]+=u;n[a+1]+=v;n[a+2]+=w
+      n[c]+=u;n[c+1]+=v;n[c+2]+=w
+      n[d]+=u;n[d+1]+=v;n[d+2]+=w
+    }
   }
   // The deformed positions are hot in cache. Bound them here instead
   // of scanning each sleeve and trouser leg twice again for a sphere.
@@ -259,6 +267,7 @@ function updateNormals(g,segments){
   g.boundingBox.max.set(x1,y1,z1)
   g.boundingBox.getBoundingSphere(g.boundingSphere)
   normal.needsUpdate=true
+  const a=new T.Vector3(),b=new T.Vector3()
   for(let j=0;j<normal.count;j+=segments+1){
     a.fromBufferAttribute(normal,j).add(b.fromBufferAttribute(normal,j+segments)).normalize()
     normal.setXYZ(j,a.x,a.y,a.z)
@@ -319,9 +328,9 @@ export function limb(frame,material,side,kind) {
     rows[k].points.set([(w+raise)*cos,(d+raise)*sin,slack*cos,slack*sin],4*j)
     b.vertex([0,t,0],[1,1,1],u,v)
   })
-  const pos=g.attributes.position
-  pos.setUsage(T.DynamicDrawUsage)
-  g.attributes.normal.setUsage(T.DynamicDrawUsage)
+  const pos=g.attributes.position,vertices=pos.array
+  pos.setUsage(T.StreamDrawUsage)
+  g.attributes.normal.setUsage(T.StreamDrawUsage)
   mesh(frame,g,material)
   const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),radial=new T.Vector3(),bin=new T.Vector3(),q=new T.Vector3()
   const axis=new T.Vector3(),inside=new T.Vector3(),out=new T.Vector3()
@@ -380,11 +389,14 @@ export function limb(frame,material,side,kind) {
       }
       const shell=leg||Math.abs(along)>=inset?0:.032*(1-(along/inset)**2)**3
       const padX=shell*radial.dot(out),padY=shell*bin.dot(out)
+      const rx=radial.x,ry=radial.y,rz=radial.z,bx=bin.x,by=bin.y,bz=bin.z
+      const qx=q.x,qy=q.y,qz=q.z
       for(let k=0;k<points.length;k+=4){
         const x=points[k]+bunch*points[k+2],y=points[k+1]+bunch*points[k+3]
         const pad=Math.max(0,x*padX+y*padY)*14
-        pos.setXYZ(j++,q.x+x*radial.x+y*bin.x+out.x*pad,
-          q.y+x*radial.y+y*bin.y+out.y*pad,q.z+x*radial.z+y*bin.z+out.z*pad)
+        vertices[j++]=qx+x*rx+y*bx+out.x*pad
+        vertices[j++]=qy+x*ry+y*by+out.y*pad
+        vertices[j++]=qz+x*rz+y*bz+out.z*pad
       }
     }
     pos.needsUpdate=true
