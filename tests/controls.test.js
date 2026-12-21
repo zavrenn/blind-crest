@@ -51,7 +51,7 @@ test('releasing a steering key restores analog input without losing throttle or 
 
 test('standard pads have proportional triggers, a quiet centre and full lock',()=>{
   const pad={connected:true,mapping:'standard',axes:[-.04],buttons:[]}
-  assert.deepEqual(readPad(pad),{gas:0,brake:0,steer:0,start:false,pause:false,reset:false,practice:false})
+  assert.deepEqual(readPad(pad),{gas:0,brake:0,steer:0,start:false,pause:false,reset:false,practice:false,hud:false})
   pad.buttons[2]={pressed:true}
   assert.ok(readPad(pad).practice)
   for(const sign of [-1,1]){
@@ -61,6 +61,7 @@ test('standard pads have proportional triggers, a quiet centre and full lock',()
   }
   pad.buttons[6]={value:.48}
   pad.buttons[7]={value:1}
+  pad.buttons[8]={pressed:true}
   pad.buttons[14]={pressed:true}
   pad.buttons[9]={pressed:true}
   const state=readPad(pad)
@@ -68,6 +69,7 @@ test('standard pads have proportional triggers, a quiet centre and full lock',()
   assert.equal(state.gas,1)
   assert.equal(state.steer,-1)
   assert.ok(state.pause)
+  assert.ok(state.hud)
   assert.equal(readPad({...pad,connected:false}),undefined)
   assert.equal(readPad({...pad,mapping:''}),undefined)
 })

@@ -1,6 +1,6 @@
 # Blind Crest
 
-A first-person, two-bike sprint on an original 1.87 km road course inspired by the Isle of Man TT. The race begins at 223 km/h. A competitive run takes about 29 seconds.
+A first-person, four-rider sprint on an original 1.87 km road course inspired by the Isle of Man TT. The race begins at 223 km/h. A competitive run takes about 29 seconds.
 
 ## Play locally
 
@@ -12,10 +12,15 @@ Use Node.js 22.20 or a compatible later release and a browser with hardware-acce
 | S or ↓ | Brake |
 | A / D or ← / → | Steer left or right |
 | Q / E | Make small left or right corrections at 30% steering input |
+| H | Show or hide the race HUD |
 | Escape or P | Pause or resume |
 | R | Return to the rolling start |
 
-On a touch screen, hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view.
+The HUD shows your position, the gap to the rider immediately ahead and elapsed race time. In first place you see your lead over second. A chevron appears on the left or right when a rider draws level on that side. In bend practice, coaching cues replace the standings.
+
+Press H, use View on a standard gamepad or switch the HUD off in the start or pause menu for a clean view from the green light. The browser remembers the setting.
+
+On a touch screen, hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view. With the HUD off, the controls still respond in the same places, including pause at the upper right.
 
 On a standard gamepad, use the left stick to steer and the right and left triggers for throttle and brake. Press A to start, Menu to pause or resume, and Y to reset. Disconnecting the active pad pauses the race.
 
@@ -33,7 +38,7 @@ Blind Crest uses Three.js r188 (`three@0.188.0`) with WebGLRenderer, a SunLight 
 
 - `npm test` exercises both finishes, contact, steering, shifting, stopping, jump dynamics and simulation consistency across render cadences.
 - `npm run build` creates the production site in `dist/`. Use `npm run preview` to serve it.
-- In the development server only, [frame inspection](http://127.0.0.1:5188/?test=0) starts at a distance in metres. Keys 0–9 select positions, [ and ] step along the route, G drives a reference run, F freezes it and H toggles measurements. This tool feeds normal controls into the same simulation and is excluded from the production build.
+- In the development server only, [frame inspection](http://127.0.0.1:5188/?test=0) starts at a distance in metres. Keys 0–9 select positions, [ and ] step along the route, G drives a reference run, F freezes it, H toggles measurements and Shift+H toggles the race HUD. This tool feeds normal controls into the same simulation and is excluded from the production build.
 
 ## Credits
 

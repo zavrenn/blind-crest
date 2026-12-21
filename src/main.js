@@ -9,6 +9,7 @@ import {vegetation} from './vegetation.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
 import {keyMap,readControls,readPad,touchSteer} from './controls.js'
+import {createHUD} from './hud.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -44,6 +45,22 @@ const countdown=$('#countdown')
 const count=$('#count')
 const coach=$('#coach')
 const cue=$('#coach span')
+const updateHUD=createHUD($('#hud'))
+const hudToggle=$('#hud-toggle')
+function showHUD(visible){
+  document.body.toggleAttribute('data-clean',!visible)
+  hudToggle.setAttribute('aria-pressed',String(visible))
+}
+function toggleHUD(){
+  const visible=document.body.hasAttribute('data-clean')
+  showHUD(visible)
+  try{localStorage.setItem('blind-crest:hud',visible?'on':'off')}catch{}
+}
+try{showHUD(localStorage.getItem('blind-crest:hud')!=='off')}catch{}
+hudToggle.onclick=()=>{
+  toggleHUD()
+  hudToggle.blur()
+}
 function coachBend(){
   const s=race.player.s
   const tip=s<710?'Brake between 150 and 100':s<915?'Hold right at the first chevron':'Stand the bike up and accelerate'
@@ -58,6 +75,7 @@ function pauseHelp(){
 function shortcuts(){
   $('#practice kbd').textContent=usingPad?'X':'B'
   $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'B')
+  $('#hud-toggle kbd').textContent=usingPad?'View':'H'
   if(mode==='paused')$('#result p').textContent=pauseHelp()
 }
 function showStandings(order){
@@ -223,7 +241,9 @@ function pollController(){
   const practice=pad.practice&&!prev?.practice
   const menu=pad.pause&&!prev?.pause
   const restart=pad.reset&&!prev?.reset
-  if(go||menu||practice||restart||pad.steer||pad.brake)usePad(true)
+  const hud=pad.hud&&!prev?.hud
+  if(go||menu||practice||restart||hud||pad.steer||pad.brake)usePad(true)
+  if(hud)toggleHUD()
   if(restart)reset()
   else if(practice)practiceBend()
   else if(menu&&(mode==='play'||mode==='countdown'))pause()
@@ -241,6 +261,11 @@ addEventListener('keydown',e=>{
   if(go&&e.target instanceof HTMLButtonElement)return
   if(e.code in keyMap||go)e.preventDefault()
   if(e.repeat)return
+  // The development review already uses lowercase h for its measurements.
+  if(e.code==='KeyH'&&(!tester||e.shiftKey)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    usePad(false)
+    toggleHUD()
+  }
   if(go||e.code in keyMap||e.code==='KeyR'||e.code==='KeyB')usePad(false)
   if(e.code==='KeyB')practiceBend()
   if(e.code==='KeyR'){
@@ -343,6 +368,7 @@ async function main(){
       dirty=true
     }
     if(dirty){
+      if(mode==='play'||mode==='countdown')updateHUD(race)
       const frame=mode==='play'||mode==='countdown'||coasting?interpolate():race
       draw(frame)
       tester?.report(dt)
