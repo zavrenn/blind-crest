@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace, rollingStart, rollIn, rollOut, ridingPose, seatLift, SAG, STEP, step} from '../src/race.js'
-import {CREST, FINISH, elevation, width, roadRelief} from '../src/track.js'
+import {CREST, FINISH, elevation, width, roadRelief, surfaceY, grade} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
 const controls=(p,marker=684)=>({
@@ -370,6 +370,92 @@ test('a brush beside the rear wheel does not change longitudinal position',()=>{
   assert.ok(p.vx>r.rival.vx)
   assert.ok(Math.abs(p.s-clean.player.s)<.00001)
   assert.ok(r.rival.vx<clean.rival.vx)
+})
+
+test('a glancing pass at the braking boards costs speed without ending the race',()=>{
+  const r=newRace(),p=r.player,o=r.rival
+  let brushes=0
+  while(!r.result&&p.s<785){
+    const speed=p.v,closing=p.v-o.v,bump=r.bump
+    step(r,{...open,steer:p.s>688&&p.s<704?1:0})
+    if(r.bump>bump){
+      brushes++
+      assert.ok(closing>6.5)
+      assert.ok(p.v<speed&&speed-p.v<1)
+      assert.ok(p.vx>o.vx)
+    }
+  }
+  assert.equal(brushes,1)
+  assert.equal(r.result,'')
+  assert.ok(p.s>o.s)
+  assert.equal(r.bump,0)
+})
+
+test('a small rear tap separates the tyres while hard rear and side impacts end the run',()=>{
+  function hit(gap,offset,closing,side){
+    const r=newRace(),p=r.player,o=r.rival
+    Object.assign(o,{s:p.s+gap,x:p.x-offset,v:p.v-closing,vx:0,lean:p.lean})
+    p.vx=-side
+    step(r,open)
+    return r
+  }
+  const tap=hit(2.054,0,1.5,0)
+  assert.equal(tap.result,'')
+  assert.ok(tap.bump>0&&tap.player.v<tap.rival.v)
+  assert.ok(tap.rival.s-tap.player.s>=2.05-1e-9)
+  assert.equal(hit(2.07,0,9,0).result,'Contact')
+  assert.equal(hit(.05,.82,1,6).result,'Contact')
+})
+
+test('a short trip onto the coast verge costs grip and speed but the rider can finish',()=>{
+  let peak=0,entry=0,slow=Infinity,grip=Infinity,rock=0
+  const r=run(p=>p.s<1450?controls(p):{...open,steer:p.s<1580?-1:p.s<1690?1:0},({player:p})=>{
+    if(p.verge<.5)return
+    entry||=p.v
+    slow=Math.min(slow,p.v)
+    grip=Math.min(grip,p.cornerGrip)
+    peak=Math.max(peak,Math.abs(p.x)-width(p.s))
+    rock=Math.max(rock,Math.abs(p.rock))
+  })
+  assert.ok(peak>.4&&entry-slow>2)
+  assert.ok(grip<8&&rock>.003)
+  assert.equal(r.offTime,0)
+  assert.equal(r.player.verge,0)
+  assert.ok(r.player.finish)
+})
+
+function wide(s,side,distance,lean=0){
+  const r=newRace(),x=side*(width(s)+distance)
+  Object.assign(r.player,{s,x,v:32,lean,vx:0,vy:32*grade(s,x),y:surfaceY(s,x)})
+  step(r,open)
+  return r
+}
+
+test('leaning over an open verge with both tyres on asphalt is safe',()=>{
+  const r=wide(1095,-1,-.05,-.44)
+  assert.equal(r.result,'')
+  assert.equal(r.player.verge,0)
+  assert.equal(r.offTime,0)
+})
+
+test('extended and deep departures still end the race',()=>{
+  const grass=wide(1095,-1,.4)
+  for(let i=0;i<.5/STEP;i++)step(grass,open)
+  assert.equal(grass.result,'')
+  for(let i=0;i<.6/STEP;i++)step(grass,open)
+  assert.equal(grass.result,'Off course')
+  assert.ok(Math.abs(grass.player.x)-width(grass.player.s)<.65)
+  assert.equal(wide(1095,-1,1.1).result,'Off course')
+})
+
+test('the recovery margin stops at kerbs, rails, air fences, signs and poles',()=>{
+  assert.equal(wide(70,-1,.1).result,'')
+  assert.equal(wide(70,-1,.25).result,'Off course')
+  assert.equal(wide(562,1,.06).result,'Off course')
+  assert.equal(wide(567,1,.2).result,'')
+  assert.equal(wide(820,-1,.23).result,'Off course')
+  assert.equal(wide(658,-1,.12).result,'Off course')
+  assert.equal(wide(584,1,.12).result,'Off course')
 })
 
 test('sitting in the wake only helps while the bikes are in line',()=>{

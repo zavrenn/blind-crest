@@ -1,4 +1,5 @@
-import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT, boundaries, wallEdge, wallTop, camber, roadRelief} from './track.js'
+import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
+  boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 
 export const STEP = 1/180
 const G = 9.81
@@ -17,7 +18,7 @@ function bike(s, x,v=62) {
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
     ripple:0, rippleV:0, rock:0, rockV:0,
-    gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0,
+    gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
 function entrant(number,lead,x,v){
@@ -30,7 +31,7 @@ export function rollingStart() {
   const player=bike(-30.445,-.34,60.409)
   const rivals=[entrant(27,3.374,-1.21,61.737),entrant(8,6.56,1.36,58.68),entrant(64,14.5,.44,60.7)]
   const race={time:-.5,player,rival:rivals[0],rivals,riders:[player,...rivals],
-    pressure:0, effort:0,
+    pressure:0, effort:0, offTime:0,
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
     result:'', gap:0, contacts:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
   rank(race.riders)
@@ -105,7 +106,11 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   // A loaded tyre gains grip a little slower than it gains normal force.
   // Spend the same friction budget on braking, acceleration and turning.
   // Leave steering authority for a rider trail braking into a corner.
-  const grip=17.8*b.load**.88
+  // Loose ground reduces the shared tyre budget. Rolling resistance
+  // still costs speed under power, but cannot slow a bike in flight.
+  const loose=contact?b.verge:0
+  const resistance=loose*(1.4+.04*b.v)*smooth(0,6,b.v)
+  const grip=(17.8-11.4*loose)*b.load**.88
   const lateral=G*Math.tan(b.lean)
   const available=Math.sqrt(Math.max(.16*grip*grip,grip*grip-lateral*lateral))
   const driveGrip=available*rear/Math.max(.001,b.load)
@@ -115,12 +120,12 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   const margin=.13*driveGrip
   const transition=margin>0?Math.max(0,1-Math.abs(request-driveGrip)/margin):0
   const force=clamp(request,-Math.min(available,b.v/dt),driveGrip)-.25*margin*transition*transition
-  b.thrust=force
+  b.thrust=force-resistance
   b.cornerGrip=Math.sqrt(Math.max(0,grip*grip-force*force))
-  b.accel = force-drag-G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
+  b.accel = b.thrust-drag-G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
   b.v = clamp(b.v + b.accel*dt,0,81.5)
 
-  // Tyre speeds in metres per second at the tread. Off the road the
+  // Tyre speeds in metres per second at the tread. In flight the
   // motor only has to spin the rear wheel and driveline. The opposite
   // torque raises the nose under power and lowers it on the brakes.
   const spin=force/Math.max(.1,force>0?driveGrip:available)
@@ -197,14 +202,27 @@ export function slip(b) {
   return lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.load)
 }
 
+// Sample the broken edge separately at each axle. Both tyres cross
+// the same ridges a wheelbase apart, independent of frame rate.
+function verge(s,x){
+  return Math.abs(x)<2.4?0:smooth(.02,.3,Math.abs(x)-width(s))
+}
+function relief(s,x,loose){
+  if(!loose)return roadRelief(s,x)
+  const rough=-.044+.014*Math.sin(s*1.16+x)+.009*Math.cos(s*2.23-.7*x)+.005*Math.sin(s*4.07)
+  return (1-loose)*roadRelief(s,x)+loose*rough
+}
+
 // Resolve millimetre-scale motion separately from weight transfer. A
 // ridge reaches the fork first. Each damper reacts to relative velocity
 // across it, then the springs bring the frame back to ride height.
 function roadInput(b,dt){
   const dx=halfBase*b.vx/Math.max(1,b.v)
   const touch=smooth(.033,.66,b.load)
-  const front=b.frontLoad>0?roadRelief(b.s+halfBase,b.x+dx)*touch:0
-  const rear=b.load>b.frontLoad?roadRelief(b.s-halfBase,b.x-dx)*touch:0
+  const frontEdge=verge(b.s+halfBase,b.x+dx),rearEdge=verge(b.s-halfBase,b.x-dx)
+  b.verge=b.load?(frontEdge*b.frontLoad+rearEdge*(b.load-b.frontLoad))/b.load:0
+  const front=b.frontLoad>0?relief(b.s+halfBase,b.x+dx,frontEdge)*touch:0
+  const rear=b.load>b.frontLoad?relief(b.s-halfBase,b.x-dx,rearEdge)*touch:0
   const df=front-b.frontStep,dr=rear-b.rearStep
   b.frontStep=front
   b.rearStep=rear
@@ -604,7 +622,7 @@ function helmet(r,dt){
   spring(r,'tilt',roll,1.74,.93,dt)
 }
 
-function hitsWall(race) {
+function hitsRoadside(race,outside) {
   const b=race.player,side=Math.sign(b.x)
   const {roll,x,y,z}=ridingPose(race)
   const sn=side*Math.sin(roll),cs=Math.cos(roll)
@@ -613,11 +631,19 @@ function hitsWall(race) {
   const bars=reach+.405*cs+.907*sn+.54*side*(slip(b)+b.vx/Math.max(1,b.v))
   for(const [from,to,height] of boundaries(side)){
     if(b.s+.6<from||b.s-.2>to)continue
+    if(reach+.1>wallEdge(b.s,side))return true
     if(b.s+.52<=to&&bars>wallEdge(b.s+.52,side)-.103)return true
     const edge=wallEdge(b.s-z,side)
     if(helmet<edge-.103||b.s-z+.148<from)continue
     const crown=wallTop(b.s-z,height)+.162+camber(b.s,side*edge)-camber(b.s,b.x)
     if(y*cs-side*x*sn+b.heave+b.air-.15<crown)return true
+  }
+  // Leaning over open ground is safe. Once the tyres run wide,
+  // check the room actually left for them and the outside bar.
+  if(outside<=0)return false
+  const over=outside+Math.max(.1,bars-reach)
+  for(const [start,end,clearance] of vergeObstacles(side)){
+    if(b.s+halfBase>=start&&b.s-halfBase<=end&&over>clearance)return true
   }
   return false
 }
@@ -648,9 +674,12 @@ export function step(race, input, dt=STEP) {
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   interactions(race)
-  const limit=width(p.s)+.04
-  if(Math.abs(p.x)>limit || Math.abs(p.x+.67*Math.sin(p.lean))>limit+.09 ||
-    Math.abs(p.x)>limit-1.61&&hitsWall(race)) race.result='Off course'
+  const outside=Math.abs(p.x)-width(p.s)
+  // A shallow brush with the verge costs less recovery time than
+  // running both tyres fully off. Kerbs leave little room in town.
+  race.offTime=outside>0?race.offTime+dt*p.verge:0
+  const margin=p.s<470?.17:.85
+  if(outside>margin||race.offTime>.9||outside>-1.57&&hitsRoadside(race,outside))race.result='Off course'
   if(start>=CREST&&start<TURN_IN&&input.brake>.12)race.brakeAt??=start
   if(start<TURN_IN&&p.s>=TURN_IN)race.entrySpeed=speed+(p.v-speed)*(TURN_IN-start)/(p.s-start)
   if(race.practice&&p.s>=BEND_EXIT&&!race.result){
@@ -702,33 +731,51 @@ function contact(race,p,o,pair){
   if(gap<2.05){
     // The tyres can meet end to end. Once the front wheel is alongside
     // the rear, only resolve lateral overlap of wheels and bodywork.
-    const body=smooth(1.91,.39,gap)
+    const taper=1.91-.39
+    const t=clamp((1.91-gap)/taper)
+    const body=t*t*(3-2*t)
     const lean=side*(Math.sin(o.lean)-Math.sin(p.lean))
-    const clearance=.174+body*Math.max(.23,.638+.72*lean)
+    const span=Math.max(.23,.638+.72*lean)
+    const clearance=.174+body*span
     if(Math.abs(dx)<clearance){
       const closing=side*(o.vx-p.vx)
-      if (p===race.player&&!race.result&&((diff>0 && p.v-o.v>5.4)||closing>4.6)) race.result='Contact'
+      const endOn=Math.abs(delta)>=2.05-1e-6
+      // Project relative velocity onto the normal of the rounded body.
+      // Speed along a parallel fairing contributes no impact.
+      const slope=6*t*(1-t)*span/taper
+      const normal=Math.hypot(1,slope)
+      const along=Math.sign(diff)*(p.v-o.v)
+      const impact=Math.max(0,endOn?along:(closing+slope*along)/normal)
+      // Catching the front wheel on a slower bike's rear quarter is
+      // more dangerous than rubbing fairings once alongside.
+      const caught=diff>halfBase&&along>6.5&&impact>2.5
+      const first=!(race.contacts&pair)
+      if(p===race.player&&!race.result&&(caught||(!endOn&&impact>5)))race.result='Contact'
       else {
-        if(Math.abs(delta)>=2.05){
+        if(endOn){
           const rear=diff>0?p:o, front=diff>0?o:p
           rear.s=front.s-2.05
-          rear.v=Math.max(0,Math.min(rear.v,front.v-.8))
+          rear.v=Math.max(0,Math.min(rear.v,front.v-.16*impact))
         }else{
           // Share the separating impulse. A glancing brush sheds
           // speed in proportion to the impact, on both machines.
           const separate=.5*side*(clearance-Math.abs(dx))
           p.x+=separate
           o.x-=separate
-          const impulse=.64*side*Math.max(0,closing)
+          // Even when the tapered end is sliding clear, the wheels
+          // must stop converging sideways before the next step.
+          const impulse=.64*side*Math.max(closing,impact/normal)
           p.vx+=impulse
           o.vx-=impulse
-          if(!(race.contacts&pair)){
+          if(first){
+            p.rollRate-=.09*impulse
+            o.rollRate+=.09*impulse
             const loss=Math.min(1.3,.12+.28*Math.abs(impulse))
             p.v=Math.max(0,p.v-loss)
             o.v=Math.max(0,o.v-loss)
           }
         }
-        if(p===race.player)race.bump=.28
+        if(p===race.player&&first)race.bump=Math.max(race.bump,.06+.22*clamp(impact/5))
         return true
       }
     }

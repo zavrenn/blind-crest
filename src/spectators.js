@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth} from './track.js'
+import {rng,width,point,heading,mix,clamp,smooth,crowds} from './track.js'
 import {ground} from './landscape.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
@@ -67,16 +67,14 @@ function turn(material,rider){
   return material
 }
 
-function group(scene,batch,cloth,depth,start,side,n,area){
+function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
   const bodies=new Batch(),joints=[],sight=[]
   const extra=rng(218454+start*1933)
-  const paved=area==='paving',rails=area==='open'||paved
-  const count=Math.ceil(n*.705/2.33)
-  const offset=.5*(2.33*count-.679*(n-1))
-  const grip=rails&&barrier(batch.trim,start-offset,side,count,paved)
+  const paved=area==='paving'
+  const grip=rails&&barrier(batch.trim,rails.start,side,rails.count,paved)
   const ink=color(0x151415),white=color(0xf5f3ea),steel=color(0x9a9a95)
   // People arrive in pairs and small groups, leaving gaps by the wall.
   // Back-row observers stand between shoulders to see the approaching bikes.
@@ -393,13 +391,7 @@ export function spectators(scene,at){
   const rider={value:0}
   const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),rider)
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
-  const groups=[[-18.39,-1,13,'wall'],[18.698,-1,9,'open'],[34.41,-1,6,'paving'],[86,1,17,'wall'],[190,-1,17,'open'],
-    [266,-1,12,'wall'],[285,1,9,'open'],[372,1,11,'wall'],[407,-1,7,'wall'],
-    [477,1,5,'wall'],[548,-1,5,'bank'],[562,1,4,'open'],[642,1,4,'bank'],[721,-1,6,'fence'],
-    [995,-1,9,'fence'],[1105,1,4,'bank'],[1214,-1,7,'fence'],[1280,1,6,'bank'],
-    [1568,1,3,'bank'],[1687,-1,11,'fence'],
-    [1834,-1,21,'fence'],[1851,1,15,'wall'],[1862,-1,15,'fence'],[1877,1,12,'wall']]
-  for(const [s,side,n,area] of groups)group(scene,at(s),cloth,depth,s,side,n,area)
+  for(const crowd of crowds)group(scene,at(crowd.s),cloth,depth,crowd)
   return race=>rider.value=race.player.s
 }
 

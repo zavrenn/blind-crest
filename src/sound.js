@@ -257,10 +257,10 @@ export function audio(frontages){
       vary(wind.range.frequency,198+856*speed+1090*exposed+268*pulse)
       let seal=0
       for(const [s,half] of resurfaced)seal+=smooth(half+1,half-1,Math.abs(s-b.s))
-      vary(tires.node.gain,(.083+.046*seal+.124*b.scrub)*speed*Math.sqrt(roll),.018)
-      vary(tires.range.frequency,2840+1120*seal+1660*b.scrub)
+      vary(tires.node.gain,(.083+.046*seal+.124*b.scrub+.34*b.verge)*speed*Math.sqrt(roll),.018)
+      vary(tires.range.frequency,2840+1120*seal+1660*b.scrub-1440*b.verge)
       if(r.bump>lastBump){
-        scrape.node.gain.setValueAtTime(.73,ctx.currentTime)
+        scrape.node.gain.setValueAtTime(2.6*r.bump,ctx.currentTime)
         scrape.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.19)
       }
       lastBump=r.bump

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch, canvasMap, color, vec, TAU} from './geometry.js'
-import {width, point, rng, heading, FINISH, BRAKE_BOARD, TURN_IN, mix, smooth, boundaries, wallEdge, gates, terraces} from './track.js'
+import {width, point, rng, heading, FINISH, BRAKE_BOARD, TURN_IN, mix, smooth, boundaries, wallEdge, gates, terraces,
+  boards, poles, poleOffset, farmPoles, serviceDrops} from './track.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {spectators} from './spectators.js'
@@ -1047,14 +1048,13 @@ export function village(scene,maps,frontages) {
   }
   let last
   // Leave room for the feet of the crowd rails and gaps in the stonework.
-  const poles=[10.83,44.6,80.24,132,166.86,214.4,250.9,283.32,324.9,359.36,398.21,441.1,482,529.55,560.36,583.35,602.2,630.36,660.25,734]
-  for(const s of poles)last=pole(at(s),s,width(s)+(s===630.36?.743:s===602.2?1.525:.54),last)
+  for(const s of poles)last=pole(at(s),s,width(s)+poleOffset(s),last)
   // Power for the farms follows the inland verge between the wall runs.
   last=null
-  for(const s of [1079,1131,1170,1216,1251,1296,1330,1377,1417,1462,1497,1545,1592,1632,1678,1715,1756,1802,1841,1880,1916])
+  for(const s of farmPoles)
     last=pole(at(s),s,wallEdge(s,1)+.62,last)
   // Service drops to the cottages. Seat the sleeves back from the kerb.
-  for(const [s,crossing] of [[30.92,44.6],[66,80.24],[176,166.86],[461,441.1]]){
+  for(const [s,crossing] of serviceDrops){
     const top=width(crossing)+.54+.042*Math.sin(2.2*crossing+.83)*8.17
     pole(at(s),s,-width(s)-.566,[crossing,top])
   }
@@ -1067,7 +1067,7 @@ export function village(scene,maps,frontages) {
     at(s).bark.line(point(s,x,-.28),point(s,x,h+.013),.111,color(0xb6a28b),.11,12)
     pad(at(s),s,x,0,h)
   }
-  for(const s of [BRAKE_BOARD-50,BRAKE_BOARD,BRAKE_BOARD+50,TURN_IN,843,868,921,946]){
+  for(const s of boards){
     // With the two bikes nose to tail a single left-hand board can be
     // invisible until the last instant. Pair the distance markers.
     for(const side of s<TURN_IN?[-1,1]:[-1]){

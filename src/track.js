@@ -154,6 +154,30 @@ const left=[[31,57.4,4.826],[64,96,4.33],[128,156,5.33],[164,189,4.82],[205,227,
 const right=[[54,84,7.42],[113,138,4.39],[144,166,5.76],[183,211,4.21],[248,282,4.25],[304,350,5.2],[385,426,6.4]]
 export const terraces=side=>side<0?left:right
 
+// The race and the scenery share the narrowest parts of the verge.
+export const airFences=[[-27,-1,5,.184],[181,-1,2,.177],[245,1,3,.286],
+  [390,-1,3,.188],[811,-1,13,.51],[846,-1,9,.48],[875,-1,6,.586],[926,-1,7,.553],
+  [1104,1,4,.672],[1570,1,3,.458],[1829,-1,9,.541],[1853,1,7,.214],[1874,-1,8,.524]]
+export const boards=[BRAKE_BOARD-50,BRAKE_BOARD,BRAKE_BOARD+50,TURN_IN,843,868,921,946]
+export const poles=[10.83,44.6,80.24,132,166.86,214.4,250.9,283.32,324.9,359.36,398.21,441.1,482,529.55,560.36,583.35,602.2,630.36,660.25,734]
+export const poleOffset=s=>s===630.36?.743:s===602.2?1.525:.54
+export const farmPoles=[1079,1131,1170,1216,1251,1296,1330,1377,1417,1462,1497,1545,1592,1632,1678,1715,1756,1802,1841,1880,1916]
+export const serviceDrops=[[30.92,44.6],[66,80.24],[176,166.86],[461,441.1]]
+export const crowds=[[-18.39,-1,13,'wall'],[18.698,-1,9,'open'],[34.41,-1,6,'paving'],[86,1,17,'wall'],[190,-1,17,'open'],
+  [266,-1,12,'wall'],[285,1,9,'open'],[372,1,11,'wall'],[407,-1,7,'wall'],
+  [477,1,5,'wall'],[548,-1,5,'bank'],[562,1,4,'open'],[642,1,4,'bank'],[721,-1,6,'fence'],
+  [995,-1,9,'fence'],[1105,1,4,'bank'],[1214,-1,7,'fence'],[1280,1,6,'bank'],
+  [1568,1,3,'bank'],[1687,-1,11,'fence'],
+  [1834,-1,21,'fence'],[1851,1,15,'wall'],[1862,-1,15,'fence'],[1877,1,12,'wall']
+].map(([s,side,n,area])=>{
+  const group={s,side,n,area}
+  if(area==='open'||area==='paving'){
+    const count=Math.ceil(n*.705/2.33)
+    group.rails={start:s-.5*(2.33*count-.679*(n-1)),count}
+  }
+  return group
+})
+
 // Walls, kerbs, paint and tyre limits share the same road survey.
 export function width(s){
   const main=3.12+.42*smooth(460,660,s)+.08*Math.sin(s*.04)
@@ -192,6 +216,25 @@ export function wallEdge(s,side){
   const bank=country*(.292+.291*Math.sin(.071*s)+.178*Math.cos(.173*s)+.295*Math.sin(.037*s))
   return width(s)+Math.max(.103,edge+bank+recess)
 }
+
+// Start, end and usable width beyond the asphalt, measured to the
+// near face of each obstacle. Only consulted when a bike runs wide.
+function obstacles(side){
+  const spans=[]
+  for(const [s,edge,n,d] of airFences)if(side===edge)spans.push([s,s+n*2.05,d-.035])
+  for(const {side:edge,rails} of crowds)if(side===edge&&rails)spans.push([rails.start,rails.start+rails.count*2.33,.334])
+  for(const s of boards)if(side<0||s<TURN_IN)spans.push([s-.15,s+.15,s<TURN_IN?.13:.39])
+  if(side>0){
+    for(const s of poles)spans.push([s-.24,s+.24,poleOffset(s)-.24])
+    for(const s of farmPoles)spans.push([s-.24,s+.24,wallEdge(s,1)+.62-width(s)-.24])
+  }else{
+    for(const [s] of serviceDrops)spans.push([s-.24,s+.24,.566-.24])
+  }
+  return spans
+}
+const leftObstacles=obstacles(-1),rightObstacles=obstacles(1)
+export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles
+
 // Low field boundary on the exposed stretch of the summit.
 export const sill=s=>smooth(579,587,s)*smooth(604,591,s)
 export function wallTop(s,h){

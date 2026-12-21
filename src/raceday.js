@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
-import {point,width,heading,FINISH,rng} from './track.js'
+import {point,width,heading,FINISH,rng,airFences,serviceDrops} from './track.js'
 import {ground} from './landscape.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
@@ -210,11 +210,9 @@ export function raceDay(scene,at){
   const cloth=flutter(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}))
   const depth=flutter(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}))
   flags(at,scene,cloth,depth)
-  for(const [s,side,n,d] of [[-27,-1,5,.184],[181,-1,2,.177],[245,1,3,.286],
-    [390,-1,3,.188],[811,-1,13,.51],[846,-1,9,.48],[875,-1,6,.586],[926,-1,7,.553],
-    [1104,1,4,.672],[1570,1,3,.458],[1829,-1,9,.541],[1853,1,7,.214],[1874,-1,8,.524]])
+  for(const [s,side,n,d] of airFences)
     airFence(at,s,side,n,d)
-  for(const [a,b] of [[30.92,44.6],[66,80.24],[176,166.86],[461,441.1]])
+  for(const [a,b] of serviceDrops)
     bunting(scene,at(a).trim,cloth,depth,a,b)
   for(const [s,d,c] of [[644,6,navy],[1282,6.64,cream],[1848,4.89,navy],[1854,4.89,cream],[1881,5.73,red],[1887,5.73,cream]])
     shelter(at(s).trim,s,d,c)
