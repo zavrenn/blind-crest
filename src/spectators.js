@@ -393,7 +393,7 @@ export function spectators(scene,at){
   const rider={value:0}
   const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),rider)
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
-  const groups=[[18.698,-1,9,'open'],[34.41,-1,6,'paving'],[86,1,17,'wall'],[190,-1,17,'open'],
+  const groups=[[-18.39,-1,13,'wall'],[18.698,-1,9,'open'],[34.41,-1,6,'paving'],[86,1,17,'wall'],[190,-1,17,'open'],
     [266,-1,12,'wall'],[285,1,9,'open'],[372,1,11,'wall'],[407,-1,7,'wall'],
     [477,1,5,'wall'],[562,1,4,'open'],[642,1,4,'bank'],[721,-1,6,'fence'],
     [995,-1,9,'fence'],[1214,-1,7,'fence'],[1280,1,6,'bank'],[1687,-1,11,'fence'],

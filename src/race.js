@@ -10,18 +10,39 @@ function bike(s, x,v=62) {
   // Begin with the suspension settled into the rolling start.
   const thrust=521/v, dive=thrust*.0043
   return { s,x,v, vx:0, y:surfaceY(s,x), vy:v*grade(s), air:0, flight:0, closing:0,
-    lean:Math.atan(62**2*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
+    lean:Math.atan(v*v*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, hips:0, hipsV:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
-export function newRace() {
-  const race={time:0, player:bike(0,-.34), rival:{...bike(3.98,-1.113,63.15),lean:.259,vx:.312,check:0,checkV:0,passSide:0},
+// The last second of the lights eases from a still into half a second
+// of riding. The approach is under power with both riders on their line.
+export function rollingStart() {
+  const race={time:-.5, player:bike(-30.445,-.34,60.409), rival:{...bike(-27.071,-1.21,61.737),check:0,checkV:0,passSide:0},
     pressure:0, effort:0,
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
     result:'', gap:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
   helmet(race,0)
+  return race
+}
+
+const approach={gas:1,brake:0,steer:0}
+export function rollIn(race,seconds,beforeStep){
+  const t=clamp(seconds)
+  // Integral of smoothstep. At green the clock runs at real speed.
+  const target=-.5+t*t*t*(1-.5*t)
+  while(race.time+STEP<=target+1e-9&&!race.result){
+    if(race.time+STEP*2>target+1e-9)beforeStep?.()
+    step(race,approach)
+  }
+  if(t===1)race.time=0
+  return Math.max(0,target-race.time)
+}
+
+export function newRace(){
+  const race=rollingStart()
+  rollIn(race,1)
   return race
 }
 function spring(o,k,to,hz,zeta,dt) {
@@ -449,6 +470,30 @@ export function step(race, input, dt=STEP) {
     for(let t=race.time;!chasing.finish;t+=dt) opponent(chasing,t,dt)
     race.gap=chasing.finish-p.finish
   }
+  follow(race,dt)
+}
+
+// Ride on through the timing beam. The result and splits are locked
+// while the riders roll out of the throttle and straighten up.
+export function rollOut(race,dt=STEP){
+  for(const b of [race.player,race.rival]){
+    if(b===race.rival&&!b.finish){
+      opponent(b,race.time,dt)
+      continue
+    }
+    engine(b,0,0,0,dt,b===race.rival)
+    const margin=Math.max(0,Math.abs(b.x)-1.9)
+    steer(b,-Math.sign(b.x)*margin*1.63,dt)
+    travel(b,race.time,dt)
+  }
+  race.time+=dt
+  race.bump=Math.max(0,race.bump-dt)
+  follow(race,dt)
+}
+
+function follow(race,dt){
+  const {rival:o,player:p}=race
+  const diff=o.s-p.s,dx=p.x-o.x,side=Math.sign(dx)||1
   const alongside=smooth(6.3,1.35,diff)*smooth(-1.7,-.42,diff)*smooth(.54,1.13,Math.abs(dx))
   // The approaching engine reaches the rival's side. A small head turn
   // follows the pass, fading as the road ahead demands attention.

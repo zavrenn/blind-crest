@@ -39,9 +39,16 @@ kbd+kbd{margin-left:-.32em}
 .throttle b{display:none;padding:0 .5em;text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){
   body.countdown #count{animation:beat 1s ease-out 3}
+  body.countdown .signal{transition:top .48s ease-in-out,gap .48s}
+  body.countdown .signal #count{transition:font-size .48s ease-in-out}
+  body.finished #result{animation:finish .84s .23s both}
+  @keyframes finish{from{opacity:0}to{opacity:1}}
   @keyframes beat{from{scale:1.17}20%,100%{scale:1}}
 }
 #countdown[data-count="0"]{background:none;animation:go .68s both}
+#countdown[data-count="1"]{background:linear-gradient(#05080b55,transparent 48%)}
+[data-count="1"] .signal{top:13%;gap:1.1vmin}
+[data-count="1"] #count{font-size:clamp(44px,10vmin,110px)}
 [data-count="0"] .throttle{display:none}
 [data-count="0"] .signal{top:2.5vh;transform:translateX(-50%);gap:.85vmin}
 [data-count="0"] .lights{font-size:clamp(15px,3vmin,38px)}

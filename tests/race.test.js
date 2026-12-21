@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace, ridingPose, seatLift, SAG, STEP, step} from '../src/race.js'
+import {newRace, rollingStart, rollIn, rollOut, ridingPose, seatLift, SAG, STEP, step} from '../src/race.js'
 import {CREST, FINISH, elevation, width} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
@@ -23,6 +23,37 @@ function run(drive,observe=()=>{},fps=60){
   }
   return r
 }
+
+test('the moving countdown hands over at the same line and speed at every cadence',()=>{
+  const expected=newRace()
+  assert.ok(Math.abs(expected.player.s)<.01)
+  assert.ok(Math.abs(expected.player.v-62)<.01)
+  for(const fps of [23,60,144]){
+    const r=rollingStart()
+    let prev=r.player.s
+    for(let i=0;i<=fps;i++){
+      const fraction=rollIn(r,i/fps)
+      assert.ok(fraction>=0&&fraction<STEP)
+      assert.ok(r.player.s>=prev&&r.player.s-prev<62*(1/fps+STEP))
+      prev=r.player.s
+    }
+    assert.deepEqual(r,expected)
+  }
+})
+
+test('both riders ease off after crossing and keep the official split',()=>{
+  for(const marker of [665,684]){
+    const r=run(p=>controls(p,marker))
+    const {gap,result,player:p}=r
+    const time=p.finish,speed=p.v
+    assert.ok(time)
+    for(let i=0;i<180;i++)rollOut(r)
+    assert.ok(p.v<speed&&p.s>FINISH+60)
+    assert.equal(p.finish,time)
+    assert.equal(r.result,result)
+    assert.ok(Math.abs(r.rival.finish-time-gap)<1e-7)
+  }
+})
 
 test('the rolling start, gears, chase, apex and overtake form one continuous run',()=>{
   const start=newRace()

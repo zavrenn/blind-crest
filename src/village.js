@@ -413,7 +413,7 @@ function dormer(batch,pt,box,t,eave,roof,depth,frame){
 
 function cottage(batch,s,x,length,stories,profile) {
   const extra=rng(8713+Math.floor(s*1e4))
-  const opening=s<10
+  const opening=!!profile
   const side=Math.sign(x), left=-length/2,right=length/2
   const terrace=side<0&&s>30&&s<58
   const uphill=side<0&&s>205&&s<227
@@ -939,6 +939,10 @@ export function village(scene,maps,frontages) {
       wall(scene,mats,side,s,Math.min(end,s+48),h)
     stockFence(at,side)
   }
+  for(const [s,d,len] of [[-33.4,-6.32,10.5],[-21.66,-6.98,11.28]]){
+    cottage(at(s),s,d,len,2)
+    frontages.push([s-len/2,s+len/2,d])
+  }
   lighthouse(at(1618).trim)
   for(const [s,d,a,barn] of [[1478,56,.38,true],[1630,-93,.12],[1619,-104,1.69,true],[1642,-108,.15,true],
     [2058,-97,-.28],[2044,-93,1.31,true],[2362,-208,.91],[2351,-193,-.66,true],[2446,-150,-.23]]){
@@ -988,7 +992,7 @@ export function village(scene,maps,frontages) {
   const observe=spectators(scene,at)
   const wind=raceDay(scene,at)
   // Short timber uprights protect the exposed ends of the stone walls.
-  for(const end of [12.48,97,263,320,391,472]){
+  for(const end of [-6.5,12.48,97,263,320,391,472]){
     const s=end-.204,x=-wallEdge(end,-1)-.183
     const h=end===472?1.632:1.274+.063*Math.sin(end)
     at(s).bark.line(point(s,x,-.28),point(s,x,h+.013),.111,color(0xb6a28b),.11,12)

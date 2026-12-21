@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {cameraRig, textures} from './render.js'
 import {lightCourse} from './daylight.js'
-import {newRace, step, STEP} from './race.js'
+import {newRace, rollingStart, rollIn, rollOut, step, STEP} from './race.js'
 import {landscape} from './landscape.js'
 import {village} from './village.js'
 import {vegetation} from './vegetation.js'
@@ -16,7 +16,7 @@ const input={gas:0,brake:0,steer:0}
 const held=new Map()
 const arrows=document.querySelectorAll('#touch button')
 let pad, padIndex=-1, usingPad=false
-let race=newRace(),mode='loading',dirty=true,then=0,bank=0
+let race=rollingStart(),mode='loading',dirty=true,then=0,bank=0,coasting=false
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
@@ -49,16 +49,19 @@ function pauseHelp(){
   return 'W  Throttle     /     S  Brake     /     A D  Steer     /     R  Restart'
 }
 function changeMode(state,time=performance.now()) {
-  if(state==='play')remember()
+  if(state==='countdown'||state==='play'&&mode!=='countdown')remember()
   mode=state
+  coasting=mode==='end'&&(race.result==='Victory'||race.result==='Second place')
+  if(coasting&&bank>=STEP){remember();bank=0}
   document.body.className=state
+  document.body.classList.toggle('finished',coasting)
   $('#intro').hidden=mode!=='ready'
   countdown.hidden=true
   $('#result').hidden=mode!=='paused'&&mode!=='end'
   if(mode!=='play'&&mode!=='countdown') {
     held.clear()
     for(const button of arrows)button.classList.remove('active')
-    audioEngine.stop()
+    audioEngine.stop(coasting?.32:.038)
   }
   if(mode==='paused'||mode==='end'){
     const p=race.player
@@ -68,7 +71,7 @@ function changeMode(state,time=performance.now()) {
       'Keep both wheels on the road.'
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=mode==='paused'?pauseHelp():
-      p.finish?p.finish.toFixed(3)+' s    /    '+Math.abs(race.gap).toFixed(3)+' s '+(race.gap>=0?'ahead of':'behind')+' No. 27':
+      coasting?p.finish.toFixed(3)+' s    /    '+Math.abs(race.gap).toFixed(3)+' s '+(race.gap>=0?'ahead of':'behind')+' No. 27':
       Math.floor(p.s)+' m    /    '+advice
     $('#next').textContent=mode==='paused'?'Resume':'Race again'
   }
@@ -77,7 +80,7 @@ function changeMode(state,time=performance.now()) {
 }
 function reset(){
   if(mode==='loading')return
-  race=newRace();bank=0
+  race=rollingStart();bank=0
   changeMode('ready')
 }
 function signal(n){
@@ -100,6 +103,11 @@ function start(){
 // During the countdown, then is the time of the green light. Use that
 // instant as the origin for physics on both input and display frames.
 function updateLights(now){
+  if(race.time<0&&then-now<1000){
+    bank=rollIn(race,1+(now-then)/1000,remember)
+    dirty=true
+    audioEngine.update(race)
+  }
   const left=Math.max(0,Math.ceil((then-now)/1000))
   if(left>=Number(countdown.dataset.count))return
   if(left===0){
@@ -129,7 +137,23 @@ function advance(now){
     step(race,tester?.drive()??input)
     bank-=STEP
   }
-  if(race.result)changeMode('end')
+  if(race.result)changeMode('end',now)
+}
+
+// Let the bikes carry on as the result fades in. Ease the last part
+// of the shot to a still without changing the physics step or the split.
+function finishShot(now){
+  const elapsed=Math.min(1.6,(now-then)/1000)
+  const tail=Math.max(0,elapsed-.4)/1.2
+  const until=race.player.finish+elapsed-1.2*tail**3*(1-.5*tail)
+  while(race.time+STEP<=until){
+    if(race.time+STEP*2>until)remember()
+    rollOut(race)
+  }
+  bank=Math.max(0,until-race.time)
+  coasting=elapsed<1.6
+  audioEngine.update(race)
+  dirty=true
 }
 function key(id,k,time){
   if(k==null&&!held.has(id))return
@@ -254,29 +278,31 @@ async function main(){
   // shadow/reflective variants. Draw representative views under the
   // loading screen. Nothing advances the player's clock or controls.
   const preview=newRace()
+  const lead=preview.rival.s-preview.player.s
   preview.time=-1 // reset the exposure history for the actual start
   for(const s of [1230,570,196,17,0]){
     preview.player.s=s
-    preview.rival.s=s+race.rival.s
+    preview.rival.s=s+lead
     draw(preview)
     await next(progress.value+1.8)
   }
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
-    tester=(await import('./review.js')).review(()=>race,reset,changeMode)
+    tester=(await import('./review.js')).review(()=>race,()=>{reset();race=newRace()},changeMode)
   }
   let lastFrame=then
   const animate=now=>{
     const dt=Math.max(0,(now-lastFrame)/1000)
     lastFrame=now
     pollController()
+    if(coasting)finishShot(now)
     if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){
       audioEngine.update(race)
       dirty=true
     }
     if(dirty){
-      const frame=mode==='play'?interpolate():race
+      const frame=mode==='play'||mode==='countdown'||coasting?interpolate():race
       draw(frame)
       tester?.report(dt)
       dirty=false

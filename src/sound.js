@@ -220,7 +220,7 @@ export function audio(frontages){
       unlock()
       vary(output.gain,.51,.054)
     },
-    stop(){if(ctx)vary(output.gain,0,.038)},
+    stop(fade=.038){if(ctx)vary(output.gain,0,fade)},
     update(r){
       if(!ctx)return
       const b=r.player,o=r.rival

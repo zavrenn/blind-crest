@@ -457,7 +457,9 @@ function hillside(side,s0,n,rows){
   let first=0,count=0
   const tri=side<0?(a,b,c)=>land.index.push(a,c,b):(a,b,c)=>land.index.push(a,b,c)
   for(let k=0;k<=n*2;k++){
-    const s=s0+k*.5,edge=side>0?114:coast(s)
+    // The village lies inland. Carry the gardens under the backs of the
+    // houses and the trees, then join the actual cliff edge at the brow.
+    const s=s0+k*.5,edge=side>0?114:Math.max(coast(s),42*smooth(512,436,s))
     const row=land.vertices.length/3
     for(const d of strips)if(d<edge-.117)sample(s,d)
     for(let d=16;d<edge-.117;d+=d<47?1.1:d<180?1.78:2.56)sample(s,d)
