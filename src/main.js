@@ -20,14 +20,15 @@ let race=newRace(),mode='loading',dirty=true,then=0,bank=0
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
+const poseKeys=['head','buffet','reach','lift','following','look','bump','time','sight','horizon','tilt','sway']
 function remember(){
   Object.assign(previous.player,race.player)
   Object.assign(previous.rival,race.rival)
-  for(const k of ['head','buffet','reach','lift','following','look','bump','time'])previous[k]=race[k]
+  for(const k of poseKeys)previous[k]=race[k]
 }
 function interpolate(){
   const t=bank/STEP
-  for(const k of ['head','buffet','reach','lift','following','look','bump','time'])pose[k]=previous[k]+t*(race[k]-previous[k])
+  for(const k of poseKeys)pose[k]=previous[k]+t*(race[k]-previous[k])
   for(const name of ['player','rival']){
     const a=previous[name],b=race[name],out=pose[name]
     for(const k in b)out[k]=a[k]+t*(b[k]-a[k])
@@ -110,7 +111,7 @@ function updateLights(now){
 function advance(now){
   if(mode==='countdown')updateLights(now)
   if(mode!=='play'||now<=then)return
-  bank+=Math.min((now-then)/1000,.25)
+  bank+=Math.min((now-then)/1000,.25)*(tester?.rate??1)
   then=now
   input.gas=pad?.gas??0
   input.brake=pad?.brake??0

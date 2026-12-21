@@ -297,9 +297,8 @@ export function racer(frame,m) {
     const ahead=b.s+.71*b.v
     const demand=curvature(ahead)*b.v*b.v/9.81-bank(ahead)
     const release=smooth(.051,.51,Math.abs(b.lean)-Math.abs(Math.atan(demand)))
-    const lean=b.lean-.078*b.rollRate*release
-    const k=Math.sin(lean)*smooth(.16,.9,Math.abs(lean))
-    const upper=k-.187*b.rollRate*release*smooth(.11,.57,Math.abs(b.lean))
+    const k=b.hips
+    const upper=k-.092*b.rollRate*release*smooth(.11,.57,Math.abs(b.lean))
     // Rise off the saddle as the load drops. Reach forward to check
     // pitch, then flex at the knees and elbows under the landing load.
     const free=b.brace,crest=b.fold

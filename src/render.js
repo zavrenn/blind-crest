@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { SunLight } from 'three/addons/lights/SunLight.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
-import { smooth, point, heading, grade, surfaceY } from './track.js'
+import { smooth, point, heading } from './track.js'
 
 import {slip,ridingPose} from './race.js'
 import {visibility} from './horizon.js'
@@ -511,45 +511,28 @@ export function cameraRig(canvas,maps) {
   const bike=new T.Group()
   scene.add(bike)
   const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
+  const lastEye=new T.Vector3()
   function render(race) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
     const v=b.v/70
     // Road joints excite the fork. The helmet follows the lower
     // frequencies and carries a little vertical speed after compression.
     const contact=v*smooth(.02,.8,b.load)*smooth(.021,0,b.air)
-    const fine=.00173*Math.sin(s*.87+b.x)+.00129*Math.sin(s*2.25-1.83*b.x)
-    const vib=contact*(.0021*Math.sin(s*.44+b.x)+fine)
+    const fine=.00173*Math.sin(s*.87+b.x)+.00129*Math.sin(s*1.39-1.83*b.x)
+    const vib=contact*(.0021*Math.sin(s*.44+b.x)+fine)*(1+.56*b.scrub)
     const headPitch=.51*vib-.44*contact*fine
     const judder=race.bump*.03*Math.sin(s*1.22)
-    const rollInput=.024*b.rollRate-.417*vib-judder
+    const rollInput=-.417*vib-judder
     const pitch=b.pitch+b.dive
     bike.position.set(...point(s,b.x,b.air+b.heave))
-    const {roll,hang,x,y,z,chin}=ridingPose(race)
+    const {roll,x,y,z}=ridingPose(race)
     bike.rotation.set(pitch,-a-slip(b),-roll,'YXZ')
     bike.rotateX(vib)
     camera.position.set(x,y,z)
     camera.position.applyQuaternion(bike.quaternion).add(bike.position)
-    const lookThrough=heading(s+v*31)-heading(s)
-    const exit=heading(s+v*69)-heading(s+v*31)
-    // Sight along a stretch of road, so a narrow ridge cannot flick
-    // the rider's gaze up and down as it passes the look-ahead point.
-    const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
-    // Keep sight of the exit as the front unloads. A tucked rider looks
-    // up past the screen in flight and down into the corner when hanging off.
-    const pitchView=b.pitch*.64+slope*.36-.28+chin
-      +.03*Math.abs(race.look)+.143*race.look*hang-.054*hang*hang
-    // When there is clear road, follow the next change in heading.
-    // In a close chase keep the other rider within the field of view.
-    const gap=race.rival.s-s
-    const clear=(1-smooth(-3,-.4,gap)*smooth(17,8,gap))*smooth(.89,.33,Math.abs(b.lean))
-    // Sight over the next rise on open road. The helmet begins to
-    // follow the far gradient before the wheels reach it.
-    const hill=clear*.185*(grade(s+v*46,b.x)-slope)
-    const trackYaw=-a-.28*lookThrough+.353*hang-clear*(.538*exit+.156*hang)
-    const glance=race.look*(.799-.238*smooth(.264,.754,Math.abs(race.look)))
-    camera.rotation.set(pitchView+hill+headPitch+judder+.085*b.dive,
-      trackYaw-glance+.001*race.lift+vib*.32-.47*race.buffet,
-      -b.lean*.163-(.028+.07*Math.abs(hang))*hang+.064*race.look+rollInput+.674*race.buffet,'YXZ')
+    camera.rotation.set(race.horizon+headPitch+judder,
+      race.sight-heading(s)+vib*.32-.47*race.buffet,
+      race.tilt+rollInput+.674*race.buffet,'YXZ')
     sky.position.copy(camera.position)
 
     ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
@@ -558,9 +541,12 @@ export function cameraRig(canvas,maps) {
     const omega=pass.uniforms.rotation.value
     omega.set(0,0,0)
     if(dt>0&&dt<.095){
+      // The eye travels across the bike as well as down the road.
+      shutterPath.value.subVectors(camera.position,lastEye).multiplyScalar(shutter/dt)
       delta.copy(lastOrientation).invert().multiply(camera.quaternion)
       omega.set(delta.x,delta.y,delta.z).multiplyScalar(2*Math.sign(delta.w)*shutter/dt).clampLength(0,.0055)
     }
+    lastEye.copy(camera.position)
     lastOrientation.copy(camera.quaternion)
     pass.uniforms.velocity.value.copy(shutterPath.value).negate().applyQuaternion(turn.copy(camera.quaternion).invert())
     pass.uniforms.frame.value=(race.time*61)%120

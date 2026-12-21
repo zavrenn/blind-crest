@@ -4,7 +4,7 @@ export function review(get,reset,mode){
   const hud=document.createElement('pre')
   hud.style='position:fixed;left:3px;top:0;color:white;background:#000b;z-index:10;font:12px monospace;margin:0;padding:4px;'
   document.body.append(hud)
-  let auto=true,elapsed=0,frames=0,fps=0
+  let auto=true,elapsed=0,frames=0,fps=0,rate=1
   function drive(){
     if(!auto)return
     const p=get().player
@@ -22,14 +22,20 @@ export function review(get,reset,mode){
     if(e.key==='['||e.key===']')seek(Math.max(0,get().player.s+(e.key===']'?4:-4)))
     if(e.key==='g'){auto=true;mode('play')}
     if(e.key==='f')mode('inspect')
+    if(e.key==='v')rate=rate===1?.25:1
+    if(e.key==='.'){
+      auto=true
+      for(let i=0;i<3;i++)step(get(),drive())
+      mode('inspect')
+    }
     if(e.key==='h')hud.hidden=!hud.hidden
     if(e.key==='r'||e.key==='w')auto=false
   })
   seek(Number(new URLSearchParams(location.search).get('test'))||0)
-  return {drive,report(dt){
+  return {drive,get rate(){return rate},report(dt){
     const r=get(),p=r.player
     elapsed+=dt;frames++
     if(elapsed>=.55){fps=Math.round(frames/elapsed);elapsed=frames=0}
-    hud.textContent=[Math.floor(p.s)+'m',Math.round(p.v*3.6)+'kph',p.x.toFixed(1)+'x',(r.rival.s-p.s).toFixed(1)+'gap',fps+'fps',r.result].join('  ')
+    hud.textContent=[Math.floor(p.s)+'m',Math.round(p.v*3.6)+'kph',p.x.toFixed(1)+'x',(r.rival.s-p.s).toFixed(1)+'gap',fps+'fps',rate+'×',r.result].join('  ')
   }}
 }

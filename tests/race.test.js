@@ -273,3 +273,42 @@ test('fixed physics steps give identical finishes across different rendering cad
   const reference=run(controls)
   for(const fps of [24,30,90,144,240])assert.deepEqual(run(controls,undefined,fps),reference)
 })
+
+test('weight transfers through the suspension and the driven wheel slips under power',()=>{
+  const r=newRace(),p=r.player
+  for(let i=0;i<36;i++)step(r,open)
+  assert.ok(p.rearSpeed>p.v&&p.frontLoad<.4*p.load)
+  const brake={gas:0,brake:1,steer:0}
+  step(r,brake)
+  assert.ok(p.dive>0,'the fork cannot dive instantly')
+  for(let i=0;i<48;i++)step(r,brake)
+  assert.ok(p.dive<0&&p.frontLoad>.7*p.load)
+  assert.ok(p.frontSpeed<p.v)
+})
+
+test('a loaded rear tyre shares grip between drive and cornering',()=>{
+  const r=newRace(),p=r.player
+  while(p.s<932&&!r.result)step(r,controls(p))
+  const upright=structuredClone(r)
+  upright.player.lean=0
+  const unloaded=structuredClone(upright)
+  unloaded.player.frontLoad=.9*p.load
+  for(const race of [r,upright,unloaded])step(race,open)
+  assert.ok(p.thrust>0&&p.thrust<upright.player.thrust)
+  assert.ok(unloaded.player.thrust<p.thrust)
+  assert.ok(p.scrub>0)
+})
+
+test('the helmet banks progressively and the rider stays inside as the bike stands up',()=>{
+  let lean=0,tilt=0,exit=false
+  const r=run(controls,r=>{
+    const p=r.player
+    lean=Math.max(lean,p.lean)
+    tilt=Math.max(tilt,-r.tilt)
+    if(p.s>940&&p.s<963&&p.rollRate<-1&&p.hips>Math.sin(p.lean))exit=true
+    if(p.air)assert.equal(p.load,0)
+    assert.ok(Math.abs(r.tiltV)<.9&&Math.abs(r.horizonV)<.8)
+  })
+  assert.ok(r.player.finish&&exit)
+  assert.ok(tilt>.18*lean&&tilt<.45*lean)
+})
