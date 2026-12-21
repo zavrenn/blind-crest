@@ -104,6 +104,21 @@ const skyVisibility=`
   }
 `
 
+// The sun's normal offset has to point out of the visible surface on
+// either side of a wall. Scale it by the world size of a shadow texel so
+// the oblique faces don't self-shadow as the camera crosses a cascade.
+const sunShadow=T.ShaderChunk.shadowmap_pars_fragment
+  .replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias',
+    'vSunShadowWorldNormal * (gl_FrontFacing?1.:-1.) * sunLightShadow.shadowNormalBias')
+  .replace('sunShadowMatrix[ cascadeOffset + i ] * shadowWorldPosition','projection * receiver')
+  .replace('float cascadeShadow = getShadow(',`
+    mat4 projection=sunShadowMatrix[cascadeOffset+i];
+    vec3 n=vSunShadowWorldNormal*(gl_FrontFacing?1.:-1.);
+    vec3 axis=transpose(mat3(projection))[0];
+    float slope=length((mat3(projection)*n).xy)/max(1e-8,dot(axis,axis));
+    vec4 receiver=shadowWorldPosition+vec4(n*(slope/sunLightShadow.shadowMapSize.x),0.);
+    float cascadeShadow = getShadow(`)
+
 // Keep each material's normal maps, local shadows and reflection model.
 // The cloud attenuates the direct beam only. Sky visibility affects fill.
 export function lightCourse(renderer,scene,world,sky){
@@ -118,6 +133,7 @@ export function lightCourse(renderer,scene,world,sky){
       compile.call(this,shader,renderer)
       Object.assign(shader.uniforms,sunFilter,{probeRange})
       shader.fragmentShader='uniform bool probeRange;\n'+cloudLight+skyVisibility+shader.fragmentShader
+          .replace('#include <shadowmap_pars_fragment>',sunShadow)
         .replace('#include <clipping_planes_fragment>',`
           #include <clipping_planes_fragment>
           vec3 surfacePos=cameraPosition-vViewPosition*mat3(viewMatrix);

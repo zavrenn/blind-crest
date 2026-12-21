@@ -282,16 +282,16 @@ function glazing(maps){
         float dirt=texture2D(distortion,st*vec2(2.76,.57)).r;
         vec3 n=normalize(face+vec3(0.,sin(tint.b*65.)*.028+.015*sin(st.y*4.),.013*cos(st.x*4.))+.124*(grain-.537));
         vec3 ray=reflect(incoming,n);
-        float fresnel=pow(1.-abs(dot(n,incoming)),3.);
+        float fresnel=pow(max(0.,1.-abs(dot(n,incoming))),4.);
         // Project onto the opposite frontage using its distance across
         // the lane. This keeps the trees moving behind the sash.
         vec3 dir=normalize(ray+incident*(abs(dot(n,ray))/7.41));
         vec3 view=textureLod(surroundings,dir,1.047+dirt*.68).rgb;
         float patina=smoothstep(.041,.385,tint.r+.161*dirt);
-        vec3 pane=tint*(.141+.479*dirt)+view*vec3(.983,1.012,1.067)*(.434+1.003*patina);
+        vec3 pane=tint*(.063+.231*dirt)+view*vec3(.983,1.012,1.067)*(.39+.814*patina);
         float haze=smoothstep(.32,.77,grain.r*.317+dirt*.59+.121*grain.g);
-        pane+=vec3(.107,.096,.081)*haze;
-        gl_FragColor=vec4(pane,.185+.587*fresnel+.217*dirt+.064*patina);
+        pane+=vec3(.068,.062,.053)*haze;
+        gl_FragColor=vec4(pane,.127+.597*fresnel+.149*dirt+.074*patina);
       }`
   })
 }
@@ -385,6 +385,31 @@ function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand) {
   }
 }
 
+// The cheeks and ridge of a dormer die into the existing slate slope.
+function dormer(batch,pt,box,t,eave,roof,depth,frame){
+  const front=.45,run=(depth*.5+.21)/(roof+.15)
+  const y=eave-.15+(front+.21)/run
+  const h=Math.min(1.22,roof*.48),peak=h+.361
+  const end=v=>front+v*run
+  const p=(u,v,d=front)=>pt(t+u,y+v,d)
+  box(t,y-.063,front,1.184,h+.063,.062,grey)
+  box(t,y+.023,front-.036,.986,h-.111,.012,black)
+  batch.window.quad(p(-.48,.066,front-.044),p(.48,.066,front-.044),
+    p(.48,h-.088,front-.044),p(-.48,h-.088,front-.044),color(0x627d83))
+  for(const i of [-1,1]){
+    const x=.58*i
+    batch.roof.quad(p(x,-.07),p(x,h-.033,end(h)),p(x,h,end(h)),p(x,h),stone,.86,.65)
+    batch.roof.quad(p(x*1.14,h-.044,front-.16),p(x*1.14,h-.044,end(h)),p(0,peak,end(peak)),p(0,peak,front-.16),stone,.84,.49)
+    batch.trim.line(p(x*1.14,h-.044,front-.16),p(0,peak,front-.16),.051,frame,.051,5)
+    batch.trim.line(p(x,-.04,front-.017),p(x,h,end(h)),.049,grey)
+    box(t+i*.523,y,front-.062,.121,h,.131,frame)
+  }
+  batch.trim.quad(p(-.58,h-.067),p(.58,h-.067),p(.008,peak),p(-.008,peak),shell)
+  box(t,y,front-.061,.037,h,.047,frame)
+  for(const v of [0,.48,.92])box(t,y+h*v,front-.066,1.081,.064,.084,frame)
+  box(t,y-.028,front-.029,1.253,.051,.283,shell)
+}
+
 function cottage(batch,s,x,length,stories,profile) {
   const extra=rng(8713+Math.floor(s*1e4))
   const opening=s<10
@@ -412,6 +437,11 @@ function cottage(batch,s,x,length,stories,profile) {
   }
   if(opening)tint.set(0xe7edf0).multiplyScalar(1.063)
   if(terrace)tint.set(0xe6ebed).multiplyScalar(.803)
+  if(!bare&&!uphill&&!opening&&!terrace){
+    if(s>63&&s<82||s>212&&s<260)tint.set(side===1?0xebcca0:0xc0d4ce)
+    if(s>118&&s<155||s>347&&s<365)tint.set(side===1?0xd7b7ac:0xe6ce99)
+    if(s>270&&s<300||s>395)tint.set(0xb1bcc3)
+  }
   const low=tint.clone().multiplyScalar(.61)
   for (const d of [0,depth]) {
     if(d)face.quad(pt(left,-1,d),pt(right,-1,d),pt(right,eave,d),pt(left,eave,d),tint,length/2,(eave+1)/2,0,0,low)
@@ -449,6 +479,7 @@ function cottage(batch,s,x,length,stories,profile) {
       const chimney=t-Math.sign(t)*.345
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
       face.box(pt(chimney,eave+roof-.93,depth*.5),.94,2.16,.59,a,chimneyTint,tint)
+      box(chimney,eave+roof-.42,depth*.5,.64,.479,1.014,grey,black)
       box(chimney,eave+roof+1.19,depth*.5,.74,.14,1.08,grey)
       box(chimney,eave+roof+1.31,depth*.5,.68,.06,1.02,stone)
       for(const d of terrace||Math.cos(s+t)<.19?[-.207,.207]:[-.27,0,.27]){
@@ -494,6 +525,10 @@ function cottage(batch,s,x,length,stories,profile) {
     batch.roof.quad(pt(left-.18,eave-.15,d),pt(right+.18,eave-.15,d),pt(right+.18,eave+roof,depth*.5),pt(left-.18,eave+roof,depth*.5),slate,length/2.6,1.8)
   }
   batch.trim.line(pt(left-.21,eave+roof,depth*.5),pt(right+.21,eave+roof,depth*.5),.115,grey)
+  if(!opening&&roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)){
+    for(const t of length>8.3?[-length*.238,length*.238]:[0])
+      dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
+  }
   // Keep the flagstones on grade, even as the adjacent houses step up the hill.
   if(opening)for(let t=left;t<right;t+=.15+extra()*.69){
     const y=point(s+t,side*width(s+t))[1]-cy+.036
@@ -604,7 +639,7 @@ function pole(batch,s,x,last){
   }
   return [s,x+sway*8.17]
 }
-function board(scene,s,side,label,w=1.3,h=1.05) {
+function board(scene,trim,s,side,label,w,h) {
   const map=canvasMap(384,300,(ctx,W,H)=>{
     ctx.fillStyle='#14181a';ctx.fillRect(0,0,W,H)
     ctx.fillStyle='#20242a';ctx.fillRect(8,8,W-16,H-16)
@@ -615,10 +650,28 @@ function board(scene,s,side,label,w=1.3,h=1.05) {
     }else{
       ctx.fillStyle='#dddcd2';ctx.font='900 218px Arial';ctx.textAlign='center';ctx.fillText(label,W/2,226,W*.858)
     }
+    const rand=rng(s)
+    for(let i=0;i<2200;i++){
+      ctx.fillStyle=rand()<.53?'#fff3':'#39291340'
+      ctx.fillRect(rand()*W,rand()*H,1+rand()*2,1+rand()*1.6)
+    }
+    for(const y of [24,H-24]){
+      ctx.fillStyle='#333'
+      ctx.beginPath();ctx.arc(W*.5,y,4,0,TAU);ctx.fill()
+      ctx.fillStyle='#aaa'
+      ctx.beginPath();ctx.arc(W*.5,y-1,2.6,0,TAU);ctx.fill()
+    }
   })
-  const m=new T.Mesh(new T.BoxGeometry(w,h,.05),new T.MeshLambertMaterial({map}))
-  m.rotation.y=-heading(s)-side*.23
-  m.position.set(...point(s,side*(width(s)+.83),s===708?.748:1.43))
+  const m=new T.Mesh(new T.BoxGeometry(w,h,.026),new T.MeshLambertMaterial({map}))
+  const a=heading(s)+side*.23,x=side*(width(s)+.83),y=s===708?.748:1.43
+  const [cx,cy,cz]=point(s,x,y)
+  const behind=(d,v)=>[cx+d*Math.sin(a),cy+v,cz-d*Math.cos(a)]
+  m.rotation.y=-a
+  m.position.set(cx,cy,cz)
+  const foot=ground(s,x)-.44
+  trim.box(behind(.106,foot-y),.089,y-foot+h*.469,.084,a,grey)
+  trim.box(behind(.021,-h*.501),w+.012,h+.008,.017,a,iron)
+  for(const k of [-1,1])trim.box(behind(.049,h*.42*k-.032),w*.77,.064,.046,a,iron)
   m.receiveShadow=m.castShadow=true
   scene.add(m)
 }
@@ -749,11 +802,18 @@ export function village(scene,maps,frontages) {
   mats.lime.normalScale.set(2.8,2.8)
   mats.lime.onBeforeCompile=shader=>{
     shader.uniforms.mortar={value:maps.relief}
-    shader.fragmentShader='uniform sampler2D mortar;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      float relief=texture2D(mortar,vMapUv*.698+.31).r;
-      float fine=texture2D(mortar,vMapUv*3.12).r;
+    shader.fragmentShader='uniform sampler2D mortar;\n'+shader.fragmentShader
+    .replace('#include <map_fragment>',`
+      vec2 uv=vMapUv+.135*texture2D(mortar,vMapUv*.243).rg;
+      vec2 grainUV=mat2(.932,.362,-.362,.932)*uv*1.41;
+      diffuseColor*=mix(texture2D(map,uv),texture2D(map,grainUV),.38);
+      float relief=texture2D(mortar,uv*.698+.31).r;
+      float fine=texture2D(mortar,grainUV*2.12).r;
       diffuseColor.rgb*=.661+.648*relief+.246*fine;`)
+    .replace('#include <normal_fragment_maps>',`
+      vec3 plaster=texture2D(normalMap,uv).xyz*2.-1.;
+      normal=normalize(tbn*vec3(plaster.xy*normalScale,plaster.z));
+    `)
   }
   // Thick limewash follows the shape of the stone underneath. The paint is
   // still rough where the outer coat has weathered through along the joints.
@@ -864,8 +924,7 @@ export function village(scene,maps,frontages) {
     // With the two bikes nose to tail a single left-hand board can be
     // invisible until the last instant. Pair the distance markers.
     for(const side of s<800?[-1,1]:[-1]){
-      board(scene,s,side,s<800?String(808-s):'>',s<800?1.44:.904,s<800?1:.798)
-      at(s).trim.box(point(s+.126,side*(width(s)+.83),-.2),.08,s===708?1.067:1.649,.08,heading(s),grey)
+      board(scene,at(s).trim,s,side,s<800?String(808-s):'>',s<800?1.44:.904,s<800?1:.798)
     }
   }
   for(const side of [-1,1]){

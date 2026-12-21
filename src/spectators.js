@@ -95,7 +95,7 @@ function group(scene,batch,cloth,depth,start,side,n,area){
     const step=area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
-    const verge=area==='bank'?rand(2.83,3.55):area==='fence'?(back?rand(3.57,4.16):rand(1.87,2.39)):
+    const verge=area==='bank'?rand(2.83,3.55):area==='fence'?(back?rand(4.61,5.12):rand(3.17,3.69)):
       (rails?rand(.834,paved?1.056:1.176):rand(1.131,1.549))+(back?.927+layout()*.491:0)
     const height=rand(1.566,1.947),scale=height/1.8
     let stanceYaw=rand(.238,1.64)
@@ -107,23 +107,29 @@ function group(scene,batch,cloth,depth,start,side,n,area){
     if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const jacket=random()<.48
+    const marshal=j===0&&[18.698,86,285,477,642,995,1214,1851].includes(start)
+    const jacket=random()<.48||marshal
+    if(marshal){
+      top.set(0xff5b0f).multiplyScalar(1.19)
+      tee.set(0xe4ebe1)
+      stanceYaw=.443
+    }
     const skin=color(pick([0xc58366,0xa57351,0xdea77d,0xe5b89a,0xba8266,0xce936a,0xe0ac8a])).multiplyScalar(.634)
     const hair=color(pick([0x241812,0x1c1c1d,0x876345,0x34201a,0xb28252,0x564842,0xa69a8b]))
     const denim=color(pick([0x171b23,0x496179,0x213648,0x4a453e,0x58595c,0x202432]))
     const shoes=pick([ink,white,denim])
     const hat=area==='bank'?(j?ink:white):random()<.369?pick([ink,white,top,tee]):null
     const shades=random()<.297
-    const filming=random()<.461 && s-lastCamera>2.14
+    const filming=random()<.461&&s-lastCamera>2.14&&!marshal
     if(filming)lastCamera=s
     const camera=filming&&extra()<.27
     const phone=filming&&!camera
     const leadHand=extra()<.5?1:-1
     const gesture=extra()
-    const cheer=!filming&&gesture<(start>1800?.255:.113)
+    const cheer=!filming&&!marshal&&gesture<(start>1800?.255:.113)
     const shade=!filming&&gesture>.892
     const pocket=!filming&&gesture>.521&&!shade
-    const rest=rails&&!back&&!filming&&gesture>.164&&gesture<.77
+    const rest=rails&&!back&&!filming&&!marshal&&gesture>.164&&gesture<.77
     if(rest){
       stanceYaw=1.487+.163*pair
       slack=.247+.067*pair
@@ -185,6 +191,14 @@ function group(scene,batch,cloth,depth,start,side,n,area){
       [1.305,slack*.85,bulk*.946,.152,.94,pose],
       [1.381,slack,bulk,.143,1.02,pose],[1.475,slack,bulk,.106,.776,pose],
       [1.514,slack,bulk*.763,.096,.726,pose],[1.542,slack,.077,.084,.324,pose]],top,16,true)
+    if(marshal){
+      // Reflective tape follows the same creases as the over-jacket.
+      shape([[.962,slack*.19,bulk*.967,.143],[1.018,slack*.41,bulk*.958,.159]],tee,16,true)
+      shape([[1.12,slack*.58,bulk*.952,.158,1,pose*.43],
+        [1.172,slack*.697,bulk*(slim?.792:.899),.154,1,pose*.574]],tee,16,true)
+      box([pose-.095,1.318,slack+.139],.064,.095,.041,ink)
+      line([pose-.11,1.411,slack+.139],[pose-.11,1.511,slack+.116],.007,ink)
+    }
     if(jacket){
       for(const i of [-1,1]){
         line([pose+i*.064,1.51,slack+.076],[pose+i*.004,1.344,slack+.156],.011,light(top,.62))
@@ -200,7 +214,7 @@ function group(scene,batch,cloth,depth,start,side,n,area){
     const aim=rand(1.375,back?1.856:1.705)
     const style=rng(Math.round(s*23612))
     const beard=!slim&&style()<.521
-    const hoodie=jacket&&style()<.564
+    const hoodie=jacket&&style()<.564&&!marshal
     if(hoodie){
       oval(pose,1.489,slack-.073,.158,.099,.129,light(top,.8),14)
       for(const i of [-1,1]){
@@ -214,7 +228,7 @@ function group(scene,batch,cloth,depth,start,side,n,area){
     const armStart=bodies.vertices.length/3
     const ease=style()*.105-.012
     const hip=!fold&&!pocket&&!filming&&style()<.63
-    const stripe=style()<(jacket?.47:.318)
+    const stripe=style()<(jacket?.47:.318)||marshal
     for(const i of [-1,1]){
       const shoulder=[pose+i*bulk*.86,1.418,slack]
       const elbow=[pose+i*(bulk+rand(.012,.082)),filming?1.238:1.129,slack+(filming?.195:fold?.076:rand(.006,.062))]
@@ -302,6 +316,10 @@ function group(scene,batch,cloth,depth,start,side,n,area){
     const neckStart=bodies.vertices.length/3
     const z=slack+.049
     line([pose,1.485,slack],[pose,1.638,z],.071,light(skin,.72),.065,11)
+    if(marshal)for(const i of [-1,1]){
+      oval(pose+i*.104,1.654,z,.027,.062,.046,ink)
+      line([pose+i*.11,1.684,z],[pose+i*.066,1.802,z],.014,ink)
+    }
     const stubble=beard?skin.clone().lerp(hair,.889):light(skin,slim?.862:.636)
     const jaw=slim?.064:.075,chin=slim?.043:.049
     shape([[1.552,z+.053,.016,.022,.36,pose],[1.569,z+.048,chin,.062,.73,pose],
@@ -377,7 +395,8 @@ export function spectators(scene,at){
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
   const groups=[[18.698,-1,9,'open'],[34.41,-1,6,'paving'],[86,1,17,'wall'],[190,-1,17,'open'],
     [266,-1,12,'wall'],[285,1,9,'open'],[372,1,11,'wall'],[407,-1,7,'wall'],
-    [477,1,5,'wall'],[562,1,4,'open'],[642,1,2,'bank'],[721,-1,3,'fence'],
+    [477,1,5,'wall'],[562,1,4,'open'],[642,1,4,'bank'],[721,-1,6,'fence'],
+    [995,-1,9,'fence'],[1214,-1,7,'fence'],[1687,-1,11,'fence'],
     [1851,1,15,'wall'],[1862,-1,15,'fence']]
   for(const [s,side,n,area] of groups)group(scene,at(s),cloth,depth,s,side,n,area)
   return race=>rider.value=race.player.s
