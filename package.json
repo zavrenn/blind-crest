@@ -9,7 +9,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "three": "github:mrdoob/three.js#2d050a4b7cf571930733946f3febfb4bfc202f73"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "vite": "^8.4.2"

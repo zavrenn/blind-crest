@@ -24,7 +24,7 @@ The road has a continuous centreline, elevation profile and camber. The bikes in
 
 This is a simplified motorcycle model with a sprung chassis, a ballistic jump and a helmet camera. The rider pose responds to lean, acceleration, braking and landing. The two engines, wind and mechanical sounds are synthesized using Web Audio.
 
-The pinned Three.js 188dev revision uses WebGLRenderer, a SunLight with two shadow cascades, HDR sky and environment lighting, custom road, coastal water and wheel shaders, and a native-resolution multisampled HDR render target. The camera pass meters exposure, isolates the bikes from the scenery's motion blur and applies ambient occlusion and lens effects.
+Blind Crest uses Three.js r188 (`three@0.188.0`) with WebGLRenderer, a SunLight with two shadow cascades, HDR sky and environment lighting, custom road, coastal water and wheel shaders, and a native-resolution multisampled HDR render target. The camera pass meters exposure, isolates the bikes from the scenery's motion blur and applies ambient occlusion and lens effects.
 
 ## Checks
 
