@@ -236,6 +236,52 @@ test('the lead bike absorbs the raised lip and carries its momentum into the lan
   assert.ok(airtime>.55&&airtime<.85)
 })
 
+test('No. 27 settles before the lip, pitches up and then picks up drive before landing',()=>{
+  const r=newRace(),b=r.rival
+  let approach=1,launch=0,highest=0,coast=1
+  while(!b.closing&&!r.result&&r.time<12){
+    step(r,open)
+    if(b.s<CREST-30)continue
+    if(!launch&&!b.air)approach=Math.min(approach,b.gas)
+    if(!b.air)continue
+    const pitch=b.pitch+b.dive
+    if(!launch){
+      launch=pitch
+      assert.ok(b.gas>approach+.1)
+    }
+    highest=Math.max(highest,pitch)
+    coast=Math.min(coast,b.gas)
+    assert.equal(b.load,0)
+    assert.ok(Math.abs(b.lean)<.08)
+  }
+  assert.ok(b.closing>0&&coast<.05&&b.gas>.1)
+  assert.ok(highest>launch+.01&&highest>b.pitch+b.dive+.01)
+})
+
+test('the rear tyre loads first and pitches the fork down into contact',()=>{
+  const r=newRace(),b=r.rival
+  while(!b.closing&&!r.result&&r.time<12)step(r,open)
+  assert.ok(b.closing>0&&b.wheelLift>0)
+  const pitch=b.pitch+b.dive
+  let rearOnly=0
+  for(let i=0;i<18;i++){
+    const freeSpeed=b.frontSpeed
+    step(r,open)
+    assert.equal(b.air,0)
+    assert.ok(b.load>0)
+    if(b.frontLoad>0)break
+    assert.ok(freeSpeed-b.frontSpeed>0&&freeSpeed-b.frontSpeed<.01)
+    assert.equal(b.frontStep,0)
+    rearOnly+=STEP
+  }
+  assert.ok(rearOnly>.01&&rearOnly<.06)
+  assert.ok(b.frontLoad>0&&b.frontLoad<b.load)
+  assert.ok(b.pitch+b.dive<pitch-.01&&b.pitchV<0)
+  const landingSpeed=b.frontSpeed
+  step(r,open)
+  assert.ok(b.frontSpeed<landingSpeed-.1)
+})
+
 test('the rider folds on the descent and keeps weight on the pegs through touchdown',()=>{
   const r=newRace(),b=r.rival
   let apex=0,atApex=0

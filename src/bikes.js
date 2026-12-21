@@ -25,6 +25,9 @@ export async function motorcycles(scene,bike,maps,renderer,race){
   return r=>{
     ride(r.player)
     const b=Object.assign(chassis,r.rival)
+    // Place the model at the wheel plane. The fork and swingarm then
+    // solve the clearance of each tyre independently from the pitch.
+    b.air=b.wheelLift
     b.heave+=b.ripple
     b.dive+=b.rock
     // The mass of the rider moves to the inside, so the machine can

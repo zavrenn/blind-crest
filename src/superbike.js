@@ -595,6 +595,7 @@ export function superbike(parent,m) {
   }
   const shock=group(frame,[0,.46,.211])
   shock.rotation.x=-.37
+  const topY=.46+.271*Math.cos(.37),topZ=.211-.271*Math.sin(.37)
   bar(shock,m.gold,[0,0,0],[0,.271,0],.044)
   for(let j=0;j<9;j++)ring(shock,m.gold,[0,.022+j*.024,0],.054,.008,'y')
   weld(shock)
@@ -754,6 +755,13 @@ export function superbike(parent,m) {
     const swing=Math.asin((pivotY-rear.position.y)/Math.hypot(.132,.611))-Math.atan2(.132,.611)
     ax.rotation.x=swing
     ax.position.set(0,pivotY-.45*Math.cos(swing)+.095*Math.sin(swing),pivotZ-.45*Math.sin(swing)-.095*Math.cos(swing))
+    // The upper eye stays on the frame. The lower eye follows the
+    // swingarm around its pivot as the wheel extends and compresses.
+    const arm=swing-b.dive,cos=Math.cos(arm),sin=Math.sin(arm)
+    const y=.45+.01*cos-.116*sin,z=.095+.01*sin+.116*cos
+    shock.position.set(0,y,z)
+    shock.rotation.x=Math.atan2(topZ-z,topY-y)
+    shock.scale.y=Math.hypot(topY-y,topZ-z)/.271
     rear.position.z=contacts.rear.z=pivotZ+.611*Math.cos(swing)-.132*Math.sin(swing)
     for(const part of [contacts.pipe.set(.149,.213,.091),contacts.can.copy(can.position)]){
       part.applyQuaternion(frame.quaternion).add(frame.position).applyAxisAngle(vertical,-angle)

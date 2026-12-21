@@ -4,17 +4,18 @@ export const STEP = 1/180
 const G = 9.81
 // Suspension extension from laden ride height, in metres.
 export const SAG = .035
+const halfBase = .706
 const vmax = [0, 30, 42, 52, 62, 71, 81]
 
 function bike(s, x,v=62) {
   // Begin with the suspension settled into the rolling start.
   const thrust=521/v, dive=thrust*.0043
-  return { s,x,v, vx:0, y:surfaceY(s,x), vy:v*grade(s), air:0, flight:0, closing:0,
+  return { s,x,v, vx:0, y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
-    frontStep:roadRelief(s+.706,x), rearStep:roadRelief(s-.706,x),
+    frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
     ripple:0, rippleV:0, rock:0, rockV:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
@@ -115,23 +116,28 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   // Tyre speeds in metres per second at the tread. Off the road the
   // motor only has to spin the rear wheel and driveline. The opposite
   // torque raises the nose under power and lowers it on the brakes.
+  const spin=force/Math.max(.1,force>0?driveGrip:available)
+  const speed=Math.min(b.v,58)
   if(contact){
     // Slip builds under torque. The rear takes longer to regain road
     // speed than the free front wheel after a landing or a gear change.
-    const spin=force/Math.max(.1,force>0?driveGrip:available)
     const excess=clamp((request-force)/8,-1,1)
-    const speed=Math.min(b.v,58)
     const rearSlip=speed*(spin*.017+excess*.044)
     b.rearSpeed=damp(b.rearSpeed,b.v+rearSlip,36,dt)
-    b.frontSpeed=damp(b.frontSpeed,b.v+Math.min(0,spin)*speed*.034,48,dt)
     const scrub=Math.hypot(force,lateral)/Math.max(.1,grip)
     b.scrub=damp(b.scrub,smooth(.72,1.14,scrub)*smooth(0,.45,b.load),27,dt)
   }else {
     b.scrub=0
     const rear=Math.max(0,b.rearSpeed+(engineForce*7.6-14*b.brake-.43)*dt)
-    const front=Math.max(0,b.frontSpeed-(.45+132*b.brake)*dt)
-    b.pitchV+=.0067*(rear-b.rearSpeed)+.0038*(front-b.frontSpeed)
+    b.pitchV+=.0067*(rear-b.rearSpeed)
     b.rearSpeed=rear
+  }
+  // The front can still be free while the rear is driving.
+  if(b.frontLoad>0){
+    b.frontSpeed=damp(b.frontSpeed,b.v+Math.min(0,spin)*speed*.034,48,dt)
+  }else{
+    const front=Math.max(0,b.frontSpeed-(.45+132*b.brake)*dt)
+    b.pitchV+=.0038*(front-b.frontSpeed)
     b.frontSpeed=front
   }
   b.rpm=damp(b.rpm,Math.max(1650,14000*b.rearSpeed/vmax[b.gear]),29,dt)
@@ -188,10 +194,10 @@ export function slip(b) {
 // ridge reaches the fork first. Each damper reacts to relative velocity
 // across it, then the springs bring the frame back to ride height.
 function roadInput(b,dt){
-  const dx=.706*b.vx/Math.max(1,b.v)
+  const dx=halfBase*b.vx/Math.max(1,b.v)
   const touch=smooth(.033,.66,b.load)
-  const front=roadRelief(b.s+.706,b.x+dx)*touch
-  const rear=roadRelief(b.s-.706,b.x-dx)*touch
+  const front=b.frontLoad>0?roadRelief(b.s+halfBase,b.x+dx)*touch:0
+  const rear=b.load>b.frontLoad?roadRelief(b.s-halfBase,b.x-dx)*touch:0
   const df=front-b.frontStep,dr=rear-b.rearStep
   b.frontStep=front
   b.rearStep=rear
@@ -199,11 +205,21 @@ function roadInput(b,dt){
   b.rippleV+=12.6*(df+dr)
   b.rockV+=19.9*(df-dr)
   spring(b,'ripple',.5*(front+rear),3.15,.75,dt)
-  spring(b,'rock',(front-rear)/1.412,3.72,.73,dt)
+  spring(b,'rock',(front-rear)/(2*halfBase),3.72,.73,dt)
   return (b.rippleV-previous)/dt
 }
 
-function travel(b,time,dt) {
+// Spring and damper reaction per unit mass, with a progressive bump stop.
+// An extended fork cannot push on the road across an air gap.
+function suspension(height,speed){
+  if(height>SAG)return 0
+  const rate=390
+  const damping=2*(speed<0?.68:1.1)*Math.sqrt(rate)
+  const stop=Math.max(0,-height-.039)
+  return Math.max(0,G-rate*height+15000*stop*stop-(damping+1500*stop)*speed)
+}
+
+function travel(b,time,dt,rival=false) {
   const s=b.s
   const speed=Math.sqrt(Math.max(0,b.v*b.v-b.vx*b.vx))
   const horizontal=b.flight>0?Math.sqrt(Math.max(0,speed*speed-b.vy*b.vy)):speed/Math.hypot(1,grade(s,b.x))
@@ -213,21 +229,33 @@ function travel(b,time,dt) {
   const slope=grade(b.s,b.x,b.vx/Math.max(1,horizontal))
   const vertical=horizontal*slope
 
-  // The tyre plane follows the road. The sprung mass carries its own
-  // vertical momentum across sharp changes of gradient. Forces below
-  // are per unit mass, with firmer rebound damping and a rising rate
-  // as the shock reaches the last part of its stroke.
+  // On the visible bike the axle that lands first loads just its own
+  // damper. The difference in reactions pitches the other end down.
+  const tilt=Math.atan(slope)
   const velocity=b.vy+b.heaveV
-  const rate=390
-  const damping=2*(b.heaveV<0?.68:1.1)*Math.sqrt(rate)
-  const stop=Math.max(0,-b.heave-.039)
-  const support=b.air>0?0:Math.max(0,G-rate*b.heave+15000*stop*stop-(damping+1500*stop)*b.heaveV)
+  const landing=rival?smooth(.01,.12,b.landed):0
+  let support=b.air>0?0:suspension(b.heave,b.heaveV)
+  let moment=0,frontShare
+  if(landing&&!b.air){
+    const height=b.heave+b.wheelLift
+    const bias=halfBase*Math.sin(b.pitch+b.dive-Math.atan(grade(s,b.x)))
+    const pitchSpeed=halfBase*(b.pitchV+b.diveV)
+    const rear=suspension(height-bias,b.heaveV-pitchSpeed)
+    const front=suspension(height+bias,b.heaveV+pitchSpeed)
+    support+=landing*(.5*(rear+front)-support)
+    moment=.5*halfBase*(front-rear)
+    if(front+rear>0)frontShare=front/(front+rear)
+  }
   const vy=velocity+(support-G)*dt
   const offset=b.y+b.heave+(velocity+vy)*.5*dt-road
-  // Once the suspension tops out, both wheels travel with the frame.
-  // At touchdown the closing speed becomes shock velocity, once.
-  b.air=Math.max(0,offset-SAG)
-  b.y=road+b.air
+
+  // The wheel plane can still be above the road with one tyre down.
+  // Keep its centre continuous as the last wheel leaves or the first lands.
+  const split=halfBase*Math.sin(b.pitch+b.dive-tilt)
+  b.wheelLift=Math.max(0,offset-SAG)
+  const extended=rival&&b.wheelLift>0
+  b.air=extended?Math.max(0,b.wheelLift-Math.abs(split)):b.wheelLift
+  b.y=road+b.wheelLift
   b.heave=Math.min(SAG,offset)
   b.vy=b.air>0?vy:vertical
   b.heaveV=vy-b.vy
@@ -240,37 +268,54 @@ function travel(b,time,dt) {
   // whole frame of unlimited grip. There is no grip in free flight.
   b.load=b.air?0:damp(b.load,Math.min(3,support/G),52,dt)
 
-  // The low axle meets the road first on a pitched landing. Restore
-  // pitch more firmly as that end runs out of compression travel.
-  const tilt=Math.atan(slope)
-  const split=.706*Math.abs(Math.sin(b.pitch+b.dive-tilt))
-  if(support>0||(b.air>0&&split>b.air&&vy<vertical)){
-    spring(b,'pitch',tilt,3.5+3.8*smooth(.045,.094,split-offset),.83,dt)
+  if(support>0||(!rival&&b.air>0&&Math.abs(split)>b.air&&vy<vertical)){
+    const rate=b.pitchV
+    spring(b,'pitch',tilt,3.5+3.8*smooth(.045,.094,Math.abs(split)-offset),.83,dt)
+    if(landing){
+      // Pitch inertia per unit mass, including the rider on the pegs.
+      const change=landing*(rate+moment*dt/.43-b.pitchV)
+      b.pitchV+=change
+      b.pitch+=change*dt
+    }
   }else{
     // Carry the actual pitch rate at release. The wheels and airflow
     // can still rotate the chassis after it leaves the road.
     const direction=Math.atan2(vy,horizontal)
     const drag=b.v*b.v*.000536
-    b.pitchV+=dt*drag*(direction-b.pitch-.105-.65*b.pitchV)
+    // No. 27 keeps the chest low over the screen in flight.
+    const trim=extended?.026:.105
+    b.pitchV+=dt*drag*(direction-b.pitch-trim-.65*b.pitchV)
     b.pitch+=dt*b.pitchV
   }
   // With a 1.412 m wheelbase and a 57 cm centre of mass, 1 g at
   // the road transfers about 40% of the weight between axles.
   const transfer=clamp(b.thrust*.0043,-.05,.043)
+  const dive=b.dive
   spring(b,'dive',transfer,3.55,.76,dt)
+  // When the springs extend off the lip, the wheels move away from
+  // the chassis. Releasing drive sag must not rotate it in midair.
+  if(extended&&!support)b.pitch+=dive-b.dive
   b.frontLoad=clamp(.515*b.load-b.dive*9.6,.025*b.load,.97*b.load)
+  if(frontShare!==undefined)b.frontLoad+=landing*(frontShare*b.load-b.frontLoad)
+  // Even the filtered load belongs entirely to the tyre on the road.
+  if(rival&&(!support||landing||extended)&&offset+Math.abs(split)>SAG)b.frontLoad=split>0?0:b.load
 
   // Read the approaching change in gradient and take weight on the
   // pegs before the front goes light. Keep the legs ready in flight.
-  const fall=horizontal*(slope-grade(b.s+.26*horizontal,b.x+.26*b.vx))/.26
-  const ready=.68*smooth(1.05*G,1.75*G,fall)
+  const lead=rival?.11:0
+  const entry=lead?grade(b.s+lead*horizontal,b.x+lead*b.vx):slope
+  const ahead=lead+.26
+  const fall=horizontal*(entry-grade(b.s+ahead*horizontal,b.x+ahead*b.vx))/.26
+  const ready=(rival?.84:.68)*smooth(1.05*G,1.75*G,fall)
   // Rise quickly on the pegs, but let the knees bend progressively
   // as the wheels come back under load. Keep some travel for impact.
-  const stand=Math.max(ready,smooth(0,.145,b.air))
+  const stand=rival&&b.air?1:Math.max(ready,smooth(0,.145,b.air))
   spring(b,'brace',stand,stand>b.brace?1.62:1.15,.97,dt)
   // Reach over the tank as the flight path turns down relative to the
   // frame. A change of road slope under free wheels cannot move the rider.
-  spring(b,'fold',b.brace*smooth(.01,.085,b.pitch-Math.atan2(vy,horizontal)),1.38,.935,dt)
+  const approach=b.pitch-Math.atan2(vy,horizontal)
+  const fold=rival?smooth(.043,.09,approach):smooth(.01,.085,approach)
+  spring(b,'fold',b.brace*fold,rival?1.85:1.38,.935,dt)
   // The arms take up deceleration before the rider can sit up. Dipping
   // the clutch or unloading the gearbox briefly releases the pull.
   spring(b,'surge',b.air?0:clamp(-.0047*b.accel,-.035,.055),2.67,.73,dt)
@@ -313,8 +358,9 @@ export function racingLine(s) {
   // for the left kink beyond the terrace.
   // Stand the bike up before the raised lip and leave room to land
   // before moving back towards the crown.
-  const entry=line+.493*smooth(5,54,s)*smooth(119,54,s)-(line+1.006)*smooth(441,551,s)*smooth(760,630,s)
-    + .272*(smooth(CREST+1,CREST+70,s)-smooth(CREST+73,766,s))
+  const away=smooth(CREST+4,CREST+70,s)
+  const entry=line+.493*smooth(5,54,s)*smooth(119,54,s)-(line+.938+.068*away)*smooth(435,516,s)*smooth(760,630,s)
+    + .272*(away-smooth(CREST+73,766,s))
     + 2.25*(smooth(732,861,s)-smooth(862,1016,s))
   const coast=smooth(930,1020,s)
   return entry*(1-coast)+coast*(-.584+.125*Math.cos(s*.012)-.098*Math.sin(s*.021+.23))
@@ -338,9 +384,13 @@ function opponent(b,time,dt,player=null,gap=Infinity) {
   const maintain=(drag+1.5+G*grade(s))/(Math.min(10.7,521/b.v)+1.5)
   const decel=smooth(830,820,s)
   let braking = clamp((b.v-target)*.67 + .88*decel)
-  // Roll off as the rear leaves the road. Let the tyre settle under
-  // the rider before driving out of a hard landing.
-  const drive=(1-smooth(.006,.084,b.flight))*(1-smooth(.018,.135,b.landed))
+  // Settle the bike on approach, then let the fork extend over the lip.
+  const settle=.4*smooth(CREST-28,CREST-14,s)*smooth(CREST+1,CREST-12,s)
+  // Roll off as the rear leaves the road. Pick up the throttle just
+  // before touchdown so the rear is driving as the shock compresses.
+  const closing=b.flight>.1?b.v*grade(s,b.x)-b.vy:0
+  const pickup=closing>0?.48*smooth(.13,.018,b.air/closing):0
+  const drive=Math.max(pickup,(1-settle)*(1-smooth(.006,.084,b.flight))*(1-.52*smooth(.018,.135,b.landed)))
   let throttle = s<675 ? drive : clamp(maintain+(target-b.v)*.51+1.1*smooth(gasAt-3,gasAt+3,s),0,1-.038*smooth(65,68,b.v))
   const ahead=s+Math.min(25,b.v*.43)
   let offset=racingLine(ahead), draft=0
@@ -380,7 +430,7 @@ function opponent(b,time,dt,player=null,gap=Infinity) {
   engine(b,throttle,braking,draft,dt,true)
   const sideSpeed=clamp((offset-b.x-.14*b.vx)*2.5,-2.6,2.6)
   steer(b,sideSpeed,dt)
-  travel(b,time,dt)
+  travel(b,time,dt,true)
 }
 
 // The helmet follows the sprung frame. Share the hang-off position
@@ -556,7 +606,7 @@ export function rollOut(race,dt=STEP){
     engine(b,b===front?pullClear:0,b===rear?brake:0,0,dt,b===o)
     const margin=Math.max(0,Math.abs(b.x)-1.9)
     steer(b,(b===p?space:-space)-Math.sign(b.x)*margin*1.63,dt)
-    travel(b,race.time,dt)
+    travel(b,race.time,dt,b===o)
   }
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)

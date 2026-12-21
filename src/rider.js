@@ -329,10 +329,13 @@ export function racer(frame,m) {
     // As load transfers rearwards, the shoulders lift. The arms yield
     // to the bumps transmitted through the bars and the chin stays low.
     const extension=(1-free)*(1-b.posture)*(1-k*k)
-    const rise=-.17+.387*b.posture+.168*free-.094*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod
+    const giveAtBars=free*flex
+    // Keep the chest low behind the screen. Let the bike pitch beneath
+    // the rider and leave room for the elbows to open on impact.
+    const rise=-.17+.387*b.posture+.112*free-.16*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod-2.06*giveAtBars
       +extension*(.038-.083*b.tuck+.913*b.dive)-.82*b.surge
     hips.position.x=k*.197+(upper-k)*.068
-    hips.position.z=.325-.036*b.posture-.024*free-.039*crest-.024*k*k-.005*extension-.18*compression-.45*b.surge
+    hips.position.z=.325-.036*b.posture+.008*free-.062*crest-.024*k*k-.005*extension-.18*compression-.45*b.surge
     hips.position.y=.839+.032*b.posture+seatLift(b)
     // Read the exit before the bike starts to stand up. The head
     // turns furthest, with a smaller rotation through the shoulders.
@@ -349,7 +352,7 @@ export function racer(frame,m) {
     // neck takes up the difference between the two displacements.
     const give=nod*extension
     head.position.set(-.052*k+.096*exit-.101*balance+.032*b.check,
-      1.298-.001*tuck+.024*release+.016*upper*upper+.014*free+.37*flex-.52*nod
+      1.298-.001*tuck+.024*release+.016*upper*upper-.012*free+.37*flex-.52*nod+.91*giveAtBars
         +extension*(.027-.561*b.dive-.047*gaze),
       -.227-.096*upper*upper-.034*Math.abs(exit)+.012*release-extension*.076+.054*tuck+.38*give+.15*(flex-nod))
     // Look along the chord to the exit in road coordinates. Yawing in
@@ -385,14 +388,14 @@ export function racer(frame,m) {
       const leg=inside*(1-.771*release)
       // Roll the inside boot around the peg. Keep the ball of the
       // foot loaded and bring the heel up as the knee opens.
-      const pivot=.144*smooth(.15,.87,leg)
+      const pivot=.144*smooth(.15,.87,leg)+.143*free-.095*crest
       ankle[1]=.4+.124*Math.cos(pivot)+.104*Math.sin(pivot)
       ankle[2]=.288+.104*Math.cos(pivot)-.124*Math.sin(pivot)
       foot.rotation.x=-.176-pivot
       foot.position.set(...ankle)
       const tuck=1-smooth(.01,.517,leg)
       const hip=[i*(.107-.012*tuck)+hips.position.x,.025+hips.position.y-.006*tuck,hips.position.z+.014*tuck]
-      const kn=[i*(.232+.484*leg+.019*free),.592+.038*tuck-.049*leg+.038*free-.38*flex,-.064+.078*leg+.127*tuck]
+      const kn=[i*(.232+.484*leg-.018*free),.592+.038*tuck-.049*leg+.038*free-.38*flex,-.064+.078*leg+.127*tuck]
       limbsIK.bend(hip,kn,ankle,.407,.424)
       // Rotate the wear face towards the tarmac and fold the knee in
       // under the shoulder once the slider is carrying load. Express
@@ -430,7 +433,7 @@ export function racer(frame,m) {
       shoulder[2]-=.072*outside-.031*extension
       // The outside sleeve must clear the crown of the fuel tank as
       // the rider moves across it. Tuck the inside arm by the ribs.
-      const el=[i*(.339+.035*free+.033*crest+.72*flex+.220*outside+extension*.116)+k*.239,
+      const el=[i*(.339+.035*free+.07*crest+.72*flex+1.76*giveAtBars+.220*outside+extension*.116)+k*.239,
         .782-.08*inside*(1-.87*release)+.23*rise+.067*free-.046*crest-.61*flex+(.127+.229*release)*outside-extension*.064,
         -.018-.034*inside+.006*free-.061*crest-.046*outside]
       limbsIK.bend(shoulder,el,hand,.324,.37)
