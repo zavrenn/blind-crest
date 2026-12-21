@@ -210,14 +210,14 @@ function foliage(map,grass=false,oak=false) {
     `)
     .replace('#include <opaque_fragment>',`
       float back=saturate(dot(normalize(vViewPosition),-directLight.direction));
-      vec3 bounce=diffuseColor.rgb*vec3(.36,.386,.283)*(.48+sampleLeaf.g);
-      outgoingLight+=bounce+diffuseColor.rgb*directLight.color*.31*pow(back,4.);
+      vec3 bounce=diffuseColor.rgb*vec3(.342,.415,.294)*(.48+sampleLeaf.g);
+      outgoingLight+=bounce*openSky+diffuseColor.rgb*directLight.color*vec3(.54,.583,.342)*pow(back,3.);
       float pale=grassBlade*smoothstep(.394,.788,min(sampleLeaf.g,sampleLeaf.b));
       outgoingLight+=pale*(vec3(.338,.298,.289)+diffuseColor.rgb*.415);
       float flower=smoothstep(.281,.586,sampleLeaf.r-sampleLeaf.b)*smoothstep(.018,.274,sampleLeaf.g);
       outgoingLight+=flower*vec3(.468,.251,.014)*(.344+directLight.color.r*.106);
       vec3 veins=vec3(.992,.951,.704)*smoothstep(.045,.166,sampleLeaf.g);
-      outgoingLight+=canopy*diffuseColor.rgb*(veins+.066*directLight.color);
+      outgoingLight+=canopy*diffuseColor.rgb*(veins*openSky*.69+.102*directLight.color);
       #include <opaque_fragment>
     `)
   }

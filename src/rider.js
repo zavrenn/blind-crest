@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { TAU, grid, canvasMap } from './geometry.js'
-import { smooth, rng, bank, grade, heading, curvature } from './track.js'
+import { smooth, rng, bank, grade, curvature } from './track.js'
 import { seatLift } from './race.js'
 import { mesh, group, finish, ball, bar, box, loft, tube, weld } from './model.js'
 
@@ -45,7 +45,7 @@ function helmet(o,m) {
       c.beginPath();c.ellipse(x,y,2+rnd(),rnd()*2.1,rnd()*4,0,TAU);c.fill()
     }
   })
-  const paint=finish(0x869352,.236,.029,{map:shellMap,specularIntensity:.263,clearcoat:.48,clearcoatRoughness:.114})
+  const paint=finish(0xadbd46,.212,.029,{map:shellMap,specularIntensity:.36,clearcoat:.66,clearcoatRoughness:.104})
   const sections=[
     [-.108,.113,.153,-.025],[-.089,.13,.168,-.015],[-.06,.14,.171,-.009],
     [-.015,.149,.17,-.004],[.035,.15,.166,.002],[.078,.14,.154,.004],
@@ -320,7 +320,7 @@ export function racer(frame,m) {
     const demand=curvature(ahead)*b.v*b.v/9.81-bank(ahead)
     const release=smooth(.051,.51,Math.abs(b.lean)-Math.abs(Math.atan(demand)))
     const k=b.hips
-    const upper=k-.092*b.rollRate*release*smooth(.11,.57,Math.abs(b.lean))
+    const upper=b.shoulders
     // Rise off the saddle as the load drops. Reach forward to check
     // pitch, then flex at the knees and elbows under the landing load.
     const free=b.brace,crest=b.fold
@@ -329,27 +329,26 @@ export function racer(frame,m) {
     // As load transfers rearwards, the shoulders lift. The arms yield
     // to the bumps transmitted through the bars and the chin stays low.
     const extension=(1-free)*(1-b.posture)*(1-k*k)
-    const rise=-.169+.323*b.posture+.113*free-.069*crest-.51*b.dive+.17*k*k-.84*flex-.39*nod
-      +extension*(-.003+.953*b.dive)
+    const rise=-.17+.387*b.posture+.168*free-.094*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod
+      +extension*(.038-.083*b.tuck+.913*b.dive)-.82*b.surge
     hips.position.x=k*.197+(upper-k)*.068
-    hips.position.z=.325-.041*b.posture-.024*free-.039*crest-.024*k*k-.005*extension-.18*compression
+    hips.position.z=.325-.036*b.posture-.024*free-.039*crest-.024*k*k-.005*extension-.18*compression-.45*b.surge
     hips.position.y=.839+.032*b.posture+seatLift(b)
     // Read the exit before the bike starts to stand up. The head
     // turns furthest, with a smaller rotation through the shoulders.
-    const sight=heading(b.s+b.v*1.18)-heading(b.s)
-    hips.rotation.set(rise+.034*Math.abs(b.check),-upper*.164-sight*.15-.048*b.check,-upper*.453,'ZXY')
+    hips.rotation.set(rise+.051*Math.abs(b.check),-upper*.164-b.gaze*.15-.096*b.check,-upper*.461,'ZXY')
     const gaze=Math.atan(grade(ahead))-b.pitch
     // The head turns towards the exit before the torso releases. As
     // drive returns, the chin comes down behind the top of the bubble.
     const tuck=extension*b.tuck
-    const exit=heading(b.s+b.v*1.74)-heading(b.s)
+    const exit=b.gaze
     // Keep the eyes level over small course corrections. The shoulders
     // follow the tank while the neck takes up roll and pitching motion.
     const balance=extension*(b.lean-k)
     // As the shoulders fold forward, the helmet lags behind until the
     // neck takes up the difference between the two displacements.
     const give=nod*extension
-    head.position.set(-.052*k+.078*exit-.091*balance,
+    head.position.set(-.052*k+.096*exit-.101*balance+.032*b.check,
       1.298-.001*tuck+.024*release+.016*upper*upper+.014*free+.37*flex-.52*nod
         +extension*(.027-.561*b.dive-.047*gaze),
       -.227-.096*upper*upper-.034*Math.abs(exit)+.012*release-extension*.076+.054*tuck+.38*give+.15*(flex-nod))
@@ -357,8 +356,8 @@ export function racer(frame,m) {
     // the shoulder frame would turn the chin down as the bike banks.
     head.rotation.set(-.54+.028*tuck+.346*k*k+.095*rise+.498*gaze+.236*b.dive
         +extension*.083+.059*crest-.025*free-.87*nod-.706*give,
-      -.57*exit-.038*b.rollRate-.172*b.check,
-      -.46*b.lean+.052*b.rollRate-.036*b.check,'YXZ')
+      -.712*exit-.023*b.rollRate-.324*b.check,
+      -.39*b.lean+.061*b.rollRate-.054*b.check,'YXZ')
     toNeck.setFromAxisAngle(vertical,-b.lean).multiply(frame.quaternion).multiply(hips.quaternion).invert()
     head.quaternion.premultiply(toNeck)
     // The arms stiffen as the chin guard comes down towards the tank.

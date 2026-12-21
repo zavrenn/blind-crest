@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace, rollingStart, rollIn, rollOut, ridingPose, seatLift, SAG, STEP, step} from '../src/race.js'
-import {CREST, FINISH, elevation, width} from '../src/track.js'
+import {CREST, FINISH, elevation, width, roadRelief} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
 const controls=(p,marker=684)=>({
@@ -116,6 +116,51 @@ test('the suspension follows the raised coastal repairs without launching either
     })
     assert.ok(r.player.finish&&onRepairs)
   }
+})
+
+test('the fork and shock cross a service repair in wheelbase order',()=>{
+  const r=newRace(),p=r.player
+  let front=0,rear=0,frame=0
+  while(p.s<18&&!r.result){
+    step(r,open)
+    if(p.s<9)continue
+    const offset=.706*p.vx/p.v
+    assert.equal(p.frontStep,roadRelief(p.s+.706,p.x+offset))
+    assert.equal(p.rearStep,roadRelief(p.s-.706,p.x-offset))
+    if(!front&&p.frontStep<-.004)front=p.s
+    if(!rear&&p.rearStep<-.004)rear=p.s
+    if(!frame&&p.ripple<-.002)frame=p.s
+  }
+  assert.ok(front>10&&frame>front)
+  assert.ok(Math.abs(rear-front-1.412)<STEP*p.v)
+})
+
+test('free wheels cannot transmit road ripples or brake load through the arms',()=>{
+  const r=newRace(),p=r.player
+  while(!r.result&&p.flight<.17)step(r,open)
+  assert.ok(p.air>.1)
+  for(let j=0;j<20;j++){
+    step(r,{gas:0,brake:1,steer:0})
+    assert.ok(p.air>0)
+    assert.ok(p.frontStep===0&&p.rearStep===0)
+    assert.ok(Math.abs(p.surge)<.003&&p.posture<.01)
+  }
+})
+
+test('the rider looks through the bend before tipping in and holds the upper body inside on exit',()=>{
+  const r=newRace(),p=r.player
+  const reach=s=>{
+    while(!r.result&&p.s<s)step(r,controls(p))
+    assert.ok(!r.result)
+  }
+  reach(780)
+  assert.ok(p.gaze>.1&&Math.abs(p.lean)<.04)
+  reach(813)
+  assert.ok(p.hips>p.shoulders+.06&&p.shoulders>0)
+  reach(867)
+  assert.ok(p.shoulders>.7&&p.hips>.7&&p.posture<.1)
+  reach(930)
+  assert.ok(p.shoulders>p.hips+.05&&p.gaze<.2)
 })
 
 test('braking earlier changes the winner without changing the opposing pace',()=>{

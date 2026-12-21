@@ -86,21 +86,25 @@ const skyVisibility=`
   // A wall with elevation angle a blocks sin²(a) of diffuse skylight
   // above horizontal ground in that direction. Look past the kerb for
   // tall roofs and canopies, and weight the side facing the surface.
-  float shelter(vec3 p,vec3 n){
+  vec2 shelter(vec3 p,vec3 n){
     vec2 uv=p.xz*toMap.xy+toMap.zw;
-    if(any(greaterThan(abs(uv-.5),vec2(.49))))return 0.;
+    if(any(greaterThan(abs(uv-.5),vec2(.49))))return vec2(0.);
     vec2 d=vec2(1.,0.);
-    float blocked=0.;
+    vec2 sum=vec2(0.);
     for(int i=0;i<8;i++){
       vec2 stepUV=d*toMap.xy;
       float nearH=textureLod(lightField,uv+stepUV*1.8,1.).r;
       float farH=textureLod(lightField,uv+stepUV*5.6,2.25).r;
       float h=max(0.,max((nearH-p.y-.22)/1.8,(farH-p.y-.56)/5.6));
-      float weight=max(0.,dot(n.xz,d)*1.6+n.y);
-      blocked+=weight*h*h/(1.+h*h);
+      float weight=max(0.,dot(n.xz,d)*1.72+n.y);
+      // A sun-facing bank or frontage returns some of the blocked
+      // sky energy to the opposite wall and the riders below it.
+      float lit=clamp(-dot(d,sunSlope),0.,1.);
+      float horizon=h*h/(1.+h*h);
+      sum+=weight*horizon*vec2(1.,lit);
       d=mat2(.707107,.707107,-.707107,.707107)*d;
     }
-    return min(1.,blocked*.125);
+    return min(vec2(1.),sum*.125);
   }
 `
 
@@ -144,19 +148,23 @@ export function lightCourse(renderer,scene,world,sky){
           'sunLight.color*=sunThrough;\n getSunLightInfo( sunLight, directLight );')
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
-          float cover=shelter(surfacePos,nonPerturbedNormal*mat3(viewMatrix));
-          reflectedLight.indirectDiffuse*=1.-cover*vec3(.74,.766,.802);
-          reflectedLight.indirectSpecular*=1.-cover*.63;
+          vec2 exposure=shelter(surfacePos,nonPerturbedNormal*mat3(viewMatrix));
+          float cover=exposure.x;
+          vec3 openSky=1.-cover*vec3(.837,.812,.752);
+          vec3 reflectedSun=vec3(.91,.658,.391)*(exposure.y*sunThrough);
+          reflectedLight.indirectDiffuse*=openSky+reflectedSun;
+          reflectedLight.indirectSpecular*=1.-cover*.71;
         `)
         .replace('#include <fog_fragment>',`
           #ifdef USE_FOG
             float path=max(0.,length(vViewPosition)-4.);
             // The marine layer lies below the upland road. Distant cliff
             // bases soften more than ridges viewed through clear air.
-            float marine=exp(-.043*max(0.,surfacePos.y))*smoothstep(48.,406.,path);
-            float opticalDepth=fogDensity*path+.244*marine;
-            vec3 air=mix(vec3(.316,.421,.595),fogColor,smoothstep(64.,539.,path));
-            gl_FragColor.rgb=mix(air,gl_FragColor.rgb,exp(-opticalDepth));
+            float marine=exp(-.037*max(0.,surfacePos.y))*smoothstep(78.,586.,path);
+            float opticalDepth=fogDensity*path+.213*marine;
+            vec3 air=mix(vec3(.222,.336,.526),fogColor,smoothstep(108.,826.,path));
+            vec3 transmission=exp(-opticalDepth*vec3(.87,1.,1.26));
+            gl_FragColor.rgb=mix(air,gl_FragColor.rgb,transmission);
           #endif
           if(probeRange) gl_FragColor.a=1.+1./max(.25,length(vViewPosition));
         `)

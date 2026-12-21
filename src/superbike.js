@@ -729,17 +729,18 @@ export function superbike(parent,m) {
     // Droop is limited independently by tyre contact at each axle.
     const rearY=support(angle,.105,rearProfile,contacts.rear)
     const frontY=support(angle,.063,profile,contacts.front)
-    const road=.706*Math.sin(b.pitch-Math.atan(grade(b.s,b.x)))
+    const road=.706*Math.sin(b.pitch-Math.atan(grade(b.s,b.x)))+.5*(b.rearStep-b.frontStep)
+    const clearance=b.air-.5*(b.frontStep+b.rearStep)
     normal.set(-Math.sin(angle),Math.cos(angle),-road/.706).applyQuaternion(parent.quaternion)
-    roadPlane.value.set(normal.x,normal.y,normal.z,b.air-normal.dot(parent.position))
+    roadPlane.value.set(normal.x,normal.y,normal.z,clearance-normal.dot(parent.position))
     // Each end follows the road until it runs out of extension. On
     // landing, the lower tyre can touch while the other is still free.
     const extension=b.heave-SAG
     const pitchTravel=.706*Math.sin(b.dive)
-    rear.position.y=rearY+Math.max(extension-pitchTravel,road-b.air)
-    front.position.y=frontY+Math.max(extension+pitchTravel,-road-b.air)
-    contacts.rear.y=b.air-road+rear.position.y-rearY
-    contacts.front.y=b.air+road+front.position.y-frontY
+    rear.position.y=rearY+Math.max(extension-pitchTravel,road-clearance)
+    front.position.y=frontY+Math.max(extension+pitchTravel,-road-clearance)
+    contacts.rear.y=clearance-road+rear.position.y-rearY
+    contacts.front.y=clearance+road+front.position.y-frontY
     frame.position.y=(rearY+frontY)*.5-.318+b.heave
     frame.rotation.x=b.dive
     // Slide the front axle along the stanchions until the tread meets

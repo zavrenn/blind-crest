@@ -1,12 +1,13 @@
 import * as T from 'three'
 import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
-import {FINISH, CREST, END, smooth, point, width,sill,SUMMIT_WALL_END,fieldTrack,terraces,resurfaced} from './track.js'
+import {FINISH, CREST, END, smooth, point, width,sill,SUMMIT_WALL_END,fieldTrack,terraces,resurfaced,crossingAt,roadRelief,gates} from './track.js'
 import {grid,Batch} from './geometry.js'
 import {coast, pasture, moor, heatherBank, shoreline, grassColor, turfShader} from './coast.js'
 
 function asphalt(maps) {
   const [[first,a],[second,b],[last,c]]=resurfaced
+  const nearestGate=side=>gates(side).map(([s])=>'abs(y-'+s.toFixed(2)+')').reduce((a,b)=>'min('+a+','+b+')')
   const mat=new T.MeshStandardMaterial({map:maps.road,normalMap:maps.roadN,
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
   const rider={value:new T.Vector4()},tread={value:new T.Vector4()},axles={value:new T.Vector2()}
@@ -28,15 +29,17 @@ function asphalt(maps) {
   mat.onBeforeCompile=shader=>{
     shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},rider,tread,axles,axleLoad,steer,slider,pipe,silencer})
-    shader.vertexShader='uniform mat4 riderLight; varying vec3 rayToBike;\n'+shader.vertexShader.replace(
+    shader.vertexShader='uniform mat4 riderLight; varying vec3 rayToBike; attribute vec3 crossing; varying vec3 service;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`
         #include <project_vertex>
+        service=crossing;
         vec3 local=(riderLight*modelMatrix*vec4(transformed,1.)).xyz;
         rayToBike=local*vec3(.25,.5,.5)+vec3(.75,.5,.5);
       `)
     shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
       uniform vec2 shadowDisk;
       varying vec3 rayToBike;
+      varying vec3 service;
       uniform sampler2D broad, patches;
       uniform vec4 rider,tread;
       uniform vec2 axles,axleLoad;
@@ -112,6 +115,13 @@ function asphalt(maps) {
       patchEdge=min(patchEdge,pitch);
       float cutout=1.-smoothstep(-.068,.085,patchEdge);
       float joint=1.-smoothstep(.003,.043,abs(patchEdge));
+      // Saw cuts reach the verge. A second, shorter patch surrounds
+      // the casting. Both settle with the backfill under the wheels.
+      float distanceToCut=abs(service.y)+service.z;
+      float casing=max(abs(service.x)-.408,distanceToCut-.364);
+      float crossingEdge=min(distanceToCut-.451-.142*wash,casing-.293)+.74*crack;
+      float crossing=1.-smoothstep(-.039,.069,crossingEdge);
+      float sealant=1.-smoothstep(.009,.071,abs(crossingEdge));
       float reach=y+5.33*sin(y*.048)+7.41*cos(y*.031)+.143*x;
       float run=floor((reach+13.)/81.);
       float side=hash21(vec2(run,15.3));
@@ -126,6 +136,7 @@ function asphalt(maps) {
       float join=(1.-smoothstep(.001,.033,abs(cut)))*site;
       float fresh=max(trench*(.39+.548*id),cutout*(1.-seal));
       fresh=max(fresh,.807*(1.-smoothstep(-.086,.126,pitch)));
+      fresh=max(fresh,.81*crossing);
 
       // New chippings end at the edge of each roller pass. The join
       // wanders around the centre marks and splits in the older surface.
@@ -174,14 +185,15 @@ function asphalt(maps) {
       float dried=(stripped-.301)*(.33+.48*rural+.27*age)*(1.-.63*fresh);
       float surface=mix(.072,.116,age)+.003*rural+.039*binder;
       surface-=.004*smoothstep(550.,624.,y)*(1.-smoothstep(690.,756.,y));
-      surface*=1.+.152*(wash-.5)+.114*(laid-.5)+rural*.316*(course-.5)
-        -(.116+.176*age+.151*(wave-.5))*track-.128*saw;
+      surface*=1.+.211*(wash-.5)+.162*(laid-.5)+(.21+.275*rural)*(course-.5)
+        -(.184+.231*age+.172*(wave-.5))*track-.128*saw;
       surface=mix(surface,.041+.076*id+.017*(wash-.5)-.012*track,trench*.798);
       surface=mix(surface,.046+.082*seal+.028*(laid-.5)-.016*track,cutout*clamp(.787-.099*seal+.341*(wash-.5),.48,.94));
-      surface=mix(surface,.053+.034*wash+.021*(1.-taper)+.018*laid-.021*track,repair*(.741-.419*cutout));
+      surface=mix(surface,.041+.028*wash+.013*(1.-taper)+.016*laid-.017*track,repair*(.91-.419*cutout));
       surface=mix(surface,.068+.015*(chip-.44),1.-smoothstep(-.061,.061,pitch));
       surface=mix(surface,.119+.043*(laid-.5)+.013*(wave-.5),worn);
       surface=mix(surface,.043+.037*wash,1.-smoothstep(-.014,.021,over));
+      surface=mix(surface,.032+.044*laid+.013*wave-.014*track,crossing);
       surface*=1.+.238*dried-.261*(tar-.104)*(.48+.48*rural);
       // Match the angular size of aggregate and broken flint at speed.
       // Scans at two scales carry both the dark cracks and pale chips.
@@ -237,7 +249,7 @@ function asphalt(maps) {
       float flakeSize=1.-smoothstep(1.48,4.36,scale);
       base+=vec3(.181,.167,.139)*(shards-.073)*rubbleMask*flakeSize;
       base*=1.-.655*pits*rubbleMask*flakeSize;
-      base*=1.-.405*fracture-.531*saw;
+      base*=1.-.479*fracture-.61*saw-.269*sealant;
       // Aggregate bleeds through older wheel paths and at the torn
       // margins of repairs long after the saw cut has darkened.
       float fray=1.-smoothstep(.023,.674,min(min(abs(sealEdge),abs(cut)+1.-site),abs(patchEdge)));
@@ -258,7 +270,7 @@ function asphalt(maps) {
       float treadMark=texture2D(patches,vec2(lineX*2.7,y*.045)).g;
       float rubber=(1.-smoothstep(.045,.74,abs(lineX+.053*(wash-.5))))*
         smoothstep(679.,787.,y)*(1.-smoothstep(958.,1042.,y))*(.53+.57*traffic-.38*fresh);
-      base*=1.-rubber*(.202+.67*(.09-treadMark));
+      base*=1.-rubber*(.326+.87*(.09-treadMark));
       float chipBed=clamp(.154+grit*3.93+.492*chip+gritLight+.475*wave,.047,3.13);
       float soil=smoothstep(-.11,.094,-edgeDistance+variation+.068*(chip-.38));
       vec3 shoulder=mix(vec3(.164,.141,.115),vec3(.146,.106,.063),soil);
@@ -276,14 +288,14 @@ function asphalt(maps) {
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
-      float edge=abs(edgeDistance-.15);
-      float stripe=1.-smoothstep(.048-dx,.056+dx,edge+erosion);
+      float edge=abs(edgeDistance-.228-.039*sin(.12*y));
+      float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
       float edgeDash=1.-smoothstep(.614,.66,abs(mod(y+.81,2.25)-1.125)+.115*wave);
-      float shoulderPaint=mix(.907,.973*edgeDash,smoothstep(776.,932.,y)*(1.-smoothstep(944.,1022.,y)));
-      float coastLine=(1.-smoothstep(.182,.44,abs(mod(y+.351,3.18)-1.59)+variation));
+      float shoulderPaint=mix(.914,edgeDash,smoothstep(838.,865.,y)*(1.-smoothstep(924.,964.,y))*step(0.,x));
+      float access=x<0.?${nearestGate(-1)}:${nearestGate(1)};
       float scuff=smoothstep(.134,.791,wash+.306*chip+.237*variation);
-      shoulderPaint=mix(shoulderPaint,(1.-coastLine)*(.119+.756*scuff),smoothstep(946.,1009.,y));
-      float paint=max(line*dash,stripe*shoulderPaint*smoothstep(500.,780.,y));
+      shoulderPaint*=mix(1.,edgeDash,1.-smoothstep(4.43,4.59,access))*(.66+.39*scuff);
+      float paint=max(line*dash,stripe*shoulderPaint*smoothstep(479.,527.,y));
       float finishStep=step(abs(y-${FINISH.toFixed(1)}),.48);
       paint=max(paint,finishStep*mod(floor(x*4.)+floor((y-${FINISH.toFixed(1)})*4.),2.));
       float eroded=smoothstep(.125,.229,wear*.57+grit*.61+a.g*.44+chip*.055+coarse*.048);
@@ -295,7 +307,7 @@ function asphalt(maps) {
       float peeling=.343*wave+.223*chip+.228*laid+.226*wash+.116*rim+.144*saw+.073*openStone;
       float scoured=smoothstep(.564,.746,peeling-.169*coastPaint);
       float agePaint=mix(.73,.995,coastPaint)*(1.-(.31-.182*coastPaint)*fresh)*(1.-.706*scoured);
-      float ink=paint*mix(eroded,1.,.847*coastPaint)*mix(flake,1.,.764*coastPaint)*agePaint;
+      float ink=paint*mix(eroded,1.,.847*coastPaint)*mix(flake,1.,.764*coastPaint)*agePaint*(1.-.86*crossing);
       base=mix(base,vec3(.687,.671,.626)*(.534+small*1.197+wear*.977),ink);
       // The set-back of the pavement follows the actual cottage runs.
       // Two faded yellow lines end at each gap in the kerb.
@@ -303,15 +315,27 @@ function asphalt(maps) {
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
       base=mix(base,vec3(.64,.381,.044)*(.61+small*2.31),yellow);
+      // Raised chequers catch the light on iron covers. Filter the
+      // pattern into its mean reflectance beyond the near foreground.
+      float pixel=max(.002,.43*fwidth(y));
+      float metal=1.-smoothstep(-pixel,pixel,casing);
+      if(metal>0.){
+        vec2 diamond=fract(mat2(1.,1.,-1.,1.)*service.xy*13.);
+        float rib=smoothstep(.26,.41,max(abs(diamond.x-.5),abs(diamond.y-.5)));
+        float edgeRing=smoothstep(.016,.032,abs(casing+.036));
+        float iron=.031+.055*mix(rib,.51,smoothstep(.007,.049,pixel))+.024*chip;
+        base=mix(base,vec3(1.08,.988,.907)*iron*(.1+.9*edgeRing),metal);
+      }
       diffuseColor.rgb*=base;
       `).replace('#include <color_fragment>','diffuseColor.rgb*=vColor.r;').replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(.711+.201*course-.26*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
+      roughnessFactor=mix(roughnessFactor,.365+.13*chip,metal);
       `).replace('#include <normal_fragment_maps>',`
       vec2 nRoad=texture2D(normalMap,grainUv,-.61).xy*2.-1.;
       vec2 nFine=texture2D(normalMap,rockUv,-.52).xy*2.-1.;
       nFine=mat2(.819,-.574,.574,.819)*nFine;
-      normal=normalize(tbn*vec3(normalScale*finish*(nRoad*(.89+.76*loose)+.921*nFine),1.));
+      normal=normalize(tbn*vec3(normalScale*finish*(nRoad*(.89+.76*loose)+.921*nFine)*(1.-.86*metal),1.));
       `).replace('#include <opaque_fragment>',`
       #include <opaque_fragment>
       // The contact patch and the bike's sun shadow travel with it.
@@ -533,6 +557,7 @@ export function landscape(scene,maps) {
   const chunk=72
   for(let s0=-72; s0<END-1; s0+=chunk){
     const n=Math.min(END-s0,chunk)
+    const crossings=[]
     const ribbon=grid(22,n*2,(b,u,v,j)=>{
       const s=s0+v*n,w=width(s),k=j-11,side=Math.sign(k)
       const outer=Math.abs(k)>10
@@ -541,6 +566,11 @@ export function landscape(scene,maps) {
       const washout=smooth(956,1120,s)*(.065*Math.cos(.83*s+side)+.112*Math.sin(.328*s+side*2.4))
       const lip=.08+washout+.026*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
       const x=outer?side*(w+lip+.297+.117*Math.cos(s*3.84+side)):k*.1*(w+lip)
+      const cut=crossingAt(s)
+      // Interpolate signed distance across the centre. A third coordinate
+      // keeps the reset between two cuts outside the visible repair.
+      if(cut)crossings.push(x-cut[1],s-cut[0]+cut[2]*x,0)
+      else crossings.push(0,0,20)
       const f=.68+.32*smooth(0,.516,w+.11-Math.abs(x))
       // Along a kerb the utility trench widens at dropped entrances.
       let verge=0
@@ -548,8 +578,9 @@ export function landscape(scene,maps) {
         const reach=Math.max(start-s,s-end)
         verge=Math.max(verge,smooth(3.2,0,reach)*(.49+.51*smooth(-3.4,0,reach)))
       }
-      b.vertex(point(s,x,outer?-.129:0),[f,w,verge],x/3.4,s/3.4)
+      b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[f,w,verge],x/3.4,s/3.4)
     })
+    ribbon.setAttribute('crossing',new T.Float32BufferAttribute(crossings,3))
     const top=new T.Mesh(ribbon,road)
     top.receiveShadow=true
     scene.add(top)

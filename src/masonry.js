@@ -47,7 +47,16 @@ export function wall(scene,mats,side,start,end,high){
   const fill=new T.Mesh(bed,mats.moss)
   fill.castShadow=fill.receiveShadow=true
   scene.add(fill)
+  // The continuous core blocks the fields behind the individual stones.
+  // Use the actual upper edge so gaps and lowered walls stay open.
+  const ridge=[],positions=bed.getAttribute('position')
+  for(let j=side>0?2:3;j<positions.count;j+=6)
+    ridge.push(positions.getX(j),positions.getY(j),positions.getZ(j))
+  scene.userData.ridges.push(new Float32Array(ridge))
   const b=new Batch()
+  // Store consecutive stones together across all courses. This lets a
+  // reflection face skip the parts of a long wall outside its frustum.
+  const strips=Array.from({length:Math.ceil(length)},()=>[])
   const levels=Math.round((high+.096)/.208)
   const bedHeight=(s,k)=>{
     const f=k/levels
@@ -62,6 +71,7 @@ export function wall(scene,mats,side,start,end,high){
       const len=rand(.172,.743)*(soldier?.62:coping?.769:.949+.294*Math.cos(.377*prev+row*2.65))
       const next=prev+len+.153>end?end:prev+len
       const s=(prev+next)*.5
+      b.index=strips[Math.floor(s-start)]
       const ds=.532*(next-prev)
       const low=bedHeight(s,row)
       const high=coping?low+rand(.087,.213)*(soldier?1.35:.92):bedHeight(s,row+1)
@@ -73,6 +83,17 @@ export function wall(scene,mats,side,start,end,high){
       const tilt=rand(-.307,.307),skew=rand(-.224,.224)
       const col=rand(.61,1.48)*(side>0?s>1000?1.916:1.5:1.186)
       const r=rand(.92,1.13),blue=rand(.83,1.07)
+      // Adjacent runs come from the same quarry. The sheltered lower
+      // courses carry moss, while exposed slate bleaches along the top.
+      const slate=.5+.32*Math.sin(s*.087+side)+.18*Math.cos(s*.033)
+      const damp=smooth(.77,.12,y)*smooth(-.35,.68,Math.sin(s*.61+side)+.53*Math.sin(s*.241))
+      const bedTint=col*(.79+.44*slate)*(1-.463*damp)
+      const red=r*(1.092-.178*slate-.19*damp),green=1+.061*damp,cool=blue*(.883+.222*slate-.327*damp)
+      // Whitewash the ends of village walls and alternate dark and
+      // light bands on the low inside stones at the apex.
+      const marked=side>0&&s>843&&s<941&&low<.387
+      const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46
+      const paint=marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?3.17:1
       const u0=random(),v0=random(),scale=rand(.43,1.09)
       const slope=(top(next)-top(prev))/(next-prev)
       const startIndex=b.vertices.length/3
@@ -80,8 +101,9 @@ export function wall(scene,mats,side,start,end,high){
         const along=s+ds*(f+h*skew)
         const height=y+dh*(h+f*tilt)+(along-s)*slope*(coping?.69:.24)
         const x=side*(edge(along)+d+height*(.036+.026*Math.cos(.34*s)))
-        const shade=col*ao*(.43+.57*smooth(-.14,.367,height))
-        b.vertex(point(along,x,height),[r*shade,shade,blue*shade],
+        const coat=1+(paint-1)*smooth(.18,-.04,d)*smooth(.28,.79,ao)
+        const shade=bedTint*coat*ao*(.43+.57*smooth(-.14,.367,height))
+        b.vertex(point(along,x,height),[red*shade,green*shade,cool*shade],
           u0+scale*(ds*f+.37*d),v0+scale*(dh*h+.69*d))
       }
       corner(rand(-.36,.36),rand(-.32,.32),-reach,1)
@@ -109,5 +131,6 @@ export function wall(scene,mats,side,start,end,high){
       prev=next
     }
   }
+  b.index=[].concat(...strips)
   b.add(scene,mats.lichen)
 }

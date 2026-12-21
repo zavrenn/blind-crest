@@ -21,7 +21,7 @@ function emblem(c,x,y,w,h) {
 function suitMap(kind) {
   const random=rng(2488)
   const map=canvasMap(1024,1536,(c,w,h)=>{
-    const red='#950015',scarlet='#ac0016',white='#c3c1bb',black='#0d0e10'
+    const red='#a10b1a',scarlet='#b90318',white='#d4d0c5',black='#0d0e10'
     const panel=(path,tint,weight=1)=>{
       const p=new Path2D(path)
       c.fillStyle=tint;c.fill(p)
@@ -100,7 +100,7 @@ function suitMap(kind) {
       }
       panel('M302 201Q489 145 706 198L706 414Q512 324 319 416Z','#760816')
       pleats(346,241,325,16,8,7)
-      panel('M350 406Q510 323 676 405L635 971Q506 1038 383 970Z','#980915',.72)
+      panel('M350 406Q510 323 676 405L635 971Q506 1038 383 970Z','#ac091c',.72)
       panel('M328 497Q313 801 399 958L393 994Q261 869 328 497Z',black,.61)
       panel('M696 497Q711 801 625 958L631 994Q763 869 696 497Z',black,.61)
       panel('M358 1393Q374 1083 510 941Q652 1081 688 1393Z',red)
@@ -113,7 +113,7 @@ function suitMap(kind) {
       pleats(271,855,94,12,17,36)
       pleats(660,891,94,12,17,-36)
       pleats(355,391,312,10,13,3)
-      emblem(c,512,733,78,67)
+      emblem(c,512,733,84,71)
       c.save();c.translate(514,552);c.scale(1,-1)
       c.font='900 italic 43px Arial';c.fillStyle='#f8f2e6';c.textAlign='center';c.fillText('APEX',0,0)
       c.restore()
@@ -160,7 +160,7 @@ function embossed(hide,panel,kind) {
       const j=x+y*w,i=j*4
       const dx=height[j-1]-height[j+1]+.57*(height[j-4]-height[j+4])
       const dy=height[j-w]-height[j+w]+.57*(height[j-4*w]-height[j+4*w])
-        const grainStrength=.0174-.005*smooth(63,184,ink[i+1])
+      const grainStrength=.0161-.0047*smooth(63,184,ink[i+1])
       const nx=(p[i]-127.5)*grainStrength+dx*.0032
       const ny=(p[i+1]-127.5)*grainStrength+dy*.0032
       const grain=(p[i+2]-251)*.681
@@ -171,7 +171,7 @@ function embossed(hide,panel,kind) {
       const lacquer=smooth(29,202,ink[i])*(1-.38*smooth(61,211,ink[i+1]))
       const insert=kind==='back'?smooth(144,241,Math.abs(x-w*.5))*(1-smooth(901,1120,y))
         :kind==='leg'?smooth(423,525,y)*(1-smooth(719,829,y)):0
-        p[i+3]=197-87*lacquer+27*insert-grain*lacquer
+      p[i+3]=194-99*lacquer+31*insert-grain*lacquer
         +Math.min(48,.133*(Math.abs(dx)+Math.abs(dy)))
     }
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { TAU, vec, grid } from './geometry.js'
 import {shadeBikes} from './contact.js'
 
@@ -12,7 +12,7 @@ export const group=(parent,p=[0,0,0])=>{
 
 // The sea and the sky share one projection. Cloud fields compress
 // towards the far horizon where they catch light on the wave faces.
-export const skyDir=new T.Vector3(1.14,1,1.13).normalize()
+export const skyDir=new T.Vector3(1.39,1,.61).normalize()
 const skySpan=3.054
 const alignSun=Math.atan2(skyDir.x,-skyDir.z)-2*Math.atan(Math.tan(Math.PI*(1.0412-.59497))/skySpan)
 export const skyProjection=`
@@ -30,7 +30,7 @@ export const skyProjection=`
   }`
 export const shutter=1/408
 export const shutterPath={value:new T.Vector3()}
-export const sunlight=5.01/skyDir.y
+export const sunlight=5.96/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
 export const bodywork={value:null}
@@ -180,7 +180,10 @@ export function mesh(o,g,m,p=[0,0,0]) {
   return a
 }
 export function box(o,m,p,size,r=.003) {
-  return mesh(o,new RoundedBoxGeometry(...size,2,r),m,p)
+  // RoundedBoxGeometry duplicates the corners of every triangle. Index
+  // matching vertices before batching, preserving the normal and UV seams
+  // for the helmet, both reflection probes and all shadow views.
+  return mesh(o,mergeVertices(new RoundedBoxGeometry(...size,2,r),1e-8),m,p)
 }
 export function ball(o,m,p,size) {
   const a=mesh(o,new T.SphereGeometry(1,36,24),m,p)

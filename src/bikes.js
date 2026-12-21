@@ -2,7 +2,7 @@ import {slip} from './race.js'
 import {shadowCasters} from './contact.js'
 import {bakeOcclusion} from './occlusion.js'
 import {cockpit} from './cockpit.js'
-import {point, heading, smooth} from './track.js'
+import {point, heading} from './track.js'
 import {materials,group} from './model.js'
 import {superbike} from './superbike.js'
 import {racer} from './rider.js'
@@ -25,9 +25,11 @@ export async function motorcycles(scene,bike,maps,renderer,race){
   return r=>{
     ride(r.player)
     const b=Object.assign(chassis,r.rival)
+    b.heave+=b.ripple
+    b.dive+=b.rock
     // The mass of the rider moves to the inside, so the machine can
     // run a few degrees more upright than the combined centre of mass.
-    b.lean-=.157*Math.sin(b.lean)*smooth(.25,.79,Math.abs(b.lean))
+    b.lean-=.059*b.hips+.098*b.shoulders
     rival.visible=b.s<r.player.s+570&&b.s>r.player.s-6
     rival.position.set(...point(b.s,b.x,b.air))
     rival.rotation.set(b.pitch,-heading(b.s)-Math.atan2(b.vx,b.v)-slip(r.rival),-b.lean,'YXZ')

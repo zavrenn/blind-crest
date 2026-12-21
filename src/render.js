@@ -64,13 +64,13 @@ export function cameraRig(canvas,maps) {
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const scene = new T.Scene()
-  scene.fog = new T.FogExp2(0xb1c5dc,.00081)
+  scene.fog = new T.FogExp2(0xadc8e7,.00068)
   const camera = new T.PerspectiveCamera(61,1,.046,6200)
   // Window panes sample the moving environment probe. Keep them out
   // of that probe so the glass only reflects the view behind the rider.
   camera.layers.enable(4)
   scene.environment=maps.environment
-  scene.environmentIntensity=.323
+  scene.environmentIntensity=.338
   // Align the bright bank around the sun in the original panorama.
   scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
@@ -123,7 +123,7 @@ export function cameraRig(canvas,maps) {
   // and all six reflection views before running the sky shader.
   sky.renderOrder=100
   scene.add(sky)
-  const sun=new SunLight(0xfff0d9,sunlight)
+  const sun=new SunLight(0xfff4e3,sunlight)
   sun.castShadow=true
   sun.shadow.mapSize.set(4096,4096)
   sun.position.copy(skyDir)
@@ -131,7 +131,7 @@ export function cameraRig(canvas,maps) {
   sun.shadow.bias=-.000032
   sun.shadow.normalBias=.00361
   sun.shadow.radius=.894
-  const diffuse=new T.HemisphereLight(0xc7dfff,0xd6b994,.535)
+  const diffuse=new T.HemisphereLight(0xb6d5ff,0xe5c29a,.618)
   sun.layers.enable(3)
   sun.layers.enable(7)
   const drivingLayers=camera.layers.mask
@@ -196,9 +196,9 @@ export function cameraRig(canvas,maps) {
         logSum+=w*log2(clamp(light,.022,.85));
         weight+=w;
       }
-      float targetEv=clamp(.44*(-2.71-logSum/weight),-.25,.41);
+      float targetEv=clamp(.56*(-2.64-logSum/weight),-.35,.65);
       float old=log2(max(.01,textureLod(history,vec2(.5),0.).r));
-      float speed=targetEv>old?2.6:4.9;
+      float speed=targetEv>old?3.1:5.7;
       float ev=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
       gl_FragColor=vec4(exp2(ev),0.,0.,1.);
     }`
@@ -274,7 +274,9 @@ export function cameraRig(canvas,maps) {
       }
       float mu=dot(normalize(ray),normalize(vec3(sunSlope.x,1.,sunSlope.y)));
       float phase=.51+.31/pow(1.25-mu,1.5);
-      float depth=.00069*(length(ray)-3.);
+      // The longest rays into the sky leave the low haze above
+      // the road. Only the segment in the marine layer scatters.
+      float depth=.00106*(length(ray)-3.)*exp(-.052*max(0.,ray.y));
       vec3 beam=vec3(1.,.898,.763)*through*(lit/12.)*phase;
       return mix(rgb,beam,1.-exp(-depth));
     }
@@ -456,7 +458,7 @@ export function cameraRig(canvas,maps) {
       c=filmic(c);
       // Low-end toe and a small black level retain shape in the fairing.
       // Ease back the chroma before bringing up the deepest shadows.
-      c=pow(c*vec3(1.024,1.,.981),vec3(.494));
+      c=pow(c*vec3(1.014,1.,.992),vec3(.49));
       float lum=dot(c,vec3(.221,.697,.082));
       float mid=smoothstep(.11,.38,lum)*(1.-smoothstep(.683,.99,lum));
       c-=mid*(c-lum)*.064;
@@ -540,25 +542,16 @@ export function cameraRig(canvas,maps) {
   const lastEye=new T.Vector3()
   function render(race) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
-    const v=b.v/70
-    // Road joints excite the fork. The helmet follows the lower
-    // frequencies and carries a little vertical speed after compression.
-    const contact=v*smooth(.02,.8,b.load)*smooth(.021,0,b.air)
-    const fine=.00173*Math.sin(s*.87+b.x)+.00129*Math.sin(s*1.39-1.83*b.x)
-    const vib=contact*(.0021*Math.sin(s*.44+b.x)+fine)*(1+.56*b.scrub)
-    const headPitch=.51*vib-.44*contact*fine
     const judder=race.bump*.03*Math.sin(s*1.22)
-    const rollInput=-.417*vib-judder
-    const pitch=b.pitch+b.dive
-    bike.position.set(...point(s,b.x,b.air+b.heave))
+    const pitch=b.pitch+b.dive+b.rock
+    bike.position.set(...point(s,b.x,b.air+b.heave+b.ripple))
     const {roll,x,y,z}=ridingPose(race)
     bike.rotation.set(pitch,-a-slip(b),-roll,'YXZ')
-    bike.rotateX(vib)
     camera.position.set(x,y,z)
     camera.position.applyQuaternion(bike.quaternion).add(bike.position)
-    camera.rotation.set(race.horizon+headPitch+judder,
-      race.sight-heading(s)+vib*.32-.47*race.buffet,
-      race.tilt+rollInput+.674*race.buffet,'YXZ')
+    camera.rotation.set(race.horizon+.21*b.rock+judder,
+      race.sight-heading(s)-.47*race.buffet,
+      race.tilt-judder+.674*race.buffet,'YXZ')
     sky.position.copy(camera.position)
 
     ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()

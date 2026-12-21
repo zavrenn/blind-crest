@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color} from './geometry.js'
-import {point,width,rng,smooth} from './track.js'
+import {point,width,rng,smooth,roadRelief} from './track.js'
 
 export function flags(maps){
   const mat=new T.MeshStandardMaterial({vertexColors:true,map:maps.broad,normalMap:maps.roadN,
@@ -98,7 +98,10 @@ export function pavement(b,side,start,end,reach,opening=false){
       }
     }
     if(!opening&&s>nextDrain){
-      const drain=(u,d,h)=>point(s+u,side*(width(s+u)+d),h)
+      const drain=(u,d,h)=>{
+        const x=side*(width(s+u)+d)
+        return point(s+u,x,h+roadRelief(s+u,x))
+      }
       const slat=(a,c,d,e,h,tint)=>b.trim.quad(drain(a,d,h),drain(c,d,h),drain(c,e,h),drain(a,e,h),tint)
       slat(.091,.672,-.259,.071,.0046,iron)
       slat(.111,.652,-.238,.053,.0058,black)

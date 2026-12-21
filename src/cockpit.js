@@ -487,13 +487,13 @@ export function cockpit(bike,m,renderer) {
     // In a coordinated turn the free surface banks with the machine.
     const residual=b.lean*.239+.013*b.rollRate
     for(const {level,cap} of levels){
-      level.value.set(residual-cap.rotation.z,b.dive*10.68+cap.rotation.x)
+      level.value.set(residual-cap.rotation.z,(b.dive+b.rock)*10.68+cap.rotation.x)
     }
     stem.quaternion.setFromAxisAngle(steerAxis,-b.bar)
     for(const {hand,lever,squeeze} of handles){
-      const reach=Math.sin(b.lean)*smooth(.17,.88,Math.abs(b.lean))
+      const reach=.51*b.shoulders+.49*b.hips
       hand.rotation.y=.398*reach
-      hand.rotation.z=-b.lean*.106
+      hand.rotation.z=-b.lean*.106+.54*b.surge
       if(squeeze){
         hand.rotation.x=-b.gas*.268+b.brake*.12-.191*reach
         lever.rotation.y=-b.brake*.19

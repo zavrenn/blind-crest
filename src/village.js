@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {Batch, canvasMap, color, vec, TAU} from './geometry.js'
-import {width, point, rng, heading, FINISH, BRAKE_BOARD, TURN_IN, mix, smooth, boundaries, wallEdge, gateStation, terraces} from './track.js'
+import {width, point, rng, heading, FINISH, BRAKE_BOARD, TURN_IN, mix, smooth, boundaries, wallEdge, gates, terraces} from './track.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {spectators} from './spectators.js'
 import {raceDay} from './raceday.js'
+import {church,kiosk,lanterns,shopfront,signPaint} from './highstreet.js'
 import {ground} from './landscape.js'
 import {surroundings} from './model.js'
 
@@ -526,6 +527,9 @@ function cottage(batch,s,x,length,stories,profile) {
     batch.roof.quad(pt(left-.18,eave-.15,d),pt(right+.18,eave-.15,d),pt(right+.18,eave+roof,depth*.5),pt(left-.18,eave+roof,depth*.5),slate,length/2.6,1.8)
   }
   batch.trim.line(pt(left-.21,eave+roof,depth*.5),pt(right+.21,eave+roof,depth*.5),.115,grey)
+  const ridge=[]
+  for(let i=0;i<=8;i++)ridge.push(...pt(mix(left,right,i/8),eave+roof,depth*.5))
+  batch.roof.ridges.push(new Float32Array(ridge))
   if(!opening&&roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
@@ -555,6 +559,7 @@ function cottage(batch,s,x,length,stories,profile) {
     }
   }
   frontage(batch,pt,box,face,tint,paint,windowPaint,s,length,eave,stories,opening,t=>curb+slope(t),profile)
+  shopfront(batch,pt,box,s,side,length,eave)
   face.heights??=[]
   for(let j=start;j<face.vertices.length;j+=3){
     const t=dz*(face.vertices[j]-cx)-dx*(face.vertices[j+2]-cz)
@@ -712,7 +717,8 @@ function weather(material,maps,key){
 
 // Farm roofs are visible across the bays, beyond the village. Set each
 // foundation separately on the shelf between the field walls.
-function farmstead(batch,s,d,angle,barn=false){
+function farmstead(group,s,d,angle,barn=false){
+  const {trim:batch,ashlar,roof}=group
   const x=d+Math.sign(d)*width(s)
   const [cx,cy,cz]=point(s,x,ground(s,x))
   const a=heading(s)+angle,c=Math.cos(a),k=Math.sin(a)
@@ -720,26 +726,56 @@ function farmstead(batch,s,d,angle,barn=false){
   const box=(u,h,v,w,height,l,tint,base)=>batch.box(p(u,h,v),w,height,l,a,tint,base)
   const w=barn?4.46:3.24,l=barn?8.67:6.93,h=barn?3.33:5.28
   const peak=h+(barn?1.67:2.45)
-  const walls=barn?color(0x8d8676):color(0xe7e1d1)
+  const walls=color(s%3===0?0xf5eeda:s%3===1?0xccc6b8:0xe4e5df)
   const slate=color(barn?(s%2?0x634234:0x4e5650):0x3e444b)
-  box(0,-2.3,0,2*w,h+2.3,2*l,walls,grey)
+  const masonry=barn?ashlar:batch
+  const wall=barn?stone:walls
+  masonry.box(p(0,-.42,0),2*w,h+.42,2*l,a,wall,wall.clone().multiplyScalar(.65))
+  ashlar.box(p(0,-4.82,0),2*w+.091,5.04,2*l+.091,a,stone,grey)
   for(const i of [-1,1]){
     const v=i*l
-    batch.quad(p(-w,h,v),p(w,h,v),p(.01,peak,v),p(-.01,peak,v),walls)
-    batch.quad(p(0,peak,-l-.19),p(i*(w+.21),h-.109,-l-.19),
-      p(i*(w+.21),h-.109,l+.19),p(0,peak,l+.19),slate)
+    masonry.quad(p(-w,h,v),p(w,h,v),p(.01,peak,v),p(-.01,peak,v),barn?stone:walls,2*w,peak-h)
+    roof.quad(p(0,peak,-l-.19),p(i*(w+.21),h-.109,-l-.19),
+      p(i*(w+.21),h-.109,l+.19),p(0,peak,l+.19),slate.clone().multiplyScalar(5.37),1.77,l*.81)
     box(i*w,h-.17,0,.27,.135,2*l+.38,grey)
+    batch.line(p(i*(w+.18),h-.097,v),p(i*(w+.18),h-.097,-v),.078,grey)
+    batch.line(p(i*(w+.08),-1,v*.963),p(i*(w+.08),h-.118,v*.963),.063,grey)
     if(barn){
       box(-.76,-.47,v*1.003,4.18,3.54,.12,black)
       for(let j=-3;j<=3;j++)box(i*w,.17,j*2.36,.19,3.17,.208,grey)
+      const paint=color(s%2?0x8b3826:0x4a6254)
+      for(const k of [-1,1]){
+        const x=-.76+k*1.09
+        box(x,-.49,v*1.016,2.12,3.45,.089,paint,paint.clone().multiplyScalar(.37))
+        for(const h of [.24,2.70])box(x,h,v*1.024,2.11,.128,.087,grey)
+        batch.line(p(x+k,.31,v*1.024),p(x-k,2.76,v*1.024),.061,grey,.061,4)
+      }
+      for(let j=-16;j<=16;j++)batch.line(p(0,peak,j*.55),p(i*(w+.23),h-.09,j*.55),.034,slate,.034,4)
     }else{
+      const doorPaint=color(s%3===1?0x82312b:0x234037)
       box(0,peak-.83,v*.887,1.09,2.03,.94,stone)
       box(0,peak+1.17,v*.887,1.26,.208,1.12,grey)
       box(0,h+.29,v,.69,.89,.124,grey)
+      for(const u of [-.29,.29])batch.line(p(u,peak+1.37,v*.887),p(u,peak+1.922,v*.887),.166,color(0x814c35),.121,9)
+      for(const u of [-1.63,1.63])for(const y of [.73,3.29]){
+        box(u,y,v,1.02,1.39,.12,black)
+        box(u,y,v*1.012,.045,1.39,.043,white)
+        box(u,y+.69,v*1.012,1.03,.061,.05,white)
+        box(u,y-.096,v,1.17,.097,.37,stone)
+      }
       for(const u of [-4.86,-2.41,0,2.41,4.86])for(const y of [.73,3.29]){
         const door=!u&&y<1
-        box(i*w,door?-.56:y,u,.165,door?2.79:1.39,1.068,door?color(0x33453e):grey)
-        if(!door)box(i*w,y-.059,u,.347,.112,1.291,white)
+        box(i*w,door?-.56:y,u,.165,door?2.79:1.39,1.068,door?doorPaint:grey)
+        if(door){
+          box(i*(w+.096),2.23,u,.164,.14,1.46,white)
+          box(i*(w+.24),-.28,u,.65,.57,1.48,stone)
+          box(i*(w+.11),1.02,u,.067,.14,.308,iron)
+        }
+        if(!door){
+          box(i*w,y-.059,u,.347,.112,1.291,white)
+          for(const j of [-1,0,1])box(i*(w+.103),y,u+j*.527,.062,1.39,j?.102:.038,stone)
+          box(i*(w+.103),y+.676,u,.065,.063,1.094,white)
+        }
       }
     }
   }
@@ -780,13 +816,15 @@ function lighthouse(batch){
 function stockFence(at,side){
   const rand=rng(side+3464)
   const zinc=color(0x807c6f)
-  const gate=gateStation(side)
-  const lo=gate-2.07,hi=gate+2.07
+  const openings=gates(side)
+  let next=0
   let previous,remaining=0,hinge
   // Older paddocks follow the old field edges. Repairs use shorter
   // runs of new posts and pull the strands taut between strainers.
   let spacing=2.624,drift=0
   for(let s=side>0?525:673;s<2310;s+=spacing+1.414*rand()+(side<0?1.29*smooth(984,1037,s)*smooth(1211,1146,s):0)){
+    const gate=openings[next]?.[0]??Infinity
+    const lo=gate-2.07,hi=gate+2.07
     if(hinge&&s<hi+2.19)s=hi
     else if(s>lo-1.42&&s<hi)s=lo
     const jamb=s===lo||s===hi
@@ -825,6 +863,19 @@ function stockFence(at,side){
       bark.vertices[k]+=(dx*co+dt*si)*(h+.224)
       bark.vertices[k+2]+=(dx*si-dt*co)*(h+.224)
     }
+    // Reflector plates face approaching traffic at the edge of the
+    // exposed road. Leave the wire and the gate hinges unobstructed.
+    if(corner&&side<0&&!jamb&&s>979){
+      const plate=(dy,w,height,tint,d)=>{
+        const at=top(h+dy)
+        at[0]-=si*d
+        at[2]+=co*d
+        trim.box(at,w,height,.021,a,tint)
+      }
+      plate(-.395,.156,.377,white,.092)
+      plate(-.312,.16,.206,black,.106)
+      plate(-.26,.117,.101,color(0xc42515),.118)
+    }
     if(corner)for(const i of (jamb?[s===lo?-1:1]:[-1,1])){
       const t=s+i*1.368,q=side*(width(t)+setback)
       bark.line(top(.834),point(t,q,ground(t,q)-.047),.057,timber,.068,6)
@@ -833,6 +884,7 @@ function stockFence(at,side){
     if(s===lo)hinge=top
     if(s===hi){
       previous=null
+      next++
       const A=hinge(.201),B=top(.201)
       const steel=color(side<0?0x64655f:0x994928)
       const atBar=(t,h)=>A.map((x,j)=>mix(x,B[j],t)+(j===1?h:0))
@@ -911,10 +963,17 @@ export function village(scene,maps,frontages) {
   }
   for(const m of ['stone','lime','milk'])weather(mats[m],maps,m)
   mats.trim=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.589})
+  mats.sign=signPaint()
+  mats.ashlar=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.stone,normalMap:maps.stoneN,roughness:.87})
   const sections=new Map()
   function at(s) {
     const k=Math.floor(s/64)
-    if(!sections.has(k))sections.set(k,{pads:new Batch(),paving:new Batch(),window:new Batch(),stone:new Batch(),moss:new Batch(),milk:new Batch(),roof:new Batch(),lime:new Batch(),trim:new Batch(),bark:new Batch()})
+    if(!sections.has(k)){
+      const part={}
+      for(const key of ['pads','paving','window','stone','moss','milk','roof','lime','trim','bark','sign','ashlar'])part[key]=new Batch()
+      part.roof.ridges=scene.userData.ridges
+      sections.set(k,part)
+    }
     return sections.get(k)
   }
   for(const side of [-1,1]){
@@ -943,10 +1002,16 @@ export function village(scene,maps,frontages) {
     cottage(at(s),s,d,len,2)
     frontages.push([s-len/2,s+len/2,d])
   }
+  church(at(96))
+  kiosk(at(206))
+  lanterns(at)
   lighthouse(at(1618).trim)
-  for(const [s,d,a,barn] of [[1478,56,.38,true],[1630,-93,.12],[1619,-104,1.69,true],[1642,-108,.15,true],
+  for(const [s,d,a,barn] of [[1134,26,.69,true],[1199,11.4,-.21],[1221,13,.15,true],[1339,-14,.37],
+    [1421,12.41,.028],[1443,12.32,.58,true],[1478,56,.38,true],[1581,-22,.19,true],[1597,-21,.186],
+    [1630,-93,.12],[1619,-104,1.69,true],[1642,-108,.15,true],[1720,11.47,-.174],[1739,12.6,-.281,true],
+    [1899,16.1,.3],[1919,18.4,.56,true],
     [2058,-97,-.28],[2044,-93,1.31,true],[2362,-208,.91],[2351,-193,-.66,true],[2446,-150,-.23]]){
-    farmstead(at(s).trim,s,d,a,barn)
+    farmstead(at(s),s,d,a,barn)
   }
   // A whitewashed pier caps the return into the first driveway.
   const pier=at(4).milk
@@ -984,6 +1049,10 @@ export function village(scene,maps,frontages) {
   // Leave room for the feet of the crowd rails and gaps in the stonework.
   const poles=[10.83,44.6,80.24,132,166.86,214.4,250.9,283.32,324.9,359.36,398.21,441.1,482,529.55,560.36,583.35,602.2,630.36,660.25,734]
   for(const s of poles)last=pole(at(s),s,width(s)+(s===630.36?.743:s===602.2?1.525:.54),last)
+  // Power for the farms follows the inland verge between the wall runs.
+  last=null
+  for(const s of [1079,1131,1170,1216,1251,1296,1330,1377,1417,1462,1497,1545,1592,1632,1678,1715,1756,1802,1841,1880,1916])
+    last=pole(at(s),s,wallEdge(s,1)+.62,last)
   // Service drops to the cottages. Seat the sleeves back from the kerb.
   for(const [s,crossing] of [[30.92,44.6],[66,80.24],[176,166.86],[461,441.1]]){
     const top=width(crossing)+.54+.042*Math.sin(2.2*crossing+.83)*8.17

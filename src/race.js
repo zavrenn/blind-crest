@@ -1,4 +1,4 @@
-import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT, boundaries, wallEdge, wallTop, camber} from './track.js'
+import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT, boundaries, wallEdge, wallTop, camber, roadRelief} from './track.js'
 
 export const STEP = 1/180
 const G = 9.81
@@ -13,6 +13,9 @@ function bike(s, x,v=62) {
     lean:Math.atan(v*v*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, hips:0, hipsV:0,
+    shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
+    frontStep:roadRelief(s+.706,x), rearStep:roadRelief(s-.706,x),
+    ripple:0, rippleV:0, rock:0, rockV:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
@@ -181,6 +184,25 @@ export function slip(b) {
   return lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.load)
 }
 
+// Resolve millimetre-scale motion separately from weight transfer. A
+// ridge reaches the fork first. Each damper reacts to relative velocity
+// across it, then the springs bring the frame back to ride height.
+function roadInput(b,dt){
+  const dx=.706*b.vx/Math.max(1,b.v)
+  const touch=smooth(.033,.66,b.load)
+  const front=roadRelief(b.s+.706,b.x+dx)*touch
+  const rear=roadRelief(b.s-.706,b.x-dx)*touch
+  const df=front-b.frontStep,dr=rear-b.rearStep
+  b.frontStep=front
+  b.rearStep=rear
+  const previous=b.rippleV
+  b.rippleV+=12.6*(df+dr)
+  b.rockV+=19.9*(df-dr)
+  spring(b,'ripple',.5*(front+rear),3.15,.75,dt)
+  spring(b,'rock',(front-rear)/1.412,3.72,.73,dt)
+  return (b.rippleV-previous)/dt
+}
+
 function travel(b,time,dt) {
   const s=b.s
   const speed=Math.sqrt(Math.max(0,b.v*b.v-b.vx*b.vx))
@@ -249,16 +271,32 @@ function travel(b,time,dt) {
   // Reach over the tank as the flight path turns down relative to the
   // frame. A change of road slope under free wheels cannot move the rider.
   spring(b,'fold',b.brace*smooth(.01,.085,b.pitch-Math.atan2(vy,horizontal)),1.38,.935,dt)
-  spring(b,'posture',b.brake*smooth(2,13,b.v),1.19,.99,dt)
-  spring(b,'tuck',smooth(.33,.97,b.gas)*smooth(16,46,b.v),1.34,.95,dt)
-  // Begin moving across the seat as the machine rolls in. Moving back
-  // takes longer, so the bike can stand up under the rider on exit.
-  const angle=b.lean+.155*b.rollRate
-  const across=Math.sin(angle)*smooth(.09,.97,Math.abs(angle))
-  spring(b,'hips',across,Math.abs(across)>Math.abs(b.hips)?1.82:1.42,1,dt)
+  // The arms take up deceleration before the rider can sit up. Dipping
+  // the clutch or unloading the gearbox briefly releases the pull.
+  spring(b,'surge',b.air?0:clamp(-.0047*b.accel,-.035,.055),2.67,.73,dt)
+  const upright=(.74*b.brake+.26*smooth(1.9,9,-b.accel))*smooth(2,13,b.v)*smooth(.05,.42,b.load)
+  spring(b,'posture',upright,upright>b.posture?1.52:.97,.96,dt)
+  spring(b,'tuck',smooth(.24,.94,b.gas)*smooth(16,46,b.v)*(1-.71*b.brace),1.15,.93,dt)
+
+  // Shift across the saddle in anticipation of the coming load. Average
+  // the bend over a length of road so a kink doesn't snap the hips over.
+  const turn=heading(b.s+b.v*.82)-heading(b.s+.28*b.v)
+  const expected=Math.atan(b.v*turn/(.54*G))
+  const angle=b.lean+.118*b.rollRate
+  const setup=.48*smooth(.02,.54,Math.abs(expected))*(1-smooth(.51,.86,Math.abs(angle)))
+  const across=Math.sin(angle+(expected-angle)*setup)
+  const seat=across*(.21+.79*smooth(.02,.77,Math.abs(across)))*(1-.75*b.brace)
+  spring(b,'hips',seat,Math.abs(seat)>Math.abs(b.hips)?1.61:1.18,.96,dt)
+  // The shoulders trail the hips, then stay inside as the bike comes
+  // up underneath the rider. Eyes look further through the corner.
+  const shoulder=.69*b.hips+.31*Math.sin(b.lean)-.037*b.rollRate
+  spring(b,'shoulders',shoulder,2.03,.92,dt)
+  const exit=heading(b.s+b.v*1.55)-heading(b.s)
+  spring(b,'gaze',exit+.071*expected+.032*b.rollRate,1.83,.9,dt)
   // Shoulders keep moving as the suspension takes the load. The
   // helmet follows through the neck, independently of wheel travel.
-  b.flexV+=.43*(support-G)*dt
+  const buzz=roadInput(b,dt)
+  b.flexV+=.43*(support-G+buzz)*dt
   spring(b,'flex',0,2.11,.97,dt)
   spring(b,'nod',b.flex,2.32,.95,dt)
 }
@@ -354,7 +392,7 @@ export function ridingPose(race) {
   const bankAngle=Math.abs(b.lean)
   const tuck=smooth(54,72,b.v)*(1-smooth(.61,.906,bankAngle))
   const roll=b.lean-(.327-.079*tuck)*b.hips
-  const hang=b.hips*(1-.443*tuck)
+  const hang=(.66*b.shoulders+.34*b.hips)*(1-.399*tuck)
   const room=smooth(.996,1.529,width(b.s)-Math.abs(b.x))
   // Keep sight over the inside edge of the screen when the rival
   // is outside our line. Stay up as the bike tips beneath the rider.
@@ -362,12 +400,12 @@ export function ridingPose(race) {
   const reach=hang*outside*(.53+.47*room)
   const across=Math.abs(b.hips)
   const lift=smooth(.015,.51,across)*(1-smooth(.49,.92,across))*(1-.656*tuck)
-  const x=(.244+.116*room)*hang+.109*reach+.096*race.look+.016*race.lift+race.sway+.68*race.buffet
-  const y=1.245-.019*b.tuck+.043*race.following+race.head+.21*seatLift(b)-.05*b.flex-.59*b.nod+.086*b.posture-.012*race.lift
+  const x=(.244+.116*room)*hang+.109*reach+.118*race.look+.016*race.lift+race.sway+.79*race.buffet
+  const y=1.248-.04*b.tuck+.046*race.following+race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod+.102*b.posture-.016*race.lift-.024*b.brace
     +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.043*lift*(1-b.posture)-.068*Math.abs(race.look)
   const forward=.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
-  const z=-.041-.023*b.tuck+.078*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following+.54*race.head
-  const chin=.106*race.lift-.055*race.following-.38*b.nod-.021*b.posture
+  const z=-.038-.023*b.tuck+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.69*b.surge
+  const chin=.089*race.lift-.055*race.following-.38*b.nod-.021*b.posture
   return {x,y,z,roll,hang,forward,chin}
 }
 
@@ -382,19 +420,19 @@ function helmet(r,dt){
   const exit=heading(s+v*69)-near
   const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
-  const pitch=.6*b.pitch+.4*slope-.281+chin+hill+.135*b.dive
-    +.03*Math.abs(r.look)+.143*r.look*hang-.042*hang*hang
-  const yaw=-Math.atan2(b.vx,b.v||1)-.43*(near-heading(s))+.202*hang
-    -clear*(.385*exit+.082*hang)-.76*r.look
-  const roll=-.201*b.lean-(.031+.093*Math.abs(hang))*hang+.064*r.look
+  const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive
+    +.032*Math.abs(r.look)+.143*r.look*hang-.043*hang*hang-.17*b.surge+.017*b.posture
+  const yaw=-Math.atan2(b.vx,b.v||1)-.37*(near-heading(s))+.179*hang
+    -clear*(.31*exit+.073*hang)-.79*r.look-.105*b.gaze
+  const roll=-.267*b.lean-(.031+.066*Math.abs(hang))*hang+.049*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
     return
   }
-  spring(r,'sway',-.026*b.rollRate,2.72,.94,dt)
-  spring(r,'sight',yaw,2.08,.98,dt)
-  spring(r,'horizon',pitch,2.51,.9,dt)
-  spring(r,'tilt',roll,2.02,.96,dt)
+  spring(r,'sway',-.034*b.rollRate,2.18,.92,dt)
+  spring(r,'sight',yaw,1.79,.97,dt)
+  spring(r,'horizon',pitch,2.27,.86,dt)
+  spring(r,'tilt',roll,1.74,.93,dt)
 }
 
 function hitsWall(race) {

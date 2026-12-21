@@ -107,7 +107,7 @@ function group(scene,batch,cloth,depth,start,side,n,area){
     if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=j===0&&[18.698,86,285,477,642,995,1214,1851].includes(start)
+    const marshal=j===0&&[18.698,86,285,477,548,642,995,1105,1214,1568,1851].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -395,8 +395,9 @@ export function spectators(scene,at){
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
   const groups=[[-18.39,-1,13,'wall'],[18.698,-1,9,'open'],[34.41,-1,6,'paving'],[86,1,17,'wall'],[190,-1,17,'open'],
     [266,-1,12,'wall'],[285,1,9,'open'],[372,1,11,'wall'],[407,-1,7,'wall'],
-    [477,1,5,'wall'],[562,1,4,'open'],[642,1,4,'bank'],[721,-1,6,'fence'],
-    [995,-1,9,'fence'],[1214,-1,7,'fence'],[1280,1,6,'bank'],[1687,-1,11,'fence'],
+    [477,1,5,'wall'],[548,-1,5,'bank'],[562,1,4,'open'],[642,1,4,'bank'],[721,-1,6,'fence'],
+    [995,-1,9,'fence'],[1105,1,4,'bank'],[1214,-1,7,'fence'],[1280,1,6,'bank'],
+    [1568,1,3,'bank'],[1687,-1,11,'fence'],
     [1834,-1,21,'fence'],[1851,1,15,'wall'],[1862,-1,15,'fence'],[1877,1,12,'wall']]
   for(const [s,side,n,area] of groups)group(scene,at(s),cloth,depth,s,side,n,area)
   return race=>rider.value=race.player.s

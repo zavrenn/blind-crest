@@ -46,6 +46,29 @@ function fall(s,a,b) {
 // Centres and half-lengths of the three stretches of new chip seal.
 // Both the tyre model and the surface material follow these joins.
 export const resurfaced=[[1201.3,22.75],[1506.4,34.71],[1706.5,14.82]]
+// Reinstated service crossings. Station, inspection cover offset, skew
+// across the lane and settlement in metres. Index by metre because both
+// the road mesh and every tyre sample use the same survey.
+const crossings=[]
+for(const cut of [[13.7,-1.63,.076,.0034],[78.6,1.38,-.14,.0057],[153.1,-1.17,-.209,.0043],
+  [203.5,2.12,.165,.0039],[278.2,-2.28,.104,.0058],[364.7,.92,-.095,.0037],[448.2,-1.37,.27,.0053],
+  [537.3,2.39,-.116,.0033],[747.9,-2.59,.151,.0038],[829.1,1.6,-.18,.0046],
+  [977.2,-2.44,.132,.0042],[1135.4,1.97,.189,.0045],[1314.8,-2.47,-.24,.0057],
+  [1436.3,2.1,-.061,.0047],[1618.9,-1.62,-.118,.0054],[1788.1,2.4,.206,.0038],[1840.6,-1.93,-.047,.0049]]){
+  for(let i=Math.floor(cut[0])-10;i<cut[0]+10;i++)crossings[i]=cut
+}
+export const crossingAt=s=>crossings[Math.floor(s)]
+// Short wavelengths go through the tyres and the two ends of the
+// suspension. Keep them out of the grade used for gravity and grip.
+export function roadRelief(s,x){
+  const cut=crossingAt(s)
+  const d=cut?s-cut[0]+cut[2]*x:0
+  const dip=cut?cut[3]*(.31*smooth(3.4,0,Math.abs(d+3.7))-smooth(2.82,0,Math.abs(d))):0
+  const wear=.68+.27*Math.sin(s*.087+.69*x)+.19*Math.cos(s*.043-x*1.35)
+  const chatter=.00187*Math.sin(s*.892+x)+.00117*Math.cos(s*1.53-x*.72)
+  const swell=.00314*Math.cos(.407*s+.632*x)+.00238*Math.sin(.296*s-x)
+  return (dip+wear*(swell+chatter))*smooth(4.2,2.79,Math.abs(x))
+}
 function roadworks(s) {
   if(s<1135||s>1765)return 0
   let d=Infinity
@@ -111,12 +134,20 @@ function runoff(s,x){
 export const surfaceY=(s,x=0)=>elevation(s)+lip(s,x)+repair(s,x)-runoff(s,x)
 // Sample along the actual path of the tyres when crossing a raised strip.
 export const grade = (s,x=0,dx=0) => (surfaceY(s+.705,x+.705*dx)-surfaceY(s-.705,x-.705*dx))/1.41
-export const gateStation=side=>side>0?1484.28:1194.18
+// The opening, fence, gravel and interrupted edge marking use one survey.
+// The second component is the direction the track turns behind the gate.
+const uphillGates=[[1179,1],[1431,-1],[1484.28,-1],[1708,1]]
+const coastGates=[[1194.18,-1],[1330,1],[1569,1]]
+export const gates=side=>side>0?uphillGates:coastGates
 export function fieldTrack(s,side,d){
-  const offset=s-gateStation(side)
-  if(Math.abs(offset)>16||d>18)return 0
-  const turn=-.058*Math.max(0,d-2)**2
-  return smooth(3.29+.515*smooth(2,0,d),1.94,Math.abs(offset-turn))*smooth(side>0?16:9,4,d)
+  if(s<1162||s>1732||d>18)return 0
+  for(const [gate,dir] of gates(side)){
+    const offset=s-gate
+    if(Math.abs(offset)>19)continue
+    const turn=dir*.058*Math.max(0,d-2)**2
+    return smooth(3.29+.515*smooth(2,0,d),1.94,Math.abs(offset-turn))*smooth(side>0?16:13,5,d)
+  }
+  return 0
 }
 // Start, end and setback of the village terraces and their footways.
 const left=[[31,57.4,4.826],[64,96,4.33],[128,156,5.33],[164,189,4.82],[205,227,4.97],[233,259,5.93],[282,313,6.8],[346,383,4.7],[420,461,6.7]]
