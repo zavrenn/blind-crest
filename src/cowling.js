@@ -189,9 +189,12 @@ export function screenGlass(depth,direction){
         // nearer the lip remain visible in ambient skylight.
         float incidence=light*abs(dot(n,toSun));
         float flash=light*pow(max(0.,dot(refl,toSun)),18.);
-        float mark=min(1.,dust.a*(1.277+.856*incidence+.739*flash));
+        float mark=min(1.,dust.a*(.872+1.13*incidence+.922*flash));
         float sky=textureLod(surroundings,vec3(0.,1.,0.),5.1).g;
-        vec3 grit=dust.rgb*(.266+.297*min(sky,1.2)+1.23*incidence+1.56*flash);
+        vec3 grit=dust.rgb*(.192+.231*min(sky,1.2)+1.43*incidence+1.69*flash);
+        // Fine abrasion scatters the solar reflection over a wider angle
+        // than the undamaged acrylic. It disappears as the sun is occluded.
+        col+=vec3(1.,.91,.74)*flash*(.062+.32*dust.a);
         col=mix(col,grit,mark);
         alpha=mix(alpha,1.,mark);
         gl_FragColor=vec4(col,min(1.,alpha));

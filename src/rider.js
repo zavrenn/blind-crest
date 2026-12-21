@@ -15,8 +15,25 @@ function helmet(o,m) {
     yellow.addColorStop(.29,'#d1db03')
     yellow.addColorStop(.76,'#e6e908')
     c.fillStyle=yellow;c.fillRect(0,0,w,h)
-    c.fillStyle='#14151b'
-    for(const x of [0,w])c.fill(new Path2D(`M${x-79} 0 Q${x-87} 311 ${x-82} 768 H${x+82}Q${x+87} 311 ${x+79} 0Z`))
+    for(const x of [0,w]){
+      c.fillStyle='#14151b'
+      c.fill(new Path2D(`M${x-79} 0 Q${x-87} 311 ${x-82} 768 H${x+82}Q${x+87} 311 ${x+79} 0Z`))
+      for(const i of [-1,1]){
+        c.save()
+        c.translate(x,0);c.scale(i,1)
+        c.fillStyle='#2b3032'
+        c.fill(new Path2D('M91 112L103 231L101 415Q183 487 358 447L392 476Q172 524 91 440Z'))
+        c.fillStyle='#f7efd6'
+        c.fill(new Path2D('M104 423Q203 489 365 462L351 475Q180 503 104 438Z'))
+        c.fillStyle='#121519'
+        c.fill(new Path2D('M118 479Q198 526 398 488L414 536Q276 533 174 572Z'))
+        c.restore()
+      }
+      c.fillStyle='#e5e0cb'
+      c.fillRect(x-37,568,74,22)
+      c.fillStyle='#22252a'
+      for(let j=0;j<13;j++)c.fillRect(x-32+j*5,571,1+j%3,14)
+    }
     const rnd=rng(827)
     for(let j=0;j<1500;j++){
       c.fillStyle=j%2?'#1d130886':'#ffffff42'
@@ -28,7 +45,7 @@ function helmet(o,m) {
       c.beginPath();c.ellipse(x,y,2+rnd(),rnd()*2.1,rnd()*4,0,TAU);c.fill()
     }
   })
-  const paint=finish(0x8c9804,.218,.029,{map:shellMap,specularIntensity:.204,clearcoat:.242,clearcoatRoughness:.126})
+  const paint=finish(0x869352,.236,.029,{map:shellMap,specularIntensity:.263,clearcoat:.48,clearcoatRoughness:.114})
   const sections=[
     [-.108,.113,.153,-.025],[-.089,.13,.168,-.015],[-.06,.14,.171,-.009],
     [-.015,.149,.17,-.004],[.035,.15,.166,.002],[.078,.14,.154,.004],
@@ -105,6 +122,11 @@ function helmet(o,m) {
     tube(head,m.black,[pt(.87,.236,.007),pt(1.18,.272,.01),pt(1.49,.311,.005),pt(1.56,.393,.003),pt(1.31,.457,.005)],.0028)
     // Intake channels and exhaust vanes are moulded into the shell.
     tube(head,m.yellow,[pt(.86,.526,.002),pt(1.39,.536,.001),pt(1.89,.607,.002),pt(2.5,.664,.003)],.0029)
+    // Paired exhaust vents sit in the low-pressure area below the spoiler.
+    const port=(u,v,d)=>pt(Math.PI-.259-u*.385,.386-.043*u+v*(.087-.028*u),d)
+    mesh(head,grid(21,4,(b,u,v)=>b.vertex(port(i<0?1-u:u,v,.001),[1,1,1],u,v)),m.black)
+    for(const v of [0,1])tube(head,m.gun,arc(0,1,u=>port(u,v,.002),12),.0022)
+    for(let j=1;j<=4;j++)bar(head,m.steel,port(j/5,0,.002),port(j/5,1,.002),.00094,.0014,6)
     const intake=[pt(.716,.52,.001),pt(.864,.56,.001),pt(1.14,.61,.001),pt(1.584,.651,.002)]
     tube(head,m.gun,intake,.0021)
     tube(head,m.yellow,[pt(.69,.529,.004),pt(.868,.577,.004),pt(1.14,.624,.003),pt(1.62,.652,.002)],.0038)

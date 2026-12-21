@@ -31,14 +31,23 @@ function slick(roadPlane){
   })
   map.wrapS=T.RepeatWrapping
   // Wear polishes a broad arc, but leaves both sidewalls matte.
-  const wear=canvasMap(32,512,(ctx,w,h)=>{
+  const wear=canvasMap(1024,512,(ctx,w,h)=>{
     const g=ctx.createLinearGradient(0,0,0,h)
     for(const [p,c] of [[0,'#eeeeee'],[.177,'#dfdfdf'],[.299,'#b2b2b2'],[.366,'#9d9d9d'],[.436,'#9f9f9f'],[.491,'#a4a4a4'],
       [.53,'#a5a5a5'],[.603,'#9c9c9c'],[.699,'#b5b5b5'],[.747,'#d5d5d5'],[.81,'#dcdcdc'],[1,'#f1f1f1']])g.addColorStop(p,c)
     ctx.fillStyle=g;ctx.fillRect(0,0,w,h)
+    // Torn rubber builds up where the hard centre compound meets the
+    // shoulders. Stretch the scuffs in the direction of wheel travel.
+    for(let i=0;i<1647;i++){
+      const y=h*(.5+(i%2?1:-1)*(.098+.14*rnd())),x=rnd()*w
+      const len=21+rnd()*107,thickness=.48+rnd()*2.3
+      ctx.fillStyle=rnd()>.34?'#e8decb36':'#483e361f'
+      for(let u=x;u+len>0;u-=w)ctx.fillRect(u,y,len,thickness)
+    }
   })
+  wear.wrapS=T.RepeatWrapping
   wear.colorSpace=T.NoColorSpace
-  const rubber=finish(0x999ca2,.936,.007,{map,roughnessMap:wear,specularIntensity:.619,shadowSide:T.BackSide})
+  const rubber=finish(0x98999c,.883,.007,{map,roughnessMap:wear,specularIntensity:.682,shadowSide:T.BackSide})
   // A spinning tyre sees less reflected light as the gap to the road
   // closes. The lower sidewall opens back up to the sky in flight.
   const compile=rubber.onBeforeCompile

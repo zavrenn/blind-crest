@@ -11,6 +11,7 @@ function asphalt(maps) {
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
   const rider={value:new T.Vector4()},tread={value:new T.Vector4()},axles={value:new T.Vector2()}
   const slider={value:new T.Vector3()}
+  const axleLoad={value:new T.Vector2()}
   const steer={value:0},pipe={value:new T.Vector3()},silencer={value:new T.Vector3()}
   function track(race,contacts){
     const b=race.rival,k=Math.sin(b.lean)
@@ -19,13 +20,14 @@ function asphalt(maps) {
     steer.value=b.vx/Math.max(1,b.v)+slip(b)
     tread.value.set(rear.x,rear.y,front.x,front.y)
     axles.value.set(-rear.z,-front.z)
+    axleLoad.value.set(b.load-b.frontLoad,b.frontLoad)
     slider.value.copy(contacts.slider)
     pipe.value.copy(contacts.pipe)
     silencer.value.copy(contacts.can)
   }
   mat.onBeforeCompile=shader=>{
     shader.uniforms.shadowDisk={value:shadowDisk}
-    Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},rider,tread,axles,steer,slider,pipe,silencer})
+    Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},rider,tread,axles,axleLoad,steer,slider,pipe,silencer})
     shader.vertexShader='uniform mat4 riderLight; varying vec3 rayToBike;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`
         #include <project_vertex>
@@ -37,7 +39,7 @@ function asphalt(maps) {
       varying vec3 rayToBike;
       uniform sampler2D broad, patches;
       uniform vec4 rider,tread;
-      uniform vec2 axles;
+      uniform vec2 axles,axleLoad;
       uniform vec3 slider,pipe,silencer;
       uniform float steer;
       // Fraction of the diffuse sky obscured by the exhaust. Evaluate
@@ -321,7 +323,9 @@ function asphalt(maps) {
       if(abs(dBike.y)<6.2 && abs(dBike.x)<6.2){
         vec2 wheel=dBike.y<0.?tread.xy:tread.zw;
         vec2 axle=dBike-vec2(wheel.x,dBike.y<0.?axles.x:axles.y);
-        vec2 tyre=axle*vec2(dBike.y<0.?12.13:14.75,6.82);
+        // The loaded footprint lengthens as weight moves between axles.
+        float load=clamp(dBike.y<0.?axleLoad.x:axleLoad.y,0.,1.65);
+        vec2 tyre=axle*vec2(dBike.y<0.?12.13:14.75,6.82)/mix(vec2(.86,.6),vec2(1.07,1.21),sqrt(load));
         float touch=dot(tyre,tyre);
         vec2 footprint=(dBike-vec2(.39*rider.w,.046))*vec2(3.41,1.397);
         // The contact is sharp at the flattened tread and opens into a

@@ -160,7 +160,7 @@ function embossed(hide,panel,kind) {
       const j=x+y*w,i=j*4
       const dx=height[j-1]-height[j+1]+.57*(height[j-4]-height[j+4])
       const dy=height[j-w]-height[j+w]+.57*(height[j-4*w]-height[j+4*w])
-      const grainStrength=.0224-.006*smooth(63,184,ink[i+1])
+        const grainStrength=.0174-.005*smooth(63,184,ink[i+1])
       const nx=(p[i]-127.5)*grainStrength+dx*.0032
       const ny=(p[i+1]-127.5)*grainStrength+dy*.0032
       const grain=(p[i+2]-251)*.681
@@ -171,7 +171,7 @@ function embossed(hide,panel,kind) {
       const lacquer=smooth(29,202,ink[i])*(1-.38*smooth(61,211,ink[i+1]))
       const insert=kind==='back'?smooth(144,241,Math.abs(x-w*.5))*(1-smooth(901,1120,y))
         :kind==='leg'?smooth(423,525,y)*(1-smooth(719,829,y)):0
-      p[i+3]=187-68*lacquer+19*insert-grain*lacquer
+        p[i+3]=197-87*lacquer+27*insert-grain*lacquer
         +Math.min(48,.133*(Math.abs(dx)+Math.abs(dy)))
     }
   }
@@ -187,8 +187,8 @@ export function leather(m,kind){
   const map=suitMap(kind)
   const grain=embossed(m.hide.normalMap,map,kind)
   const relief=kind==='leg'?1.035:1.147
-  const suit=finish(0xb1aca6,kind==='leg'?.896:kind==='back'?.973:.774,0,{map,normalMap:grain,
-    normalScale:new T.Vector2(relief,relief),specularIntensity:kind==='leg'?.648:kind==='back'?.684:.736})
+  const suit=finish(0xaaa5a0,kind==='leg'?.896:kind==='back'?.94:.822,0,{map,normalMap:grain,
+    normalScale:new T.Vector2(relief,relief),specularIntensity:kind==='leg'?.59:kind==='back'?.64:.681})
   const compile=suit.onBeforeCompile
   suit.onBeforeCompile=shader=>{
     compile(shader)
