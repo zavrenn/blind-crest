@@ -247,6 +247,52 @@ test('a brush beside the rear wheel does not change longitudinal position',()=>{
   assert.ok(r.bump>0)
   assert.ok(p.vx>r.rival.vx)
   assert.ok(Math.abs(p.s-clean.player.s)<.00001)
+  assert.ok(r.rival.vx<clean.rival.vx)
+})
+
+test('sitting in the wake only helps while the bikes are in line',()=>{
+  function speed(gap,dx){
+    const r=newRace()
+    r.rival.s=r.player.s+gap
+    r.rival.x=r.player.x+dx
+    step(r,open)
+    return r.player.v
+  }
+  assert.ok(speed(5,0)>speed(5,1.5))
+  assert.equal(speed(5,1.5),speed(30,0))
+})
+
+test('No. 27 can retake the lead without clipping a rider who lifts on the coast',()=>{
+  let pass=0,reply=0
+  const r=run(p=>({...controls(p),gas:p.s<684||p.s>918&&(p.s<1330||p.s>1386)}),({player:p,rival:o,bump})=>{
+    if(!pass&&p.s>o.s)pass=p.s
+    if(pass&&!reply&&p.s<o.s)reply=p.s
+    assert.equal(bump,0)
+    if(Math.abs(p.s-o.s)<1)assert.ok(Math.abs(p.x-o.x)>.86)
+  })
+  assert.ok(pass>980&&pass<1330&&reply>1330)
+  assert.equal(r.result,'Second place')
+})
+
+test('a blocked rival checks speed and commits to an open side',()=>{
+  const start=newRace()
+  while(start.time<19.15&&!start.result)step(start,controls(start.player))
+  for(const [x,side] of [[-.9,1],[-.42,-1]]){
+    const r=structuredClone(start),p=r.player,o=r.rival
+    o.passSide=0
+    Object.assign(p,{s:o.s+7,x,v:o.v-5,vx:0})
+    p.y=elevation(p.s)
+    let brake=0
+    for(let t=0;t<5/STEP&&!r.result&&p.s>=o.s;t++){
+      step(r,{...open,gas:.93})
+      brake=Math.max(brake,o.brake)
+      if(o.passSide)assert.equal(o.passSide,side)
+      assert.ok(Math.abs(o.x)<width(o.s)-.5)
+      assert.equal(r.bump,0)
+    }
+    assert.ok(brake>.04)
+    assert.ok(o.s>p.s&&side*(o.x-p.x)>.85)
+  }
 })
 
 test('an early turn-in can catch the inside wall with both tyres on the road',()=>{

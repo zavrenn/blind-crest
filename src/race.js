@@ -17,7 +17,7 @@ function bike(s, x,v=62) {
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
 export function newRace() {
-  const race={time:0, player:bike(0,-.34), rival:{...bike(3.73,-1.113,62.41),lean:.259,vx:.312,check:0,checkV:0},
+  const race={time:0, player:bike(0,-.34), rival:{...bike(3.73,-1.113,63.15),lean:.259,vx:.312,check:0,checkV:0,passSide:0},
     pressure:0, effort:0,
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
     result:'', gap:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
@@ -49,7 +49,7 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   const power=521+(rival?77*smooth(54,49,b.v):0)
   const torque=.82+.18*smooth(8940,11550,b.rpm)
   const drive=Math.min(rival?11.1:10.7,power/Math.max(1,b.v))*torque
-  const drag = (.001075-draft*.000004)*b.v*b.v + .25
+  const drag = (.001075-draft*.000074)*b.v*b.v + .25
   const limit=contact?1:smooth(1,.976,b.rearSpeed/vmax[b.gear])
   b.power=b.cut>.025?0:b.gas*limit
   const engineForce=b.power*drive - 1.5*(1-b.gas)
@@ -242,7 +242,13 @@ export function racingLine(s) {
   return entry*(1-coast)+coast*(-.584+.125*Math.cos(s*.012)-.098*Math.sin(s*.021+.23))
 }
 
-function opponent(b,time,dt) {
+// Only the following rider gets the tow. It falls away as soon as
+// the rider pulls out of the narrow wake to pass.
+function tow(gap,dx){
+  return smooth(26,2,gap)*smooth(0,2,gap)*smooth(.69,.16,Math.abs(dx))
+}
+
+function opponent(b,time,dt,player=null,gap=Infinity) {
   const s=b.s
   const corner=39.5-.61*smooth(844,903,s)
   const brakeAt=836.9,gasAt=951.13
@@ -253,13 +259,47 @@ function opponent(b,time,dt) {
   const drag=.001075*b.v*b.v+.25
   const maintain=(drag+1.5+G*grade(s))/(Math.min(10.7,521/b.v)+1.5)
   const decel=smooth(830,820,s)
-  const braking = clamp((b.v-target)*.67 + .88*decel)
+  let braking = clamp((b.v-target)*.67 + .88*decel)
   // Roll off as the rear leaves the road. Let the tyre settle under
   // the rider before driving out of a hard landing.
   const drive=(1-smooth(.006,.084,b.flight))*(1-smooth(.018,.135,b.landed))
-  const throttle = s<675 ? drive : clamp(maintain+(target-b.v)*.51+1.1*smooth(gasAt-3,gasAt+3,s),0,1-.038*smooth(65,68,b.v))
-  engine(b,throttle,braking,0,dt,true)
-  const offset = racingLine(s+Math.min(25,b.v*.43))
+  let throttle = s<675 ? drive : clamp(maintain+(target-b.v)*.51+1.1*smooth(gasAt-3,gasAt+3,s),0,1-.038*smooth(65,68,b.v))
+  const ahead=s+Math.min(25,b.v*.43)
+  let offset=racingLine(ahead), draft=0
+  if(player&&gap>-2.05&&gap<26){
+    const dx=b.x-player.x,closing=b.v-player.v
+    draft=tow(gap,dx)
+    // Once alongside, hold a side until the other bike is clear.
+    // Read lateral motion and allow for the space occupied by a lean.
+    const approach=gap<1.6+Math.max(0,closing)*1.27
+    if(!approach&&(gap>6||gap>1.9&&closing<-.15))b.passSide=0
+    if(approach||b.passSide){
+      const path=player.x+clamp(.29*player.vx,-.65,.65)
+      const edge=Math.min(width(s),width(ahead))-.95
+      if(!b.passSide){
+        const line=offset-path
+        b.passSide=gap<2.2?Math.sign(dx)||1:
+          Math.abs(path)>edge-1.34?-Math.sign(path):Math.sign(line+.46*dx)||1
+      }
+      const side=b.passSide
+      const overlap=side*(Math.sin(player.lean)-Math.sin(b.lean))
+      const room=clamp(1.08+.61*overlap,.9,1.7)
+      const alongside=smooth(-2.05,-.8,gap)*smooth(3.5,1.5,gap)
+      const attack=smooth(6+1.27*Math.max(0,closing),3,gap)*smooth(-.2,1.4,gap)
+      const space=room+.34*attack
+      const move=clamp(space-side*(offset-path),0,2.9)
+      offset=clamp(offset+side*move*Math.max(alongside,attack),-edge,edge)
+      // If the gap is shutting faster than we can get alongside, roll
+      // off and then brake. Both bikes have the same traction limits.
+      const lateral=side*(dx+.18*(b.vx-player.vx))
+      if(gap>0&&lateral<room&&closing>0){
+        const risk=smooth(room,.48,lateral)*smooth(2.9+.77*closing,2.05+.22*closing,gap)
+        throttle*=1-risk
+        braking=Math.max(braking,risk*smooth(.45,4,closing))
+      }
+    }
+  }else b.passSide=0
+  engine(b,throttle,braking,draft,dt,true)
   const sideSpeed=clamp((offset-b.x)*2.5,-2.6,2.6)
   steer(b,sideSpeed,dt)
   travel(b,time,dt)
@@ -340,7 +380,7 @@ export function step(race, input, dt=STEP) {
   if(race.result) return
   const {rival:o,player:p}=race
   const delta=o.s-p.s
-  const draft=smooth(26,2,delta)*smooth(0,2,delta)*smooth(1.5,0,Math.abs(o.x-p.x))
+  const draft=tow(delta,o.x-p.x)
   engine(p,input.gas,input.brake,draft,dt)
   // A light touch chooses a line on the straights. Sustained cornering
   // takes deliberate pressure, leaving the entry and exit to the rider.
@@ -350,7 +390,7 @@ export function step(race, input, dt=STEP) {
   race.effort=damp(race.effort,effort,Math.abs(effort)>Math.abs(race.effort)?45:4,dt)
   steer(p,Math.min(3,p.v*.064)*(race.pressure-race.effort),dt)
   travel(p,race.time,dt)
-  if(o.s<FINISH+175)opponent(o,race.time,dt)
+  if(o.s<FINISH+175)opponent(o,race.time,dt,p,-delta)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   const diff=o.s-p.s, dx=p.x-o.x
@@ -370,9 +410,19 @@ export function step(race, input, dt=STEP) {
           rear.s=front.s-2.05
           rear.v=Math.max(0,Math.min(rear.v,front.v-.8))
         }else{
-          p.x=o.x+side*clearance
-          if(closing>0)p.vx=o.vx+side*.38*closing
-          if(!race.bump)p.v*=.974
+          // Share the separating impulse. A glancing brush sheds
+          // speed in proportion to the impact, on both machines.
+          const separate=.5*side*(clearance-Math.abs(dx))
+          p.x+=separate
+          o.x-=separate
+          const impulse=.64*side*Math.max(0,closing)
+          p.vx+=impulse
+          o.vx-=impulse
+          if(!race.bump){
+            const loss=Math.min(1.3,.12+.28*Math.abs(impulse))
+            p.v=Math.max(0,p.v-loss)
+            o.v=Math.max(0,o.v-loss)
+          }
         }
         race.bump=.28
       }
