@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './landscape.js'
-import {signPaint,shopfront,church,kiosk,fillingStation} from './highstreet.js'
+import {signPaint,shopfront,church,chapel,kiosk,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -406,7 +406,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
-  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7].includes(s)
+  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -778,19 +778,13 @@ function street(batch,side,from,to,skew){
   const s=(from+to)/2,half=(to-from)/2
   const p=(u,d,h)=>{
     const t=s+u+d*skew
-    return point(t,side*(width(t)+d),h)
-  }
-  const tar=color(0xcbcbcd)
-  for(let j=0;j<18;j++){
-    const d=j===0?-.02:j,w=half-Math.min(1.29,.46*j)
-    const e=j+1,h=.009+Math.min(.29,.084*j),y=.009+Math.min(.29,.084*e)
-    const next=half-Math.min(1.29,.46*e)
-    batch.asphalt.quad(p(-w,d,h),p(w,d,h),p(next,e,y),p(-next,e,y),tar,w/1.7,.294,.16,j*.294)
+    const x=side*(width(t)+d)
+    return point(t,x,h+ground(t,x))
   }
   for(let x=-half+.3;x<half-.52;x+=1.21)
-    batch.trim.quad(p(x,.18,.036),p(x+.63,.18,.036),p(x+.63,.37,.049),p(x,.37,.049),white)
-  for(const d of [3.6,3.94])batch.trim.line(p(-half,d,.94),p(half,d,.94),.043,d===3.6?white:red)
-  for(const u of [-half,0,half])batch.trim.line(p(u,3.6,0),p(u,3.6,1.18),.049,iron)
+    batch.trim.quad(p(x,.18,.022),p(x+.63,.18,.022),p(x+.63,.37,.022),p(x,.37,.022),white)
+  for(const d of [3.6,3.94])batch.trim.line(p(-half+1.27,d,.94),p(half-1.27,d,.94),.043,d===3.6?white:red)
+  for(const u of [1.27-half,0,half-1.27])batch.trim.line(p(u,3.6,-.12),p(u,3.6,1.18),.049,iron)
 }
 
 function lamp(batch,s,side){
@@ -914,7 +908,9 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
+    if(kind===4&&(s===16314||s===20496.8)){
+      chapel(batch,site,a,length,depth)
+    }else if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
       cottage(batch,s,x,length-.08,rise,depth,a,kind===6,site)
     }else distantHouse(batch,s,x,length,depth,a,rise,kind,site)
   }

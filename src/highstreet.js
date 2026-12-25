@@ -114,6 +114,76 @@ export function shopfront(batch,pt,box,s,side,length,eave){
   }
 }
 
+// Small roadside chapels with lancets on the long walls. At Barregarrow
+// the three taller windows in the end gable face the crossroads.
+export function chapel(batch,site,angle,length,depth){
+  const {lime,trim,roof}=batch
+  const start=lime.vertices.length
+  const [x,y,z]=site.centre
+  const across=depth>length
+  const a=across?angle+Math.PI/2:angle
+  const u=Math.cos(a),v=Math.sin(a)
+  const pt=(d,h,t)=>[x+d*u+t*v,y+h,z+d*v-t*u]
+  const l=.5*Math.max(length,depth),w=.5*Math.min(length,depth)
+  const eaves=across?5.54:5.19,pitch=.54*w
+  const tint=(across?cream:limestone).clone().multiplyScalar(1.43)
+  const slate=color(0x73777d)
+  const base=Math.min(-1.95,site.bottom)
+  lime.box(pt(0,base,0),2*w,eaves-base,2*l,a,tint,limestone)
+  function lancet(face,centre,h){
+    const at=(d,y,z)=>face(centre+d,y+.91,z)
+    const radius=.61
+    const arch=(d,y)=>at(d,y,.12)
+    const glass=color(0x26333e)
+    // The sill, glazing bars and arch stand clear of the rendered wall.
+    trim.quad(arch(-radius,0),arch(radius,0),arch(radius,h),arch(-radius,h),glass)
+    for(const side of [-1,1]){
+      trim.line(at(side*radius,-.06,.13),at(side*radius,h,.13),.09,lead)
+      for(let j=0;j<8;j++){
+        const x=i=>side*radius*(1-(i/8)**1.83),y=i=>h+i*.112
+        trim.quad(arch(0,y(j)),arch(x(j),y(j)),arch(x(j+1),y(j+1)),arch(0,y(j+1)),glass)
+        trim.line(at(x(j),y(j),.13),at(x(j+1),y(j+1),.13),.089,lead)
+      }
+    }
+    for(let i=1;i<4;i++)
+      trim.line(at(-.62,i*h/4,.158),at(.62,i*h/4,.158),i===2?.052:.024,limestone)
+    trim.line(at(0,0,.15),at(0,h+.85,.15),.035,limestone)
+    trim.line(at(-.77,-.03,.13),at(.77,-.03,.13),.104,cream,.104,4)
+  }
+  for(const side of [-1,1]){
+    const edge=side*(w+.19),end=side*l
+    lime.quad(pt(-w,eaves,end),pt(w,eaves,end),pt(0,eaves+pitch,end),pt(0,eaves+pitch,end),tint,w,pitch)
+    roof.quad(pt(edge,eaves-.09,-l-.23),pt(edge,eaves-.09,l+.23),
+      pt(0,eaves+pitch,l+.23),pt(0,eaves+pitch,-l-.23),slate,l*.66,w*.76)
+    trim.line(pt(edge,eaves-.08,-l-.26),pt(edge,eaves-.08,l+.26),.094,iron)
+    for(const i of [-1,1]){
+      const t=side*(l+.23)
+      trim.line(pt(i*(w+.25),eaves-.12,t),pt(0,eaves+pitch,t),.108,cream)
+      trim.box(pt(i*w,base,end),.37,eaves-base+.03,.37,a,limestone)
+    }
+    const wall=(d,h,r)=>pt(side*(w+r),h,d)
+    const n=Math.round(l*.56)
+    for(let j=0;j<n;j++)lancet(wall,2*l*((j+.5)/n-.5),2.36)
+    trim.line(wall(.91*l,.11,.12),wall(.91*l,eaves,.12),.068,iron)
+  }
+  lime.heights??=[]
+  for(let j=start+1;j<lime.vertices.length;j+=3)lime.heights.push(lime.vertices[j]-y)
+  if(!across){
+    const back=(d,h,r)=>pt(d,h,-l-r)
+    for(const i of [-1,1])lancet(back,i*w*.52,2.44)
+    trim.box(back(0,-.29,.09),1.88,3.05,.25,a,limestone)
+    trim.box(back(0,-.26,.23),1.55,2.77,.11,a,iron)
+    trim.box(back(0,2.48,.24),1.85,.17,.44,a,cream)
+    trim.line(back(0,eaves+.52,.05),back(0,eaves+.52,.18),.43,limestone,.43,20)
+    trim.line(back(0,eaves+.52,.18),back(0,eaves+.52,.21),.32,lead,.32,20)
+  }
+  const face=(d,h,r)=>pt(d,h,l+r)
+  for(const i of [-1,0,1])lancet(face,i*w*.46,i?3.04:3.69)
+  trim.box(face(0,eaves+1.24,.08),1.34,.78,.145,a,lead)
+  trim.box(face(0,eaves+1.24,.145),1.17,.61,.12,a,cream)
+  trim.line(pt(0,eaves+pitch,-l-.25),pt(0,eaves+pitch,l+.25),.136,lead)
+}
+
 // A square stone bell tower stands above the trees in the churchyard.
 // Model the projecting string courses, buttresses and recessed belfry
 // individually. The silhouette is visible from the foot of the climb.

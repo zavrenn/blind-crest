@@ -47,6 +47,8 @@ function guardrail(section,start,end){
   section.add('trim',rail.geometry())
 }
 
+const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21022,21044]]
+
 // Uneven courses of split fieldstone. Each stone has a broken face, a
 // rounded shoulder and an inset edge darkened where it beds on its neighbours.
 export function wall(section,side,start,end,high){
@@ -56,11 +58,11 @@ export function wall(section,side,start,end,high){
   const edge=s=>wallEdge(s,side)
   const top=s=>wallTop(s,high)
   const length=end-start
-  const rendered=side<0&&start>=12666&&start<12734
+  const rendered=side<0&&renderedWalls.some(([a,b])=>start>=a&&end<=b)
   const bed=grid(5,Math.ceil(length*2),(b,u,v,j)=>{
     const s=start+v*length, k=side>0?j:5-j
     if(rendered){
-      // The white retaining wall at Ballig has a narrow projecting cap.
+      // White rendered masonry has a narrow projecting cap.
       const d=[-.063,-.059,-.089,-.089,.475,.475][k]
       const y=[-.24,high,high,high+.084,high+.084,-.36][k]
       const shade=[.86,1.62,1.35,1.62,1.21,.65][k]
@@ -73,9 +75,8 @@ export function wall(section,side,start,end,high){
     b.vertex(point(s,side*(edge(s)+inset),h*top(s)),[.245,.258,.256],s/2,h*.6)
   })
   if(rendered){
-    // Close the two exposed ends where the stone wall steps down.
-    for(const s of [start,end])if(s===12666||s===12734){
-      const i=s===start?0:bed.getAttribute('position').count-6
+    // Return the render around the ends, including gaps for side roads.
+    for(const i of [0,bed.getAttribute('position').count-6]){
       bed.setIndex([...bed.index.array,i,i+1,i+4,i,i+4,i+5,i+1,i+2,i+3,i+1,i+3,i+4])
     }
   }

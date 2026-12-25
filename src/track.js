@@ -5,9 +5,11 @@ import junctions from './course/junctions.json' with {type:'json'}
 import woodland from './course/woodland.json' with {type:'json'}
 
 export {curvature,heading,elevation,station,grade,width}
-// Estimates for the stone and white houses visible beyond Ballig junction.
+// Footprints visible on the approach to Doran's Bend and the climb
+// out of Glen Helen where there is no mapped outline.
 export const buildings=footprints.concat([
-  [13316,-14,8.1,10.8,-4,0,2],[13342,-11.6,13.4,8.1,-8,0,2]
+  [13316,-14,8.1,10.8,-4,0,2],[13342,-11.6,13.4,8.1,-8,0,2],
+  [16314,-10.3,16.7,9.3,4,4,1]
 ])
 export {clamp,mix,smooth,rng,damp} from './math.js'
 export const FINISH=LENGTH
@@ -79,6 +81,30 @@ for(const [s,side,angle,w] of junctions){
     last[1]=Math.max(last[1],centre+span)
   }else list.push([centre-span,centre+span,tan])
 }
+// Cut each side road into the bank itself. Use the same flared mouth
+// and skew to keep the trunks and undergrowth out of the carriageway.
+const approaches=junctionsBySide.map(roads=>{
+  const bins=Array.from({length:Math.ceil(LENGTH/80)},()=>[])
+  for(const road of roads){
+    const [a,b,skew]=road
+    const lo=Math.max(0,a+Math.min(0,22*skew)-3)
+    const hi=Math.min(LENGTH-1,b+Math.max(0,22*skew)+3)
+    for(let i=Math.floor(lo/80);i<=Math.floor(hi/80);i++)bins[i].push(road)
+  }
+  return bins
+})
+
+export function junctionClearance(s,side,d){
+  if(d>22)return 4
+  const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]
+  let edge=4
+  for(const [a,b,skew] of nearby){
+    const t=s-d*skew
+    edge=Math.min(edge,Math.max(a-t,t-b)+Math.min(1.29,.46*d))
+  }
+  return Math.max(d-19,edge)
+}
+
 const forest=new Uint8Array(LENGTH/20)
 for(const [s,kind] of woodland)forest.fill(kind,s/20)
 export const wooded=(s,side)=>forest[Math.floor(station(s)/20)]>>(side>0?2:0)&3
@@ -109,12 +135,13 @@ for(const [a,b] of streets){
 
 // Paved pull-ins, measured from the edge of the carriageway.
 export const forecourts=[[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
-  [14351,14396,-1,2.36],[14689,14736,1,3.51]]
+  [14351,14396,-1,2.36],[14689,14736,1,3.51],[17685,17711,-1,3.8],[17873,17902,-1,3.1]]
 
 // Short lengths of raised footway outside the villages, by bank.
-const leftPaths=[[15185,15303]]
-const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18]]
-export const paths=side=>side<0?leftPaths:rightPaths
+const leftPaths=[[15185,15303],[16300,16331],[20486,20508]]
+const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18],
+  [16248,17555,.85],[17555,19218,1.12],[19328,20461,1.18],
+  [20697,21019,.87],[21043,21508,.96]]
 const pathWidth=new Float32Array(LENGTH+1)
 for(const [a,b,extra] of rightPaths){
   if(!extra)continue
@@ -125,7 +152,8 @@ export function setback(s,side){
   const town=mix(footway[i],footway[i+1],u-i)
   const bridge=smooth(2740,2792,u)*smooth(2930,2876,u)
   const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):
-    smooth(12650,12670,u)*smooth(12749,12727,u)
+    Math.max(smooth(12650,12670,u)*smooth(12749,12727,u),
+      smooth(21011,21023,u)*smooth(21094,21068,u))
   const line=u>LENGTH/2?u-LENGTH:u
   const pit=side<0?smooth(-45,0,line)*smooth(185,158,line):0
   const base=mix(.57+1.51*town+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
@@ -153,11 +181,28 @@ function uninterrupted(side){
 const leftKerbs=uninterrupted(-1),rightKerbs=uninterrupted(1)
 export const kerbs=side=>side<0?leftKerbs:rightKerbs
 
+// A dropped kerb at each intersection leaves the way into the side road clear.
+function footpaths(runs,side){
+  const result=[]
+  for(const [a,b] of runs)for(const [u,v] of kerbs(side)){
+    const start=Math.max(u,a),end=Math.min(v,b)
+    if(end>start+.7)result.push([start,end])
+  }
+  return result
+}
+const leftPaving=footpaths(leftPaths,-1),rightPaving=footpaths(rightPaths,1)
+export const paths=side=>side<0?leftPaving:rightPaving
+const flags=new Uint8Array(LENGTH)
+for(const side of [-1,1])for(const [a,b] of paths(side)){
+  for(let i=Math.floor(a);i<b;i++)flags[i]|=side<0?1:2
+}
+export const paved=(s,side)=>urban(s)||!!(flags[Math.floor(station(s))]&(side<0?1:2))
+
 // Heights of the stonework and hedge above road level, left then right.
 // A zero pair leaves the view open across a lawn or forecourt.
 const verges=[
   [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
-  [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4031,.71,1.04,.43,1.39],
+  [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4030,.71,1.04,.43,1.39],
   [4153,0,0,.42,1.89],[4235,.69,0,.41,2.31],[4306,.56,1.25,0,0],
   [4364,0,0,0,0],[4392,0,0,.43,1.12],[4437,.57,1.19,.43,1.36],
   [4610,.71,2.11,0,2.12],[4745,.86,0,.52,1.42],[4970,.76,0,0,1.78],
@@ -196,7 +241,28 @@ const verges=[
   // Glen Helen to Sarah's Cottage
   [15600,.84,0,.6,0],[15633,.62,1.31,.57,1.14],[15674,.84,1.53,.73,2.38],
   [15730,.89,0,.57,2.45],[15814,.65,1.94,.98,2.28],[15892,.76,0,.44,2.26],
-  [15957,.68,1.29,0,1.91],[16058]
+  [15957,.68,1.29,0,1.91],
+  // Creg Willey's Hill and the open straight at Cronk-y-Voddy
+  [16058,.76,2.11,.54,1.41],[16201,.91,1.73,0,2.17],[16268,0,1.81,.66,1.29],
+  [16298,.64,0,0,1.24],[16332,.66,1.33,.54,1.19],[16412,0,1.15,0,1.81],
+  [16531,.71,1.16,.46,1.28],[16632,0,.87,0,1.16],[16783,0,0,0,.93],
+  [16922,0,0,0,0],[17261,0,1.32,.48,1.28],[17364,.66,0,0,1.81],
+  [17453,0,1.83,.54,1.04],[17530,.62,0,.71,1.24],[17602,0,1.38,.54,1.09],
+  [17685,0,0,0,1.17],[17711,.72,0,0,.94],[17801,.64,1.12,.62,1.24],
+  [17873,0,0,.43,1.61],[17902,.61,2.03,0,1.78],[18044,0,1.97,0,1.14],
+  // Drinkwater's and Handley's
+  [18139,.64,1.85,0,.84],[18307,0,1.45,.47,1.11],[18461,0,1.13,1.11,1.49],
+  [18635,.68,1.73,.57,1.16],[18782,0,1.16,0,1.25],[18841,0,.64,0,0],
+  [18993,.68,1.11,.65,1.26],[19121,.73,1.76,.52,1.15],[19179,1.12,0,.62,1.36],
+  [19251,.97,1.84,.75,0],[19327,0,1.77,0,1.24],[19467,.64,2.11,0,1.91],
+  [19629,.59,1.52,0,1.39],[19709,.84,1.16,0,1.36],[19795,.62,1.81,.58,1.45],
+  [19955,.55,1.86,.71,2.13],[20151,0,1.48,.64,1.99],[20322,0,1.21,.89,2.13],
+  // Barregarrow crossroads, descent and bridge
+  [20409,.8,0,.62,1.99],[20458,.59,1.23,0,.91],[20484,.67,0,0,0],
+  [20509,0,1.67,0,.92],[20633,0,1.38,.46,1.97],[20713,0,1.83,.7,2.17],
+  [20806,0,1.19,0,1.53],[20928,0,1.16,0,1.06],[21005,.81,1.53,.68,1.41],
+  [21022,.93,0,.87,0],[21044,1.38,2.08,.66,1.24],[21092,.72,2.31,0,.86],
+  [21205,.71,2.03,0,1.12],[21337,.8,1.27,0,0],[21408,0,1.91,0,0],[21508]
 ]
 
 function limits(side){

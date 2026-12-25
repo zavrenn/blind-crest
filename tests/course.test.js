@@ -93,6 +93,10 @@ test('riders set up outside Quarterbridge and switch sides through Braddan',()=>
 test('walls and hedges respect the junctions and forecourts on both sides',()=>{
   const covers=s=>([a,b])=>s>=a&&s<b
   for(const side of [-1,1]){
+    for(const [a,b] of paths(side)){
+      assert.ok(kerbs(side).some(([u,v])=>u<=a&&b<=v))
+      assert.ok(!junctionsBySide[side>0?1:0].some(([u,v])=>a<v&&b>u))
+    }
     let end=0
     for(const [a,b,stone,hedge] of boundaries(side)){
       assert.ok(b>a&&a>=end&&b<=LENGTH)
@@ -119,4 +123,12 @@ test('Laurel Bank has room for the raised footway on the inside of both right tu
   }
   assert.ok(setback(12700,-1)<.4)
   assert.ok(boundaries(-1).some(([a,b,h])=>a<12700&&b>12700&&h>1.2))
+})
+
+test('the open straight at Cronk-y-Voddy leads to a narrow bridge at Barregarrow',()=>{
+  for(const side of [-1,1]){
+    assert.ok(!boundaries(side).some(([a,b])=>a<17100&&b>17100))
+    assert.ok(boundaries(side).some(([a,b,h])=>a<21028&&b>21028&&h>.8))
+  }
+  assert.ok(setback(21028,-1)<.4)
 })

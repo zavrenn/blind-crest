@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,FINISH} from '../src/track.js'
+import {point,width,FINISH,junctionsBySide,junctionClearance} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover} from '../src/terrain.js'
 import {roadSurface,ground,landPoint} from '../src/landscape.js'
@@ -81,6 +81,20 @@ test('village plots meet the kerb near the road and the surveyed hills further o
       assert.ok(Math.abs(y-terrainHeight(heights,x,z))<1e-6)
     }
   }
+})
+
+test('the side roads follow their mapped skew through the grass banks',()=>{
+  for(const side of [-1,1]){
+    for(const [a,b,skew] of junctionsBySide[side>0?1:0]){
+      for(const d of [0,3.6,8,16]){
+        const s=(a+b)/2+d*skew
+        assert.ok(junctionClearance(s,side,d)<0)
+        assert.ok(ground(s,side*(width(s)+d))<.16)
+      }
+    }
+  }
+  assert.ok(junctionClearance(20480,-1,8)<0)
+  assert.ok(junctionClearance(20476,-1,8)>0)
 })
 
 test('the valley rises to the left of Laurel Bank and falls towards the river',()=>{

@@ -146,6 +146,18 @@ export function landmarks(batch,from,to){
   if(here(15880))boards(batch,15880,15910,-1,white,.18)
   if(here(15910))boards(batch,15910,15955,-1,14,.18)
 
+  if(to>16204&&from<16412)overhead(batch,from,to,16204,16412,1,[16321])
+  if(to>17195&&from<18295)overhead(batch,from,to,17195,18295,1,[17351,17585,17897])
+  if(to>20066&&from<20583)overhead(batch,from,to,20066,20583,-1,[20339,20456])
+  if(to>21049&&from<21508)overhead(batch,from,to,21049,21508,-1,[21049,21322])
+  if(here(20919)){
+    const rail=(s,h)=>point(s,wallEdge(s,1)-.12,h)
+    for(let s=20919;s<21015;s+=2){
+      batch.trim.box(rail(s,-.21),.136,1.42,.131,heading(s),white,zinc)
+      for(const h of [.49,1.14])batch.trim.line(rail(s,h),rail(s+2,h),.061,white)
+    }
+  }
+
   // Split stone garden returns running back from the footways.
   if(from>1610)return
   for(const side of [-1,1]){

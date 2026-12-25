@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
-import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,wooded,station} from './track.js'
+import {FINISH,CREST,smooth,mix,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,wooded,station,paved,forecourts,junctionClearance} from './track.js'
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
 import {bankReach} from './course/survey.js'
@@ -309,7 +309,7 @@ function asphalt(maps) {
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
       // Long hazard markings link the blind bends through Greeba and Glen Helen.
-      if(y>8350.&&y<12402.||y>12535.&&y<16058.)end=period/3.;
+      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21508.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
       float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
@@ -325,8 +325,8 @@ function asphalt(maps) {
       if(y>=8350.&&y<12535.)whiteEdge=(x>0.&&y>12372.&&y<12446.)?1.:0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
-      // Double white lines over the blind crest out of Crosby.
-      if(y>=7880.&&y<8350.){
+      // Double white lines over the crests at Crosby and Cronk-y-Voddy.
+      if(y>=7880.&&y<8350.||y>=17542.&&y<17882.){
         float pair=abs(lane-.146)+erosion;
         paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
       }
@@ -514,11 +514,22 @@ const turfShader=`
   }
 `
 
-export function ground(distance,x){
+export function ground(distance,x,clearance){
   const s=station(distance)
   const d=Math.max(0,Math.abs(x)-width(s))
+  const edge=clearance??junctionClearance(s,Math.sign(x),d)
+  if(edge<2.4){
+    const sideRoad=-.012+.16*smooth(.3,8,d)
+    if(edge<.18)return sideRoad
+    return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4,edge))
+  }
+  return bankHeight(s,x,d)
+}
+
+function bankHeight(s,x,d){
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
-  if(x>0&&s>=8878&&s<=8944&&d<7.6)return -.049
+  for(const [start,end,side,span] of forecourts)
+    if(s>=start&&s<=end&&x*side>0&&d<span+.1)return -.049
   if(urban(s)){
     if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
@@ -526,13 +537,14 @@ export function ground(distance,x){
   }
   const side=Math.sign(x)
   const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
-  return -.047+smooth(.25,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+  const start=d<4&&paved(s,side)?2.31:.25
+  return -.047+smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
 }
 
 // Sample the same transition for the banks and the buildings on them.
 // Nearby doorsteps follow the road. Hillside plots follow the height map.
-export function landPoint(heights,s,x){
-  const p=point(s,x,ground(s,x))
+export function landPoint(heights,s,x,clearance){
+  const p=point(s,x,ground(s,x,clearance))
   const w=width(s),d=Math.abs(x)-w
   // Measure relief relative to the road edge. This keeps the crest of
   // a cutting even when the elevation grid also picked up tree crowns.
@@ -560,13 +572,14 @@ function roadside(section,heights,side,from,to){
       const k=side<0?strips.length-1-i:i,d=strips[k]
       const lateral=d<=2.4?d:2.4+(d-2.4)*scale
       const x=side*(lateral+w)
-      const p=landPoint(heights,s,x)
+      const edge=junctionClearance(s,side,lateral)
+      const p=landPoint(heights,s,x,edge)
       if(d<0)p[1]-=.14
       if(d>90)p[1]-=smooth(90,119,d)*8
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
       const heather=mountain(s)
       land.vertex(p,[shade*(heather?1.46:.95),shade*(heather?.84:1.06),shade*.96],p[0]/13.1,p[2]/13.1)
-      blend.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0,smooth(6,83,lateral))
+      blend.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0,smooth(6,83,lateral),edge)
       if(s%16===0)row.push(...p)
       if(s===to||i===strips.length-1)continue
       const a=land.vertices.length/3-1,b=a+strips.length
@@ -575,7 +588,7 @@ function roadside(section,heights,side,from,to){
     if(row.length)section.ridges.push(new Float32Array(row))
   }
   const bank=land.geometry()
-  bank.setAttribute('blend',new T.Float32BufferAttribute(blend,2))
+  bank.setAttribute('blend',new T.Float32BufferAttribute(blend,3))
   section.add('turf',bank)
 }
 
@@ -590,9 +603,10 @@ export function landscape(maps,cover){
     shader.uniforms.grass={value:maps.grass}
     shader.uniforms.detail={value:maps.lawn}
     shader.uniforms.scree={value:maps.cliff}
+    shader.uniforms.tar={value:maps.road}
     shader.uniforms.boulder={value:maps.lichen}
-    shader.vertexShader='attribute vec2 blend; varying vec2 verge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n verge=blend;')
-    shader.fragmentShader='varying vec2 verge; uniform float breezeClock; uniform sampler2D scree,boulder;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.vertexShader='attribute vec3 blend; varying vec3 verge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n verge=blend;')
+    shader.fragmentShader='varying vec3 verge; uniform float breezeClock; uniform sampler2D scree,boulder,tar;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 detailN;
       vec3 turf=turfAt(vMapUv,map,scree,detailN);
       // On the steepest facets the soil gives way to fractured slate.
@@ -632,7 +646,9 @@ export function landscape(maps,cover){
       soil*=mix(vec3(1.),mix(vec3(.693,.782,.759),vec3(1.18,1.113,.93),seed)
         +vec3(.188,.174,.114)*beam*seed,(1.-face)*(1.-apronEdge)*.73);
       soil*=mix(vec3(1.),mix(vec3(.62,.817,.85),vec3(1.12,1.,.837),patchy)*grain,(1.-face)*(1.-apronEdge)*.87);
-      diffuseColor.rgb*=mix(soil,fieldTint(pos,map),verge.y*(1.-.79*face));
+      vec3 road=texture2D(tar,pos/3.4).rgb;
+      float grassEdge=smoothstep(-.11,.14,verge.z+.57*detailN.x);
+      diffuseColor.rgb*=mix(.71*road,mix(soil,fieldTint(pos,map),verge.y*(1.-.79*face)),grassEdge);
     `).replace('#include <opaque_fragment>',`
       // Diffuse transmission through the tips of grass above shaded slopes.
       outgoingLight+=diffuseColor.rgb*vec3(.167,.163,.113)*(1.-face);
