@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth,urban,paved as hasFootway,FINISH} from './track.js'
+import {rng,width,point,heading,mix,clamp,smooth,urban,stationGarden,paved as hasFootway,FINISH} from './track.js'
 import {ground,landPoint} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
@@ -181,7 +181,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
     if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,39462,49848,55555,60095].includes(start)
+    const marshal=starter||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,39462,49848,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -212,7 +212,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
     }
     const yaw=heading(s)+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
-    const offset=(rails?.distance??.354)-.354
+    const offset=start===27667?stationGarden(s)-.354:(rails?.distance??.354)-.354
     const x=side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
     const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'?.102:.023)
     const [cx,roadY,cz]=point(s,x,base)
@@ -480,7 +480,7 @@ const crowds=[
   [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],[24228,-1,3],[24377,-1,2],[24512,1,2],
   [24719,-1,3],[24734,-1,2],[24745,1,2],[24800,-1,7],
   [24974,-1,2],[25328,-1,4],[25595,-1,3],[26045,1,2],[26527,-1,2],[26662,-1,2],[26733,1,2],
-  [27549,-1,6],[27553,1,2],[27668,-1,12],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
+  [27549,-1,6],[27553,1,2],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
 export function spectators(){
@@ -502,6 +502,10 @@ export function audience(section,batch,from,to,heights){
   if(from<=27649&&to>27649){
     group(section,batch,{s:27649,side:1,n:17,area:'crest',rails:{start:27648.72,count:5,distance:5.6}})
   }
+  if(from<=27655&&to>27655){
+    group(section,batch,{s:27655,side:-1,n:17,area:'crest',rails:{start:27654.75,count:5,distance:6.38}})
+  }
+  if(from<=27667&&to>27667)group(section,batch,{s:27667,side:-1,n:13,area:'crest'})
   if(from<=27695&&to>27695)group(section,batch,{s:27695,side:1,n:21,area:'crest'})
   for(const [s,side,n] of crowds){
     if(s<from||s>=to)continue

@@ -347,6 +347,10 @@ function asphalt(maps) {
         float pair=abs(lane-.146)+erosion;
         paint=(1.-smoothstep(.051-dx,.064+dx,pair))*(x<0.?1.:dash);
       }
+      if(y>=27651.&&y<27709.){
+        float pair=abs(lane-.146)+erosion;
+        paint=max((1.-smoothstep(.051-dx,.064+dx,pair))*(x<0.?dash:1.),stripe*shoulderPaint*whiteEdge);
+      }
       // Controlled crossings at the village junctions.
       float crossingD=min(min(abs(y-279.),abs(y-7669.)),min(abs(y-569.),abs(y-1151.)));
       crossingD=min(crossingD,abs(y-23361.));

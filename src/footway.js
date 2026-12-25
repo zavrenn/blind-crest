@@ -58,7 +58,7 @@ export function pavement(b,side,start,end,from,to,kerbOnly=false){
     const striped=side<0?s>556&&s<575||s>15188&&s<15300||s>23027&&s<23149||s>23826&&s<24934||s>25412&&s<26070||s>26285&&s<26587||
       s>27049&&s<27380:(s>1088&&s<1162||s>2088&&s<2167||s>4176&&s<4257||s>6060&&s<6161||
       s>9470&&s<9580||s>10020&&s<10114||s>11222&&s<11315||s>13748&&s<13932||s>14175&&s<14236||
-      s>16581&&s<17469||s>19334&&s<19628||s>20193&&s<20466||s>22894&&s<23176||s>27127&&s<27238)
+      s>16581&&s<17469||s>19334&&s<19628||s>20193&&s<20466||s>22894&&s<23176||s>27127&&s<27238||s>27657&&s<27686)
     const lip=granite.clone().multiplyScalar((striped?(Math.floor(s)%2?1.88:.043):1)*(.93+.69*noise()+.238*Math.cos(.733*s)))
     const strike=s=>point(s,side*(width(s)+d0(s)),.001)
     const gutter=s=>point(s,side*(width(s)-.136+.049*Math.sin(s*1.2)+.057*Math.cos(.71*s+side)),.0019)

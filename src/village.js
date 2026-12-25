@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide} from './track.js'
+import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide,stationGarden} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,ballaughShelter} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,stationRoadCorner,ballaughShelter} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -99,7 +99,7 @@ function entrance(b,pt,box,t,y,h,paint,cap,rand){
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
 
-// The white cottage at Rhencullen has a glazed porch under a slate gable.
+// Glazed porch under a slate gable.
 function porch({trim,window,roof},pt,box,t,y,h){
   const p=(x,v,d)=>pt(t+x,y+v,d)
   for(const side of [-1,1]){
@@ -144,14 +144,15 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const garden=rng(Math.floor(s*6563))
   const planted=garden()<.315
   const left=-length/2,right=length/2
-  const count=s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
+  const glazedPorch=s===24731.7||s===27685||s===27694.8
+  const count=s===27673.5?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
   const ww=Math.min(length/count-.36,between(.735,1.557))
-  const door=s===24589.1?2:s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
+  const door=s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
   const cols=pick([1,2,2,3,3,4])
   const rows=pick([1,1,1,2,2])
   const bays=Array.from({length:count},(_,j)=>({t:left+(j+.5)*length/count,w:j===door?1.03:ww,isDoor:j===door}))
   const base=between(.545,.858)
-  const recess=s===24731.7?.092:between(.069,.377)
+  const recess=glazedPorch?.092:between(.069,.377)
   const cottage=stories===1&&Math.sin(1.637*s)>.057
   const timber=frame.clone().multiplyScalar(.701+.4*garden())
   const glazingBars=cottage?Math.max(2,cols):cols
@@ -192,7 +193,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
         face.quad(pt(lo,v),pt(hi,v),pt(hi,v,recess),pt(lo,v,recess),patina,w/2,recess/2)
       }
       if(entry){
-        const front=s===24731.7?-.98:0
+        const front=glazedPorch?-.98:0
         const doorBox=(u,h,d,...rest)=>box(u,y+h,front+d,...rest)
         const inset=paint.clone().multiplyScalar(.68)
         const brass=color(0xba9953)
@@ -455,14 +456,16 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
-    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,27669.4,27674.1,27687.9,27714.9].includes(s)
+    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
+    27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
   const tint=bare?color(0xffffff).multiplyScalar(1.45):color(pick([0xfff8e9,0xffffff,0xf8eed9,0xfffafa,0xefecec,0xe6e9e5,0xe1dad0]))
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const row=rhencullenRow(s)
-  const windowPaint=row||random()<.53?white:paint
+  const ballaugh=s===27673.5||s===27685||s===27694.8
+  const windowPaint=row||ballaugh||random()<.53?white:paint
   if(limewashed)tint.set(0xe3edff).multiplyScalar(1.69)
   if(s===24510.8)tint.set(0xb9b4ac)
   if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
@@ -533,7 +536,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=hip?t===left:terrace?t===left||!row&&s>50:random()<.75
+    const stack=hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -593,7 +596,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  if(row?s===24731.7:hasDormer){
+  if(row?s===24731.7:hasDormer&&!ballaugh){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
   }
@@ -855,8 +858,66 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
   }
 }
 
+// The two branches of Station Road pass either side of a planted island.
+function stationRoad({trim,paving,ashlar,parget}){
+  const pt=(s,h,d)=>{
+    const x=-width(s)-d
+    return point(s,x,h+ground(s,x))
+  }
+  const outline=[[27653,.53],[27654,.36],[27662.7,.36],[27663.13,.71],[27662.91,1.28],
+    [27658.7,3.81],[27654.11,6.04],[27653.18,5.88],[27652.71,5.13],[27652.54,1.33]]
+  const centre=pt(27656,.145,2.45),lawn=color(0x98a751).multiplyScalar(4.35)
+  let count=0
+  for(let i=0;i<outline.length;i++){
+    const [s,d]=outline[i],[u,r]=outline[(i+1)%outline.length]
+    const n=Math.ceil(Math.hypot(u-s,r-d)/.79)
+    const p=(j,h,inset=0)=>pt(mix(mix(s,u,j/n),27656,inset),h,mix(mix(d,r,j/n),2.45,inset))
+    for(let j=0;j<n;j++){
+      const tint=count++%2?white:black
+      trim.quad(p(j,-.08),p(j+1,-.08),p(j+1,.168),p(j,.168),tint,1,1,0,0,grey)
+      trim.quad(p(j,.168),p(j+1,.168),p(j+1,.164,.068),p(j,.164,.068),tint)
+      paving.quad(p(j,.164,.068),p(j+1,.164,.068),centre,centre,lawn,.47,1.33,j*.47)
+    }
+  }
+  const plants=rng(370)
+  for(const [s,d,span] of [[27655.48,1.52,3.46],[27659.62,1.24,2.87],[27654.74,3.74,1.76]]){
+    const a=heading(s)
+    ashlar.box(pt(s,.047,d),1.07,.438,span,a,stone,grey)
+    trim.box(pt(s,.475,d),1.11,.069,span+.08,a,shell)
+    trim.box(pt(s,.532,d),.871,.027,span-.14,a,color(0x3b3525))
+    for(let i=0;i<span*6;i++){
+      const t=s+plants()*(span-.37)-span*.5+.185,x=d+plants()*.694-.347
+      sprig(trim,pt,t,.547,x,.156+.127*plants(),plants)
+      sprig(trim,pt,t,.685,x,.12,plants,[0xe3aa29,0xd94a18,0xffe587][i%3])
+    }
+  }
+  // The white garden wall turns away from the kerb towards the junction.
+  const wash=white.clone().multiplyScalar(1.71)
+  for(const [start,end] of [[27666.4,27675.2],[27677,27684.3],[27686.35,27692.1],[27694.2,27699.5]]){
+    const line=(s,h,d)=>pt(s,h,stationGarden(s)+d)
+    for(let s=start;s<end;s+=.85){
+      const t=Math.min(s+.85,end)
+      const panel=(a,b,d,e,tint)=>parget.quad(line(s,a,d),line(t,a,d),line(t,b,e),line(s,b,e),tint,t-s,.61,s,0,shell)
+      panel(-.09,.572,-.128,-.128,wash)
+      panel(.572,.572,-.162,.162,wash)
+      panel(.572,-.09,.128,.128,stone)
+      if(s>27679&&s<27690) sprig(trim,pt,s,.125,stationGarden(s)+.55,.59,plants)
+    }
+    for(const s of [start,end]){
+      parget.box(line(s,-.124,0),.382,.881,.412,heading(s),wash,shell)
+      trim.box(line(s,.741,0),.454,.081,.479,heading(s),stone,grey)
+    }
+  }
+  for(const [from,to] of [[27643.6,27652.2],[27664.2,27676]]){
+    for(let s=from;s<to-.6;s+=1.25){
+      trim.quad(pt(s,.029,.154),pt(s+.695,.029,.154),pt(s+.695,.029,.33),pt(s,.029,.33),white)
+    }
+  }
+}
+
 function street(batch,side,from,to,skew){
   const s=(from+to)/2,half=(to-from)/2
+  if(side<0&&s>27640&&s<27677)return
   if(side<0&&s>24132&&s<24191)return // shared garage forecourt
   const p=(u,d,h)=>{
     const t=s+u+d*skew
@@ -968,6 +1029,7 @@ export function village(maps,frontages){
 
 export function streets(section,batch,from,to,heights){
   batch.roof.ridges=section.ridges
+  if(from<=27656&&27656<to)stationRoad(batch)
   if(from<=24171&&24171<to)garageSign(batch,24171,-6.6)
   if(from<=23714&&23714<to)busShelter(batch,23714,-8.24)
   if(from<=4418&&4418<to)fillingStation(batch)
@@ -1006,9 +1068,11 @@ export function streets(section,batch,from,to,heights){
     const site=houseSite(heights,s,x,length,depth,angle)
     if(s===609.6||s===641.2||s===678.9){
       upperSchool(batch,s,site,a,length,depth)
+    }else if(s===27658.3||s===27664.6){
+      stationRoadCorner(batch,site,a,length,depth)
     }else if(s===27675.2){
       raven(batch,site,a,length,depth)
-    }else if(s===27692.2){
+    }else if(s===27692.2&&x>0){
       ballaughShelter(batch,s,x)
     }else if(s===27537){
       carSales(batch,site,a,length,depth)
@@ -1042,7 +1106,7 @@ export function streets(section,batch,from,to,heights){
   }
   if(to>24522&&from<24612)pavement(batch,1,Math.max(24522,from),Math.min(24612,to),24522,24612,true)
   if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
-  for(const s of [23839,23883,27016])if(s>=from&&s<to)lamp(batch,s,-1)
+  for(const s of [23839,23883,27016,27642])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1

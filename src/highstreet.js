@@ -702,6 +702,85 @@ export function garageSign({trim,sign},s,offset){
   sign.quad(face(-.51,1.06),face(.51,1.06),face(.51,3.09),face(-.51,3.09),cream,.165,.123,.216,.001)
 }
 
+// The paired bay fronts on Station Road have different plot depths,
+// but share a cornice and a continuous slate roof above the dormers.
+export function stationRoadCorner({trim,lime,window,roof},site,a,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const l=length*.5,w=depth*.5
+  const p=(t,h,d=0)=>[x+t*sn+c*(w+d),y+h,z-t*c+sn*(w+d)]
+  const box=(t,h,d,b,v,r,col,foot=col)=>trim.box(p(t,h,d),r,v,b,a,col,foot)
+  const start=lime.vertices.length
+  const render=color(0xe6e3bd).multiplyScalar(1.51),stone=color(0xfffaee).multiplyScalar(1.36)
+  const white=color(0xf4f3e9),slate=color(0x827c80),glass=color(0x65777d)
+  const eave=6.54,ridge=9.11
+  lime.box(p(0,site.bottom,-w),depth,eave-site.bottom,length+.24,a,render,limestone)
+  for(const h of [.3,3.19,6.13,6.37])box(0,h,0,length+.29,.146,.38,stone,limestone)
+  for(const d of [.24,-depth-.23]){
+    roof.quad(p(-l-.23,eave,d),p(l+.23,eave,d),p(l+.23,ridge,-3.92),p(-l-.23,ridge,-3.92),slate,length*.44,2.3)
+    trim.line(p(-l-.21,eave,d),p(l+.21,eave,d),.077,lead)
+  }
+  roof.ridges.push(new Float32Array([...p(-l,ridge,-3.92),...p(l,ridge,-3.92)]))
+  for(const t of [-l-.12,l+.12]){
+    const peak=p(t,ridge,-3.92)
+    lime.quad(p(t,eave,-depth),p(t,eave),peak,peak,render,depth/2,1.28)
+  }
+  const stack=l-.53
+  lime.box(p(stack,7.64,-3.92),1.36,2.39,.87,a,render)
+  box(stack,9.89,-3.92,1.076,.21,1.54,lead)
+  for(const d of [-4.29,-3.56])trim.line(p(stack,10.03,d),p(stack,10.47,d),.137,iron,.112,10)
+  function sash(t,h,d,b,v,angle=0){
+    const cs=Math.cos(angle),ss=Math.sin(angle)
+    const pt=(u,k,r)=>p(t+cs*u-ss*r,h+k,d+ss*u+cs*r)
+    const rail=(u,k,length,height,r)=>trim.box(pt(u,k,r),.082,height,length,a+angle,white)
+    trim.box(pt(0,0,.024),.08,v,b,a+angle,iron)
+    for(const side of [-1,1]){
+      for(let i=0;i<5;i++){
+        const u=side*b*(.451-i*.032)
+        const shade=.298+.117*Math.cos(i*2.89+t*7)
+        trim.box(pt(u,0,.071),.012,v,b*.033,a+angle,white.clone().multiplyScalar(shade))
+      }
+    }
+    window.quad(pt(-b/2,0,.091),pt(b/2,0,.091),pt(b/2,v,.091),pt(-b/2,v,.091),glass)
+    for(const u of [-b/2,b/2])rail(u,0,.083,v,.107)
+    if(b>1.26)rail(0,0,.056,v,.114)
+    for(const k of [0,v*.59,v])rail(0,k,b+.117,.072,.125)
+    trim.box(pt(0,-.102,.124),.27,.122,b+.239,a+angle,stone,limestone)
+  }
+  const bay=l*.414,door=-l*.479
+  // Canted windows turn back into the render on either side.
+  for(const [t,d,b,angle] of [[bay,1.01,1.84,0],[bay-1.269,.505,1.229,.966],[bay+1.269,.505,1.229,-.966]]){
+    lime.box(p(t,-.58,d),.126,6.964,b+.079,a+angle,render,limestone)
+    for(const h of [.32,3.12,3.31,6.07,6.28])trim.box(p(t,h,d),.349,.162,b+.168,a+angle,stone,limestone)
+    for(const h of [.706,3.808])sash(t,h,d+.065,b-.351,1.961,angle)
+  }
+  lime.quad(p(bay-1.62,6.39),p(bay+1.62,6.39),p(bay+.94,6.39,1.04),p(bay-.94,6.39,1.04),stone)
+  for(const t of [door,bay]){
+    const twin=t===bay,d=twin?.39:.093,r=twin?1.358:.806
+    lime.box(p(t,6.46,d-1.18),2.36,1.704,r*2,a,render)
+    const peak=p(t,8.736,d)
+    lime.quad(p(t-r,8.16,d),p(t+r,8.16,d),peak,peak,stone,r,.29)
+    for(const side of [-1,1]){
+      const edge=t+side*(r+.09)
+      roof.quad(p(edge,8.14,d+.129),p(edge,8.14,-2.58),p(t,8.76,-2.58),p(t,8.76,d+.129),slate,1.31,.71)
+      trim.line(p(edge,8.12,d+.137),p(t,8.742,d+.137),.089,stone)
+    }
+    for(const off of twin?[-.551,.551]:[0])sash(t+off,6.683,d,.752,1.127)
+  }
+  sash(door,3.829,0,1.186,1.77)
+  box(door,.032,.042,1.863,2.502,.121,lead)
+  box(door,.092,.117,1.176,2.289,.117,color(0x324844))
+  box(door,.998,.187,.411,.062,.044,brass)
+  for(const i of [-1,1]){
+    box(door+i*.867,.046,.228,.218,2.26,.513,stone)
+    box(door+i*.867,2.24,.228,.383,.149,.652,stone,limestone)
+  }
+  const arch=u=>p(door+1.027*Math.cos(u),2.382+.479*Math.sin(u),.417)
+  for(let i=0;i<12;i++)trim.line(arch(i*Math.PI/12),arch((i+1)*Math.PI/12),.14,stone)
+  trim.line(p(l-.069,.092,.116),p(l-.069,eave,.116),.059,lead)
+  lime.heights??=[]
+  for(let i=start+1;i<lime.vertices.length;i+=3)lime.heights.push(lime.vertices[i]-y)
+}
+
 // The short, twin-chimney elevation of The Raven faces the bridge.
 // Its public entrance is around the corner on the long north wall.
 export function raven({trim,lime:plaster,window,sign,pads,roof},site,a,length,depth){
