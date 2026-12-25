@@ -56,4 +56,6 @@ Press **B** from the start screen to practice just this section. You start at sp
 
 ## License
 
-Released under the [MIT License](LICENSE). Built with [Three.js](https://threejs.org/), using CC0 textures and HDR maps from [Poly Haven](https://polyhaven.com/).
+The game code is released under the [MIT License](LICENSE). Built with [Three.js](https://threejs.org/), using CC0 textures and HDR maps from [Poly Haven](https://polyhaven.com/).
+
+See [Mountain Course data](src/course/README.md) for OpenStreetMap and Copernicus credits and licensing.
