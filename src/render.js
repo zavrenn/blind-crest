@@ -288,13 +288,19 @@ export function cameraRig(canvas,maps) {
       if(length(ray)<3.)return rgb;
       float through=sunshine(eye[3].xyz+.5*ray);
       float lit=0.;
+      // Each step can cross into a different shadow cascade. Emit fixed
+      // comparisons so the driver never needs gradients inside the loop.
+      #pragma unroll_loop_start
       for(int i=0;i<12;i++){
-        float f=(float(i)+seed)/12.;
-        vec4 p=vec4(eye[3].xyz+f*ray,1.);
-        // The 91 m shadow range splits at 23.8 m with a short overlap.
-        vec4 q=f*min(z,74.)<22.?nearLight*p:farLight*p;
-        lit+=textureLod(sunAtlas,q.xyz,0.);
+        {
+          float f=(float(UNROLLED_LOOP_INDEX)+seed)/12.;
+          vec4 p=vec4(eye[3].xyz+f*ray,1.);
+          // The 91 m shadow range splits at 23.8 m with a short overlap.
+          vec4 q=f*min(z,74.)<22.?nearLight*p:farLight*p;
+          lit+=textureLod(sunAtlas,q.xyz,0.);
+        }
       }
+      #pragma unroll_loop_end
       float mu=dot(normalize(ray),normalize(vec3(sunSlope.x,1.,sunSlope.y)));
       float phase=.51+.31/pow(1.25-mu,1.5);
       // The longest rays into the sky leave the low haze above

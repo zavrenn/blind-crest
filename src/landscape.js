@@ -67,6 +67,12 @@ function asphalt(maps) {
         float r=mix(.042,.065,t);
         return r*r/(h*h+dot(d,d));
       }
+      vec2 riderOffset(vec2 p,int index){
+        vec2 delta=p-riders[index].xy;
+        delta.y-=round(delta.y/${FINISH.toFixed(1)})*${FINISH.toFixed(1)};
+        delta.x-=angles[index]*delta.y;
+        return delta;
+      }
       float hash21(vec2 v) {
         vec3 q=fract(v.xyx*vec3(.1031,.103,.0973));
         q+=dot(q,q.yzx+33.33);
@@ -432,15 +438,15 @@ function asphalt(maps) {
       // All three projections share the sun direction and texel scale.
       vec2 pixelRadius=.5*max(fwidth(rays[0].xy),max(fwidth(rays[1].xy),fwidth(rays[2].xy)));
       float shadow=1.,occlusion=1.;
+      // Keep the interpolator indices literal and the depth comparisons
+      // outside divergent rider loops on Direct3D.
+      vec2 dBike;
+      #pragma unroll_loop_start
       for(int i=0;i<${count};i++){
+      dBike=riderOffset(p,UNROLLED_LOOP_INDEX);
+      if(max(abs(dBike.x),abs(dBike.y))<6.2){
         vec4 rider=riders[i];
-        vec2 dBike=p-rider.xy;
-        dBike.y-=round(dBike.y/${FINISH.toFixed(1)})*${FINISH.toFixed(1)};
-        if(abs(dBike.y)>=6.2)continue;
-        dBike.x-=angles[i]*dBike.y;
-        if(abs(dBike.x)>=6.2)continue;
-        // ANGLE on Direct3D needs literal indices for interpolated inputs.
-        vec3 rayToBike=i==0?rays[0]:i==1?rays[1]:${count===4?'i==2?rays[2]:rays[3]':'rays[2]'};
+        vec3 rayToBike=rays[i];
         vec3 slider=knees[i],pipe=pipes[i],silencer=cans[i];
         vec4 tread=treads[i];
         vec2 axles=bases[i],axleLoad=loads[i];
@@ -468,7 +474,7 @@ function asphalt(maps) {
         vec2 mass=(dBike-vec2(.711*rider.w,.017))*vec2(2.64,1.368);
         float belly=exp(-dot(mass,mass))*(1.-smoothstep(.01,.61,rider.z));
         float exhaust=occludePipe(dBike*vec2(1.,-1.),pipe,silencer);
-        if(i==twin)exhaust+=occludePipe(dBike*vec2(1.,-1.),leftPipe,leftCan);
+        if(UNROLLED_LOOP_INDEX==twin)exhaust+=occludePipe(dBike*vec2(1.,-1.),leftPipe,leftCan);
         contact*=(1.-(.187+.428*rider.w*rider.w)*belly)*(1.-.905*min(exhaust,1.));
         // Stationary shade moves across the lens with the tarmac. Only
         // carry the moving silhouette through the exposure, including
@@ -488,12 +494,14 @@ function asphalt(maps) {
           movingLight=0.;
           for(int j=0;j<16;j++){
             vec2 tap=vogelDiskSample(j,16,angle)*radiusUV;
-            movingLight+=texture(motorDepth,q+vec3(tap,0.))/16.;
+            movingLight+=textureLod(motorDepth,q+vec3(tap,0.),0.)/16.;
           }
         }
         occlusion*=contact;
         shadow=min(shadow,movingLight);
       }
+      }
+      #pragma unroll_loop_end
       if(occlusion<1.||shadow<1.){
         float contact=occlusion,movingLight=shadow;
         // The tyre occludes diffuse skylight. Preserve direct sunlight
