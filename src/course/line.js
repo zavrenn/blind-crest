@@ -53,6 +53,21 @@ for(const h of [32,16,8,4,2,1]){
     }
   }
 }
+
+// Aim just across the centre of the road at Ballacrye. Intersect the
+// straight takeoff path with each road cross-section so the rider can
+// finish the double left before the tyres unload and turn after landing.
+const crest=28816/stride
+const direction=heading(28816)-.014
+const u=Math.cos(direction),v=Math.sin(direction)
+for(let i=28710/stride;i<=29020/stride;i++){
+  const s=i*stride
+  const blend=smooth(28710,28796,s)*smooth(29020,28858,s)
+  const dx=X[crest]-X[i],dz=Z[crest]-Z[i]
+  const target=(dx*u+dz*v+.45)/(u*U[i]+v*V[i])
+  offset[i]+=blend*(target-offset[i])
+}
+
 // Smooth the transition into and out of a constrained apex.
 function smoothLine(){
   const next=new Float64Array(n)

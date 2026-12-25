@@ -84,6 +84,19 @@ test('Ballaugh Bridge rises between a tight left and the village crossroads',()=
   }
 })
 
+test('the line straightens over Ballacrye before the descent to Quarry Bends',()=>{
+  assert.ok(elevation(28816)>elevation(28595)+2.5)
+  assert.ok(elevation(28816)>elevation(28836)+.29)
+  for(let s=28810;s<=28842;s+=2){
+    assert.ok(Math.abs(racingLine(s))<.65)
+    assert.ok(Math.abs(lineBend(s))<.00005)
+  }
+  near(elevation(28905),27.1,.4)
+  near(elevation(29010),25.3,.4)
+  near(elevation(29219),23.5,.4)
+  near(elevation(29727),18,.4)
+})
+
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
   for(const [s,east,south] of [[555,-436,342],[2115,-1569,1408],[12411,-9910,-3836],
     [38268,5888,-17131],[39462,6005,-16104],[59956,606,-387]]){
