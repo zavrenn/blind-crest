@@ -524,6 +524,15 @@ export function ground(distance,x){
   return -.047+smooth(.25,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
 }
 
+// Sample the same transition for the banks and the buildings on them.
+// Nearby doorsteps follow the road. Hillside plots follow the height map.
+export function landPoint(heights,s,x){
+  const p=point(s,x,ground(s,x))
+  const d=Math.abs(x)-width(s)
+  if(d>14)p[1]+=smooth(14,90,d)*(terrainHeight(heights,p[0],p[2])-p[1])
+  return p
+}
+
 function roadside(section,heights,side,from,to){
   const land=new Batch(),gravel=[]
   const strips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
@@ -538,11 +547,9 @@ function roadside(section,heights,side,from,to){
       const k=side<0?strips.length-1-i:i,d=strips[k]
       const lateral=d<=2.4?d:2.4+(d-2.4)*scale
       const x=side*(lateral+w)
-      const p=point(s,x,ground(s,x)-(d<0?.14:0))
-      if(d>14){
-        const y=terrainHeight(heights,p[0],p[2])
-        p[1]+=smooth(14,90,lateral)*(y-p[1])-smooth(90,119,d)*8
-      }
+      const p=landPoint(heights,s,x)
+      if(d<0)p[1]-=.14
+      if(d>90)p[1]-=smooth(90,119,d)*8
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
       const heather=mountain(s)
       land.vertex(p,[shade*(heather?1.46:.95),shade*(heather?.84:1.06),shade*.96],p[0]/13.1,p[2]/13.1)

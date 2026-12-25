@@ -22,7 +22,7 @@ export function buildSection(from,{heights,finishes}){
   const batch={}
   for(const key of finishes)batch[key]=new Batch()
   roadSurface(section,heights,from,to)
-  streets(section,batch,from,to)
+  streets(section,batch,from,to,heights)
   raceFurniture(section,batch,from,to)
   audience(section,batch,from,to)
   for(const [name,b] of Object.entries(batch)){

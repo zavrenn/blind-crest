@@ -3,7 +3,7 @@ import {color,TAU} from './geometry.js'
 import {width,point,rng,heading,mix,boundaries,kerbs,buildings,urban,junctionsBySide} from './track.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
-import {ground} from './landscape.js'
+import {ground,landPoint} from './landscape.js'
 import {signPaint,shopfront,church,kiosk,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 
@@ -373,14 +373,14 @@ function dormer(batch,pt,box,t,eave,roof,depth,frame){
   box(t,y-.028,front-.029,1.253,.051,.283,shell)
 }
 
-function cottage(batch,s,x,length,stories,depth,angle,terrace=false) {
+function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
   random=rng(7729+Math.round(s*10))
   const extra=rng(8713+Math.floor(s*1e4))
   const side=Math.sign(x),left=-length/2,right=length/2
-  const roof=between(1.95,3.48)
-  const eave=stories*2.75+between(.31,.74)
-  const a=heading(s)+angle,dx=Math.cos(a),dz=Math.sin(a)
-  const [px,cy,pz]=point(s,x,ground(s,x))
+  const roof=terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const eave=stories*2.75+(terrace?.51:between(.31,.74))
+  const dx=Math.cos(a),dz=Math.sin(a)
+  const [px,cy,pz]=centre
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
@@ -390,7 +390,7 @@ function cottage(batch,s,x,length,stories,depth,angle,terrace=false) {
   const tint=bare?color(0xffffff).multiplyScalar(1.45):color(pick([0xfff8e9,0xffffff,0xf8eed9,0xfffafa,0xefecec,0xe6e9e5,0xe1dad0]))
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const windowPaint=random()<.53?white:paint
-  if(terrace)tint.set(0xe6ebed).multiplyScalar(.92)
+  if(terrace)tint.set(s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   const low=tint.clone().multiplyScalar(.61)
   for (const d of [0,depth]) {
     if(d)face.quad(pt(left,-1,d),pt(right,-1,d),pt(right,eave,d),pt(left,eave,d),tint,length/2,(eave+1)/2,0,0,low)
@@ -629,23 +629,116 @@ function weather(material,maps,key){
 }
 
 
-function distantHouse(batch,s,x,length,depth,angle,levels,kind){
-  const a=heading(s)+angle,c=Math.cos(a),sn=Math.sin(a)
-  const [px,y,pz]=point(s,x,ground(s,x))
+function distantHouse(batch,s,x,length,depth,a,levels,kind,[px,y,pz]){
+  const c=Math.cos(a),sn=Math.sin(a)
   const pt=(d,h,u)=>[px+d*c+u*sn,y+h,pz+d*sn-u*c]
-  const roof=kind===1?1:kind===2?1.6:2.8
-  const eave=kind===1?2.4:kind===2?5.2:levels*2.91
-  const tint=kind===2?color(0x939997):color(0xe5e0d4)
   const w=depth*.5,l=length*.5
-  batch.parget.box(pt(0,-3,0),depth,eave+3,length,a,tint,stone)
+  const {trim,parget}=batch
+  if(kind===7){
+    // Freestanding canopies have open sides and a column on each island.
+    trim.box(pt(0,4.32,0),depth,.58,length,a,white,stone)
+    trim.box(pt(0,4.77,0),depth+.06,.14,length+.06,a,red)
+    for(const t of [-l*.59,l*.59])for(const d of w>6?[-w*.51,w*.51]:[0]){
+      trim.box(pt(d,-.44,t),.48,4.84,.58,a,shell,grey)
+      trim.box(pt(d,-.34,t),1.46,.63,3.9,a,stone,grey)
+      trim.box(pt(d,.29,t+.8),.66,1.73,.83,a,white,grey)
+      trim.box(pt(d,1.83,t+.8),.71,.27,.91,a,red)
+    }
+    return
+  }
+  const shed=kind===1||kind===0&&depth*length<26
+  const mill=kind===2||s>3060&&s<3340&&x>0
+  const seed=rng(311+Math.round(s*10))
+  const roof=shed?Math.min(.92,w*.54):mill?Math.min(2.21,w*.216):Math.min(3.6,w*(.43+.24*seed()))
+  const eave=shed?2.33:mill?5.26:levels*2.88+.22
+  const tint=mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
+  const slate=mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
+  const dark=color(0x293438)
+  parget.box(pt(0,-3,0),depth,eave+3,length,a,tint,grey)
   for(const side of [-1,1]){
     const d=side*(w+.19)
     batch.roof.quad(pt(d,eave-.1,-l-.24),pt(d,eave-.1,l+.24),pt(0,eave+roof,l+.24),pt(0,eave+roof,-l-.24),
-      grey,length/3,depth/4)
-    batch.parget.quad(pt(-w,eave-.1,side*l),pt(w,eave-.1,side*l),pt(0,eave+roof,side*l),pt(0,eave+roof,side*l),tint)
-    if(kind!==1&&kind!==2)for(let t=1.42-l;t<l-.6;t+=3.15){
-      for(let i=0;i<levels;i++)batch.trim.box(pt(side*w,.92+i*2.87,t),.12,1.31,1.12,a,grey)
+      slate,length/3,depth/4)
+    parget.quad(pt(-w,eave-.1,side*l),pt(w,eave-.1,side*l),pt(0,eave+roof,side*l),pt(0,eave+roof,side*l),tint,depth,roof)
+    trim.box(pt(d,eave-.21,0),.104,.129,length+.53,a,grey)
+    trim.line(pt(d,eave-.13,side*(l+.24)),pt(0,eave+roof,side*(l+.24)),.074,shell)
+  }
+  const face=-Math.sign(x)
+  const box=(t,h,width,height,thickness,paint,offset=0)=>
+    trim.box(pt(face*(w+offset),h,t),thickness,height,width,a,paint)
+  if(shed||mill){
+    const bays=mill?Math.max(1,Math.floor(length/7.5)):1
+    const door=Math.min(mill?3.88:2.47,length/bays-.44)
+    const top=mill?3.77:1.98
+    for(let i=0;i<bays;i++){
+      const t=(i+.5)*length/bays-l
+      box(t,-.65,door+.21,top+.81,.18,grey)
+      box(t,-.46,door,top+.46,.12,iron,.058)
+      for(let h=.26;h<top;h+=.227)box(t,h,door,.036,.05,grey,.126)
+      if(mill)box(t,top+.34,door+.68,.83,.216,dark)
     }
+    if(mill)for(let t=-l+.16;t<l;t+=.63){
+      box(t,top+.02,.063,eave-top-.09,.126,shell)
+    }
+    return
+  }
+  if(kind===9){
+    const fascia=color(s>38000?0x24425a:0x9b3429)
+    box(0,2.77,length+.26,.73,.63,fascia,.14)
+    box(0,3.51,length+.37,.094,.77,shell,.19)
+    const bays=Math.max(3,Math.round(length/2.32))
+    const width=length/bays
+    for(let i=0;i<bays;i++){
+      const t=(i+.5)*width-l,h=i===Math.floor(bays/2)?0:.37
+      const pane=(u,v)=>pt(face*(w+.123),v,t+u*width)
+      box(t,h,width,2.75-h,.199,dark)
+      batch.window.quad(pane(-.5,h),pane(.5,h),pane(.5,2.74),pane(-.5,2.74),color(0x7897a3))
+      box(t-width*.5,h,.143,2.79-h,.31,shell,.097)
+      box(t,2.12,width,.086,.264,white,.074)
+    }
+  }
+  const n=Math.max(1,Math.floor(length/2.94))
+  const pitch=length/n
+  const glass=color(0x718391)
+  const frame=seed()<.3?stone:white
+  // Gables face the rider along the straight. Recess the glazing
+  // behind a painted sash and carry a downpipe from the eaves.
+  const edge=face*(w-.22)
+  trim.line(pt(edge,-.61,-l-.08),pt(edge,eave,-l-.08),.054,grey)
+  if(w>2.4&&seed()>.23){
+    const offset=face*w*.32
+    for(let j=0;j<levels;j++){
+      const z=-l-.083,h=.87+j*2.89
+      trim.box(pt(offset,h,z),1.4,1.52,.17,a,frame)
+      trim.box(pt(offset,h+.073,z-.094),1.24,1.37,.046,a,dark)
+      const pane=(d,v)=>pt(offset+d,h+v,z-.133)
+      batch.window.quad(pane(-.61,.08),pane(.61,.08),pane(.61,1.43),pane(-.61,1.43),glass)
+      trim.box(pt(offset,h+.78,z-.15),1.24,.085,.07,a,frame)
+      trim.box(pt(offset,h-.09,z),1.57,.14,.41,a,stone)
+    }
+  }
+  for(let i=0;i<n;i++){
+    const t=(i+.5)*pitch-l
+    for(let j=kind===9?1:0;j<levels;j++){
+      const entry=j===0&&i===Math.floor(n/2)
+      const base=entry?-.24:.81+j*2.89
+      const high=entry?2.56:1.39
+      const span=entry?1.01:Math.min(1.38,pitch*.56)
+      box(t,base-.081,span+.21,high+.16,.163,frame)
+      box(t,base,span,high,.108,entry?grey:dark,.052)
+      if(entry)continue
+      const pane=(u,v)=>pt(face*(w+.113),base+v*high,t+u*span)
+      batch.window.quad(pane(-.5,0),pane(.5,0),pane(.5,1),pane(-.5,1),glass)
+      box(t,base,.059,high,.071,frame,.137)
+      box(t,base+high*.57,span,.067,.075,frame,.137)
+      box(t,base-.135,span+.34,.12,.352,stone,.095)
+    }
+  }
+  if(kind!==4&&kind!==9){
+    const t=.71*l
+    parget.box(pt(0,eave+roof-.74,t),.81,1.69,.92,a,tint)
+    trim.box(pt(0,eave+roof+.84,t),.93,.19,1.08,a,grey)
+    for(const d of [-.18,.18])trim.box(pt(d,eave+roof+1,t),.24,.5,.24,a,color(0x984d36))
   }
   if(kind===4){
     const tow=pt(0,0,-l+2.65)
@@ -744,19 +837,19 @@ export function village(maps,frontages){
   for(const m of ['stone','lime','milk'])weather(mats[m],maps,m)
   mats.trim=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.589})
   mats.ashlar=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.stone,normalMap:maps.stoneN,roughness:.87})
-  mats.parget=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.lime,normalMap:maps.limeN,roughness:.82})
+  mats.parget=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.lime,normalMap:maps.limeN,normalScale:new T.Vector2(.13,.13),roughness:.82})
   mats.parget.onBeforeCompile=shader=>{
     shader.uniforms.ash={value:maps.moss}
     shader.fragmentShader='uniform sampler2D ash;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`
-        vec2 st=vMapUv*.19;
+        vec2 st=vMapUv*.18;
         float patina=texture2D(ash,st*vec2(2.1,.41)).r;
         vec3 lime=texture2D(map,st).rgb;
         float runoff=texture2D(ash,st*vec2(8.1,.74)+.61).g;
         float brine=texture2D(ash,st*vec2(.88,1.16)+.28).r;
         float streak=smoothstep(.035,.17,patina*.46+runoff*.31+brine*.51);
         vec3 stain=vec3(.73,.69,.57)+vec3(.47,.48,.54)*streak;
-        diffuseColor.rgb*=1.54*lime*(.67+.47*smoothstep(.02,.29,patina))*stain;
+        diffuseColor.rgb*=(.29+.73*lime)*(.88+.16*smoothstep(.02,.29,patina))*stain;
       `)
   }
   mats.asphalt=new T.MeshStandardMaterial({vertexColors:true,map:maps.road,normalMap:maps.roadN,side:T.DoubleSide})
@@ -765,7 +858,7 @@ export function village(maps,frontages){
   return mats
 }
 
-export function streets(section,batch,from,to){
+export function streets(section,batch,from,to,heights){
   batch.roof.ridges=section.ridges
   if(from<=4418&&4418<to)fillingStation(batch)
   for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
@@ -780,12 +873,24 @@ export function streets(section,batch,from,to){
       church(batch,s-6,x+3,angle)
       continue
     }
-    const rise=floors||((kind===3||kind===6)?3:2)
+    const rise=floors||(kind===3||kind===6&&s>38000&&s<38200?3:2)
     const distance=Math.abs(x)-.5*(depth*Math.cos(angle)+length*Math.abs(Math.sin(angle)))
     if(distance<width(s)+.74||Math.abs(x)>95)continue
-    if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
-      cottage(batch,s,x,length-.08,rise,depth,angle,kind===6)
-    }else distantHouse(batch,s,x,length,depth,angle,rise,kind)
+    const centre=landPoint(heights,s,x),a=heading(s)+angle
+    if(distance<24&&kind===6&&length>11&&depth>=4){
+      // Long terraces are mapped as one outline. Step the individual
+      // houses up the slope without bending the row around the road.
+      const n=Math.round(length/6.2),span=length/n
+      for(let i=0;i<n;i++){
+        const offset=(i+.5)*span-length*.5
+        const u=s+offset*Math.cos(angle),v=x+offset*Math.sin(angle)
+        const y=landPoint(heights,u,v)[1]
+        const plot=[centre[0]+Math.sin(a)*offset,y,centre[2]-Math.cos(a)*offset]
+        cottage(batch,u,v,span-.023,rise,depth,a,true,plot)
+      }
+    }else if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
+      cottage(batch,s,x,length-.08,rise,depth,a,kind===6,centre)
+    }else distantHouse(batch,s,x,length,depth,a,rise,kind,centre)
   }
   for(const side of [-1,1]){
     for(const [a,b,h] of boundaries(side)){

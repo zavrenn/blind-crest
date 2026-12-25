@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {point,width,FINISH} from '../src/track.js'
-import {roadSurface} from '../src/landscape.js'
+import {terrainHeight} from '../src/terrain.js'
+import {roadSurface,ground,landPoint} from '../src/landscape.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -49,5 +50,16 @@ test('banks do not cover the returning road at tight turns',()=>{
       for(let i=0;i<p.count;i++)assert.ok(Math.hypot(p.getX(i)-x,p.getZ(i)-z)>width(s))
     }}
     roadSurface(testBank,heights,from,from+sectionLength)
+  }
+})
+
+test('village plots meet the kerb near the road and the surveyed hills further out',()=>{
+  for(const s of [7794.6,14566.4,39741.3]){
+    for(const side of [-1,1]){
+      const edge=side*(width(s)+6)
+      assert.deepEqual(landPoint(heights,s,edge),point(s,edge,ground(s,edge)))
+      const [x,y,z]=landPoint(heights,s,side*95)
+      assert.ok(Math.abs(y-terrainHeight(heights,x,z))<1e-6)
+    }
   }
 })
