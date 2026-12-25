@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide,stationGarden} from './track.js'
+import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide,stationGarden,lezayrePoles} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
@@ -828,12 +828,12 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
 }
 // Vinyl impact sleeves. Webbing compresses the foam at three heights and
 // loose fabric puckers towards the vertical overlap.
-function pad(batch,s,x,height) {
+function pad(batch,s,x,height,vinyl) {
   const seed=.42*s
   const foot=ground(s,x)
   const base=point(s,x,foot-.026)
   const top=point(s,x,foot+height)
-  const fabric=color(s===27602?0x143a77:s===27733.93||s===27737.9?0x252730:0xd5211a).multiplyScalar(.637+.14*Math.cos(s))
+  const fabric=vinyl??color(s===27602?0x143a77:s===27733.93||s===27737.9?0x252730:0xd5211a).multiplyScalar(.637+.14*Math.cos(s))
   const straps=[.181,.566,.951]
   const cinch=(u,v)=>v+.006*Math.cos(u*TAU+seed)+.002*Math.sin(u*TAU*3+v)
   const cross=(u,v,wrap=0)=>{
@@ -1156,6 +1156,7 @@ function street(batch,side,from,to,skew){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
+  if(s>32848&&s<32944)return // Private drives on the climb.
   if(s>31875&&s<31970)return // Race barriers close the mill entrances and Kella Road.
   if(s>32172&&s<32182)return
   if(s>32520&&s<32554||s>32649&&s<32668)return // Roped access and marshal barriers before Ginger Hall.
@@ -1409,6 +1410,9 @@ export function streets(section,batch,from,to,heights){
   }
   for(const [a,b] of [[24522,24612],[27127.3,27238],[30008,30164],[30297,30348],[31135,31206],[31213,31240]]){
     if(to>a&&from<b)pavement(batch,1,Math.max(a,from),Math.min(b,to),a,b,Infinity)
+  }
+  for(const [s,side,d] of lezayrePoles){
+    if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(s===32738||s===32950?0xd62315:0xffdc16))
   }
   for(const s of [23839,23883,27016,27642,31086,31933])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)

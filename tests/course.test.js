@@ -365,6 +365,17 @@ test('at Ginger Hall the inside wall follows the bend opposite the protected fro
   }
 })
 
+test('the footway crosses Lezayre Road between the drives above Ginger Hall',()=>{
+  assert.ok(paved(32835,1)&&!paved(32835,-1))
+  assert.ok(paved(32893,-1)&&!paved(32893,1))
+  for(const [s,side] of [[32852,-1],[32855,1],[32940,1]]){
+    assert.ok(junctionClearance(s,side,1)<0)
+    assert.ok(!paved(s,side))
+    assert.ok(!boundaries(side).some(([a,b])=>a<s&&s<b))
+  }
+  assert.ok(boundaries(1).some(([a,b,h,hedge])=>a<32950&&b>32950&&h>1&&!hedge))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

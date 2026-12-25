@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,junctionsBySide} from './track.js'
+import {point,heading,width,wallEdge,junctionsBySide,lezayrePoles} from './track.js'
 import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -81,10 +81,12 @@ function parapet({trim},side){
 function overhead({trim},from,to,start,end,bank,taps,offset=0){
   const wood=color(0x614634)
   const tap=(s,side,h,d=0)=>{
+    const pad=start===32433&&lezayrePoles.find(([t])=>t===s)?.[2]
+    if(pad)return point(s,side*(width(s)+pad)+d,h)
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=32738
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=32968
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -106,12 +108,13 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     }
   }
   let last,lastSide
-  const spacing=s=>start===32433?(s<32640?69:49):start===27678?(s<27846?42:38):39
-  for(let t=start;t<end;t+=spacing(t)){
+  const poles=start===32433?lezayrePoles:[]
+  if(!poles.length)for(let t=start;t<end;t+=start===27678?(t<27846?42:38):39)poles.push([t])
+  for(const [t,verge=bank] of poles){
     const s=t===28834?28840.4:t===28948?28943:t===30755?30758:t
     // The line crosses to the pavement and back before Ballacrye Farm.
-    const side=s===30326?1:s>=28264&&s<28568||s>=32689&&s<=32738?-1:bank
-    if(s<from-2*spacing(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    const side=s===30326?1:s>=28264&&s<28568?-1:verge
+    if(junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
       pole(s,side)
@@ -119,8 +122,8 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
         wire(tap(last,lastSide,7.77,d),tap(s,side,7.77,d))
       }
       if(taps.includes(s)){
-        pole(s+offset,-bank)
-        wire(tap(s,bank,7.88),tap(s+offset,-bank,7.88))
+        pole(s+offset,-side)
+        wire(tap(s,side,7.88),tap(s+offset,-side,7.88))
       }
     }
     last=s
@@ -868,7 +871,7 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
-  if(to>32433&&from<32739)overhead(batch,from,to,32433,32739,1,[])
+  if(to>32433&&from<32951)overhead(batch,from,to,32433,32951,1,[32950],18)
   if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])
   if(here(32504)){
     const green=color(0x254346)
@@ -920,6 +923,17 @@ export function landmarks(batch,from,to){
       batch.trim.line(rail(s,1.16),rail(s+.077,1.236),.021,enamel)
     }
     if(here(32714))batch.trim.line(rail(32714,.39),rail(32714,1.236),.021,enamel)
+  }
+  if(here(32940)){
+    // Capped piers at the ends of the whitewashed wall on the brow.
+    const face=s=>point(s,wallEdge(s,1)+.171,-.21)
+    for(const s of [32936.71,32943.93]){
+      const cap=face(s),angle=heading(s)
+      batch.parget.box(cap,.57,1.83,.59,angle,scale(white,1.66),grey)
+      cap[1]+=1.81
+      batch.trim.box(cap,.632,.096,.662,angle,scale(white,1.38),grey)
+    }
+    batch.trim.box(point(32946.71,wallEdge(32946.71,1)-.095,.79),.048,.156,.31,heading(32946.71),iron)
   }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54

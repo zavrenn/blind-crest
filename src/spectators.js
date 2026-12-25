@@ -605,6 +605,7 @@ export function audience(section,batch,from,to,heights){
       group(section,batch,{s:s+.54,side:1,n:18,area:'garden',setback:5.33})
     }
   }
+  if(from<=32851&&32851<to)group(section,batch,{s:32851,side:-1,n:2,area:'marshals',setback:.68})
   if(from<=32642&&32642<to){
     group(section,batch,{s:32628,side:1,n:17,area:'paving',setback:.48})
     group(section,batch,{s:32647,side:1,n:7,area:'marshals',rails:{start:32646.74,count:8,distance:2.38}})
