@@ -462,10 +462,12 @@ function plan(b,field,dt) {
   for(let j=0;j<=4;j++){
     const u=s+j*.31*b.v
     const landing=smooth(CREST-86,CREST-10,u)*smooth(CREST+130,CREST+41,u)
-    const edge=width(u)-1.25-1.1*landing
+    const edge=width(u)-1.25-.66*landing
     const shift=centre-racingLine(u)
-    inner=Math.min(inner,shift+edge)
-    outer=Math.max(outer,shift-edge)
+    // Account for the rider leaning towards the inside verge.
+    const lateral=lineBend(u)*b.v*b.v
+    inner=Math.min(inner,shift+edge-.42*smooth(6,14,lateral))
+    outer=Math.max(outer,shift-edge+.42*smooth(6,14,-lateral))
   }
   const grid=b.number===27?-1.15:b.number===8?1.39:.42
   const path=centre+style.bias
@@ -483,15 +485,18 @@ function plan(b,field,dt) {
   for(const o of field){
     const gap=s-o.s,dx=b.x-o.x,closing=o.v-b.v
     if(o===b||gap<0||gap>19||closing<=0&&gap>4)continue
-    const merge=smooth(5+2.2*Math.max(0,closing),2,gap)
+    const merge=smooth(6+2.2*Math.max(0,closing),2.9,gap)
     if(!merge)continue
     const path=centre+o.x-racingLine(o.s)
     const side=Math.abs(dx)>.56||gap<2.6?Math.sign(dx):Math.sign(offset-path)||1
     const room=side*(offset-path)
-    if(room<style.space+.14)offset+=side*(style.space+.14-room)*merge
+    // Separate before takeoff while both bikes can still steer.
+    const lift=smooth(CREST-95,CREST-29,s)*smooth(CREST+84,CREST+12,s)
+    const space=style.space+.14+.53*lift
+    if(room<space)offset+=side*(space-room)*merge
   }
   b.yieldTime=Math.max(0,b.yieldTime-dt)
-  let left=outer,right=inner,passSide=0,passTarget=-1,nearest=Infinity,overlapping=false
+  let left=-Infinity,right=Infinity,passSide=0,passTarget=-1,nearest=Infinity,overlapping=false
   for(const o of field){
     const gap=o.s-s
     const holding=b.passTarget===o.number&&b.passSide
@@ -518,7 +523,8 @@ function plan(b,field,dt) {
     if(follow){
       const check=clamp((closing+.91*(6-gap))*.26)
       throttle*=1-check
-      braking=Math.max(braking,.53*check)
+      const aligned=smooth(5.8,3.6,gap)*smooth(1.24,.42,Math.abs(dx))
+      braking=Math.max(braking,.53*check,aligned*clamp(o.brake+.16*check))
       continue
     }
     if(gap>=2.05&&side*dx<room){
@@ -542,7 +548,7 @@ function plan(b,field,dt) {
       overlapping=overlap
       nearest=committed?-1:Math.abs(gap)
     }
-    const space=clamp(style.space+.15+.68*side*lean,1.12,1.84)
+    const space=clamp(style.space+.235+.68*side*lean,1.19,1.84)
     const alongside=smooth(-5.8,-3.65,gap)*smooth(4.4,2.5,gap)
     const pass=smooth(6+converge*(1.27+.68*urgency),3+urgency*converge*.64,gap)*smooth(-.2,1.4,gap)
     const avoid=.36*Math.max(0,-side*(b.vx-o.vx)-.32)
@@ -568,11 +574,14 @@ function plan(b,field,dt) {
   }
   b.passSide=passSide
   b.passTarget=passTarget
+  // Use the road margin to hold a lane, without relaxing rider clearance.
+  const reserve=overlapping?.46:0
+  left=Math.max(outer-reserve,left)
+  right=Math.min(inner+reserve,right)
   if(left>right){if(!overlapping)throttle=0;offset=(left+right)*.5}
   else offset=clamp(offset,left,right)
   b.drive=throttle
   b.stop=b.wheelLift>0?0:braking
-  const reserve=overlapping?.46:0
   b.line=clamp((clamp(offset,outer-reserve,inner+reserve)-b.x)*1.82,-3.4,3.4)
   b.draft=draftFor(b,field)
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace,rollOut,step,STEP} from '../src/race.js'
+import {newRace,referenceInput,rollOut,step,STEP} from '../src/race.js'
 import {grade,surfaceY,width,FINISH,BEND_EXIT} from '../src/track.js'
 import {feedback} from '../src/results.js'
 
@@ -82,6 +82,21 @@ test('earlier braking lets No. 27 pass and the player respond at Quarterbridge',
   })
   assert.ok(ahead&&reply)
   assert.equal(r.player.position,4)
+})
+
+test('the pack leaves room over Ago’s Leap and through the run to Braddan',()=>{
+  for(const pace of [.934,.94,.945,.952]){
+    const r=newRace(),p=r.player
+    while(!r.result&&p.s<2950&&r.time<65){
+      step(r,referenceInput(r,pace))
+      assert.equal(r.contacts,0,'contact at '+p.s+' with pace '+pace)
+      for(const b of r.rivals){
+        assert.ok(Math.abs(b.x)<width(b.s)-.45)
+        if(p.s>b.s&&p.lastS<=b.lastS)assert.ok(Math.abs(b.x-p.x)>1)
+      }
+    }
+    assert.ok(p.s>=2950)
+  }
 })
 
 test('a small lateral offset is enough to hold a lane for a closing player',()=>{
