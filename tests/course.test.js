@@ -232,6 +232,12 @@ test('the left footway crosses the farm entrance and continues past Ballacurn Ro
   assert.ok(paved(28816,-1)&&paved(29142,-1)&&!paved(29155,-1)&&paved(29166,-1))
 })
 
+test('the path continues past the Quarry lay-by and the plantation barriers',()=>{
+  assert.ok(paths(-1).some(([a,b])=>a<29840&&b>30225))
+  assert.ok(!boundaries(1).some(([a,b])=>a<29860&&b>29860))
+  assert.ok(vergeObstacles(1).some(([a,b,d])=>a<29990&&b>29990&&d<.7))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

@@ -515,6 +515,7 @@ export function audience(section,batch,from,to,heights){
   for(const s of [29646,29688]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n:4,area:'marshals',setback:s===29646?1.24:3.46})
   }
+  if(from<=29891&&29891<to)group(section,batch,{s:29891,side:1,n:3,area:'marshals',setback:1.79})
   if(from<=29773&&29773<to)barrier(batch.trim,29773,1,4,false,1.37)
   for(const [s,n] of [[28267,15],[28731,19]]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'garden',setback:1.15})

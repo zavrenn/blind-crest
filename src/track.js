@@ -128,7 +128,8 @@ export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3]
   [28666,28673,-1,3.4],[28688,28694,-1,2.95],[28714,28726,-1,5.67],
   [28817,28841,1,9.8],[28830,28838,-1,3.8],
   [28946,28969,1,10.4],[29227,29236,-1,4.3],
-  [29646,29782,-1,16.5],[29772,29785,1,5.8]]
+  [29646,29782,-1,16.5],[29772,29785,1,5.8],
+  [29842,29914,1,4.35],[29868,29879,-1,5.1]]
 
 // Cut each side road into the bank itself. Use the same flared mouth
 // and skew to keep the trunks and undergrowth out of the carriageway.
@@ -172,6 +173,7 @@ export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.6
   [22957,-1,47,.34],[24568,-1,5,.47],[24604,-1,1,.5],
   [24718,1,2,.48],[24726,1,1,.43],[26583,-1,30,.45],[26657,-1,1,.63],
   [27611,1,12,.35],[27702,-1,12,1.39],[29716,-1,12,.41],
+  [29879,1,6,1.83],[29934,1,11,.48],[29978,1,12,.56],
   [60701,-1,9,.32]]
 // Allow for the inflated packs and the projecting faces of the stones.
 const backing=[new Float32Array(LENGTH+1),new Float32Array(LENGTH+1)]
@@ -188,7 +190,7 @@ for(const [s,side,count,distance] of airFences){
 for(const side of backing)side[0]=side[LENGTH]=Math.max(side[0],side[LENGTH])
 
 // Short lengths of raised footway outside the villages, by bank.
-const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,27423,.86],[27924,29650,.68],[29773,29822,.42]]
+const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,27423,.86],[27924,29650,.68],[29773,30264,.61]]
 const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18],
   [16248,17555,.85],[17555,19218,1.12],[19328,20461,1.18],
   [20697,21019,.87],[21043,22071,.96],[22194,23027,.76],
@@ -221,12 +223,14 @@ export function setback(s,side){
   const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):
     Math.max(smooth(12650,12670,u)*smooth(12749,12727,u),
       smooth(21011,21023,u)*smooth(21094,21068,u))
+  // Recess the wall around the stone trough on the plantation side.
+  const trough=side>0?smooth(29990,29992,u)*smooth(29998,29996,u):0
   const line=u>LENGTH/2?u-LENGTH:u
   const pit=side<0?smooth(-45,0,line)*smooth(185,158,line):0
   const lawn=side>0?2.1*smooth(24517,24542,u)*smooth(24615,24584,u):0
   const base=mix(.57+path+lawn+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
-  return Math.max(base,mix(edge[i],edge[i+1],u-i))
+  return Math.max(base,mix(edge[i],edge[i+1],u-i))+.68*trough
 }
 export const stationGarden=s=>2.28+.49*Math.max(0,27679-s)
 export const wallEdge=(s,side)=>width(s)+setback(s,side)
@@ -435,7 +439,11 @@ const verges=[
   [29612,0,0,0,1.94],[29632,0,0,.68,1.86],[29644,0,0,.94,1.75],
   [29663,0,0,1.12,0],[29693,0,0,.89,0],[29698,0,0,0,0],
   [29710,0,0,.77,1.26],[29728,0,0,.48,1.83],[29743,0,0,0,2.21],
-  [29772,0,0,0,0],[29784,0,0,0,2.32],[29822]
+  [29772,0,0,0,0],[29784,0,0,0,2.32],[29822,0,0,0,2.53],
+  [29842,0,0,0,0],[29884,0,.81,0,0],[29914,0,.98,0,2.41],[29932,0,.62,.79,2.23],
+  [29957,0,.69,.91,2.19],[29976,0,1.38,1.05,1.54],[30004,0,1.69,0,2.44],
+  [30021,0,0,0,2.72],[30048,0,0,0,2.94],[30112,0,0,0,2.51],[30155,0,.66,0,2.13],
+  [30184,0,1.32,0,1.88],[30222,0,.86,0,1.66],[30253,0,1.5,0,1.22],[30264]
 ]
 
 function limits(side){

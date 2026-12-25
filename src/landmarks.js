@@ -622,6 +622,24 @@ export function landmarks(batch,from,to){
   if(here(29634))gardenWalls(batch,-1,29623,[29634,29643])
   if(here(29685.4))wildlifePark(batch)
   if(here(29720))quarryPost(batch)
+  if(here(29873)){
+    const gate=(s,h)=>point(s,-width(s)-2.32,h)
+    const green=color(0x38473a)
+    for(const s of [29870.9,29875.8])batch.ashlar.box(gate(s,-.23),.433,1.47,.454,heading(s),grey,iron)
+    for(let i=0;i<=4;i++)batch.trim.line(gate(29871,.29+i*.2),gate(29875.8,.29+i*.2),.029,green)
+    for(const s of [29871.24,29873.36,29875.51])batch.trim.line(gate(s,.22),gate(s,1.16),.032,green)
+    batch.trim.line(gate(29871.24,.29),gate(29875.51,1.09),.022,green)
+  }
+  if(here(29994)){
+    // The trough is set against the plantation wall, behind the pads.
+    const t=29994,a=heading(t),x=width(t)+1.39
+    batch.ashlar.box(point(t,x,-.18),.71,.66,2.17,a,grey,iron)
+    for(const side of [-1,1]){
+      batch.ashlar.box(point(t,x+.287*side,.47),.134,.176,2.17,a,cream,grey)
+      batch.ashlar.box(point(t+side,x,.47),.69,.176,.135,a,cream,grey)
+    }
+    batch.trim.box(point(t,x,.52),.49,.019,1.85,a,iron)
+  }
   if(here(27998)){
     // A lamp extends over the carriageway from the last cottage pole.
     const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)

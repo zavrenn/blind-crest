@@ -1202,6 +1202,7 @@ export function streets(section,batch,from,to,heights){
   }
   if(to>24522&&from<24612)pavement(batch,1,Math.max(24522,from),Math.min(24612,to),24522,24612,true)
   if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
+  if(to>30008&&from<30164)pavement(batch,1,Math.max(30008,from),Math.min(30164,to),30008,30164,true)
   for(const s of [23839,23883,27016,27642])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
