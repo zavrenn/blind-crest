@@ -642,13 +642,13 @@ function hitsRoadside(race,outside) {
   const reach=side*b.x
   const helmet=reach+side*x*cs+y*sn+.148
   const bars=reach+.405*cs+.907*sn+.54*side*(slip(b)+b.vx/Math.max(1,b.v))
-  for(const [from,to,height] of boundaries(side)){
+  for(const [from,to,height,hedge=0] of boundaries(side)){
     if(b.s+.6<from||b.s-.2>to)continue
     if(reach+.1>wallEdge(b.s,side))return true
     if(b.s+.52<=to&&bars>wallEdge(b.s+.52,side)-.103)return true
     const edge=wallEdge(b.s-z,side)
     if(helmet<edge-.103||b.s-z+.148<from)continue
-    const crown=wallTop(b.s-z,height)+.162+camber(b.s,side*edge)-camber(b.s,b.x)
+    const crown=Math.max(hedge,wallTop(b.s-z,height)+.162)+camber(b.s,side*edge)-camber(b.s,b.x)
     if(y*cs-side*x*sn+b.heave+b.air-.15<crown)return true
   }
   // Leaning over open ground is safe. Once the tyres run wide,

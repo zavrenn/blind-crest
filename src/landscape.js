@@ -319,9 +319,15 @@ function asphalt(maps) {
       float toLine=y<100.?y:y-${FINISH.toFixed(1)};
       // A hand-painted timing stripe between two rows of chequers on
       // either side. Leave a narrow strip of bare asphalt at each edge.
-      float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*rural);
-      // Controlled crossings on Glencrutchery Road and Bray Hill.
-      float crossingD=min(abs(y-279.),min(abs(y-569.),abs(y-1151.)));
+      float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;
+      float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
+      // Double white lines over the blind crest out of Crosby.
+      if(y>=7880.&&y<8350.){
+        float pair=abs(lane-.146)+erosion;
+        paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
+      }
+      // Controlled crossings at the village junctions.
+      float crossingD=min(min(abs(y-279.),abs(y-7669.)),min(abs(y-569.),abs(y-1151.)));
       float zig=abs(2.*fract((crossingD+1.)*.125)-1.);
       float zigLine=abs(edgeDistance-.37-.57*zig);
       float approach=(1.-smoothstep(30.,31.,crossingD))*smoothstep(3.1,3.22,crossingD);
@@ -361,6 +367,7 @@ function asphalt(maps) {
       float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
+      if(y>3020.&&y<9000.)yellow=0.;
       base=mix(base,vec3(.64,.381,.044)*(.61+small*2.31),yellow);
       // Raised chequers catch the light on iron covers. Filter the
       // pattern into its mean reflectance beyond the near foreground.
@@ -508,6 +515,7 @@ export function ground(distance,x){
   const d=Math.max(0,Math.abs(x)-width(s))
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
   if(urban(s)){
+    if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
   }

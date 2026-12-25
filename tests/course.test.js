@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
+import {boundaries,kerbs,junctionsBySide} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -81,4 +82,22 @@ test('riders set up outside Quarterbridge and switch sides through Braddan',()=>
   assert.ok(pace(1850)>65&&pace(2000)<50&&pace(2115)<20&&pace(2250)>40)
   assert.ok(racingLine(2795)<-1.5&&racingLine(2872)>1.5)
   assert.ok(pace(39462)<pace(2795)&&pace(59955)<pace(2795))
+})
+
+test('walls and hedges respect the junctions and forecourts on both sides',()=>{
+  const covers=s=>([a,b])=>s>=a&&s<b
+  for(const side of [-1,1]){
+    let end=0
+    for(const [a,b,stone,hedge] of boundaries(side)){
+      assert.ok(b>a&&a>=end&&b<=LENGTH)
+      assert.ok(stone>0||hedge>0)
+      assert.ok(!junctionsBySide[side>0?1:0].some(([u,v])=>a<v&&b>u))
+      end=b
+    }
+  }
+  assert.ok(boundaries(1).find(covers(4210))[3]>1.6)
+  assert.ok(!boundaries(-1).some(covers(4418)))
+  assert.ok(!kerbs(-1).some(covers(4418)))
+  assert.ok(kerbs(1).some(covers(6100)))
+  assert.ok(!boundaries(1).some(covers(6100)))
 })

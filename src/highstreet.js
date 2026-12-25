@@ -37,6 +37,18 @@ export function signPaint(){
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
       }
     }
+    ctx.fillStyle='#bd241e'
+    ctx.fillRect(0,768,424,256)
+    ctx.fillStyle='#fff9e8'
+    ctx.font='italic 900 132px Arial'
+    ctx.fillText('FUEL',208,908,363)
+    ctx.fillStyle='#1b262d'
+    ctx.fillRect(440,768,344,256)
+    ctx.fillStyle='#fbf8e8'
+    ctx.font='bold 70px Arial'
+    ctx.fillText('PETROL',612,812,316)
+    ctx.fillText('DIESEL',612,896,316)
+    ctx.fillText('SHOP',612,980,316)
     ctx.fillStyle='#efe8d0'
     ctx.fillRect(1536,560,512,108)
     ctx.fillStyle='#1a2026'
@@ -186,4 +198,60 @@ export function kiosk({trim,window,sign},s,offset){
     const w=1.04*Math.sqrt(1-(j/8)**2)
     box(0,2.329+j*.023,0,w,.025,w,red)
   }
+}
+
+// The canopy follows the skew of the forecourt and projects almost
+// to the kerb at the exit. The pump islands sit behind the crash drums.
+export function fillingStation({asphalt,trim,sign,parget}){
+  const red=color(0xc82a25),white=color(0xfdfcf2),glass=color(0x304555)
+  const tar=color(0x99999b)
+  const a=heading(4418)
+  const p=(s,x,y=0)=>point(s,-x,.075+y)
+  const box=(s,x,h,w,y,d,c,base=c)=>trim.box(p(s,x,h),w,y,d,a,c,base)
+  for(let s=4399;s<4436;s++){
+    const at=(u,x)=>p(u,x,x<5?-.066:0)
+    for(const [x,y] of [[3.99,5],[5,16]])asphalt.quad(at(s,x),at(s+1,x),at(s+1,y),at(s,y),tar,.32,(y-x)*.32,s*.32,x*.32)
+    if(s%3===0)box(s,4.29,-.037,.137,.012,1.38,white)
+  }
+  // Low shop and windows beneath the rear edge of the canopy.
+  const shop=heading(4416)+.087
+  parget.box(p(4416.2,19.2,-.5),10.8,4.06,11.1,shop,white)
+  trim.box(p(4416.2,19.2,3.47),11.05,.27,11.39,shop,lead)
+  for(let j=-3;j<=3;j++){
+    const s=4416.2+j*1.42,x=13.64-j*.125
+    trim.box(p(s,x,.24),.177,2.44,1.42,shop,white)
+    trim.box(p(s,x-.094,.36),.08,2.23,1.34,shop,glass)
+    trim.box(p(s,x-.143,1.97),.072,.054,1.34,shop,lead)
+  }
+  const u=a+.095
+  for(const [h,w,t,c] of [[4.24,8.19,.27,lead],[4.48,8.28,.59,white],[4.94,8.32,.24,red],[5.18,8.34,.052,iron]]){
+    trim.box(p(4419.2,9.4,h),w,t,14.69,u,c)
+  }
+  for(const s of [4414,4421]){
+    const x=9.6-(s-4414)*.09
+    box(s,x,0,1.51,.172,4.58,limestone,lead)
+    box(s,x,.12,.46,4.4,.52,white,limestone)
+    for(const d of [-1.16,1.16]){
+      const t=s+d
+      box(t,x,.13,.72,1.95,1.12,white,lead)
+      box(t,x-.363,1.24,.056,.63,.96,iron)
+      box(t,x-.397,1.46,.03,.205,.52,glass)
+      box(t,x,1.97,.78,.22,1.27,red)
+      for(const side of [-1,1]){
+        const hose=h=>p(t+.54*side,x-.47-.17*Math.sin(2.2*h),h)
+        for(let i=1;i<8;i++)trim.line(hose(i*.24),hose((i+1)*.24),.023,iron)
+      }
+    }
+    for(const d of [-1.36,-.03,1.3]){
+      const at=y=>p(s+d,x-1.9,y)
+      for(const [h,k,c] of [[0,.18,iron],[.18,.84,white],[.84,1.06,red],[1.06,1.24,white]])
+        trim.line(at(h),at(k),.583,c,.583,16)
+    }
+  }
+  for(const x of [6.9,11.8])for(const s of [4413,4417,4421,4425])box(s,x,4.19,.49,.08,.71,white)
+  box(4430,5.3,0,1.66,4.79,.39,lead)
+  box(4430,5.3,3.93,1.87,1.23,.45,red)
+  const face=(x,y)=>p(4429.76,x,y)
+  sign.quad(face(6.1,1.49),face(4.5,1.49),face(4.5,3.89),face(6.1,3.89),white,.165,.246,.216,.002)
+  sign.quad(face(6.18,4),face(4.42,4),face(4.42,5.11),face(6.18,5.11),white,.199,.238,.002,.006)
 }

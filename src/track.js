@@ -114,21 +114,58 @@ export function setback(s,side){
 export const wallEdge=(s,side)=>width(s)+setback(s,side)
 export const wallTop=(s,h)=>h+.029*Math.sin(.49*s)+.027*Math.sin(.183*s)+.014*Math.sin(2.04*s)
 
-function wallRuns(side){
-  const walls=[]
+function uninterrupted(side){
+  const runs=[]
   const gaps=junctionsBySide[side>0?1:0].map(([a,b])=>[a,b])
   gaps.push([2806,2848],[41500,43020],[43143,46000],[46112,48500],[48650,49780],[49950,52110],
     [52372,54370],[54500,55340])
-  if(side<0)gaps.push([0,246],[60620,LENGTH])
+  if(side<0)gaps.push([0,246],[4399,4436],[60620,LENGTH])
   gaps.sort((a,b)=>a[0]-b[0])
   let start=0
   for(const [a,b] of [...gaps,[LENGTH,LENGTH]]){
-    if(a>start+.55)walls.push([start,a,.93+.22*Math.sin(start*.13)])
+    if(a>start+.55)runs.push([start,a])
     start=Math.max(start,b)
   }
-  return walls
+  return runs
 }
-const leftWalls=wallRuns(-1),rightWalls=wallRuns(1)
+const leftKerbs=uninterrupted(-1),rightKerbs=uninterrupted(1)
+export const kerbs=side=>side<0?leftKerbs:rightKerbs
+
+// From the exit of Braddan to the Highlander. Each change gives the
+// heights of the stonework and of the hedge above road level, left then
+// right. A zero pair leaves the view open across a lawn or forecourt.
+const verges=[
+  [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
+  [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4031,.71,1.04,.43,1.39],
+  [4153,0,0,.42,1.89],[4235,.69,0,.41,2.31],[4306,.56,1.25,0,0],
+  [4364,0,0,0,0],[4392,0,0,.43,1.12],[4437,.57,1.19,.43,1.36],
+  [4610,.71,2.11,0,2.12],[4745,.86,0,.52,1.42],[4970,.76,0,0,1.78],
+  [5140,.51,1.23,0,1.55],[5402,0,1.48,.42,1.79],[5619,.53,1.46,0,1.24],
+  [5792,0,2.02,0,1.17],[5927,.83,0,0,0],[6058,.56,1.07,0,0],
+  [6136,.62,1.12,.48,1.94],[6312,0,1.53,.48,1.64],[6498,0,1.97,.66,1.02],
+  [6626,.45,1.81,.78,1.32],[6820,.84,1.22,.62,0],[7022,.72,0,0,1.19],
+  [7164,.53,2.03,0,1.36],[7368,.58,1.34,.49,1.91],[7577,0,0,0,1.98],
+  [7695,0,0,.42,1.37],[7762,0,0,0,0],[7900,0,1.15,.45,1.74],
+  [8060,0,1.87,0,1.92],[8230,.76,1.42,0,1.74],[8416,.73,0,0,1.08],
+  [8625,.64,0,.51,1.19],[8835,.69,1.36,.68,0],[9000]
+]
+
+function limits(side){
+  const runs=[],k=side<0?1:3
+  let i=0
+  for(const [a,b] of kerbs(side)){
+    for(let s=a;s<b;){
+      while(verges[i]?.[0]<=s)i++
+      const end=Math.min(b,verges[i]?.[0]??b)
+      const edge=verges[i-1]
+      if(edge?.[k]===undefined)runs.push([s,end,.93+.22*Math.sin(a*.13)])
+      else if(edge[k]||edge[k+1])runs.push([s,end,edge[k],edge[k+1]])
+      s=end
+    }
+  }
+  return runs
+}
+const leftWalls=limits(-1),rightWalls=limits(1)
 export const boundaries=side=>side<0?leftWalls:rightWalls
 
 export const boards=[1815,1865,1915,1965,2015,2065]

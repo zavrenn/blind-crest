@@ -54,7 +54,44 @@ function parapet({trim},side){
   }
 }
 
-// Close off junctions on the outside of the two turns. The banners
+// Individual spans have a sag proportional to the square of their
+// length. Anchor both ends in world space so bends stay under the wire.
+function overhead({trim},from,to){
+  const wood=color(0x614634)
+  const tap=(s,side,h,d=0)=>point(s,side*(wallEdge(s,side)+.77)+d,h)
+  function pole(s,side){
+    trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
+    trim.line(tap(s,side,7.57,-.47),tap(s,side,7.57,.47),.052,iron)
+    for(const d of [-.35,.35])trim.line(tap(s,side,7.59,d),tap(s,side,7.79,d),.064,cream)
+  }
+  function wire(p,q){
+    const sag=.00029*((p[0]-q[0])**2+(p[2]-q[2])**2)
+    let prev=p
+    for(let j=1;j<=10;j++){
+      const t=j*.1
+      const v=p.map((x,i)=>x+(q[i]-x)*t)
+      v[1]-=4*t*(1-t)*sag
+      trim.line(prev,v,.014,black,.014,5)
+      prev=v
+    }
+  }
+  let last
+  for(let s=5821;s<7450;s+=39){
+    if(s<from-78||junctionsBySide[1].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(s>=to)break
+    if(s>=from){
+      pole(s,1)
+      if(last)for(const d of [-.35,.35])wire(tap(last,1,7.77,d),tap(s,1,7.77,d))
+      if(s===6094||s===6484||s===6991){
+        pole(s,-1)
+        wire(tap(s,1,7.88),tap(s,-1,7.88))
+      }
+    }
+    last=s
+  }
+}
+
+// Close off junctions on the outside of bends. The banners
 // follow the curve in short chords so they cannot cut through the road.
 function boards(batch,start,end,side,label,reach){
   for(let s=start;s<end;s+=5){
@@ -69,7 +106,7 @@ function boards(batch,start,end,side,label,reach){
 
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
-  for(const s of [274,284,527,575,1112,1156]){
+  for(const s of [274,284,527,575,1112,1156,7655,7684]){
     if(here(s))for(const side of [-1,1])signals(batch,s,side)
   }
   if(here(2099))boards(batch,2099,2139,-1,3,1.37)
@@ -78,6 +115,10 @@ export function landmarks(batch,from,to){
   if(here(2806))for(const side of [-1,1])parapet(batch,side)
   if(here(2854))boards(batch,2854,2904,-1,14,.19)
   if(here(2887))boards(batch,2887,2902,1,4,.2)
+
+  if(to>5821&&from<7450)overhead(batch,from,to)
+  if(here(4197))boards(batch,4197,4237,-1,5,1.32)
+  if(here(4314))boards(batch,4314,4354,1,14,1.3)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

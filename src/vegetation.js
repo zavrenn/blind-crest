@@ -61,6 +61,42 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
     c,.498,.498,u+.001,v+.001,c.clone().multiplyScalar(shadow))
 }
 
+// The woody interior keeps a hedge opaque in silhouette. A longer wave
+// follows the bank under the hedge, with much smaller breaks in its crown.
+function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
+  const wild=!urban((lo+hi)*.5)
+  const variation=wild?1:.28
+  const reach=stone?.53:.088
+  const base=stone?stone-.15:-.17
+  const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d),h)
+  const top=s=>high+variation*(.13*Math.sin(.389*s)+.073*Math.sin(1.41*s+side)+.051*Math.sin(3.71*s))
+  const n=Math.ceil((hi-lo)/.33)
+  const tint=color(0x889c55),shadow=color(0x384624)
+  const leaf=color(wild?0xb5cf74:0xb2cf85)
+  let last
+  for(let j=0;j<=n;j++){
+    const s=lo+(hi-lo)*j/n,h=top(s)
+    const d=.118+.072*Math.cos(s*2.7)
+    const row=[pt(s,d,base),pt(s,d-.054,h-.29),pt(s,d+.093,h-.124),pt(s,.92,h-.166),pt(s,1.19,base)]
+    if(last)for(let k=0;k<4;k++){
+      const c=tint.clone().multiplyScalar((.67+.6*rand())*(k===2?1.6:1))
+      core.quad(last[k],row[k],row[k+1],last[k+1],c,.42,k===0?high:1,s,0,k===0?shadow:c)
+    }
+    last=row
+    if(j===n)break
+    const size=.55+rand()*.41
+    const shade=leaf.clone().multiplyScalar(.72+.48*rand()+.22*Math.sin(s*.69))
+    const a=heading(s)-side*Math.PI/2
+    for(let y=base;y<h-.37;y+=.51){
+      spray(leaves,pt(s,d-.11,y),size*1.24,Math.min(size,h-y+.04),a+rand()-.5,.12,shade,.48,rand()*4|0,rand)
+    }
+    for(let i=0;i<3;i++){
+      const u=.28+rand()*.84
+      spray(leaves,pt(s,u-.145,h-.42),size,.43+rand()*.26*variation,a+i*2.19,.19,shade,.34,rand()*4|0,rand)
+    }
+  }
+}
+
 // Mature trees share branch and leaf buffers. Vary rotation, scale and
 // canopy width independently of the patch in which the tree is loaded.
 function specimens(bark,oak){
@@ -83,6 +119,7 @@ function specimens(bark,oak){
 export function vegetation(maps){
   const bark=new T.MeshLambertMaterial({vertexColors:true,map:maps.bark,side:T.DoubleSide})
   const {oak,hedge,gorse,tufts}=botany(maps)
+  const interior=new T.MeshLambertMaterial({map:maps.moss,vertexColors:true,side:T.DoubleSide})
   const models=specimens(bark,oak)
   const clock={value:0,wakes:{value:Array.from({length:4},()=>new T.Vector4())}}
   bend(tufts,clock,.105)
@@ -92,7 +129,7 @@ export function vegetation(maps){
   const shadows=new Map()
   function build(scene,from,to){
     const rand=rng(1012+from*9341)
-    const scrub=new Batch(),grass=new Batch(),leaves=new Batch()
+    const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
     const green=color(0x9faf78),gold=color(0xffde87),dark=color(0x97a799)
     const jitter=()=>2*rand()-1
     const clump=(batch,p,w,h,shade,n)=>{
@@ -114,16 +151,19 @@ export function vegetation(maps){
       // entrances open and keep foliage away from pit lane and the tower.
       for(let s=from+rand()*3;s<to;){
         const forest=wooded(s,side)
+        const avenue=s>3075&&s<3275||s>3530&&s<4020||s>4150&&s<4340||
+          s>4480&&s<5090||s>6760&&s<7310&&side<0||s>8020&&s<8260
+        const clearing=side<0&&(s>4375&&s<4441||s>7580&&s<7895)||side>0&&s>5910&&s<6135
         const pits=(s<253||s>60600)&&side<0
         const cemetery=side>0&&s>116&&s<369
-        const dense=forest||cemetery||s>1015&&s<1310||s>1650&&s<2110
+        const dense=forest||avenue||cemetery||s>1015&&s<1310||s>1650&&s<2110
         const town=urban(s)
         const spacing=dense?5.8:town?15:24
         const distance=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
         const d=Math.min(distance,bankReach(s,side)-width(s)-.5)
         const x=side*(width(s)+d)
         const room=local.every(([u,y,w,h])=>Math.abs(u-s)>w/2+.9||Math.abs(y-x)>h/2+1.6)
-        if(!pits&&clear(s)&&!mountain(s)&&room&&(!town||dense||rand()>.21)){
+        if(!clearing&&!pits&&clear(s)&&!mountain(s)&&room&&(!town||dense||rand()>.21)){
           const scale=Math.max(d<7?.98:.8,(dense?.92:.56)+rand()*.57)
           const shape=scale*(.79+rand()*.37)
           const angle=rand()*TAU
@@ -138,15 +178,17 @@ export function vegetation(maps){
         }
         s+=spacing*(.56+rand()*.86)
       }
-      for(const [a,b,h] of boundaries(side)){
+      for(const [a,b,h,high] of boundaries(side)){
         const lo=Math.max(from,a),hi=Math.min(to,b)
+        if(lo>=hi)continue
+        if(high)hedgerow(core,leaves,side,lo,hi,h,high,rand)
         for(let s=lo+.08;s<hi;s+=.16+rand()*.42){
           const growth=.48+.44*Math.sin(.072*s+side)+.39*Math.cos(.169*s)
           const d=wallEdge(s,side)-width(s)
           const town=urban(s)
           const tint=green.clone().multiplyScalar(.63+.72*rand())
           const hedgeHeight=town?.72+growth:.86+.46*growth
-          if(growth>.19||wooded(s,side)){
+          if(high===undefined&&(growth>.19||wooded(s,side))){
             const p=field(s,d+.99,.35)
             clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
             if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
@@ -166,6 +208,7 @@ export function vegetation(maps){
         else if(wooded(s,side))clump(leaves,field(s,Math.min(reach,5+rand()*11),-.27),3.5,2.28+rand()*2,green,4)
       }
     }
+    core.add(scene,interior)
     leaves.add(scene,hedge)
     scrub.add(scene,gorse)
     grass.add(scene,tufts)

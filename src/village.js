@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,buildings,urban,junctionsBySide} from './track.js'
+import {width,point,rng,heading,mix,boundaries,kerbs,buildings,urban,junctionsBySide} from './track.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground} from './landscape.js'
-import {signPaint,shopfront,church,kiosk} from './highstreet.js'
+import {signPaint,shopfront,church,kiosk,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -767,12 +767,14 @@ export function village(maps,frontages){
 
 export function streets(section,batch,from,to){
   batch.roof.ridges=section.ridges
+  if(from<=4418&&4418<to)fillingStation(batch)
   for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
     if(s>=from&&s<to)kiosk(batch,s,x)
   }
   for(const [s,x,length,depth,deg,kind,floors] of buildings){
     if(s<from||s>=to)continue
     const angle=deg*Math.PI/180
+    if(s===4416.2)continue // shop beneath the filling station canopy
     if(kind===8)continue // the Grandstand has its own pits and seating
     if(kind===4&&(s===538.2||s===2952.5)){
       church(batch,s-6,x+3,angle)
@@ -788,9 +790,11 @@ export function streets(section,batch,from,to){
   for(const side of [-1,1]){
     for(const [a,b,h] of boundaries(side)){
       const lo=Math.max(a,from),hi=Math.min(b,to)
-      if(hi-lo<.2)continue
-      wall(section,side,lo,hi,h)
-      if(urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
+      if(h&&hi-lo>=.2)wall(section,side,lo,hi,h)
+    }
+    for(const [a,b] of kerbs(side)){
+      const lo=Math.max(a,from),hi=Math.min(b,to)
+      if(hi-lo>=.2&&urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
     }
     for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
       const mid=(a+b)/2
@@ -799,7 +803,7 @@ export function streets(section,batch,from,to){
   }
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

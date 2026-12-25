@@ -47,7 +47,7 @@ function lettering(){
   const map=canvasMap(2048,2048,ctx=>{
     for(const [i,text] of labels.entries()){
       const board=i>=6&&i<=11
-      ctx.fillStyle=board?'#f4f3ea':i%3===1?'#b5261f':'#131921'
+      ctx.fillStyle=board?'#f4f3ea':i===5?'#164799':i%3===1?'#b5261f':'#131921'
       ctx.fillRect(0,i*128,2048,128)
       ctx.fillStyle=board?'#141b21':'#edece6'
       ctx.textAlign='center'
