@@ -385,6 +385,30 @@ export function landmarks(batch,from,to){
   if(here(27379))bridgeApproach(batch,27379,-1)
   if(here(27403))villageSign(batch,27403,-1,true)
 
+  if(to>27435&&from<27600)overhead(batch,from,to,27435,27600,1,[27474,27552])
+  if(here(27566))bridgeApproach(batch,27566,1)
+  for(const [start,end,side] of [[27433,27463,1],[27488,27512,-1]]){
+    const p=(s,h)=>point(s,side*wallEdge(s,side),h)
+    for(let s=Math.max(start,from);s<Math.min(end,to);s++){
+      const pier=(s-start)%8
+      if(pier===2)continue
+      batch.parget.box(p(s+.5,-.19),.29,.981,1.019,heading(s),scale(white,1.77),grey)
+      if(pier===1||pier===3){
+        const t=s+(pier===1?.842:.158)
+        batch.trim.box(p(t,.16),.39,.89,.36,heading(s),white)
+        batch.trim.box(p(t,1.05),.45,.066,.423,heading(s),cream)
+      }
+    }
+  }
+  if(to>27552&&from<27587){
+    // Timber screen wraps around the display row, then meets the stone wall.
+    const plank=(s,x,a,c)=>batch.trim.box(point(s,x,-.09),.082,2.19,.205,a,c,zinc)
+    for(let j=0;j<156;j++){
+      const t=j*.212,s=27554+t,x=-width(s)-Math.min(8,2.27+.55*(27587-s))
+      if(s>=from&&s<to)plank(s,x,heading(s)+(s>27576.6?.5:0),scale(cream,.66+.115*Math.sin(j*19.8)))
+    }
+  }
+
   // Split stone garden returns running back from the footways.
   if(from>1610)return
   for(const side of [-1,1]){

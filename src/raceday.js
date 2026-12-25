@@ -225,6 +225,76 @@ function pits(batch,from,to){
 }
 const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
+// Fit the parked cars to the forecourt at both axles and across the wheel track.
+function displayCar({trim,window},s,x,angle,paint,estate){
+  const a=heading(s)+angle,c=Math.cos(a),sn=Math.sin(a)
+  const [px,,pz]=point(s,x)
+  const length=estate?1.07:.96
+  const contact=(u,v)=>{
+    const [t,d]=roadCoordinates(s,px+c*u*length+sn*v,pz+sn*u*length-c*v)
+    return point(t,d,ground(t,d))[1]
+  }
+  const frontY=contact(1.284,0),rearY=contact(-1.266,0)
+  const slope=(contact(0,.89)-contact(0,-.89))/1.78
+  const p=(u,h,v)=>[px+c*u*length+sn*v,rearY+(frontY-rearY)*(u+1.266)/2.55+h+slope*v,pz+sn*u*length-c*v]
+  const tyre=color(0x18191b),rim=color(0xafb5bb),pane=color(0x3e5966)
+  const body=color(paint),low=body.clone().multiplyScalar(.42)
+  const box=(u,h,v,d,b,w,tint)=>trim.box(p(u,h,v),d*length,b,w,a,tint)
+  const light=body.clone().multiplyScalar(1.24)
+  // Rounded corners at each bumper, then the sill and shoulder line.
+  let last
+  for(const [u,w,h] of [[-2.12,.664,.91],[-2.04,.814,.95],[-1.81,.9,.989],[-.73,.926,.966],
+    [.87,.923,.887],[1.64,.895,.794],[1.99,.814,.682],[2.12,.623,.596]]){
+    const row=[p(u,.19,-w*.92),p(u,.37,-w),p(u,h-.092,-w),p(u,h,-w*.89),
+      p(u,h,w*.89),p(u,h-.092,w),p(u,.37,w),p(u,.19,w*.92)]
+    if(last)for(let j=0;j<7;j++)trim.quad(last[j],row[j],row[j+1],last[j+1],j===3?light:j===0||j===6?low:body)
+    else trim.quad(row[0],row[3],row[4],row[7],body)
+    last=row
+  }
+  trim.quad(last[7],last[4],last[3],last[0],body)
+  const top=estate?1.57:1.41,back=estate?-1.59:-1.16
+  const roof=(u,side)=>p(u,top,side*.683)
+  const glass=(a,b,c,d)=>{
+    trim.quad(a,b,c,d,graphite)
+    window.quad(...[a,b,c,d].map(([x,y,z])=>[x,y+.009,z]),pane)
+  }
+  glass(p(1.02,.872,-.821),p(1.02,.872,.821),roof(.246,1),roof(.246,-1))
+  glass(p(-1.886,.98,.82),p(-1.886,.98,-.82),roof(back,-1),roof(back,1))
+  trim.quad(roof(back,-1),roof(.246,-1),roof(.246,1),roof(back,1),light)
+  for(const side of [-1,1]){
+    const rear=p(-1.886,.98,.82*side),front=p(1.02,.872,.821*side)
+    glass(rear,front,roof(.246,side),roof(back,side))
+    trim.line(roof(.246,side),front,.047,body)
+    trim.line(roof(back,side),rear,estate?.081:.141,body)
+    trim.line(p(-.34,.899,.834*side),roof(-.42,side),.049,graphite)
+    trim.line(roof(back,side),roof(.246,side),.049,body)
+    trim.line(rear,front,.024,rim)
+    box(.62,.895,side*.953,.19,.103,.253,body)
+    const lamp=(u,h,v)=>p(u,h,side*v)
+    trim.quad(lamp(2.142,.491,.392),lamp(1.91,.51,.848),lamp(1.86,.664,.83),lamp(2.118,.618,.418),ivory,1,1,0,0,rim)
+    trim.line(lamp(2.143,.487,.39),lamp(1.916,.508,.852),.014,graphite)
+    box(-2.061,.684,side*.693,.11,.19,.217,red)
+    trim.line(p(-.866,.79,side*.925),p(.797,.763,side*.923),.009,low)
+    for(const u of [-.94,.073])box(u,.729,side*.922,.17,.033,.036,rim)
+    for(const u of [-1.266,1.284]){
+      const axle=d=>p(u,.314,side*d)
+      trim.line(axle(.685),axle(.916),.326,tyre,.326,16)
+      trim.line(axle(.916),axle(.953),.331,tyre,.213,16)
+      trim.line(axle(.953),axle(.962),.216,rim,.173,16)
+      trim.line(axle(.962),axle(.972),.174,graphite,.01,14)
+      for(let j=0;j<5;j++){
+        const t=j*Math.PI*.4
+        trim.line(axle(.974),p(u+.175*Math.cos(t),.314+.175*Math.sin(t),side*.974),.024,rim,.017,4)
+      }
+    }
+  }
+  box(2.108,.231,0,.069,.189,estate?1.13:.92,tyre)
+  box(2.12,.442,0,.049,.142,.798,graphite)
+  box(2.146,.323,0,.029,.124,.513,ivory)
+  box(2.148,.522,0,.032,.022,.801,rim)
+  box(-2.134,.563,0,.037,.122,.502,color(0xf8c34e))
+}
+
 // Race-week pitches line the inside of the field at Pennybridge.
 function campsite(trim,heights,from,to){
   const pitches=[[24227,13.5,76],[24250,13.8,14],[24268,16.2,95],[24275,12.2,-11],
@@ -358,6 +428,14 @@ export function raceDay(){
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new Batch()
   landmarks(batch,from,to)
+  if(to>27521&&from<27580){
+    for(const [s,x,angle,paint,estate] of [[27525,-8.6,.39,0x3d4050,1],[27527.8,-8.5,.4,0xd9d9db],
+      [27530.6,-8.8,.34,0x384a6c,1],[27533.5,-8.4,.22,0x272731],[27537.2,-8.9,.34,0xf1dfb1],
+      [27540,-8.4,.28,0x4472a4],[27543.3,-9.4,2.99,0x9a1424,1],[27546.1,-9.1,.23,0x424449],
+      [27555.2,-9.7,.28,0xcd8722],[27558.7,-9.71,.04,0x92202a,1],[27569,-8.1,1.27,0x898891,1]]){
+      if(s>=from&&s<to)displayCar(batch,s,x,angle,paint,estate)
+    }
+  }
   if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
   flags(batch.trim,section,from,to,heights)
   for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)

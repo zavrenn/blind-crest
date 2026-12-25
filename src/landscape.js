@@ -164,6 +164,8 @@ function asphalt(maps) {
       float lateral=y+.218*x+variation;
       float old=max(abs(x+1.473)-1.058,abs(lateral-1045.63)-16.05)+crack*1.325+.18*(wash-.48);
       float over=max(abs(x+1.741+.034*sin(y*1.876)+.132*(wash-.5))-.397,abs(lateral-1058.743)-2.362)+crack*.915;
+      // Long rectangular reinstatement outside the garage on Main Road.
+      over=min(over,max(abs(x+1.97)-.825,abs(y-27510.72)-5.72)+.55*crack);
       float worn=1.-smoothstep(-.033,.044,old);
       fresh=mix(fresh,.911,1.-smoothstep(-.023,.026,over));
       float saw=max(max(joint,join),1.-smoothstep(.005,.051,min(abs(over),abs(old))));

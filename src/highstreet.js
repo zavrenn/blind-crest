@@ -130,6 +130,11 @@ export function signPaint(){
     ctx.fillText('BALLAUGH BRIDGE',1222,827,556)
     ctx.font='bold 48px Arial'
     ctx.fillText('17 MILES',1222,900)
+    ctx.fillStyle='#fcf7e9'
+    ctx.fillRect(1544,783,496,87)
+    ctx.font='italic 900 76px Arial'
+    ctx.fillStyle='#9c2136'
+    ctx.fillText('FAST LANE',1792,829,439)
     ctx.translate(1792,256)
     ctx.fillStyle='#1a2026'
     ctx.beginPath()
@@ -667,6 +672,35 @@ export function garageSign({trim,sign},s,offset){
   const face=(u,h)=>p(u,h,.24)
   sign.quad(face(-.66,3.32),face(.66,3.32),face(.66,4.12),face(-.66,4.12),cream,.199,.119,.002,.003)
   sign.quad(face(-.51,1.06),face(.51,1.06),face(.51,3.09),face(-.51,3.09),cream,.165,.123,.216,.001)
+}
+
+// The showroom doors sit behind the display cars on the left of Main Road.
+export function carSales({parget,trim,window,sign},site,a,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const p=(t,h,d=0)=>[x+t*sn+c*(depth*.5+d),y+h,z-t*c+sn*(depth*.5+d)]
+  const box=(t,b,d,w,h,l,paint)=>trim.box(p(t,b,d),l,h,w,a,paint)
+  const yellow=color(0xeed194).multiplyScalar(1.57),slate=color(0x595858)
+  parget.box(p(0,site.bottom,-depth*.5),depth,3.97-site.bottom,length,a,yellow,lead)
+  box(0,3.96,-depth*.5,length+.1,.145,depth+.11,slate)
+  const w=length*.5
+  const top=(t,h)=>p(t,h,.08)
+  parget.quad(top(-w,3.73),top(w,3.73),top(w-1.04,4.75),top(1.04-w,4.75),yellow,length,.63)
+  for(const k of [-1,1]){
+    trim.line(top(k*w,3.73),top(k*(w-1.04),4.75),.066,lead)
+    box(k*(w-.27),-.31,.08,.54,4.16,.23,yellow)
+  }
+  trim.line(top(1.04-w,4.75),top(w-1.04,4.75),.061,lead)
+  for(const t of [-4.3,0,4.3]){
+    box(t,-.31,.021,3.88,3.43,.142,iron)
+    const q=(s,h)=>p(t+s,h,.105)
+    window.quad(q(-1.88,.08),q(1.88,.08),q(1.88,3.03),q(-1.88,3.03),color(0x62879c))
+    for(const d of [-1.86,0,1.86])box(t+d,0,.133,.065,3.05,.069,cream)
+    box(t,2.57,.161,3.79,.067,.095,cream)
+  }
+  box(0,3.38,.153,7.39,1.05,.225,slate)
+  const panel=(t,h)=>p(t,h,.274)
+  sign.quad(panel(-3.65,3.41),panel(3.65,3.41),panel(3.65,4.4),panel(-3.65,4.4),cream,
+    494/2048,85/2048,1545/2048,155/2048)
 }
 
 // The canopy follows the skew of the forecourt and projects almost
