@@ -101,9 +101,9 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     }
   }
   let last
-  const spacing=start===27678?42:39
-  for(let s=start;s<end;s+=spacing){
-    if(s<from-2*spacing||junctionsBySide[bank>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+  const spacing=s=>start===27678?(s<27846?42:38):39
+  for(let s=start;s<end;s+=spacing(s)){
+    if(s<from-2*spacing(s)||junctionsBySide[bank>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
       pole(s,bank)
@@ -514,7 +514,36 @@ export function landmarks(batch,from,to){
     }
   }
 
-  if(to>27678&&from<27874)overhead(batch,from,to,27678,27874,1,[27678,27762],19)
+  if(to>27678&&from<28230)overhead(batch,from,to,27678,28230,1,[27678,27762],19)
+  if(here(27998)){
+    // A lamp extends over the carriageway from the last cottage pole.
+    const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)
+    batch.trim.line(arm(0,6.52),arm(2.33,6.87),.045,grey)
+    batch.trim.box(arm(2.44,6.739),.65,.15,.249,heading(27998),iron)
+    batch.trim.box(arm(2.44,6.72),.55,.034,.179,heading(27998),cream)
+    const post=(s,h)=>point(s,width(s)+.814,h)
+    for(const s of [27982.4,27986.2,27988.1,27992.6,27994.4,27999.3]){
+      batch.parget.box(post(s,-.09),.517,1.287,.54,heading(s),scale(cream,1.42),grey)
+      batch.trim.box(post(s,1.18),.62,.123,.621,heading(s),white)
+    }
+    for(const [a,b] of [[27982.4,27986.2],[27988.1,27992.6],[27994.4,27999.3]]){
+      for(let j=0;j<4;j++)batch.trim.box(post((a+b)/2,.211+.202*j),.131,.128,b-a,heading((a+b)/2),j?iron:grey)
+    }
+  }
+  if(here(28036)){
+    batch.trim.line(point(28040,width(28040)+2.7,-.33),point(28036,wallEdge(28036,1)+.77,6.63),.113,zinc,.096,9)
+  }
+  if(here(28138)){
+    const gate=(s,h)=>point(s,width(s)+1.16,h)
+    for(const s of [28135,28138,28143,28146])batch.trim.box(gate(s,-.26),.15,1.62,.16,heading(s),grey)
+    for(const h of [.4,.79,1.15]){
+      batch.trim.line(gate(28135,h),gate(28138,h),.041,zinc)
+      batch.trim.line(gate(28143,h),gate(28146,h),.041,zinc)
+    }
+    for(let i=0;i<6;i++)batch.trim.line(gate(28138,.24+.2*i),gate(28143,.24+.2*i),.029,red)
+    for(const s of [28138,28140.5,28143])batch.trim.line(gate(s,.24),gate(s,1.24),.035,red)
+    batch.trim.line(gate(28138,.24),gate(28143,1.24),.025,red)
+  }
   if(here(27686)){
     const rail=(s,h)=>point(s,wallEdge(s,1)+.25,h)
     const post=(s,h)=>batch.trim.line(rail(s,.94),rail(s,h),.025,black)

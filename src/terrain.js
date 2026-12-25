@@ -52,6 +52,13 @@ function bankHeight(s,x,d){
   const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
   const start=d<4&&paved(s,side)?2.31:.25
   const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+  if(x>0&&s>27918&&s<28051){
+    // The garden gives way to a grass spectator bank across the lane.
+    const garden=smooth(27918,27929,s)*smooth(27986,27975,s)
+    const meadow=smooth(28008,28013,s)*smooth(28051,28042,s)
+    const lip=smooth(.56,1.71,d)*smooth(9,4,d)
+    return -.047+mix(natural,.862+rough*.37,Math.max(garden,meadow)*lip)
+  }
   if(x<0&&s>24212&&s<24374){
     // A grassy lip screens the wheels of the vans at Pennybridge.
     const bank=smooth(1.41,3.8,d)*(.63+rough+.11*Math.cos(s*.19))

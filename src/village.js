@@ -144,10 +144,10 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const garden=rng(Math.floor(s*6563))
   const planted=garden()<.315
   const left=-length/2,right=length/2
-  const glazedPorch=s===24731.7||s===27685||s===27694.8
+  const glazedPorch=s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
   const count=s===27673.5?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
   const ww=Math.min(length/count-.36,between(.735,1.557))
-  const door=s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
+  const door=s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
   const cols=pick([1,2,2,3,3,4])
   const rows=pick([1,1,1,2,2])
   const bays=Array.from({length:count},(_,j)=>({t:left+(j+.5)*length/count,w:j===door?1.03:ww,isDoor:j===door}))
@@ -458,7 +458,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
     27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
-    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8].includes(s)
+    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -948,6 +948,7 @@ function ballaughGate(batch){
 
 function street(batch,side,from,to,skew){
   const s=(from+to)/2,half=(to-from)/2
+  if(side>0&&s>28001&&s<28008)return
   if(side<0&&(s>27640&&s<27677||s>27800&&s<27808))return
   if(side<0&&s>24132&&s<24191)return // shared garage forecourt
   const p=(u,d,h)=>{
@@ -1142,7 +1143,7 @@ export function streets(section,batch,from,to,heights){
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27866||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

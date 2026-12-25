@@ -178,10 +178,9 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
     const pose=rand(-.139,.136)
     const top=color(pick([0x1d2e45,0xc6c9bb,0xb1362b,0x42454a,0x244078,0x484b51,0x161b23,0x40686a,0x76666c,0x932627,0x343c44]))
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
-    if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,39462,49848,55555,60095].includes(start)
+    const marshal=starter||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,39462,49848,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -192,9 +191,9 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
     const hair=color(pick([0x241812,0x1c1c1d,0x876345,0x34201a,0xb28252,0x564842,0xa69a8b]))
     const denim=color(pick([0x171b23,0x496179,0x213648,0x4a453e,0x58595c,0x202432]))
     const shoes=pick([ink,white,denim])
-    const hat=area==='bank'?(j?ink:white):random()<.369?pick([ink,white,top,tee]):null
+    const hat=area==='bank'?(pair<0?null:j?ink:white):random()<.369?pick([ink,white,top,tee]):null
     const shades=random()<.297
-    const filming=random()<.461&&s-lastCamera>2.14&&!marshal
+    const filming=random()<.461&&s-lastCamera>(area==='bank'?4.34:2.14)&&!marshal
     if(filming)lastCamera=s
     const camera=filming&&extra()<.27
     const phone=filming&&!camera
@@ -214,7 +213,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const offset=start===27667?stationGarden(s)-.354:(rails?.distance??.354)-.354
     const x=side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
-    const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'?.102:.023)
+    const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'&&start!==28001&&start!==28017?.102:.023)
     const [cx,roadY,cz]=point(s,x,base)
     const cy=deck?deck.level-.015:roadY
     const stance=extra()*.16-.08
@@ -480,7 +479,7 @@ const crowds=[
   [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],[24228,-1,3],[24377,-1,2],[24512,1,2],
   [24719,-1,3],[24734,-1,2],[24745,1,2],[24800,-1,7],
   [24974,-1,2],[25328,-1,4],[25595,-1,3],[26045,1,2],[26527,-1,2],[26662,-1,2],[26733,1,2],
-  [27549,-1,6],[27553,1,2],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
+  [27549,-1,6],[27553,1,2],[28001,-1,1],[28017,1,9],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
 export function spectators(){
@@ -507,6 +506,7 @@ export function audience(section,batch,from,to,heights){
   }
   if(from<=27667&&to>27667)group(section,batch,{s:27667,side:-1,n:13,area:'crest'})
   if(from<=27695&&to>27695)group(section,batch,{s:27695,side:1,n:21,area:'crest'})
+  if(from<=28136&&to>28136)group(section,batch,{s:28136,side:-1,n:8,area:'paving'})
   for(const [s,side,n] of crowds){
     if(s<from||s>=to)continue
     const area=s<150||s>2750&&s<2900?'fence':urban(s)||s>24132&&s<24216?'paving':'bank'
