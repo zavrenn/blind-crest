@@ -476,6 +476,30 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=32221&&32221<to)displayCar(batch,heights,32221,9.06,3.15,0x232429)
   if(from<=32224&&32224<to)displayCar(batch,heights,32224,10.16,3.27,0xf3f4f6,'van')
   if(from<=33091&&33091<to)displayCar(batch,heights,33091,-9.36,.4,0xe3e5e5,true)
+  if(from<=33234&&to>33234){
+    // Stagger the joints in the block paving up to the garage doors.
+    const block=color(0xdfc4a8),random=rng(33234)
+    const corner=(s,d)=>{
+      const p=landPoint(heights,s,width(s)+d)
+      p[1]+=.018
+      return p
+    }
+    for(let row=0;row<36;row++){
+      const d=.16+.24*row
+      for(let u=33234-row%2*.24;u<33250;u+=.48){
+        const s=Math.max(33234,u)+.003,t=Math.min(33250,u+.48)-.003
+        const tint=block.clone().multiplyScalar(1.62+.59*random())
+        batch.paving.quad(corner(s,d),corner(s,d+.234),corner(t,d+.234),corner(t,d),tint,
+          .078,(t-s)/3,d/3,(s-33234)/3)
+      }
+    }
+  }
+  if(from<33250&&to>33194){
+    for(const [s,x,yaw,paint,estate] of [
+      [33196,-8.75,-.31,0x9d9e9e],[33230,-8.96,.18,0xe0e1dc,true],
+      [33238,8.14,3.12,0x484b53,true],[33241,8.44,3.16,0x7c2c28],[33244,8.4,.05,0x233653,true]
+    ])if(s>=from&&s<to)displayCar(batch,heights,s,x,yaw,paint,estate)
+  }
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)
   if(from<31292&&to>31139){
     for(const [s,x,angle,paint,estate] of [

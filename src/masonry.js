@@ -48,7 +48,7 @@ function guardrail(section,start,end){
 }
 
 const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21022,21044],[21824,21853],[23310,23369],[23443,23509],[23888,23906],[24121,24132],[24483,24517,1],
-  [27722,27732,1],[27765,27768],[32720,32731],[32934,32951,1],[33139,33157]]
+  [27722,27732,1],[27765,27768],[32720,32731],[32934,32951,1],[33139,33157],[33199,33211],[33250,33271,1],[33273,33289,1]]
 
 // Uneven courses of split fieldstone. Each stone has a broken face, a
 // rounded shoulder and an inset edge darkened where it beds on its neighbours.
@@ -69,7 +69,8 @@ export function wall(section,side,start,end,high){
       const y=[-.24,high,high,high+.084,high+.084,-.36][k]
       const shade=[.86,1.62,1.35,1.62,1.21,.65][k]
       const wrap=[-.24,high,high+.03,high+.114,high+.678,high+2.43][k]
-      b.vertex(point(s,side*(edge(s)+d),y),[shade*.89,shade,shade*1.13],s,wrap)
+      const pigment=side>0&&start>=33250&&end<=33271&&k<2?[shade*.17,shade*.047,shade*.032]:[shade*.89,shade,shade*1.13]
+      b.vertex(point(s,side*(edge(s)+d),y),pigment,s,wrap)
       return
     }
     const inset=[.078,.088,.094,.224,.477,.493][k]

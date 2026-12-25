@@ -86,7 +86,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=33195
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=33297
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -871,7 +871,7 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
-  if(to>32433&&from<33196)overhead(batch,from,to,32433,33196,1,[32950],18)
+  if(to>32433&&from<33298)overhead(batch,from,to,32433,33298,1,[32950],18)
   if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])
   if(here(32504)){
     const green=color(0x254346)
@@ -949,6 +949,34 @@ export function landmarks(batch,from,to){
     const p=(t,h)=>point(t,wallEdge(t,1)-.095,h)
     batch.trim.quad(p(s,.14),p(s+2.15,.14),p(s+2.15,1.05),p(s,1.05),scale(white,1.64))
     for(const t of [s+.2,s+1.94])batch.trim.line(p(t,-.23),p(t,1.04),.027,grey)
+  }
+  if(here(33193)){
+    // The narrow leaves fan out from forks above the clipped hedge.
+    const p=(u,h,d=0)=>point(33193+u,-width(33193)-2.73-d,h)
+    batch.trim.line(p(0,-.3),p(.12,2.71),.179,zinc,.128)
+    for(const [x,y,z] of [[-.64,4.19,.36],[.32,4.57,.16],[.71,3.67,-.34]]){
+      batch.trim.line(p(.12,2.63),p(x,y,z),.112,zinc,.083)
+      for(let i=0;i<94;i++){
+        const angle=i*2.4,r=.24+.69*i/94,h=1.02-1.85*(i/94)**1.6
+        const leaf=(t,w)=>p(x+r*t*Math.cos(angle)-w*Math.sin(angle),y+t*h+.84*t*(1-t),z+r*t*Math.sin(angle)+w*Math.cos(angle))
+        const shade=scale(i>82?zinc:color(0x69793c),.92+.42*Math.cos(1.72*i))
+        batch.trim.quad(leaf(0,0),leaf(.38,.046),leaf(1,0),leaf(.38,-.046),shade)
+      }
+    }
+  }
+  if(here(33271)){
+    const gate=(s,h)=>point(s,wallEdge(s,1)+.16,h)
+    for(const s of [33270.84,33273.13])batch.parget.box(gate(s,-.13),.42,1.41,.42,heading(s),white)
+    for(const h of [.27,.88])batch.trim.line(gate(33271,h),gate(33273,h),.069,white,.069,4)
+    for(let i=0;i<13;i++){
+      const s=33271.14+.14*i
+      batch.trim.box(gate(s,.16),.113,.92,.067,heading(s),white,grey)
+    }
+    const oak=color(0xaa926a)
+    for(let i=0;i<100;i++){
+      const s=33273.2+i*.158
+      batch.trim.box(gate(s,.83),.146,.971+.026*Math.sin(i*2),.052,heading(s),scale(oak,.94+.09*Math.cos(i*6.83)),zinc)
+    }
   }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54

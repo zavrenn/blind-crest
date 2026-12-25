@@ -390,6 +390,18 @@ test('Kerrowmoar keeps the inside footway clear past the stone gable and marshal
   assert.ok(paved(33172,-1)&&!paved(33172,1))
 })
 
+test('the next Kerrowmoar gardens face the garage forecourt across the right bend',()=>{
+  assert.ok(paved(33232,-1)&&!paved(33232,1))
+  const plots=buildings.filter(([s])=>s>33200&&s<33275)
+  assert.ok(plots.filter(([,x,,,,,levels])=>x<0&&levels===2).length>=2)
+  assert.ok(plots.some(([,x,,,angle])=>x>0&&angle<-45))
+  assert.ok(setback(33232,1)>1.1)
+  for(const [s,side] of [[33196,-1],[33230,-1],[33242,1]]){
+    assert.ok(junctionClearance(s,side,6)<0)
+    assert.ok(!boundaries(side).some(([a,b])=>a<s&&s<b))
+  }
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))
