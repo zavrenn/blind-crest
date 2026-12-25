@@ -87,7 +87,16 @@ function textureHeight(s,x){
   const wear=.68+.27*Math.sin(s*.087+.69*x)+.19*Math.cos(s*.043-x*1.35)
   const chatter=.00187*Math.sin(s*.892+x)+.00117*Math.cos(s*1.53-x*.72)
   const swell=.00314*Math.cos(.407*s+.632*x)+.00238*Math.sin(.296*s-x)
-  return (dip+wear*(swell+chatter))*smooth(4.2,2.79,Math.abs(x))
+  // Settlement along the foot of the hills between Ginger Hall and Ramsey.
+  // The two wheel tracks cross the same uneven patches at a slight skew.
+  let settlement=0
+  if(s>32670&&s<37420){
+    const u=s+.27*x+.83*Math.sin(.094*s-.28*x)
+    const depth=.74+.27*Math.sin(.031*s)+.19*Math.cos(.075*s+.51*x)
+    const rolls=.0092*Math.sin(.213*u)+.0057*Math.cos(.356*u+.41*x)+.0037*Math.sin(.59*u)
+    settlement=rolls*depth*smooth(32670,32754,s)*smooth(37420,37276,s)
+  }
+  return (dip+settlement+wear*(swell+chatter))*smooth(4.2,2.79,Math.abs(x))
 }
 
 export const surfaceY=elevation
@@ -231,7 +240,8 @@ const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18
   [24717,24744,.42],[24853,25016,.46],[27983,28001,.44],[29632,29771,.64],
   [30568,30638,.6],[31053,31081,.89],[31240,31318,.86],[31780,31836,.81],[31836,31961,.55],[31961,32001,.69],
   [32392,32440,.89],[32440,32477,1.82],[32477,32519,.84],
-  [32519,32550,.36],[32550,32618,1.07],[32618,32650,2.38],[32665,32711,.83],[32711,32878,.45]]
+  [32519,32550,.36],[32550,32618,1.07],[32618,32650,2.38],[32665,32711,.83],[32711,32878,.45],
+  [33475,33518,.76],[33518,33566,.93],[33566,33594,.53]]
 
 // Blend the space behind the kerb from one path width to the next.
 // A joining pavement continues through the transition into a village.

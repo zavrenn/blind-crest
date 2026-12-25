@@ -15,9 +15,9 @@ const count=2*LENGTH
 const east=new Float64Array(count+1),south=new Float64Array(count+1)
 const altitude=new Float64Array(count+1),angle=new Float64Array(count+1)
 const bend=new Float64Array(count+1)
-// The projected centreline measures 60,722.560 m with the refined elevations.
+// The projected centreline measures 60,721.773 m with the refined elevations.
 // Calibrate horizontal distances only, keeping the surveyed heights intact.
-const horizontalScale=.999957777
+const horizontalScale=.999970763
 const turn=2*Math.PI
 for(let i=0;i<=count;i++){
   const u=i/(2*spacing),k=Math.floor(u),t=u-k,r=1-t

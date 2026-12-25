@@ -46,7 +46,8 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   const r=newRace(),p=r.player
   let metres=0,compression=0,rebound=1
   let firstJump=0,secondJump=0,clearance=Infinity
-  const bridgeJumps=new Set()
+  const bridgeJumps=new Set(),milntownJumps=new Set()
+  let lightest=1
   let sulby=0,tucked=0,braking=0
   while(!r.result&&r.time<2400){
     step(r,referenceInput(r,.962))
@@ -54,6 +55,7 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
     if(p.s>21064&&p.s<21124)rebound=Math.min(rebound,p.load)
     if(p.s>24380&&p.s<24445)firstJump=Math.max(firstJump,p.air)
     if(p.s>24710&&p.s<24770)secondJump=Math.max(secondJump,p.air)
+    if(p.s>35820&&p.s<35890)lightest=Math.min(lightest,p.frontLoad)
     if(p.s>31400&&p.s<31920){
       sulby=Math.max(sulby,3.6*p.v)
       tucked=Math.max(tucked,deepTuck(p))
@@ -64,6 +66,11 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
       if(b.s>24780&&b.s<24800)assert.equal(b.air,0)
       if(b.s>27632&&b.s<27645&&b.air>.04)bridgeJumps.add(b.number)
       if(b.s>27650&&b.s<27670)assert.equal(b.air,0)
+      if(b.s>37020&&b.s<37057){
+        assert.ok(b.air<.19)
+        if(b.air>.04)milntownJumps.add(b.number)
+      }
+      if(b.s>37057&&b.s<37105)assert.equal(b.air,0)
     }
     assert.equal(r.contacts,0)
     if(p.s>=metres){
@@ -79,6 +86,8 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   assert.ok(secondJump>firstJump&&secondJump<.25,'the second jump lifts the bike higher alongside the cottages')
   assert.ok(clearance>.4,'all riders have room to land at Rhencullen')
   assert.equal(bridgeJumps.size,r.riders.length,'every bike clears the crest at Ballaugh')
+  assert.ok(lightest<.08,'the fork unloads at K Tree')
+  assert.equal(milntownJumps.size,r.riders.length,'every bike lifts over Milntown Bridge')
   assert.ok(compression>1.5&&rebound<.85&&rebound>0,'suspension loads and releases at Barregarrow')
   assert.ok(tucked>.95&&sulby>310&&sulby<325,'the rider gets behind the screen on Sulby Straight')
   assert.ok(braking<.01,'the rider carries speed out of the tuck before braking for Sulby Bridge')

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
-import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,vergeObstacles} from '../src/track.js'
+import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,roadRelief,vergeObstacles} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace,TOP_SPEED} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -113,6 +113,33 @@ test('Sulby Straight descends gently from the school to the bridge',()=>{
   assert.ok(elevation(32407)>elevation(32416)+.1)
   near(elevation(32670),19.8,.35)
   assert.ok(elevation(32945)>elevation(33230)+8)
+})
+
+test('the road follows the foot of Sky Hill before rising over Milntown Bridge',()=>{
+  near(elevation(34203),17.4,.25)
+  near(elevation(34322),17.4,.25)
+  near(elevation(35257),18.96,.35)
+  for(let s=36100;s<36500;s+=20){
+    const drop=elevation(s)-elevation(s+20)
+    assert.ok(drop>0&&drop<.45)
+  }
+  assert.ok(elevation(36530)<12)
+  assert.ok(elevation(37022)>elevation(37004)+.23)
+  assert.ok(elevation(37022)>elevation(37040)+.2)
+})
+
+test('Kerrowmoar and Conker Fields are rougher than Sulby Straight and the run into Ramsey',()=>{
+  function roughness(start){
+    let sum=0
+    for(let s=start;s<start+500;s+=.5){
+      const y=roadRelief(s,1.2)
+      assert.ok(Math.abs(y)<.03)
+      sum+=y*y
+    }
+    return Math.sqrt(sum/1000)
+  }
+  const baseline=Math.max(roughness(31600),roughness(37600))
+  for(const s of [33000,33700,35700,36300])assert.ok(roughness(s)>baseline*2)
 })
 
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
