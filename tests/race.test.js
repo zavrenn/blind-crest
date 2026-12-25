@@ -136,6 +136,25 @@ test('the last downshift happens under braking before full lean, and first holds
   })
 })
 
+test('the gearbox selects fifth under braking and holds sixth on a powered exit',()=>{
+  const entry=newRace(),exit=newRace()
+  // A fast right in sixth. Both riders pass through the same lean angle
+  // on opposite sides of the apex.
+  for(const r of [entry,exit]){
+    const braking=r===entry,v=braking?64.15:61
+    Object.assign(r.player,{gear:6,v,frontSpeed:v,rearSpeed:v,rpm:14000*v/81,
+      lean:.606,rollRate:braking?.64:-1.26,brake:braking?.6:0,gas:braking?0:1})
+  }
+  step(entry,{gas:0,brake:.6,steer:0})
+  assert.equal(entry.player.gear,5)
+  for(let i=0;i<54;i++){
+    step(exit,open)
+    assert.equal(exit.player.gear,6)
+    assert.equal(exit.player.cut,0)
+  }
+  assert.ok(exit.player.v>61&&exit.player.lean<.4)
+})
+
 test('the suspension follows the repairs after Ago’s Leap without launching either bike',()=>{
   for(const marker of [1832,1840]){
     let onRepairs=false

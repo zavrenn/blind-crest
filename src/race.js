@@ -89,9 +89,10 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   b.cut = Math.max(0,b.cut-dt)
   const ratio=b.v/vmax[b.gear]
   const contact=b.air===0
-  // Keep the current gear through a bend. A late downshift would load
-  // the rear tyre at full lean just before the throttle comes back on.
-  const downshift=.88+.044*b.brake-.142*smooth(.52,.88,Math.abs(b.lean))
+  // Downshift on approach while the bike is braking. As the throttle
+  // opens, hold the gear through the exit even as the lean decreases.
+  const hold=Math.max(smooth(.61,.86,Math.abs(b.lean)),smooth(.12,.46,b.gas))
+  const downshift=.88+.044*b.brake-.142*hold
   if(contact && b.cut===0 && ((ratio>.974 && b.gear<6) || (b.gear>1 && b.v<vmax[b.gear-1]*downshift))) {
     b.gear+=ratio>.974?1:-1
     b.cut=.067
