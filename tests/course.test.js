@@ -62,6 +62,14 @@ test('the two Rhencullen crests rise above the approach and the dip between them
   assert.ok(elevation(24727)-elevation(24870)>2.5)
 })
 
+test('the road descends past the Alpine shelter and levels out towards Ballacurn',()=>{
+  near(elevation(26388),33.2,.45)
+  near(elevation(26530),32.6,.45)
+  near(elevation(26631),31.1,.45)
+  assert.ok(elevation(26530)>elevation(26630)+1)
+  assert.ok(elevation(26750)<32)
+})
+
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
   for(const [s,east,south] of [[555,-436,342],[2115,-1569,1408],[12411,-9910,-3836],
     [38268,5888,-17131],[39462,6005,-16104],[59956,606,-387]]){
