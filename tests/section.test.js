@@ -246,11 +246,34 @@ test('the side roads follow their mapped skew through the grass banks',()=>{
 test('paved pull-ins cut into the bank across their full central span',()=>{
   for(const [start,end,side,span] of forecourts){
     const s=(start+end)/2
+    const uphill=start===34263||start===34393
+    let last=0
     for(let d=0;d<span;d+=.5){
       assert.ok(junctionClearance(s,side,d)<0)
-      assert.ok(ground(s,side*(width(s)+d))<.16)
+      const height=ground(s,side*(width(s)+d))
+      if(uphill)assert.ok(d===0?Math.abs(height)<.02:height>=last&&height-last<.09)
+      else assert.ok(height<.16)
+      last=height
     }
+    if(uphill)assert.ok(Math.abs(last-2)<.05)
   }
+})
+
+test('the salt barn at Glen Duff has a domed roof clear of the carriageway',()=>{
+  const roof=transfer(34240).meshes.find(m=>m.name==='roof')
+  const vertices=roof.attributes.find(([key])=>key==='position')[1]
+  const [x,y,z]=landPoint(heights,34294.5,21.9)
+  let top=0,radius=0
+  for(let i=0;i<vertices.length;i+=3){
+    const r=Math.hypot(vertices[i]-x,vertices[i+2]-z)
+    if(r>16)continue
+    const [s,d]=roadCoordinates(34294.5,vertices[i],vertices[i+2])
+    assert.ok(d>width(s)+3)
+    if(r<1)top=Math.max(top,vertices[i+1]-y)
+    if(vertices[i+1]<y+3.5)radius=Math.max(radius,r)
+  }
+  assert.ok(Math.abs(radius-14.25)<.36)
+  assert.ok(top>radius*.6)
 })
 
 test('both cars on the Kerrowmoar drive meet the paving on all four tyres',()=>{

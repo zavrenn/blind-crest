@@ -500,7 +500,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5||s===32541.1||s===32546.5||s===33251.5||s===33377.8||s===33524.9?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5||s===32541.1||s===32546.5||s===33251.5||s===33377.8||s===33524.9||s===34198.6?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -563,11 +563,11 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     box(-length*.5-.41,1.12,2.34,.83,.096,1.33,lead)
     return
   }
-  if(s===33133.4||s===33251.5||s===33377.8||s===33524.9){
+  if(s===33133.4||s===33251.5||s===33377.8||s===33524.9||s===34198.6){
     const single=s!==33133.4&&s!==33377.8,w=single?3.56:2.76
     wing(0,length,0,2.62,single?.81:1.62)
     for(const t of single?[0]:[-1.54,1.54]){
-      const paint=s===33377.8?color(0x767772):s===33524.9?cream:single?color(0x70645c):t>0?color(0x745944):cream
+      const paint=s===33377.8?color(0x767772):s===33524.9||s===34198.6?cream:single?color(0x70645c):t>0?color(0x745944):cream
       box(t,-.28,-.029,w,2.61,.08,shadow)
       for(let j=0;j<12;j++)box(t+(j-5.5)*w/12,-.21,-.076,w/12-.011,2.456,.045,paint)
       for(const i of [-1,0,1])box(t+i*(w-.08)/2,-.19,-.102,.079,2.5,.082,lead)
@@ -1713,4 +1713,80 @@ export function fillingStation({asphalt,trim,sign,parget}){
   const face=(x,y)=>p(4429.76,x,y)
   sign.quad(face(6.1,1.49),face(4.5,1.49),face(4.5,3.89),face(6.1,3.89),white,.165,.123,.216,.001)
   sign.quad(face(6.18,4),face(4.42,4),face(4.42,5.11),face(6.18,5.11),white,.199,.119,.002,.003)
+}
+
+// The circular salt store sits behind the high bank at the turn into the quarry.
+export function saltBarn({parget,trim,roof},[x,y,z],a,radius){
+  const p=(t,h,d)=>[x+Math.cos(a)*d+Math.sin(a)*t,y+h,z+Math.sin(a)*d-Math.cos(a)*t]
+  const ring=(i,h,r)=>p(-Math.cos(TAU*i/32)*r,h,Math.sin(TAU*i/32)*r)
+  const eave=2.86,slate=color(0x695e54),base=color(0x8d8982)
+  const arch=(i,j)=>{
+    const angle=j*Math.PI/18
+    return ring(i,eave+8.7*Math.sin(angle),(radius+.18)*Math.cos(angle))
+  }
+  for(let i=-16;i<16;i++){
+    const entry=i===-1||i===0
+    if(!entry){
+      const wall=(k,h)=>ring(k,h,radius)
+      parget.quad(wall(i,-2),wall(i+1,-2),wall(i+1,eave),wall(i,eave),base,2.8,4.86,0,0,lead)
+      trim.line(wall(i,eave-.14),wall(i+1,eave-.14),.16,lead)
+    }
+    for(let j=entry?2:0;j<9;j++){
+      const l=arch(i,j),r=arch(i+1,j),u=arch(i,j+1)
+      const tone=slate.clone().multiplyScalar(.86+.18*Math.cos(i*1.61+j*.72))
+      roof.quad(l,r,arch(i+1,j+1),u,tone,1.1*Math.cos(j*Math.PI/18),.79)
+      if(i%2===0)trim.line(l,u,.042,lead)
+    }
+  }
+  // The loader enters on the uphill drive, under a short projecting hood.
+  for(const k of [-1,1]){
+    parget.box(p(-radius,.01,k*2.69),.24,5.94,2.68,a,base,lead)
+    trim.line(p(-radius-1.36,0,k*2.69),p(-radius-1.36,5.94,k*2.69),.105,lead)
+  }
+  trim.box(p(-radius,5.9,0),5.81,.24,3.25,a,slate)
+  trim.box(p(-radius+1.1,0,0),5.42,5.94,.17,a,iron)
+}
+
+// The workshop has open bays facing the road. A row of low cabins
+// stands farther along the same raised strip of grass.
+export function depotBuildings({trim,parget,window},site,a,length,depth,open){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const at=(t,h,d)=>[x+c*d+sn*t,y+h,z+sn*d-c*t]
+  const wall=color(0xd2d6d4),shadow=color(0x343632)
+  const l=length/2,w=depth/2,h=open?4.21:2.78
+  parget.box(at(0,-1.14,0),depth,1.23,length,a,lead)
+  trim.box(at(0,h,0),depth+.52,.18,length+.54,a,wall,lead)
+  if(open){
+    parget.box(at(0,.08,w-.11),.22,h,length,a,shadow,iron)
+    for(const t of [-l,l])parget.box(at(t,.08,0),depth,h,.21,a,lead,iron)
+    for(let j=0;j<=6;j++){
+      const t=length*j/6-l
+      trim.box(at(t,.03,-w),.19,h,.18,a,cream,limestone)
+      trim.line(at(t,h-1,-w),at(t,h,-w+1.42),.069,lead)
+      if(j===6)continue
+      const u=t+length/12
+      if(j===2||j===5){
+        for(let k=0;k<4;k++)trim.box(at(u,.09+k*.34,-.83),1.87,.29,2.43,a,limestone,iron)
+      }else{
+        trim.box(at(u,.16,-1.16),2.91,.99,2.53,a,j%2?color(0xad7d24):lead,iron)
+        trim.box(at(u,1.15,-1.15),2.79,.143,2.6,a,lead)
+      }
+    }
+  }else{
+    trim.box(at(0,.08,0),depth,h,length,a,cream,wall)
+    for(let i=0;i<=4;i++)trim.box(at(length*i/4-l,0,-w),.14,h,.09,a,lead)
+    for(const t of [-l,l]){
+      const end=t+Math.sign(t)*.052
+      for(const d of [-w,0,w])trim.box(at(end,0,d),.09,h,.12,a,limestone)
+      trim.box(at(end,2.36,0),depth,.11,.12,a,limestone)
+    }
+    for(const t of [-5.46,-1.74,1.74,5.46]){
+      const door=t===-1.74,y=door?.14:.92
+      trim.box(at(t,y,-w),.05,2.19-y,1.64,a,cream)
+      trim.box(at(t,y+.08,-w-.05),.06,2.01-y,1.46,a,door?lead:color(0x22292d))
+      window.quad(at(t+.73,y+.08,-w-.09),at(t-.73,y+.08,-w-.09),
+        at(t-.73,2.09,-w-.09),at(t+.73,2.09,-w-.09),color(0x465b65))
+      trim.box(at(t,y,-w-.096),.068,2.19-y,.062,a,cream)
+    }
+  }
 }

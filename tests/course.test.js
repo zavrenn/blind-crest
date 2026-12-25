@@ -448,6 +448,15 @@ test('the left footway passes the open pasture on the run to Glen Duff',()=>{
   }
 })
 
+test('Glen Duff has opposing entrances to the B14 and the depot',()=>{
+  for(const [s,side] of [[34237,-1],[34269,-1],[34269,1],[34399,1]]){
+    assert.ok(junctionClearance(s,side,5)<0)
+    assert.ok(!boundaries(side).some(([a,b])=>a<s&&s<b))
+  }
+  assert.ok(paved(34260,-1)&&!paved(34269,-1)&&paved(34284,-1))
+  assert.ok(boundaries(1).some(([a,b,h])=>a<34365&&b>34365&&h>.7))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

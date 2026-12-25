@@ -20,7 +20,8 @@ export function ground(distance,x,clearance){
   const d=Math.max(0,Math.abs(x)-width(s))
   const edge=clearance??junctionClearance(s,Math.sign(x),d)
   if(edge<2.4){
-    const sideRoad=-.012+.16*smooth(.3,8,d)
+    const depot=x>0&&s>34260&&s<34409
+    const sideRoad=-.012+(depot?2.03*smooth(.3,18,d):.16*smooth(.3,8,d))
     if(edge<.18)return sideRoad
     return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4,edge))
   }
@@ -98,6 +99,16 @@ function bankHeight(s,x,d){
     const turf=x<0?.345+.59*bank-.021*Math.min(d,17):.44+.063*Math.min(d,16)
     return -.047+mix(natural,riseFromEdge*(turf+.56*rough+.066*Math.cos(.19*s)),run)
   }
+  if(x>0&&s>34165&&s<34228){
+    const cottage=smooth(34165,34178,s)*smooth(34228,34211,s)
+    return -.047+mix(natural,smooth(.55,2.21,d)*(.12+.15*rough+.012*d),cottage)
+  }
+  if(x>0&&s>34224&&s<34421){
+    // The quarry yard sits on a shelf cut into the hill above the A3.
+    const yard=smooth(34224,34270,s)*smooth(34421,34407,s)
+    const bank=smooth(.64,1.42,d)*(.94+.24*rough)+smooth(1.94,13,d)*1.13
+    return -.047+mix(natural,bank,yard)
+  }
   if(x<0&&s>31961&&s<32189){
     const field=smooth(31961,31979,s)*smooth(32189,32169,s)
     return -.047+mix(natural,smooth(1.65,3.71,d)*(.26+.57*rough+.012*Math.min(d,17)),field)
@@ -133,10 +144,12 @@ export function landPoint(heights,s,x,clearance){
   // Blend the coarser hillside relief in beyond the parking areas
   // at the Wildlife Park and the workshops after Quarry Bends.
   const park=x<0&&s>29646&&s<29782?smooth(29646,29666,s)*smooth(29782,29762,s):0
-  const yard=x>0&&s>30249&&s<30364?smooth(30249,30267,s)*smooth(30364,30339,s):0
+  const depot=x>0&&s>34224&&s<34421?smooth(34224,34270,s)*smooth(34421,34407,s):0
+  const yard=x>0&&s>30249&&s<30364?smooth(30249,30267,s)*smooth(30364,30339,s):depot
   const school=x>0&&s>31101&&s<31348?smooth(31101,31133,s)*smooth(31348,31318,s):0
   const mill=x>0?smooth(31855,31871,s)*smooth(31931,31909,s):0
-  const garden=x>0&&s>33473&&s<33526?smooth(33473,33485,s)*smooth(33526,33515,s):0
+  const garden=x>0&&s>33473&&s<33526?smooth(33473,33485,s)*smooth(33526,33515,s):
+    x>0&&s>34165&&s<34228?smooth(34165,34178,s)*smooth(34228,34211,s):0
   const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard+36*school+14*mill+15*garden
   if(d>start){
     const target=terrainHeight(heights,p[0],p[2])

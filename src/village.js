@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -142,7 +142,9 @@ const sulbyFronts={
   33321.7:{wall:0xfdfcf8,door:2,bays:5},
   33367.9:{wall:0xf5dda1,door:1,bays:3},
   33456.2:{wall:0xf7f8f1,door:1,bays:3},
-  33509.6:{wall:0xf7fcff,door:2,bays:6,porch:true}
+  33509.6:{wall:0xf7fcff,door:2,bays:6,porch:true},
+  34188.3:{wall:0xf5d18c,door:3,bays:5},
+  34325.1:{wall:0xe9e6db,door:1,bays:3}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -609,7 +611,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const row=rhencullenRow(s)
   const ballaugh=s===27673.5||s===27685||s===27694.8
-  const windowPaint=s===33218.7?color(0x663b29):s===33145.7?black:plot||s>=31690&&s<=31747||s===31008.2||s===31059.8||ballacaley||row||ballaugh||random()<.53?white:paint
+  const windowPaint=s===34188.3?color(0x5e3325):s===33218.7?color(0x663b29):s===33145.7?black:plot||s>=31690&&s<=31747||s===31008.2||s===31059.8||ballacaley||row||ballaugh||random()<.53?white:paint
   if(s===31008.2)paint.set(0x836143)
   if(s===31059.8)paint.set(0xb4b2a6)
   if(ballacaley)paint.set(0x21375e)
@@ -636,6 +638,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(s===31953.6)paint.set(0x742328)
     if(s===33145.7||s===33263.8||s===33321.7)paint.set(0x242119)
     if(s===33218.7)paint.set(0x985122)
+    if(s===34188.3)paint.set(0x5d3624)
   }
   if(s>=31690&&s<31709)tint.set(0xf9f1d6).multiplyScalar(1.66)
   if(row){
@@ -650,7 +653,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&![24456.2,27717.5,29704,33107.4,33145.7,33203.2,33218.7,33263.8,33321.7,33456.2,33509.6].includes(s))gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
+    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&![24456.2,27717.5,29704,33107.4,33145.7,33203.2,33218.7,33263.8,33321.7,33456.2,33509.6,34188.3].includes(s))gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
     if(s===33509.6&&t===right)gable(batch,t,pt,box,eave,roof,depth,white,tint,extra,false,true)
     if(s===31025&&t===right){
       const d=depth*.47
@@ -719,7 +722,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=plot?!hip&&s!==33509.6&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=plot?!hip&&s!==33509.6&&s!==34188.3&&s!==34325.1&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -737,13 +740,13 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     }
   }
   const slate=s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
-  if(s===32682.6){
-    // The centre stack and a downpipe separate the two parts of Lhen View.
-    const t=length*.1
+  if(s===32682.6||s===34188.3){
+    const t=s===32682.6?length*.1:0
     face.box(pt(t,eave+roof-.84,depth*.5),1.08,1.91,.73,a,tint)
     box(t,eave+roof+1.06,depth*.5,.85,.13,1.22,grey)
     for(const d of [-.24,.24])batch.trim.line(pt(t,eave+roof+1.18,depth*.5+d),pt(t,eave+roof+1.66,depth*.5+d),.13,black)
   }
+  if(s===34188.3)slate.set(0xd5d1cc).multiplyScalar(1.36)
   if(s===32494.9)slate.set(0xdde4eb).multiplyScalar(1.39)
   const ridgeEnd=hip?right-hip:right+.18
   if(hip)for(const side of [-1,1]){
@@ -1208,6 +1211,14 @@ function ballaughGate(batch){
 
 function street(batch,side,from,to,skew){
   const s=(from+to)/2,half=(to-from)/2
+  if(side<0&&s>34268&&s<34271){
+    // Protective sleeves either side of the closure on the B14.
+    for(const [t,paint] of [[34265.4,0xd02d20],[34273.3,0xf8c927]]){
+      const x=-width(t)-2.82
+      batch.trim.line(point(t,x,-.14),point(t,x,2.18),.053,grey)
+      pad(batch,t,x,1.62,color(paint))
+    }
+  }
   if(side>0&&s>28001&&s<28008)return
   if(side<0&&(s>27640&&s<27677||s>27800&&s<27808))return
   if(side<0&&s>24132&&s<24191)return // shared garage forecourt
@@ -1386,6 +1397,11 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const rise=floors||(kind===3||kind===6&&s>38000&&s<38200?3:2)
+    if(s===34294.5){
+      // The corners of the rotated bounding square are outside the round footprint.
+      saltBarn(batch,landPoint(heights,s,x),heading(s),depth/2)
+      continue
+    }
     const distance=Math.abs(x)-.5*(depth*Math.cos(angle)+length*Math.abs(Math.sin(angle)))
     if(distance<width(s)+.74||Math.abs(x)>95)continue
     const a=heading(s)+angle
@@ -1402,7 +1418,9 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(s===29132.5){
+    if(s===34344.3||s===34376.4){
+      depotBuildings(batch,site,a,length,depth,s===34344.3)
+    }else if(s===29132.5){
       // On this square footprint the entrance is on the garden side.
       cottage(batch,s,x,length,rise,depth,a+Math.PI/2,false,site)
     }else if(s===609.6||s===641.2||s===678.9){
@@ -1444,7 +1462,7 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31744.36||s>=31778&&s<=31808&&x<0){
       const inward=s===31782||s===31807.3
       roadsideGables(batch,site,inward?a+(s===31782?-1:1)*Math.PI/2:a,s,inward?depth:length,inward?length:depth)
-    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4||s===33251.5||s===33377.8||s===33524.9){
+    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4||s===33251.5||s===33377.8||s===33524.9||s===34198.6){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(rhencullenRow(s)){
       cottage(batch,s,x,length+.045,rise,depth,a,true,site)

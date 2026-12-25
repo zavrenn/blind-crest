@@ -637,6 +637,9 @@ export function audience(section,batch,from,to,heights){
     [32297,14],[32312,12],[32325,15],[32341,11],[34004,1],[34028,1]]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'hillside'})
   }
+  if(from<=34270&&34270<to)group(section,batch,{s:34266,side:-1,n:5,area:'marshals',setback:.52})
+  if(from<=34367&&34367<to)group(section,batch,{s:34367,side:1,n:1,area:'garden',setback:1.39})
+  if(from<=34398&&34398<to)group(section,batch,{s:34398,side:1,n:2,area:'garden',setback:2.71})
   if(from<=34006&&34006<to)group(section,batch,{s:34006,side:-1,n:1,area:'garden',setback:2.65})
   for(const [s,n] of [[28267,15],[28731,19]]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'garden',setback:1.15})

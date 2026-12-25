@@ -286,10 +286,10 @@ function streamCottage({trim,parget}){
 }
 
 function bendWarning({sign,trim},s,side=-1){
-  const a=heading(s),x=side*(width(s)+1.31)
+  const a=heading(s),x=side*(width(s)+(s===34287?.82:1.31))
   const p=(d,h)=>point(s-.047,x+d,h)
   trim.line(point(s+.083,x,-.22),point(s+.083,x,3.15),.048,grey)
-  if(s===32537){
+  if(s===32537||s===34287){
     sign.quad(p(.451,2.26),p(-.451,2.26),p(-.451,3.08),p(.451,3.08),white,272/2048,232/2048,1656/2048,1304/2048)
     return
   }
@@ -1037,6 +1037,27 @@ export function landmarks(batch,from,to){
       if(t)batch.trim.line(gate(t,1.18),gate(0,.23),.021,steel)
     }
   }
+  if(here(34237)){
+    const p=(s,h)=>point(s,-width(s)-4.19,h)
+    for(const s of [34232.38,34234.52,34237.07,34239.48,34241.65])batch.trim.line(p(s,-.17),p(s,1.36),.077,grey)
+    for(let i=0;i<6;i++){
+      const h=.27+.19*i
+      batch.trim.line(p(34232.38,h),p(34241.65,h),.027,zinc)
+    }
+    for(const s of [34232.38,34237.07])batch.trim.line(p(s,1.2),p(s+4.58,.26),.032,zinc)
+  }
+  if(here(34270)){
+    const p=(s,h)=>point(s,-width(s)-4.39,h)
+    const green=color(0x324d3b)
+    batch.trim.box(p(34266.88,-.08),1.65,.54,2.54,heading(34267),green,iron)
+    batch.trim.box(p(34266.88,2.53),2.03,.16,2.88,heading(34267),green)
+    for(const s of [34265.76,34268])for(const d of [-.63,.63]){
+      const q=h=>point(s,-width(s)-4.39+d,h)
+      batch.trim.line(q(.394),q(2.55),.048,green)
+    }
+    batch.trim.box(point(34266.83,-width(34267)-3.57,1.86),.08,.44,1.17,heading(34267),white)
+  }
+  if(here(34287))bendWarning(batch,34287,1)
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)
