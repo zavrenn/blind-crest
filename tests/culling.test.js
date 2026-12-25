@@ -54,6 +54,30 @@ test('partial draws keep every visible triangle when changing views',()=>{
   }
 })
 
+test('only opaque walls covering the whole distant rider can block a sightline',()=>{
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([-4,-4,-11,4,-4,-11,0,4,-11],3))
+  g.setAttribute('wallHeight',new T.Float32BufferAttribute([0,0,8],1))
+  g.setIndex([0,1,2])
+  const query=({transparent=false,offset=0}={})=>{
+    const world=new T.Group()
+    world.userData.ridges=[]
+    const wall=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,transparent}))
+    wall.position.x=offset
+    world.add(wall)
+    const eye=new T.Vector3()
+    const blocked=visibility(world)(eye)
+    return (x,d)=>blocked({x,y:2,z:-d,r:2},eye)
+  }
+  const blocked=query()
+  assert.ok(blocked(0,110))
+  assert.ok(!blocked(19,110)) // The centre is hidden, but one shoulder is clear.
+  assert.ok(!blocked(0,8))
+  assert.ok(!blocked(0,-110))
+  assert.ok(!query({transparent:true})(0,110))
+  assert.ok(!query({offset:14})(0,110))
+})
+
 test('a rider is hidden only while its entire silhouette stays below the crest',()=>{
   const world=new T.Group()
   world.userData.ridges=[new Float32Array([-50,5,75,-25,5,75,25,5,75,50,5,75])]

@@ -1,6 +1,44 @@
 import * as T from 'three'
 import {clipRange} from './culling.js'
 
+// A roofline alone cannot hide a rider from a view through a gate.
+// A solid wall triangle can if the entire rider fits behind its face
+// and inside the three planes through the eye and the triangle edges.
+function wallCover(parts){
+  const identity=new T.Matrix4()
+  const walls=parts.filter(({obj:{geometry:g,material:m,matrixWorld}})=>matrixWorld.equals(identity)&&g.index&&g.hasAttribute('wallHeight')&&
+    m.side===T.DoubleSide&&m.depthWrite&&!m.transparent&&!m.alphaTest)
+  const centre=new T.Vector3(),ray=new T.Ray(),normal=new T.Vector3()
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),hit=new T.Vector3()
+  const edge=(p,q)=>Math.abs(normal.crossVectors(p,q).normalize().dot(ray.direction))
+  return ({x,y,z,r},eye)=>{
+    centre.set(x,y-r,z)
+    const distance=centre.distanceTo(eye)
+    if(distance<32)return false
+    ray.origin.copy(eye)
+    ray.direction.subVectors(centre,eye).normalize()
+    for(const {obj} of walls){
+      const {index,attributes,boundingBox}=obj.geometry
+      if(!obj.visible||!ray.intersectsBox(boundingBox))continue
+      const p=attributes.position
+      for(let i=0;i<index.count;i+=3){
+        a.fromBufferAttribute(p,index.getX(i))
+        b.fromBufferAttribute(p,index.getX(i+1))
+        c.fromBufferAttribute(p,index.getX(i+2))
+        if(!ray.intersectTriangle(a,b,c,false,hit))continue
+        const depth=hit.distanceTo(eye)
+        if(depth<.5||depth>=distance-r)continue
+        T.Triangle.getNormal(a,b,c,normal)
+        if((distance-depth)*Math.abs(normal.dot(ray.direction))<r+.05)continue
+        a.sub(eye);b.sub(eye);c.sub(eye)
+        const limit=(r+.05)/distance+.012/depth
+        if(edge(a,b)>limit&&edge(b,c)>limit&&edge(c,a)>limit)return true
+      }
+    }
+    return false
+  }
+}
+
 // A row of vertices across the terrain is an opaque skyline for objects
 // behind it. Keep the lowest elevation and farthest depth in each angular
 // cell, including both sides of a boundary. The helmet and its reflection
@@ -90,6 +128,8 @@ export function visibility(world){
     cache.set(obj,part)
     parts.push(part)
   }
+  const behindWall=wallCover(parts)
+  const obscured=(bounds,eye)=>hidden(bounds,eye)||behindWall(bounds,eye)
   const rows=world.userData.ridges
   return eye=>{
     for(const buffer of horizons)buffer.fill(-Infinity)
@@ -148,6 +188,6 @@ export function visibility(world){
     }
     // Dynamic objects share the same horizon, but move independently
     // of the static batches. Query them only after the rows are filled.
-    return hidden
+    return obscured
   }
 }

@@ -726,8 +726,8 @@ export function cameraRig(canvas,maps) {
       bounds.center.set(0,.72,0).applyMatrix4(f.root.matrixWorld)
       f.camera.position.set(.207,.917,-.126).applyMatrix4(f.root.matrixWorld)
       f.distance=f.camera.position.distanceTo(stemProbe.position)
-      // Test the complete rider and machine against solid terrain, never
-      // against thin foliage. Keep nearby riders in each other's reflections.
+      // Test the complete rider and machine against solid ground and
+      // walls. Keep nearby riders in each other's reflections.
       const {x,y,z}=bounds.center
       f.hidden=f.visible&&obscured({x,y:y+1.82,z,r:1.82},camera.position)
       f.active=f.visible&&!f.hidden&&(f.distance<2.39||field.intersectsSphere(bounds))
