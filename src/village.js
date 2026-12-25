@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,courthouse,chapel,kiosk,busShelter,fillingStation} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,courthouse,chapel,kiosk,busShelter,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -917,7 +917,9 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(s===23128.6){
+    if(s===609.6||s===641.2||s===678.9){
+      upperSchool(batch,s,site,a,length,depth)
+    }else if(s===23128.6){
       courthouse(batch,site,a,length,depth)
     }else if(kind===4&&(s===16314||s===20496.8||s===23277.6)){
       chapel(batch,site,a,length,depth)

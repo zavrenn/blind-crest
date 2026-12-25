@@ -66,29 +66,72 @@ function lettering(){
   })
   return new T.MeshStandardMaterial({map,side:T.DoubleSide})
 }
-function sign(b,id,a,d,c,e){
-  b.quad(a,d,c,e,ivory,.996,.061,.002,1-(id+1)/16+.0006)
+function sign(b,id,a,d,c,e,u=0,span=1){
+  b.quad(a,d,c,e,ivory,.996*span,.061,.002+.996*u,1-(id+1)/16+.0006)
 }
-function bridge(batch,s){
-  const {trim,print}=batch
-  const p=(x,y,z=0)=>point(s+z,x,y)
-  for(const side of [-1,1]){
-    const x=side*(width(s)+1.14)
-    for(const z of [-.86,.86]){
-      trim.box(p(x,-.2,z),.28,6.18,.35,heading(s),steel)
-      trim.box(p(x,0,z),.62,2.18,.68,heading(s),red)
-      trim.line(p(x,4.2,z),p(x*.67,5.14,z),.095,graphite)
+// St Ninian's temporary crossing spans the start of the descent. The deck
+// crowns at midspan. Both stairways descend towards the crossroads.
+function bridge({trim,print},s){
+  const [x,y,z]=point(s),a=heading(s),c=Math.cos(a),sn=Math.sin(a)
+  const p=(d,h,t=0)=>[x+d*c+t*sn,y+h,z+d*sn-t*c]
+  const box=(d,h,t,w,b,l,tint=steel)=>trim.box(p(d,h,t),w,b,l,a,tint)
+  const end=7.94,deck=5.41
+  const span=(d,h,t)=>p(d,deck+.49*(1-(d/end)**2)+h,t)
+  for(let i=0;i<16;i++){
+    const u=(i/8-1)*end,v=u+end/8
+    const here=(h,t)=>span(u,h,t),next=(h,t)=>span(v,h,t)
+    for(const h of [-.39,0])trim.quad(here(h,-1),next(h,-1),next(h,1),here(h,1),grey)
+    for(const t of [-1,1]){
+      trim.quad(here(-.39,t),next(-.39,t),next(0,t),here(0,t),steel)
+      trim.quad(here(0,t),next(0,t),next(1.24,t),here(1.24,t),graphite)
+      trim.line(here(1.24,t),next(1.24,t),.044,steel)
     }
-    for(let i=0;i<30;i++)trim.box(p(x+side*(1+.27*i),.173*i),.34,.19,1.6,heading(s),steel)
+    // Keep the painted board on the same curve as the girder.
+    sign(print,0,here(-.21,-1.02),next(-.21,-1.02),next(1.18,-1.02),here(1.18,-1.02),i/16,1/16)
+    if(i%2===1)for(const t of [-1,1]){
+      trim.line(here(-.31,t*.94),here(1.87,t*.94),.053,grey)
+      trim.line(here(1.87,t*.94),here(1.87,0),.032,grey)
+    }
   }
-  const w=width(s)+2
-  trim.box(p(0,5.09),2*w,.42,2.36,heading(s),graphite)
-  for(const z of [-1.16,1.16]){
-    trim.box(p(0,5.51,z),2*w,1.47,.17,heading(s),steel)
-    for(let i=-w;i<w;i+=.44)trim.line(p(i,6.78,z),p(i,7.71,z),.021,steel)
-    trim.line(p(-w,7.71,z),p(w,7.71,z),.043,steel)
+  const steps=14,tread=.276,run=steps*tread,landing=1.42
+  const length=1+2*run+landing
+  for(const side of [-1,1]){
+    const d=side*(end+.89)
+    const at=(u,h,t)=>p(d+u,h,-t)
+    const foot=point(s-length,d,ground(s-length,d))[1]-y+.086
+    const rise=(deck-foot)/2
+    const mid=1+run+landing*.5
+    for(const [t,h,l] of [[0,deck,2],[mid,foot+rise,landing]]){
+      box(d,h-.25,-t,1.78,.25,l)
+      for(const i of [-1,1])for(const j of [-1,1]){
+        const v=t+j*(l*.5-.09),u=i*.79
+        box(d+u,-.39,-v,.136,h+.39,.136,grey)
+        trim.line(at(u,h-.26,v),at(-u,.21,v),.056,grey)
+        trim.line(at(u,h,v),at(u,h+1.13,v),.046,grey)
+      }
+    }
+    for(const h of [.54,1.13])trim.line(at(.82,deck+h,-1),at(-.82,deck+h,-1),.034,grey)
+    for(const i of [-1,1]){
+      const u=i*.82
+      for(const h of [.54,1.13]){
+        if(i===side)trim.line(at(u,deck+h,-1),at(u,deck+h,1),.034,grey)
+        trim.line(at(u,foot+rise+h,mid-landing*.5),at(u,foot+rise+h,mid+landing*.5),.036,grey)
+      }
+    }
+    box(d,foot-.34,-length-.43,1.87,.34,.86,grey)
+    for(let j=0;j<2;j++){
+      const t=1+j*(run+landing),h=deck-j*rise
+      for(let i=0;i<steps;i++){
+        const top=h-rise*(i+1)/steps
+        box(d,top-.072,-t-(i+.5)*tread,1.7,.072,.29)
+      }
+      for(const u of [-.82,.82]){
+        const rail=(i,b)=>at(u,h-i*rise/steps+b,t+i*tread)
+        for(const b of [-.173,.54,1.13])trim.line(rail(0,b),rail(steps,b),b<0?.104:.037,grey)
+        for(let i=0;i<=steps;i++)trim.line(rail(i,-.2),rail(i,1.13),i%7?.015:.041,steel)
+      }
+    }
   }
-  sign(print,0,p(-w,5.26,-1.31),p(w,5.26,-1.31),p(w,6.91,-1.31),p(-w,6.91,-1.31))
 }
 
 function pits(batch,from,to){
@@ -183,7 +226,7 @@ const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
 function flags(trim,section,from,to){
   const graphite=color(0x383b3f)
-  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
+  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
     [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74]]){
     if(start<from||start>=to)continue
     const sails=new Batch()
@@ -245,7 +288,7 @@ export function raceFurniture(section,batch,from,to){
   flags(batch.trim,section,from,to)
   for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)
   if(from<250||from>=60640)pits(batch,from,to)
-  if(from<=531&&to>531)bridge(batch,531)
+  if(from<=591&&to>591)bridge(batch,591)
   for(const [i,s] of boards.entries())if(s>=from&&s<to){
     for(const side of [-1,1]){
       const x=side*(width(s)+.84)

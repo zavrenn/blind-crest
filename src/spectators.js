@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth,urban,FINISH} from './track.js'
+import {rng,width,point,heading,mix,clamp,smooth,urban,paved as hasFootway,FINISH} from './track.js'
 import {ground} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved){
-  const steel=color(start>23040&&start<23120?0xfada58:0x8b8e90),shoe=color(0x585e5c)
-  const groundY=(s,x)=>paved?.091:ground(s,x)
+  const steel=color(start>550&&start<590||start>23040&&start<23120?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+.354)
     return point(s,x,groundY(s,x)+h)
@@ -172,7 +172,7 @@ function group(section,batch,{s:start,side,n,area,rails}){
     const yaw=heading(s)+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const x=side*(width(s)+(starter?1.28:rest?.354+.57*scale:verge))
-    const base=paved?.085:ground(s,x)-(area==='bank'?.102:.023)
+    const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'?.102:.023)
     const [cx,cy,cz]=point(s,x,base)
     const stance=extra()*.16-.08
     const heel=.08+extra()*.08
@@ -428,7 +428,7 @@ function group(section,batch,{s:start,side,n,area,rails}){
 
 const crowds=[
   [4,-1,10],[32,-1,14],[102,-1,17],[168,1,8],[239,1,7],[411,-1,9],[493,1,9],[525,-1,14],
-  [580,-1,6],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
+  [552,-1,12],[578,-1,12],[598,-1,16],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
   [1855,1,7],[2084,-1,13],[2150,1,14],[2220,-1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
   [4312,1,15],[6094,-1,10],[7684,1,14],[10647,-1,8],[12352,-1,17],[12390,-1,12],[15662,1,7],
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],

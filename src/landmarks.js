@@ -163,6 +163,17 @@ export function landmarks(batch,from,to){
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
     if(here(s))for(const side of [-1,1])signals(batch,s,side)
   }
+  // The school's iron fence follows the descent on top of the stone wall.
+  for(const [a,b,h] of [[610,630,.79],[630,694,.52]]){
+    const rail=(s,r)=>point(s,-wallEdge(s,-1)-.28,h+r)
+    for(let s=Math.max(from,a);s<Math.min(to,b);s+=2){
+      for(const y of [.13,1.04])batch.trim.line(rail(s,y),rail(s+2,y),.033,blue)
+      for(let i=0;i<12;i++){
+        const t=s+i/6
+        batch.trim.line(rail(t,i?.12:-.2),rail(t,1.11),i?.014:.048,blue)
+      }
+    }
+  }
   if(here(2099))boards(batch,2099,2139,-1,3,1.37)
   if(here(2111))boards(batch,2111,2141,1,14,1.91)
   if(here(2770))boards(batch,2770,2805,-1,14,.16)

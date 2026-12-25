@@ -380,7 +380,7 @@ function asphalt(maps) {
       float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
-      if(y>3020.&&y<12535.)yellow=0.;
+      if(y>519.&&y<697.||y>3020.&&y<12535.)yellow=0.;
       if(y>=23027.&&y<23786.){
         bool restricted=x<0.?(y<23146.||y>23440.&&y<23535.||y>23739.):(y>23181.&&y<23239.);
         if(!restricted||crossingD<31.)yellow=0.;

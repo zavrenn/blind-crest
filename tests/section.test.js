@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,FINISH,junctionsBySide,junctionClearance} from '../src/track.js'
+import {point,width,heading,FINISH,junctionsBySide,junctionClearance} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -70,6 +70,28 @@ test('a transferred race section retains its road, spectators and visibility bou
     const count=attributes.find(([key])=>key==='position')[1].length/3
     assert.ok(count>0&&index.length>0&&index.every(i=>i<count))
     for(const [,a,n] of attributes)assert.equal(a.length,count*n)
+  }
+})
+
+test('the St Ninian’s bridge clears the road and both stairways reach the deck',()=>{
+  const {meshes}=transfer(560)
+  const vertices=name=>meshes.find(m=>m.name===name).attributes.find(([k])=>k==='position')[1]
+  const sign=vertices('print'),steel=vertices('trim')
+  const [east,height,south]=point(591),a=heading(591)
+  for(let i=0;i<sign.length;i+=3){
+    const [s]=roadCoordinates(591,sign[i],sign[i+2])
+    assert.ok(s>589&&s<591&&sign[i+1]-height>5)
+  }
+  for(const side of [-1,1]){
+    const steps=new Set()
+    for(let i=0;i<steel.length;i+=3){
+      // Follow the inner ends of the treads, clear of the support legs.
+      const dx=steel[i]-east,dz=steel[i+2]-south
+      const t=dx*Math.sin(a)-dz*Math.cos(a),x=dx*Math.cos(a)+dz*Math.sin(a)
+      if(t< -10.18||t> -1||Math.abs(x*side-7.98)>.012)continue
+      steps.add(Math.floor((steel[i+1]-height)*4))
+    }
+    for(let i=3;i<=20;i++)assert.ok(steps.has(i),`gap at ${i/4} m on side ${side}`)
   }
 })
 

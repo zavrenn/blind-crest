@@ -161,6 +161,79 @@ function lancet(trim,face,centre,h,frame=lead){
   trim.line(at(-.77,-.03,.13),at(.77,-.03,.13),.104,cream,.104,4)
 }
 
+// The entrance looks diagonally across the junction. The classroom wing
+// runs down Bray Hill and exposes a lower floor as the road drops away.
+export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
+  const entrance=s===609.6,extension=s===678.9
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const half=length*.5,w=depth*.5
+  const p=(t,h,d=0)=>[x+(w+d)*c+t*sn,y+h,z+(w+d)*sn-t*c]
+  const box=(t,h,d,l,b,r,col)=>trim.box(p(t,h,d),r,b,l,a,col)
+  const brick=color(0x99776c),brickRed=color(0xa85a48),blue=color(0x283859)
+  const pale=color(0xe7ded2),back=color(0x293644),pane=color(0x7c99b4)
+  const top=extension?6.66:8.58
+  const base=site.bottom-.57
+  parget.box(p(0,base,-w),depth,top-base,length,a,extension?pale:brick,lead)
+  box(0,top-.18,-w,length+.42,.26,depth+.53,extension?lead:blue)
+  if(!extension){
+    const ridge=half-w*.84
+    for(const i of [-1,1]){
+      const d=-w+i*(w+.31)
+      const l=i*(half+.26)
+      roof.quad(p(-half-.26,top,d),p(half+.26,top,d),p(ridge,top+1.96,-w),p(-ridge,top+1.96,-w),lead,half,w*.6)
+      roof.quad(p(l,top,-depth-.31),p(l,top,.31),p(i*ridge,top+1.96,-w),p(i*ridge,top+1.96,-w),lead,w,w*.61)
+    }
+    box(0,4.55,.04,length,.15,.22,lead)
+  }
+  function sash(t,h,width,height){
+    const r=width*.5
+    box(t,h,.045,width+.16,height+.09,.148,pale)
+    box(t,h+.06,.125,width,height-.04,.072,back)
+    const glass=(u,v)=>p(t+u,h+v,.17)
+    window.quad(glass(-r,.06),glass(r,.06),glass(r,height),glass(-r,height),pane)
+    for(const f of [.24,.61])box(t,h+f*height,.19,width,.062,.048,pale)
+    box(t,h,.19,.057,height,.048,pale)
+    box(t,h-.07,.1,width+.32,.116,.382,limestone)
+  }
+  const count=entrance?15:extension?8:17
+  const step=length/count
+  for(let i=0;i<count;i++){
+    const t=(i+.5)*step-half
+    const centre=entrance&&i===7
+    const width=entrance?2.04:i%4===1?2.15:1.42
+    if(!centre)sash(t,1.04,width,2.86)
+    sash(t,extension?4.35:5.1,width,extension?1.79:2.89)
+    if(!entrance&&!extension&&t>1)sash(t,-1.83,1.47,1.84)
+    if(extension||i%4!==0)continue
+    const edge=t-step*.46
+    box(edge,base,.091,.41,top-base,.28,brick)
+    for(let h=.09;h<top-.32;h+=.72)box(edge,h,.24,.422,.269,.022,brickRed)
+    trim.line(p(edge+.32,base,.24),p(edge+.32,top,.24),.069,blue)
+  }
+  if(!entrance)return
+  box(0,-.45,.12,2.42,4.51,.26,back)
+  for(const h of [.45,1.88,3.63]){
+    box(0,h,.29,2.19,.11,.09,blue)
+  }
+  window.quad(p(-1.06,.55,.26),p(1.06,.55,.26),p(1.06,3.63,.26),p(-1.06,3.63,.26),pane)
+  box(0,.16,.29,.086,3.49,.08,blue)
+  for(const i of [-1,1]){
+    box(i*1.22,-.45,.21,.29,4.72,.48,limestone)
+    box(i*3.96,-.45,.15,.51,top+.41,.36,brick)
+  }
+  box(0,3.93,.2,3.31,.63,.57,limestone)
+  box(0,4.42,.22,3.6,.17,.76,pale)
+  const arch=t=>top+1.82*(1-(t/4.36)**2)
+  for(let i=-8;i<8;i++){
+    const u=i*.545,v=u+.545
+    trim.quad(p(u,top,.19),p(v,top,.19),p(v,arch(v),.19),p(u,arch(u),.19),limestone)
+    roof.quad(p(u,arch(u),.31),p(v,arch(v),.31),p(v,arch(v),-4.7),p(u,arch(u),-4.7),lead,.32,2)
+    trim.line(p(u,arch(u),.24),p(v,arch(v),.24),.14,blue)
+  }
+  trim.line(p(0,top+.83,.18),p(0,top+.83,.3),.63,lead,.63,16)
+  trim.line(p(0,top+.83,.3),p(0,top+.83,.35),.48,pale,.48,16)
+}
+
 // The lower entrance wings step out from the long courtroom by the school.
 export function courthouse({stone,trim},site,a,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
