@@ -545,7 +545,11 @@ function plan(b,field,dt) {
     const alongside=smooth(-5.8,-3.65,gap)*smooth(4.4,2.5,gap)
     const pass=smooth(6+converge*(1.27+.68*urgency),3+urgency*converge*.64,gap)*smooth(-.2,1.4,gap)
     const avoid=.36*Math.max(0,-side*(b.vx-o.vx)-.32)
-    const move=Math.max(0,space+avoid+.34*pass*smooth(-.6,.4,closing)-side*(offset-path))*Math.max(alongside,pass)
+    // A bike alongside may already be running out of road. Leave room
+    // for it to come back off the kerb as the line crosses the lane.
+    const edge=side>0?outer:inner
+    const returnRoom=alongside*Math.max(0,side*(edge-path))
+    const move=Math.max(0,space+avoid+returnRoom+.34*pass*smooth(-.6,.4,closing)-side*(offset-path))*Math.max(alongside,pass)
     if(move&&side>0)left=Math.max(left,offset+move)
     else if(move)right=Math.min(right,offset-move)
     const lateral=side*(dx+.18*(b.vx-o.vx))
@@ -681,7 +685,7 @@ export function step(race, input, dt=STEP) {
   const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))
   steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
   travel(p,race.time,dt)
-  for(const b of race.rivals)if(b.s<FINISH+740)ride(b,race.time,dt)
+  for(const b of race.rivals)ride(b,race.time,dt)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   interactions(race)

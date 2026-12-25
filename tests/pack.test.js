@@ -115,6 +115,37 @@ function place(b,s,x,v,vx=0){
   Object.assign(b,{s,x,v,vx,y:surfaceY(s),vy:grade(s)*v,lean:0,pitch:grade(s),rollRate:0})
 }
 
+test('a rival alongside leaves room for the inside bike to come off the kerb',()=>{
+  const r=newRace(),[leader,inside,outside]=r.rivals
+  place(r.player,33171,-.4,36)
+  place(leader,33286,1,47)
+  place(inside,33230.6,3.18,44.4,.16)
+  place(outside,33230.5,2.12,44.3,.57)
+  inside.lean=.35
+  outside.lean=.33
+  for(let i=0;i<1.4/STEP;i++){
+    step(r,open)
+    assert.equal(r.contacts,0)
+    assert.ok(inside.x-outside.x>.9)
+  }
+  assert.ok(inside.x<2.7)
+})
+
+test('finished rivals keep coasting while the player approaches the line',()=>{
+  const r=newRace()
+  place(r.player,FINISH-250,0,61)
+  for(const [i,b] of r.rivals.entries()){
+    place(b,FINISH+741-5*i,1.4,25)
+    b.finish=1024+i
+  }
+  r.time=1047
+  for(let i=0;i<1/STEP;i++){
+    step(r,open)
+    assert.equal(r.contacts,0)
+  }
+  assert.ok(r.rival.s>FINISH+760)
+})
+
 test('each competitor can cancel a pass when another rider converges into its path',()=>{
   for(const number of [27,8,64])for(const closing of [false,true]){
     const r=newRace(),b=r.rivals.find(o=>o.number===number)
