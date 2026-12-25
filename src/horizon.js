@@ -69,7 +69,7 @@ export function visibility(world){
     // colour draw order intact, including ties at the distant shoreline.
     const {geometry,material}=obj
     let depth
-    if((material.isMeshStandardMaterial||geometry.hasAttribute('gravel'))&&
+    if((material.isMeshStandardMaterial||geometry.hasAttribute('blend'))&&
        !obj.isInstancedMesh&&!geometry.hasAttribute('joint')&&!material.transparent&&!material.alphaTest){
       depth=new T.Mesh(geometry,masks[material.side])
       depth.layers.set(4)
@@ -146,5 +146,8 @@ export function visibility(world){
       trim.start=blocksPerRun*first
       trim.end=blocksPerRun*(last+1)
     }
+    // Dynamic objects share the same horizon, but move independently
+    // of the static batches. Query them only after the rows are filled.
+    return hidden
   }
 }

@@ -71,6 +71,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d),h)
   const top=s=>high+variation*(.13*Math.sin(.389*s)+.073*Math.sin(1.41*s+side)+.051*Math.sin(3.71*s))
   const n=Math.ceil((hi-lo)/.33)
+  const ridge=new Float32Array((n+1)*3)
   const tint=color(0x889c55),shadow=color(0x384624)
   const leaf=color(wild?0xb5cf74:0xb2cf85)
   let last
@@ -78,6 +79,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     const s=lo+(hi-lo)*j/n,h=top(s)
     const d=.118+.072*Math.cos(s*2.7)
     const row=[pt(s,d,base),pt(s,d-.054,h-.29),pt(s,d+.093,h-.124),pt(s,.92,h-.166),pt(s,1.19,base)]
+    ridge.set(row[2],j*3)
     if(last)for(let k=0;k<4;k++){
       const c=tint.clone().multiplyScalar((.67+.6*rand())*(k===2?1.6:1))
       core.quad(last[k],row[k],row[k+1],last[k+1],c,.42,k===0?high:1,s,0,k===0?shadow:c)
@@ -95,6 +97,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
       spray(leaves,pt(s,u-.145,h-.42),size,.43+rand()*.26*variation,a+i*2.19,.19,shade,.34,rand()*4|0,rand)
     }
   }
+  return ridge
 }
 
 // Some narrow lanes have a closed canopy on one bank only.
@@ -179,7 +182,7 @@ export function planting(section,from,to,heights){
     for(const [a,b,h,high] of boundaries(side)){
       const lo=Math.max(from,a),hi=Math.min(to,b)
       if(lo>=hi)continue
-      if(high)hedgerow(core,leaves,side,lo,hi,h,high,rand)
+      if(high)section.ridges.push(hedgerow(core,leaves,side,lo,hi,h,high,rand))
       for(let s=lo+.08;s<hi;s+=.16+rand()*.42){
         const growth=.48+.44*Math.sin(.072*s+side)+.39*Math.cos(.169*s)
         const d=wallEdge(s,side)-width(s)

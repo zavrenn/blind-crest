@@ -54,6 +54,23 @@ test('partial draws keep every visible triangle when changing views',()=>{
   }
 })
 
+test('a rider is hidden only while its entire silhouette stays below the crest',()=>{
+  const world=new T.Group()
+  world.userData.ridges=[new Float32Array([-50,5,75,-25,5,75,25,5,75,50,5,75])]
+  const cull=visibility(world)
+  const eye=new T.Vector3(0,1,0)
+  const rider={x:0,y:2.6,z:245,r:1.82}
+  const obscured=cull(eye)
+  assert.ok(obscured(rider,eye))
+  assert.ok(!obscured({...rider,y:15},eye))
+  // The line to the right end of the ridge crosses z=245 at x=163.33.
+  assert.ok(obscured({...rider,x:115},eye))
+  assert.ok(!obscured({...rider,x:163},eye))
+  assert.ok(!obscured({...rider,z:71},eye))
+  eye.z=117
+  assert.ok(!cull(eye)(rider,eye))
+})
+
 test('a ridge hides only the low ends of a bank and releases them on approach',()=>{
   const world=new T.Group()
   // The ridge spans the full width of the bank. Its centre rises above it.

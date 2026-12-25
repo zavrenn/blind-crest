@@ -662,7 +662,7 @@ export function cameraRig(canvas,maps) {
       survey(renderer,world,maps.sky,mapCentre)
       bakeTerrain(renderer,scene,world,skyDir,mapCentre)
     }
-    cull(camera.position)
+    const obscured=cull(camera.position)
     moving.visible=world.visible=true
     helmet.position.copy(camera.position)
     helmet.quaternion.copy(camera.quaternion)
@@ -720,7 +720,11 @@ export function cameraRig(canvas,maps) {
       bounds.center.set(0,.72,0).applyMatrix4(f.root.matrixWorld)
       f.camera.position.set(.207,.917,-.126).applyMatrix4(f.root.matrixWorld)
       f.distance=f.camera.position.distanceTo(stemProbe.position)
-      f.active=f.visible&&(f.distance<2.39||field.intersectsSphere(bounds))
+      // Test the complete rider and machine against solid terrain, never
+      // against thin foliage. Keep nearby riders in each other's reflections.
+      const {x,y,z}=bounds.center
+      f.hidden=f.visible&&obscured({x,y:y+1.82,z,r:1.82},camera.position)
+      f.active=f.visible&&!f.hidden&&(f.distance<2.39||field.intersectsSphere(bounds))
     }
     // The corner of a 90° cube face reaches sqrt(3) times the far
     // distance. Reject whole machines beyond that plus their bounds
@@ -741,8 +745,8 @@ export function cameraRig(canvas,maps) {
     }
     bike.visible=helmet.visible=true
     overTank.value.set(-10000,0,0)
-    for(const {light,map,camera,active,root,visible} of fairings){
-      root.visible=visible
+    for(const {light,map,camera,active,root,visible,hidden} of fairings){
+      root.visible=visible&&!hidden
       if(active){
         light.overTank.value.copy(camera.position)
         light.bodywork.value=map.texture

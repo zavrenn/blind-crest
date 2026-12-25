@@ -655,6 +655,13 @@ export function roadSurface(section,heights,from,to){
   })
   ribbon.setAttribute('crossing',new T.Float32BufferAttribute(crossings,3))
   ribbon.setAttribute('trajectory',new T.Float32BufferAttribute(lines,2))
+  // Continue the banks' occluding ridges across the carriageway. Use
+  // the road vertices themselves so the skyline follows the crown.
+  const surface=ribbon.attributes.position.array
+  for(let i=0;i<to-from;i+=16){
+    const offset=i*2*27*3
+    section.ridges.push(surface.slice(offset,offset+27*3))
+  }
   section.add('road',ribbon)
   for(const side of [-1,1])roadside(section,heights,side,from,to)
 }
