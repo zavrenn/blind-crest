@@ -100,7 +100,8 @@ export function landPoint(heights,s,x,clearance){
   const park=x<0&&s>29646&&s<29782?smooth(29646,29666,s)*smooth(29782,29762,s):0
   const yard=x>0&&s>30249&&s<30364?smooth(30249,30267,s)*smooth(30364,30339,s):0
   const school=x>0&&s>31101&&s<31348?smooth(31101,31133,s)*smooth(31348,31318,s):0
-  const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard+36*school
+  const mill=x>0?smooth(31855,31871,s)*smooth(31931,31909,s):0
+  const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard+36*school+14*mill
   if(d>start){
     const target=terrainHeight(heights,p[0],p[2])
     const [east,,south]=point(s,Math.sign(x)*(w+start))

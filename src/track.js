@@ -134,13 +134,15 @@ export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3]
   [30763,30784,-1,8.2],[30867,30883,1,7.3],
   [31001,31067,-1,4.9],[31053,31083,1,7.4],
   [31239,31268,1,10.6],[31282,31297,1,11.3],[31432,31445,-1,6.2],
-  [31742,31756,1,9.6],[31790,31809,-1,15]]
+  [31742,31756,1,9.6],[31790,31809,-1,15],
+  [31852,31859,-1,11,true],[31868,31877,-1,6.9,true],[31878,31883,-1,4.2,true],
+  [31871,31882,1,16.7,true],[31891,31908,1,7.4,true]]
 
 // Cut each side road into the bank itself. Use the same flared mouth
 // and skew to keep the trunks and undergrowth out of the carriageway.
 const approaches=junctionsBySide.map((roads,i)=>{
   const bins=Array.from({length:Math.ceil(LENGTH/80)},()=>[])
-  const aprons=forecourts.filter(([,,side])=>side===(i?1:-1)).map(([a,b,,span])=>[a,b,0,span])
+  const aprons=forecourts.filter(([,,side])=>side===(i?1:-1)).map(([a,b,,span,square])=>[a,b,0,span,square])
   for(const road of roads.concat(aprons)){
     const [a,b,skew]=road
     const lo=Math.max(0,a+Math.min(0,22*skew)-3)
@@ -160,10 +162,12 @@ export function junctionClearance(s,side,d){
   if(d>22)return Math.min(4,yard)
   const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]
   let edge=4
-  for(const [a,b,skew,span] of nearby){
+  for(const [a,b,skew,span,square] of nearby){
     if(span){
-      // Taper each end of the pull-in back to the carriageway.
-      edge=Math.min(edge,Math.max(d-span,d-.24-.91*Math.min(s-a,b-s)))
+      // Driveways between buildings keep their width up to the doors.
+      // Open pull-ins taper back to the carriageway at both ends.
+      const run=Math.min(s-a,b-s)
+      edge=Math.min(edge,Math.max(d-span,square?-run:d-.24-.91*run))
       continue
     }
     const t=s-d*skew
@@ -202,12 +206,12 @@ for(const side of backing)side[0]=side[LENGTH]=Math.max(side[0],side[LENGTH])
 
 // Short lengths of raised footway outside the villages, by bank.
 const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,27423,.86],[27924,29650,.68],[29773,30763,.61],
-  [30784,31004,.8],[31004,31034,1.1],[31034,31066,1.86],[31066,31227,.82],[31227,31726,.67],[31726,31809,.95]]
+  [30784,31004,.8],[31004,31034,1.1],[31034,31066,1.86],[31066,31227,.82],[31227,31726,.67],[31726,31919,.95]]
 const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18],
   [16248,17555,.85],[17555,19218,1.12],[19328,20461,1.18],
   [20697,21019,.87],[21043,22071,.96],[22194,23027,.76],
   [24717,24744,.42],[24853,25016,.46],[27983,28001,.44],[29632,29771,.64],
-  [30568,30638,.6],[31053,31081,.89],[31240,31318,.86],[31780,31809,.81]]
+  [30568,30638,.6],[31053,31081,.89],[31240,31318,.86],[31780,31836,.81],[31836,31919,.55]]
 
 // Blend the space behind the kerb from one path width to the next.
 // A joining pavement continues through the transition into a village.
@@ -479,7 +483,9 @@ const verges=[
   [31516,0,.63,0,.87],[31541,0,.42,0,.71],[31596,0,.58,0,.87],[31618,0,.83,0,.68],
   [31649,0,1.07,0,.84],[31675,0,1.81,0,1.42],[31694,0,1.15,0,0],
   [31716,0,1.43,0,1.68],[31726,0,1.77,0,0],[31751,0,1.87,.45,.67],
-  [31768,1.04,0,.37,.58],[31779,.99,0,0,0],[31794,1.12,0,0,0],[31809]
+  [31768,1.04,0,.37,.58],[31779,.99,0,0,0],[31794,1.12,0,0,0],[31809,.76,1.61,0,0],
+  [31814,0,0,0,0],[31858,.71,.96,0,0],[31869,0,0,0,0],
+  [31883,.64,.67,0,0],[31890,0,0,0,0],[31909,.53,1.11,0,0],[31919]
 ]
 
 function limits(side){
@@ -506,4 +512,6 @@ const obstacles=side=>[[2806,2848,.71],[side<0?27617:27635.6,27641,.32],
 const leftObstacles=obstacles(-1),rightObstacles=obstacles(1)
 rightObstacles.push([30304,30322,2.55],[30576,30594.8,1.38],[30579,30581.1,.37],[31057,31081,1.32],[31727,31746,.63],[31779,31791,1.14],[31795,31804,1.31])
 leftObstacles.push([31004,31016,1.48],[31016,31020,1.04],[31024,31032,.91],[31035,31056,.43],[31064,31078,1.12],[31085.8,31086.2,.51],[31432,31444,1.47],[31731.8,31732.2,1.22],[31796,31806,1.34])
+rightObstacles.push([31809,31835,1.18],[31838,31871,.99],[31872,31882,1.33],[31883,31892,1.42],[31905,31911,2.23])
+leftObstacles.push([31815,31833,1.19],[31836,31849,1.23],[31850.4,31851.6,1.68],[31879,31882,1.39],[31890,31909,1.26])
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles

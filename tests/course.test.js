@@ -302,6 +302,18 @@ test('the path beside the Sulby fields reaches the two Ballabrodie entrances',()
   assert.ok(mouths[0][1]<mouths[1][0])
 })
 
+test('the Main Road terraces lead into the open mill yard at Sulby',()=>{
+  for(const side of [-1,1]){
+    assert.ok(paved(31840,side))
+    assert.ok(!boundaries(side).some(([a,b])=>a<31849&&b>31836))
+  }
+  assert.ok(paved(31879,-1)&&!paved(31879,1))
+  assert.ok(junctionClearance(31875,1,11)<0)
+  const mill=buildings.find(([s,x])=>s>31882&&s<31891&&x>0&&x<19)
+  assert.ok(mill&&mill[3]>mill[2])
+  assert.ok(paved(31887,1)&&!paved(31916,1))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

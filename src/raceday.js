@@ -230,7 +230,8 @@ const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const a=heading(s)+angle,c=Math.cos(a),sn=Math.sin(a)
   const [px,,pz]=point(s,x)
-  const length=estate?1.07:.96
+  const van=estate==='van'
+  const length=van?1.18:estate?1.07:.96
   const contact=(u,v)=>{
     const [t,d]=roadCoordinates(s,px+c*u*length+sn*v,pz+sn*u*length-c*v)
     return landPoint(heights,t,d)[1]
@@ -253,21 +254,40 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
     last=row
   }
   trim.quad(last[7],last[4],last[3],last[0],body)
-  const top=estate?1.57:1.41,back=estate?-1.59:-1.16
+  const top=van?2.13:estate?1.57:1.41,back=van?-2.02:estate?-1.59:-1.16
   const roof=(u,side)=>p(u,top,side*.683)
   const glass=(a,b,c,d)=>{
     trim.quad(a,b,c,d,graphite)
     window.quad(...[a,b,c,d].map(([x,y,z])=>[x,y+.009,z]),pane)
   }
   glass(p(1.02,.872,-.821),p(1.02,.872,.821),roof(.246,1),roof(.246,-1))
-  glass(p(-1.886,.98,.82),p(-1.886,.98,-.82),roof(back,-1),roof(back,1))
+  if(van){
+    box(-1.09,.89,0,1.99,1.112,1.63,body)
+    for(const side of [-1,1]){
+      const p0=u=>p(u,2,side*.816)
+      trim.quad(p0(-2.088),p0(-.091),roof(-.091,side),roof(back,side),light)
+    }
+    trim.quad(p(-2.088,2,-.816),p(-2.088,2,.816),roof(back,1),roof(back,-1),body)
+    box(-2.094,.84,0,.051,1.23,.019,low)
+    box(-2.102,1.08,.13,.048,.063,.147,graphite)
+    for(const side of [-1,1]){
+      box(-2.093,.71,side*.784,.043,.61,.082,red)
+      box(-1.09,1.09,side*.816,1.67,.756,.009,light)
+      box(-.128,.947,side*.829,.047,1.05,.059,body)
+      box(-1.19,.985,side*.842,1.74,.042,.054,low)
+      box(-.91,.32,side*.929,2.27,.139,.026,graphite)
+      box(-.21,.43,side*.931,.012,.47,.016,low)
+      trim.line(p(.684,.953,.911*side),p(.677,1.19,1.044*side),.029,graphite)
+      box(.677,1.129,1.055*side,.106,.254,.149,graphite)
+    }
+  }else glass(p(-1.886,.98,.82),p(-1.886,.98,-.82),roof(back,-1),roof(back,1))
   trim.quad(roof(back,-1),roof(.246,-1),roof(.246,1),roof(back,1),light)
   for(const side of [-1,1]){
-    const rear=p(-1.886,.98,.82*side),front=p(1.02,.872,.821*side)
-    glass(rear,front,roof(.246,side),roof(back,side))
+    const rear=van?p(-.12,.96,.81*side):p(-1.886,.98,.82*side),front=p(1.02,.872,.821*side)
+    glass(rear,front,roof(.246,side),roof(van?-.14:back,side))
     trim.line(roof(.246,side),front,.047,body)
-    trim.line(roof(back,side),rear,estate?.081:.141,body)
-    trim.line(p(-.34,.899,.834*side),roof(-.42,side),.049,graphite)
+    trim.line(roof(van?-.14:back,side),rear,estate?.081:.141,body)
+    if(!van)trim.line(p(-.34,.899,.834*side),roof(-.42,side),.049,graphite)
     trim.line(roof(back,side),roof(.246,side),.049,body)
     trim.line(rear,front,.024,rim)
     box(.62,.895,side*.953,.19,.103,.253,body)
@@ -441,6 +461,10 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=28264&&to>28264){
     displayCar(batch,heights,28262.4,-8.99,-.87,0xe8e9e3,1)
     displayCar(batch,heights,28258,-8.62,-.42,0x29373c)
+  }
+  if(from<=31879&&31879<to){
+    displayCar(batch,heights,31878.9,9.04,.42,0xe1e3e5,'van')
+    displayCar(batch,heights,31876.8,14.57,-.18,0x343250,'van')
   }
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)
   if(from<31292&&to>31139){

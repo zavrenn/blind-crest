@@ -413,6 +413,9 @@ function gardenWalls({trim,parget},side,start,gates){
       trim.box(p(s,.946,.15),.577,.082,.574,heading(s),whitewash,cream)
       trim.line(p(s,1.016,.15),p(s,1.156,.15),.229,whitewash,.056,4)
     }
+    if(gate>31808&&gate<31836){
+      for(const h of [.79,.96])trim.box(p((start+end)/2,h,.14),.107,.082,end-start,heading(start),whitewash)
+    }
     if(gate===27787.5||gate===27808.1||gate===27831.4||gate===29634){
       for(const h of [.31,.941])trim.line(p(end,h,.168),p(gate+.97,h,.168),.026,black)
       for(let i=-5;i<=5;i++)trim.line(p(gate+i*.126,.29,.168),p(gate+i*.126,1.02,.168),.018,black)
@@ -716,6 +719,19 @@ export function landmarks(batch,from,to){
     batch.sign.quad(panel(-1.31,1.22),panel(1.31,1.22),panel(1.31,2.89),panel(-1.31,2.89),white,
       104/2048,67/2048,1936/2048,1032/2048)
   }
+  if(here(31821))gardenWalls(batch,1,31809.46,[31813,31820.2,31829.5,31835])
+  if(here(31845))gardenWalls(batch,-1,31836.21,[31842.4,31849.85])
+  if(here(31856)){
+    // Tall timber gate just beyond the telephone box.
+    const wood=color(0x995c37)
+    const p=(s,h)=>point(s,-wallEdge(s,-1)-.19,h)
+    for(const s of [31853,31857.9])batch.parget.box(p(s,-.06),.398,1.56,.348,heading(s),cream)
+    for(let j=0;j<32;j++){
+      const s=31853.261+.141*j
+      batch.trim.box(p(s,.09),.122,1.04+.23*Math.sin(j*Math.PI/31),.13,heading(s),scale(wood,.9+.19*Math.cos(s*2)))
+    }
+  }
+  if(here(31902))gardenWalls(batch,-1,31890.5,[31893,31905.3,31909.71])
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)

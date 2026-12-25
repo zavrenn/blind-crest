@@ -17,7 +17,7 @@ const shops=[
 // The long fascia and the projecting sign share a coat of paint.
 // Leave a gutter between them so the lettering survives the mip chain.
 export function signPaint(){
-  const map=canvasMap(2048,2048,ctx=>{
+  const map=canvasMap(2560,2048,ctx=>{
     ctx.textAlign='center'
     ctx.textBaseline='middle'
     for(const [i,[name,paint]] of shops.entries()){
@@ -45,6 +45,26 @@ export function signPaint(){
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
       }
     }
+    // Paint directly onto the exposed stone at Kella Mill.
+    ctx.fillStyle='#20212a'
+    ctx.font='67px Arial'
+    ctx.fillText('K E L L A',2183,87,182)
+    ctx.font='32px Arial'
+    ctx.fillText('DISTILLERS',2183,137,154)
+    ctx.save()
+    ctx.translate(2428,106)
+    ctx.lineWidth=10
+    ctx.strokeStyle='#383b40'
+    for(let i=0;i<3;i++){
+      ctx.rotate(TAU/3)
+      ctx.beginPath()
+      ctx.moveTo(0,0)
+      ctx.bezierCurveTo(62,2,77,-78,24,-86)
+      ctx.bezierCurveTo(-26,-93,-22,-24,13,-35)
+      ctx.bezierCurveTo(28,-39,32,-53,27,-62)
+      ctx.stroke()
+    }
+    ctx.restore()
     ctx.fillStyle='#145093'
     ctx.fillRect(1542,486,120,76)
     ctx.fillStyle=ctx.strokeStyle='#eff5ff'
@@ -272,6 +292,8 @@ export function signPaint(){
     ctx.rotate(2.16)
     ctx.fillRect(-8,-181,16,231)
   })
+  // Keep all the signs in the same 2048-unit UV grid as the sheet grows.
+  map.repeat.x=2048/map.image.width
   return new T.MeshStandardMaterial({map,roughness:.57,alphaTest:.48,side:T.DoubleSide})
 }
 
@@ -423,9 +445,9 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 }
 
 // These cottages turn their gable ends towards the kerb.
-export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,depth){
+export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -438,7 +460,7 @@ export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,de
     box(t,h-.087,d-.082,w+.21,.089,.23,lead)
   }
   function wing(t,w,d,eave,rise,stone=false){
-    const wall=stone?ashlar:lime,shade=stone?limestone:plaster
+    const wall=stone?ashlar:s===31886.9?milk:lime,shade=stone?limestone:plaster
     const start=wall.vertices.length
     const half=w/2,peak=eave+rise
     wall.box(pt(t,site.bottom,(depth+d)/2),depth-d,eave-site.bottom,w,a,shade,shade.clone().multiplyScalar(.66))
@@ -446,9 +468,9 @@ export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,de
       wall.quad(pt(t-half,eave,v),pt(t+half,eave,v),pt(t+.003,peak,v),pt(t-.003,peak,v),shade,w,rise)
     }
     if(!stone){
-      lime.heights??=[]
-      for(let i=start+1;i<lime.vertices.length;i+=3)lime.heights.push(lime.vertices[i]-y)
-      for(let i=start/3*2;i<lime.uv.length;i++)lime.uv[i]*=.43
+      wall.heights??=[]
+      for(let i=start+1;i<wall.vertices.length;i+=3)wall.heights.push(wall.vertices[i]-y)
+      for(let i=start/3*2;i<wall.uv.length;i++)wall.uv[i]*=wall===milk?.314:.43
     }
     for(const dir of [-1,1]){
       const u=t+dir*(half+.14)
@@ -487,6 +509,35 @@ export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,de
     for(let j=0;j<20;j++){
       trim.quad(centre,edge(j),edge(j+1),centre,iron)
       trim.line(edge(j),edge(j+1),.018,lead)
+    }
+    return
+  }
+  if(s===31886.9){
+    wing(0,length,0,4.71,3.32)
+    const face=(t,h)=>pt(t,h,-.019)
+    sign.quad(face(-5.18,2.14),face(5.17,2.14),face(5.17,5.96),face(-5.18,5.96),cream,
+      492/2048,202/2048,2058/2048,1840/2048)
+    const end=-length*.5
+    const green=color(0x1e4845)
+    box(end,.071,5.3,.116,4.09,4.56,iron)
+    for(let i=0;i<32;i++){
+      const d=3.12+i*.14
+      box(end-.068,.09,d,.07,3.99,.132,green)
+      if(i%16===0)box(end-.09,.09,d-.06,.094,3.98,.094,lead)
+    }
+    box(end-.071,4.15,5.3,.213,.172,5.21,lead)
+    for(const d of [2.94,7.66])box(end-.04,.03,d,.16,4.2,.18,iron)
+    for(const d of [3.92,6.73])box(end-.121,1.24,d,.031,.17,.044,brass)
+    return
+  }
+  if(s===31897.9){
+    for(const dir of [-1,1]){
+      const t=dir*length*.25
+      wing(t,length*.5,0,4.83,1.95)
+      box(t,.08,0,1.81,2.78,.17,iron)
+      box(t,2.82,-.084,2.26,.14,.38,lead)
+      casement(t,3.56,0,1.17,1.57,2)
+      casement(t-1.97,1.04,0,.84,1.34,1)
     }
     return
   }
@@ -1252,11 +1303,12 @@ export function raven({trim,lime:plaster,window,sign,pads,roof},site,a,length,de
   }
 }
 
-// Open-fronted shelter inset into the garden wall east of the bridge.
-export function ballaughShelter({trim,lime:plaster,roof},s,x){
+// Open-fronted shelters inset into the village boundary walls.
+export function stoneShelter({trim,lime:plaster,roof},s,x){
   const a=heading(s),[u,y,z]=point(s,x),c=Math.cos(a),sn=Math.sin(a)
   const yellow=color(0xffe2a8).multiplyScalar(1.6)
-  const p=(t,h,d)=>[u+d*c+t*sn,y+h,z+d*sn-t*c]
+  const side=Math.sign(x)
+  const p=(t,h,d)=>[u+side*d*c+t*sn,y+h,z+side*d*sn-t*c]
   const box=(t,h,d,b,r,w,tint)=>trim.box(p(t,h,d),w,r,b,a,tint)
   box(0,-.21,0,3.75,.319,2.23,lead)
   const start=plaster.vertices.length
@@ -1274,6 +1326,7 @@ export function ballaughShelter({trim,lime:plaster,roof},s,x){
   for(let i=start+1;i<plaster.vertices.length;i+=3)plaster.heights.push(plaster.vertices[i]-y)
   box(0,2.181,-.962,3.68,.221,.204,yellow)
   box(0,.483,.55,3.13,.083,.43,color(0x835737))
+  if(x<0)return
   box(-1.406,1.03,-1.104,.445,.86,.089,color(0xaa2424))
   box(-1.406,1.112,-1.153,.357,.643,.024,cream)
   for(let j=0;j<9;j++)box(-1.406,1.2+j*.061,-1.171,.306,.013,.021,lead)
