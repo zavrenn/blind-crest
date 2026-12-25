@@ -3,6 +3,7 @@ import {Batch} from './geometry.js'
 import {roadSurface} from './landscape.js'
 import {streets} from './village.js'
 import {raceFurniture} from './raceday.js'
+import {planting} from './vegetation.js'
 import {audience} from './spectators.js'
 
 export const sectionLength=80
@@ -30,7 +31,8 @@ export function buildSection(from,{heights,finishes}){
     if(b.heights&&geometry)geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
     section.add(name,geometry)
   }
-  return {from,meshes,ridges,marshal:section.marshal}
+  const grove=planting(section,from,to)
+  return {from,meshes,ridges,grove,marshal:section.marshal}
 }
 
 export function buffers({meshes,ridges}){

@@ -97,11 +97,98 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   }
 }
 
+const treeTypes=12
+
+// Build the verge with the road on the worker. The shared tree models
+// stay on the renderer, so only their placement needs to travel with it.
+export function planting(section,from,to){
+  const trees=[]
+  const rand=rng(1012+from*9341)
+  const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
+  const green=color(0x9faf78),gold=color(0xffde87),dark=color(0x97a799)
+  const jitter=()=>2*rand()-1
+  const clump=(batch,p,w,h,shade,n)=>{
+    const a=rand()*TAU
+    for(let i=0;i<n;i++){
+      const head=[p[0]+w*.11*jitter(),p[1]+h*.07*jitter(),p[2]+w*.11*jitter()]
+      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*w*.36,shade,.235,rand()*4|0,rand)
+    }
+  }
+  const local=buildings.filter(([s])=>s>from-45&&s<to+45)
+  for(const side of [-1,1]){
+    const junctions=junctionsBySide[side>0?1:0].filter(([a,b])=>b>from-8&&a<to+8)
+    const clear=s=>junctions.every(([a,b])=>s<a-.5||s>b+.5)
+    const field=(s,d,h=0)=>{
+      const x=side*(width(s)+d)
+      return point(s,x,ground(s,x)+h)
+    }
+    // The road sits below the brow of the gardens. Leave the mapped
+    // entrances open and keep foliage away from pit lane and the tower.
+    for(let s=from+rand()*3;s<to;){
+      const forest=wooded(s,side)
+      const avenue=s>3075&&s<3275||s>3530&&s<4020||s>4150&&s<4340||
+        s>4480&&s<5090||s>6760&&s<7310&&side<0||s>8020&&s<8260
+      const clearing=side<0&&(s>4375&&s<4441||s>7580&&s<7895)||side>0&&s>5910&&s<6135
+      const pits=(s<253||s>60600)&&side<0
+      const cemetery=side>0&&s>116&&s<369
+      const dense=forest||avenue||cemetery||s>1015&&s<1310||s>1650&&s<2110
+      const town=urban(s)
+      const spacing=dense?5.8:town?15:24
+      const distance=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
+      const d=Math.min(distance,bankReach(s,side)-width(s)-.5)
+      const x=side*(width(s)+d)
+      const room=local.every(([u,y,w,h])=>Math.abs(u-s)>w/2+.9||Math.abs(y-x)>h/2+1.6)
+      if(!clearing&&!pits&&clear(s)&&!mountain(s)&&room&&(!town||dense||rand()>.21)){
+        const scale=Math.max(d<7?.98:.8,(dense?.92:.56)+rand()*.57)
+        const shape=scale*(.79+rand()*.37)
+        const angle=rand()*TAU
+        const variant=Math.floor(rand()*treeTypes)
+        trees.push({variant,position:field(s,d,-.45),shape,scale,angle})
+      }
+      s+=spacing*(.56+rand()*.86)
+    }
+    for(const [a,b,h,high] of boundaries(side)){
+      const lo=Math.max(from,a),hi=Math.min(to,b)
+      if(lo>=hi)continue
+      if(high)hedgerow(core,leaves,side,lo,hi,h,high,rand)
+      for(let s=lo+.08;s<hi;s+=.16+rand()*.42){
+        const growth=.48+.44*Math.sin(.072*s+side)+.39*Math.cos(.169*s)
+        const d=wallEdge(s,side)-width(s)
+        const town=urban(s)
+        const tint=green.clone().multiplyScalar(.63+.72*rand())
+        const hedgeHeight=town?.72+growth:.86+.46*growth
+        if(high===undefined&&(growth>.19||wooded(s,side))){
+          const p=field(s,d+.99,.35)
+          clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
+          if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
+        }
+        if(!town)clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
+      }
+    }
+    if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
+      if(!clear(s)||s>2804&&s<2850)continue
+      // At a switchback the next verge can be just metres away.
+      const reach=bankReach(s,side)-width(s)
+      const near=urban(s)?wallEdge(s,side)-width(s)+1.24:1.6
+      const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
+      const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
+      clump(grass,field(s,d,-.124),.84+rand()*.78,.51+.48*rand(),tint,4)
+      if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
+      else if(wooded(s,side))clump(leaves,field(s,Math.min(reach,5+rand()*11),-.27),3.5,2.28+rand()*2,green,4)
+    }
+  }
+  section.add('interior',core.geometry())
+  section.add('hedge',leaves.geometry())
+  section.add('gorse',scrub.geometry())
+  section.add('tufts',grass.geometry())
+  return trees
+}
+
 // Mature trees share branch and leaf buffers. Vary rotation, scale and
 // canopy width independently of the patch in which the tree is loaded.
 function specimens(bark,oak){
   const types=[]
-  for(let i=0;i<12;i++){
+  for(let i=0;i<treeTypes;i++){
     const wood=new Batch(),crown=new Batch()
     tree(wood,crown,[0,0,i*3.45],10,i%3===0,i>8?.45:0)
     const sample=new T.Group()
@@ -127,91 +214,17 @@ export function vegetation(maps){
   bend(hedge,clock,.035)
   bend(oak,clock,.032,false)
   const shadows=new Map()
-  function build(scene,from,to){
-    const rand=rng(1012+from*9341)
-    const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
-    const green=color(0x9faf78),gold=color(0xffde87),dark=color(0x97a799)
-    const jitter=()=>2*rand()-1
-    const clump=(batch,p,w,h,shade,n)=>{
-      const a=rand()*TAU
-      for(let i=0;i<n;i++){
-        const head=[p[0]+w*.11*jitter(),p[1]+h*.07*jitter(),p[2]+w*.11*jitter()]
-        spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*w*.36,shade,.235,rand()*4|0,rand)
+  function build(scene,trees){
+    for(const {variant,position,shape,scale,angle} of trees){
+      for(const type of models[variant]){
+        const mesh=new T.Mesh(type.geometry,type.material)
+        mesh.castShadow=mesh.receiveShadow=true
+        mesh.position.set(...position)
+        mesh.scale.set(shape,scale,shape)
+        mesh.rotation.y=angle
+        scene.add(mesh)
       }
     }
-    const local=buildings.filter(([s])=>s>from-45&&s<to+45)
-    for(const side of [-1,1]){
-      const junctions=junctionsBySide[side>0?1:0].filter(([a,b])=>b>from-8&&a<to+8)
-      const clear=s=>junctions.every(([a,b])=>s<a-.5||s>b+.5)
-      const field=(s,d,h=0)=>{
-        const x=side*(width(s)+d)
-        return point(s,x,ground(s,x)+h)
-      }
-      // The road sits below the brow of the gardens. Leave the mapped
-      // entrances open and keep foliage away from pit lane and the tower.
-      for(let s=from+rand()*3;s<to;){
-        const forest=wooded(s,side)
-        const avenue=s>3075&&s<3275||s>3530&&s<4020||s>4150&&s<4340||
-          s>4480&&s<5090||s>6760&&s<7310&&side<0||s>8020&&s<8260
-        const clearing=side<0&&(s>4375&&s<4441||s>7580&&s<7895)||side>0&&s>5910&&s<6135
-        const pits=(s<253||s>60600)&&side<0
-        const cemetery=side>0&&s>116&&s<369
-        const dense=forest||avenue||cemetery||s>1015&&s<1310||s>1650&&s<2110
-        const town=urban(s)
-        const spacing=dense?5.8:town?15:24
-        const distance=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
-        const d=Math.min(distance,bankReach(s,side)-width(s)-.5)
-        const x=side*(width(s)+d)
-        const room=local.every(([u,y,w,h])=>Math.abs(u-s)>w/2+.9||Math.abs(y-x)>h/2+1.6)
-        if(!clearing&&!pits&&clear(s)&&!mountain(s)&&room&&(!town||dense||rand()>.21)){
-          const scale=Math.max(d<7?.98:.8,(dense?.92:.56)+rand()*.57)
-          const shape=scale*(.79+rand()*.37)
-          const angle=rand()*TAU
-          for(const type of models[Math.floor(rand()*models.length)]){
-            const mesh=new T.Mesh(type.geometry,type.material)
-            mesh.castShadow=mesh.receiveShadow=true
-            mesh.position.set(...field(s,d,-.45))
-            mesh.scale.set(shape,scale,shape)
-            mesh.rotation.y=angle
-            scene.add(mesh)
-          }
-        }
-        s+=spacing*(.56+rand()*.86)
-      }
-      for(const [a,b,h,high] of boundaries(side)){
-        const lo=Math.max(from,a),hi=Math.min(to,b)
-        if(lo>=hi)continue
-        if(high)hedgerow(core,leaves,side,lo,hi,h,high,rand)
-        for(let s=lo+.08;s<hi;s+=.16+rand()*.42){
-          const growth=.48+.44*Math.sin(.072*s+side)+.39*Math.cos(.169*s)
-          const d=wallEdge(s,side)-width(s)
-          const town=urban(s)
-          const tint=green.clone().multiplyScalar(.63+.72*rand())
-          const hedgeHeight=town?.72+growth:.86+.46*growth
-          if(high===undefined&&(growth>.19||wooded(s,side))){
-            const p=field(s,d+.99,.35)
-            clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
-            if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
-          }
-          if(!town)clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
-        }
-      }
-      if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
-        if(!clear(s)||s>2804&&s<2850)continue
-        // At a switchback the next verge can be just metres away.
-        const reach=bankReach(s,side)-width(s)
-        const near=urban(s)?wallEdge(s,side)-width(s)+1.24:1.6
-        const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
-        const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-        clump(grass,field(s,d,-.124),.84+rand()*.78,.51+.48*rand(),tint,4)
-        if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
-        else if(wooded(s,side))clump(leaves,field(s,Math.min(reach,5+rand()*11),-.27),3.5,2.28+rand()*2,green,4)
-      }
-    }
-    core.add(scene,interior)
-    leaves.add(scene,hedge)
-    scrub.add(scene,gorse)
-    grass.add(scene,tufts)
     for(const mesh of scene.children){
       const m=mesh.material
       if(!m.userData.sway||!mesh.castShadow)continue
@@ -230,5 +243,5 @@ export function vegetation(maps){
       clock.wakes.value[i].set(px,pz,v*Math.sin(a)+vx*Math.cos(a),vx*Math.sin(a)-v*Math.cos(a))
     })
   }
-  return {build,update}
+  return {materials:{interior,hedge,gorse,tufts},build,update}
 }

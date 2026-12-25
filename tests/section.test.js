@@ -63,3 +63,18 @@ test('village plots meet the kerb near the road and the surveyed hills further o
     }
   }
 })
+
+test('a streamed hedge carries the surrounding trees and wind-driven leaves',()=>{
+  const {meshes,grove}=transfer(3200)
+  for(const name of ['interior','hedge','tufts']){
+    const mesh=meshes.find(part=>part.name===name)
+    assert.ok(mesh.index.length>0)
+    assert.ok(mesh.attributes.some(([key,a])=>key==='uv'&&a.every(Number.isFinite)))
+  }
+  assert.ok(grove.length>0)
+  for(const {variant,position,shape,scale,angle} of grove){
+    assert.ok(Number.isInteger(variant)&&variant>=0)
+    assert.ok(position.every(Number.isFinite)&&Number.isFinite(angle))
+    assert.ok(shape>0&&scale>0)
+  }
+})

@@ -76,18 +76,18 @@ export async function mountainCourse(world,moving,maps,frontages){
   const meeting=raceDay()
   const hills=await terrain(moving,maps,meeting.time)
   const road=landscape(maps),town=village(maps,frontages),crowd=spectators()
-  const materials={...town,...crowd,...meeting,...road}
-  const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
   const trees=vegetation(maps)
+  const materials={...town,...crowd,...meeting,...road,...trees.materials}
+  const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
   const sections=new Map()
   const eye=new T.Vector3()
   world.userData.revision=0
   function build(from){
     const section=new T.Group()
-    const {meshes:parts,ridges,marshal}=stream.take(from)
+    const {meshes:parts,ridges,marshal,grove}=stream.take(from)
     for(const part of parts)section.add(assemble(part,materials))
     const wave=marshal&&chequeredFlag(section,marshal.grip,marshal.s)
-    trees.build(section,from,from+size)
+    trees.build(section,grove)
     const meshes=section.children.slice()
     for(const obj of meshes)world.add(obj)
     sections.set(from,{meshes,ridges,wave})
