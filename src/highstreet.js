@@ -45,6 +45,27 @@ export function signPaint(){
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
       }
     }
+    ctx.fillStyle='#145093'
+    ctx.fillRect(1542,486,120,76)
+    ctx.fillStyle=ctx.strokeStyle='#eff5ff'
+    ctx.lineWidth=2
+    ctx.strokeRect(1545,489,114,70)
+    ctx.font='bold 18px Arial'
+    ctx.fillText('POLICE',1602,503)
+    ctx.font='bold 13px Arial'
+    ctx.fillText('Road closed',1602,520)
+    ctx.fillText('during racing',1602,535)
+    ctx.fillText('No access',1602,550)
+    ctx.fillStyle='#f8f6ed'
+    ctx.fillRect(1935,948,106,69)
+    ctx.fillStyle='#931630'
+    ctx.fillRect(1939,952,98,31)
+    ctx.fillStyle='#fffaf0'
+    ctx.font='bold 17px Arial'
+    ctx.fillText('FOR SALE',1988,969)
+    ctx.fillStyle='#232329'
+    ctx.font='bold 12px Arial'
+    ctx.fillText('NEW HOMES',1988,999)
     // Rhencullen village boards and the two advance warnings at Pennybridge.
     ctx.save()
     ctx.translate(1792,208)
@@ -404,7 +425,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2?1:-1
+  const side=s===24872.2||s===31744.36?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -466,6 +487,38 @@ export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,de
     for(let j=0;j<20;j++){
       trim.quad(centre,edge(j),edge(j+1),centre,iron)
       trim.line(edge(j),edge(j+1),.018,lead)
+    }
+    return
+  }
+  if(s===31744.36){
+    wing(0,length,0,2.78,1.64)
+    casement(0,.79,0,2.44,1.72,3)
+    const t=-length*.5
+    for(const d of [1.07,3.97]){
+      box(t,.78,d,.066,1.61,1.36,shadow)
+      for(const j of [-1,0,1])box(t-.055,.78,d+j*.63,.077,1.61,.075,cream)
+      for(const h of [.79,1.82,2.39])box(t-.064,h,d,.111,.071,1.33,cream)
+      box(t-.113,.66,d,.283,.124,1.48,limestone)
+    }
+    return
+  }
+  if(s>=31778&&s<=31808){
+    // The first gable is stone. Twin white gables and dark full-height
+    // window surrounds face the access road on the other plots.
+    if(s===31781.2){
+      wing(0,length,0,5.57,3.02,true)
+      casement(-2.67,1.72,0,.58,1.38,1)
+      return
+    }
+    for(const dir of [-1,1]){
+      const t=length*dir*.25,d=dir>0?.53:0
+      const garage=s!==31796.7&&dir<0
+      wing(t,length*.5,d,5.52,2.22)
+      box(t,0,d,2.91,5.12,.168,shadow)
+      casement(t,3.21,d-.108,2.41,1.68,3)
+      if(garage){
+        for(let i=0;i<14;i++)box(t,.078+i*.157,d-.111,2.78,.15,.079,lead)
+      }else casement(t,.21,d-.108,2.41,2.29,3)
     }
     return
   }

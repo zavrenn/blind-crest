@@ -292,6 +292,16 @@ test('the school drive connects the tree-lined verge to the parking area',()=>{
   assert.ok(!boundaries(-1).some(([a,b])=>a<31441&&b>31433))
 })
 
+test('the path beside the Sulby fields reaches the two Ballabrodie entrances',()=>{
+  for(let s=31450;s<=31723;s+=10){
+    assert.ok(paved(s,-1)&&!paved(s,1))
+    for(const side of [-1,1])assert.ok(!boundaries(side).some(([a,b,h])=>a<=s&&b>s&&h>0))
+  }
+  const mouths=junctionsBySide[1].filter(([a,b])=>a<31810&&b>31778)
+  assert.equal(mouths.length,2)
+  assert.ok(mouths[0][1]<mouths[1][0])
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

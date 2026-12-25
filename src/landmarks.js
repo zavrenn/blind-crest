@@ -694,6 +694,28 @@ export function landmarks(batch,from,to){
       }
     }
   }
+  if(here(31700)){
+    const fence=(s,y)=>point(s,width(s)+3.42,y)
+    for(let s=31686;s<=31716;s+=2.5){
+      batch.trim.box(fence(s,-.09),.13,1.22,.13,heading(s),iron)
+      if(s<31716)for(const h of [.46,.89])batch.trim.line(fence(s,h),fence(s+2.5,h),.061,iron,.061,4)
+    }
+  }
+  if(here(31732)){
+    const s=31732,x=-width(s)-1.27
+    const at=(u,h)=>point(s-.058,x+u,h)
+    batch.trim.line(point(s,x,-.09),point(s,x,3.18),.047,zinc)
+    batch.sign.quad(at(-.613,2.38),at(.613,2.38),at(.613,3.18),at(-.613,3.18),white,
+      118/2048,74/2048,1543/2048,1487/2048)
+  }
+  if(here(31735))gardenWalls(batch,1,31726.9,[31734,31745])
+  if(here(31806)){
+    const s=31806,x=-width(s)-2.36
+    for(const u of [-1.06,1.06])batch.trim.box(point(s,x+u,-.17),.096,3.14,.076,heading(s),zinc)
+    const panel=(u,y)=>point(s-.059,x+u,y)
+    batch.sign.quad(panel(-1.31,1.22),panel(1.31,1.22),panel(1.31,2.89),panel(-1.31,2.89),white,
+      104/2048,67/2048,1936/2048,1032/2048)
+  }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)

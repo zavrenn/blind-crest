@@ -73,6 +73,12 @@ function bankHeight(s,x,d){
     const lawn=smooth(31105,31132,s)*smooth(31334,31316,s)
     return -.047+mix(natural,smooth(.26,1.27,d)*(.136+.19*rough+.009*d),lawn)
   }
+  if(s>31433&&s<31722){
+    // A low field edge at the foot of the slope leaves a clear view north.
+    const field=smooth(31433,31464,s)*smooth(31722,31668,s)
+    const rise=smooth(x<0?1.74:.41,4,d)*(.21+rough*.47+Math.min(d,16)*(x<0?.032:.012))
+    return -.047+mix(natural,rise,field)
+  }
   if(x<0&&s>24699&&s<24832){
     const bank=smooth(24700,24711,s)*smooth(24739,24733,s)
     const garden=smooth(24769,24789,s)*smooth(24832,24812,s)
