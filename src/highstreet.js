@@ -500,7 +500,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5||s===32541.1||s===32546.5||s===33251.5?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5||s===32541.1||s===32546.5||s===33251.5||s===33377.8||s===33524.9?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -563,11 +563,11 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     box(-length*.5-.41,1.12,2.34,.83,.096,1.33,lead)
     return
   }
-  if(s===33133.4||s===33251.5){
-    const single=s===33251.5,w=single?3.56:2.76
+  if(s===33133.4||s===33251.5||s===33377.8||s===33524.9){
+    const single=s!==33133.4&&s!==33377.8,w=single?3.56:2.76
     wing(0,length,0,2.62,single?.81:1.62)
     for(const t of single?[0]:[-1.54,1.54]){
-      const paint=single?color(0x70645c):t>0?color(0x745944):cream
+      const paint=s===33377.8?color(0x767772):s===33524.9?cream:single?color(0x70645c):t>0?color(0x745944):cream
       box(t,-.28,-.029,w,2.61,.08,shadow)
       for(let j=0;j<12;j++)box(t+(j-5.5)*w/12,-.21,-.076,w/12-.011,2.456,.045,paint)
       for(const i of [-1,0,1])box(t+i*(w-.08)/2,-.19,-.102,.079,2.5,.082,lead)

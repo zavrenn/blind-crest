@@ -16,7 +16,7 @@ function airFence({pads,trim},start,side,n,distance){
     let panel=j%4<2?red:alternate
     if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
-    else if(start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
+    else if(start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===32691||start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078

@@ -85,6 +85,11 @@ function bankHeight(s,x,d){
     const turf=smooth(.16,.36,d)*(.123+.22*rough+.027*Math.min(d,5))
     return -.047+mix(natural,turf,lawn)
   }
+  if(x>0&&s>33473&&s<33524){
+    const lawn=smooth(33473,33486,s)*smooth(33524,33513,s)
+    const turf=smooth(1.79,2.34,d)*(.69+.17*rough-.015*Math.min(d,17))
+    return -.047+mix(natural,turf,lawn)
+  }
   if(x<0&&s>31961&&s<32189){
     const field=smooth(31961,31979,s)*smooth(32189,32169,s)
     return -.047+mix(natural,smooth(1.65,3.71,d)*(.26+.57*rough+.012*Math.min(d,17)),field)
@@ -123,7 +128,8 @@ export function landPoint(heights,s,x,clearance){
   const yard=x>0&&s>30249&&s<30364?smooth(30249,30267,s)*smooth(30364,30339,s):0
   const school=x>0&&s>31101&&s<31348?smooth(31101,31133,s)*smooth(31348,31318,s):0
   const mill=x>0?smooth(31855,31871,s)*smooth(31931,31909,s):0
-  const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard+36*school+14*mill
+  const garden=x>0&&s>33473&&s<33526?smooth(33473,33485,s)*smooth(33526,33515,s):0
+  const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard+36*school+14*mill+15*garden
   if(d>start){
     const target=terrainHeight(heights,p[0],p[2])
     const [east,,south]=point(s,Math.sign(x)*(w+start))

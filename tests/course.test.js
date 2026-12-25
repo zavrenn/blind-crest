@@ -429,6 +429,16 @@ test('the next Kerrowmoar gardens face the garage forecourt across the right ben
   }
 })
 
+test('the Kerrowmoar footway follows the left cottages past the apex and the drive opposite',()=>{
+  for(const s of [33319,33373,33450,33519,33568])assert.ok(paved(s,-1))
+  assert.ok(vergeObstacles(-1).some(([a,b,d])=>a<33318&&b>33318&&d<.6))
+  assert.ok(paved(33539,1)&&setback(33539,1)>1.2)
+  for(const [s,side] of [[33331,-1],[33374,1],[33465,-1],[33525,1],[33568,1]]){
+    assert.ok(junctionClearance(s,side,4)<0)
+    assert.ok(!boundaries(side).some(([a,b])=>a<s&&s<b))
+  }
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

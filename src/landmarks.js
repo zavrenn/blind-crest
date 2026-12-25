@@ -86,7 +86,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=33297
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=lezayrePoles.at(-1)[0]
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -871,7 +871,8 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
-  if(to>32433&&from<33298)overhead(batch,from,to,32433,33298,1,[32950],18)
+  const end=lezayrePoles.at(-1)[0]+1
+  if(to>32433&&from<end)overhead(batch,from,to,32433,end,1,[32950,33385],18)
   if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])
   if(here(32504)){
     const green=color(0x254346)
@@ -976,6 +977,45 @@ export function landmarks(batch,from,to){
     for(let i=0;i<100;i++){
       const s=33273.2+i*.158
       batch.trim.box(gate(s,.83),.146,.971+.026*Math.sin(i*2),.052,heading(s),scale(oak,.94+.09*Math.cos(i*6.83)),zinc)
+    }
+  }
+  if(here(33336)){
+    // The low wall and iron palings turn in at the gate beside the tree.
+    const fence=(s,h)=>point(s,-wallEdge(s,-1)-.19,h)
+    for(const s of [33328.81,33334.13,33342.84]){
+      batch.ashlar.box(fence(s,-.14),.49,1.42,.49,heading(s),grey,iron)
+      batch.trim.box(fence(s,1.26),.58,.103,.58,heading(s),cream)
+    }
+    for(const h of [.633,1.18]){
+      for(let s=33334;s<33343;s++)batch.trim.line(fence(s,h),fence(s+1,h),.024,iron)
+    }
+    for(let j=0;j<58;j++){
+      const s=33334.4+j*.142
+      batch.trim.line(fence(s,.57),fence(s,1.266),.015,black)
+      batch.trim.line(fence(s,1.266),fence(s,1.369),.038,iron,.002,4)
+    }
+  }
+  if(here(33555)){
+    const gate=(t,h)=>point(t,-wallEdge(t,-1)-.19,h)
+    const green=color(0x3b523f)
+    for(const s of [33552.87,33558.16])batch.ashlar.box(gate(s,-.12),.52,1.71,.53,heading(s),grey)
+    for(let i=0;i<38;i++){
+      const s=33553.2+.124*i
+      batch.trim.box(gate(s,.17),.074,1.24,.119,heading(s),green,iron)
+    }
+    for(const h of [.24,1.32])batch.trim.line(gate(33553,h),gate(33558,h),.056,green,.056,4)
+  }
+  if(here(33568)){
+    const wash=scale(white,1.79)
+    for(const s of [33564.85,33571.15]){
+      const p=(h,d=.21)=>point(s,wallEdge(s,1)+d,h)
+      const a=heading(s)
+      batch.parget.box(p(-.17),.59,1.74,.61,a,wash,white)
+      batch.trim.box(p(.08),.682,.197,.71,a,wash)
+      batch.trim.box(p(1.544),.73,.11,.75,a,wash)
+      batch.trim.line(p(1.643),p(1.814),.472,wash,.1,4)
+      batch.trim.box(p(1.083,-.1),.035,.217,.369,a,iron)
+      for(const h of [1.13,1.22])batch.trim.box(p(h,-.122),.016,.013,.297,a,cream)
     }
   }
   if(here(30923)){

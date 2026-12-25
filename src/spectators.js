@@ -139,7 +139,7 @@ function viewingDeck(trim,heights,start,n){
 }
 
 function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
-  const starter=area==='finish',hillside=area==='hillside'
+  const starter=area==='finish',hillside=area==='hillside',bench=area==='bench'
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
@@ -160,10 +160,10 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     }
     const begin=bodies.vertices.length/3
     const pair=Math.sin(j*2.11+start)
-    const back=hillside?layout()<.137:area!=='bank'&&!paved&&!behind&&layout()<.479
+    const back=hillside?layout()<.137:!bench&&area!=='bank'&&!paved&&!behind&&layout()<.479
     behind=back
-    const seated=hillside&&!back
-    const chair=seated&&layout()<.217
+    const seated=bench||hillside&&!back
+    const chair=bench||seated&&layout()<.217
     const step=hillside?.936:area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
@@ -174,12 +174,13 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     const height=rand(1.566,1.947),scale=height/1.8
     let stanceYaw=rand(.238,1.64)
     // Stand facing uphill to follow the bikes over the jump.
-    if(seated)stanceYaw=1.283+rand(-.52,.54)
+    if(seated)stanceYaw=bench?1.5:1.283+rand(-.52,.54)
     if(area==='crest')stanceYaw=1.789+.245*pair
     const w=rand(.886,1.187),slim=random()<.368
     let slack=rand(-.054,.151)+(!back&&rails?.094*extra():0)
     const pose=rand(-.139,.136)
     const top=color(pick([0x1d2e45,0xc6c9bb,0xb1362b,0x42454a,0x244078,0x484b51,0x161b23,0x40686a,0x76666c,0x932627,0x343c44]))
+    if(bench)top.set(0x236a99)
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
@@ -255,7 +256,20 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
       const t=s-(along*u+across*d)*scale,v=x+(across*u-along*d)*scale
       return (point(t,v,ground(t,v))[1]-cy)/scale
     }
-    if(chair){
+    if(bench){
+      const wood=color(0x895532)
+      for(const u of [-1.13,.55]){
+        for(const d of [-.17,.19]){
+          const foot=turf(u,d)-.028
+          box([u,foot,d],.087,.81-foot,.087,wood)
+        }
+        box([u,.754,-.244],.071,.625,.081,wood)
+      }
+      for(let i=0;i<4;i++){
+        box([-.29,.798,-.146+.111*i],1.96,.044,.1,wood)
+        box([-.29,.911+.121*i,-.192],1.96,.101,.046,wood)
+      }
+    }else if(chair){
       const seat=light(tee,.54)
       for(const u of [-.252,.252]){
         line([u,turf(u,.236)-.01,.236],[u,.867,-.173],.016,steel)
@@ -607,6 +621,9 @@ export function audience(section,batch,from,to,heights){
   }
   if(from<=32851&&32851<to)group(section,batch,{s:32851,side:-1,n:2,area:'marshals',setback:.68})
   if(from<=33160&&33160<to)group(section,batch,{s:33160,side:-1,n:4,area:'marshals',setback:1.14})
+  if(from<=33464&&33464<to)group(section,batch,{s:33464,side:-1,n:3,area:'marshals',setback:.91})
+  if(from<=33490&&33490<to)group(section,batch,{s:33490,side:1,n:1,area:'bench',setback:1.84})
+  if(from<=33494&&33494<to)group(section,batch,{s:33494,side:1,n:2,area:'garden',setback:1.41})
   if(from<=33201&&33201<to)group(section,batch,{s:33201,side:-1,n:1,area:'garden',setback:1.06})
   if(from<=32642&&32642<to){
     group(section,batch,{s:32628,side:1,n:17,area:'paving',setback:.48})

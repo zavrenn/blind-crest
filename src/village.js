@@ -138,7 +138,11 @@ const sulbyFronts={
   33145.7:{wall:0xfffdf4,door:2,bays:5},
   33203.2:{wall:0xf5eddd,door:0,bays:4},
   33218.7:{wall:0xf8f8f5,door:2,bays:5,porch:true},
-  33263.8:{wall:0xf4f2e8,door:2,bays:5}
+  33263.8:{wall:0xf4f2e8,door:2,bays:5},
+  33321.7:{wall:0xfdfcf8,door:2,bays:5},
+  33367.9:{wall:0xf5dda1,door:1,bays:3},
+  33456.2:{wall:0xf7f8f1,door:1,bays:3},
+  33509.6:{wall:0xf7fcff,door:2,bays:6,porch:true}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -207,7 +211,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const plot=sulbyFronts[s]
   const hasPorch=plot?.porch||s===31736.35||s>=31690&&s<31709||ballacaley||s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
   const count=plot?.bays||(ballacaley?7:s===27673.5||s===29704?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36)))
-  const ww=s===33218.7||s===33203.2?1.19:s===32682.6||s===33145.7?.96:plot?.bays?1.48:ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
+  const ww=s===33218.7||s===33203.2||s===33321.7||s===33456.2?1.19:s===32682.6||s===33145.7?.96:plot?.bays?1.48:ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
   const door=plot?plot.door:s===31736.35?4:s===31016.4?0:s===31059.8||s===31008.2||ballacaley||s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
   const cols=plot?.bays?2:s===31736.35||s===31008.2||ballacaley?1:pick([1,2,2,3,3,4])
   const rows=plot||s===31736.35||s===31008.2||ballacaley?1:pick([1,1,1,2,2])
@@ -246,6 +250,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
     last=hi
     let floor=bottom
     for(let f=0;f<stories;f++){
+      if(s===33509.6&&t>1.8)continue
       if(s===33218.7&&isDoor&&f>0)continue
       if((s===31016.4||s===32322.3)&&t>=0)continue
       // The adjoining cottage at Ballacaley Road has just one low window.
@@ -397,7 +402,7 @@ function glazing(maps){
   })
 }
 
-function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand,stairWindow) {
+function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand,stairWindow,attic=false) {
   const sign=Math.sign(t)
   const line=(y,d,Y,D,x,r,c)=>batch.trim.line(pt(t+sign*x,y,d),pt(t+sign*x,Y,D),r,c,r,9)
   const lead=color(0x41454a)
@@ -406,7 +411,7 @@ function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand,stairWindow) {
     line(eave-.189,u,eave+roof-.109,depth*.5,.02,.026,grey)
   }
   // Inset attic casement with lintel, sill and a shaded recess.
-  if(!stairWindow&&rand()<.48){
+  if(attic||!stairWindow&&rand()<.48){
     const d=depth*.5,y=eave+.207,w=.72+rand()*.23,h=.84+.24*rand()
     box(t+.023*sign,y,d,.053,h,w,black)
     box(t+.044*sign,y+.053,d,.033,h*.57,w-.12,color(0x323b3e))
@@ -424,7 +429,7 @@ function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand,stairWindow) {
   }
   // Some end walls carry a small stair window facing the next garden.
   const detail=rng(Math.round((t+roof+eave)*1795))
-  if(stairWindow||detail()<.42){
+  if(!attic&&(stairWindow||detail()<.42)){
     const d=depth*(stairWindow?.52:.564+.186*detail())
     const y=eave-2.12,h=1.304,w=.68+.263*detail()
     const pos=(x,z,v)=>pt(t+sign*x,y+v,d+z)
@@ -487,14 +492,15 @@ function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand,stairWindow) {
 }
 
 // The cheeks and ridge of a dormer die into the existing slate slope.
-function dormer(batch,pt,box,t,eave,roof,depth,frame){
+function dormer(batch,pt,beam,t,eave,roof,depth,frame,span=1){
+  const box=(u,v,d,l,h,w,c)=>beam(t+u*span,v,d,l*span,h,w,c)
   const front=.45,run=(depth*.5+.21)/(roof+.15)
   const y=eave-.15+(front+.21)/run
   const h=Math.min(1.22,roof*.48),peak=h+.361
   const end=v=>front+v*run
-  const p=(u,v,d=front)=>pt(t+u,y+v,d)
-  box(t,y-.063,front,1.184,h+.063,.062,grey)
-  box(t,y+.023,front-.036,.986,h-.111,.012,black)
+  const p=(u,v,d=front)=>pt(t+u*span,y+v,d)
+  box(0,y-.063,front,1.184,h+.063,.062,grey)
+  box(0,y+.023,front-.036,.986,h-.111,.012,black)
   batch.window.quad(p(-.48,.066,front-.044),p(.48,.066,front-.044),
     p(.48,h-.088,front-.044),p(-.48,h-.088,front-.044),color(0x627d83))
   for(const i of [-1,1]){
@@ -503,12 +509,12 @@ function dormer(batch,pt,box,t,eave,roof,depth,frame){
     batch.roof.quad(p(x*1.14,h-.044,front-.16),p(x*1.14,h-.044,end(h)),p(0,peak,end(peak)),p(0,peak,front-.16),stone,.84,.49)
     batch.trim.line(p(x*1.14,h-.044,front-.16),p(0,peak,front-.16),.051,frame,.051,5)
     batch.trim.line(p(x,-.04,front-.017),p(x,h,end(h)),.049,grey)
-    box(t+i*.523,y,front-.062,.121,h,.131,frame)
+    box(i*.523,y,front-.062,.121,h,.131,frame)
   }
   batch.trim.quad(p(-.58,h-.067),p(.58,h-.067),p(.008,peak),p(-.008,peak),shell)
-  box(t,y,front-.061,.037,h,.047,frame)
-  for(const v of [0,.48,.92])box(t,y+h*v,front-.066,1.081,.064,.084,frame)
-  box(t,y-.028,front-.029,1.253,.051,.283,shell)
+  box(0,y,front-.061,.037,h,.047,frame)
+  for(const v of [0,.48,.92])box(0,y+h*v,front-.066,1.081,.064,.084,frame)
+  box(0,y-.028,front-.029,1.253,.051,.283,shell)
 }
 
 // A plot can run across the slope at an angle to the road. Set the
@@ -628,7 +634,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     else if(plot.porch||s===31865.1)paint.set(0xe8ebea)
     if(s===31902.9)paint.set(0x77463a)
     if(s===31953.6)paint.set(0x742328)
-    if(s===33145.7||s===33263.8)paint.set(0x242119)
+    if(s===33145.7||s===33263.8||s===33321.7)paint.set(0x242119)
     if(s===33218.7)paint.set(0x985122)
   }
   if(s>=31690&&s<31709)tint.set(0xf9f1d6).multiplyScalar(1.66)
@@ -644,7 +650,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&![24456.2,27717.5,29704,33107.4,33145.7,33203.2,33218.7,33263.8].includes(s))gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
+    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&![24456.2,27717.5,29704,33107.4,33145.7,33203.2,33218.7,33263.8,33321.7,33456.2,33509.6].includes(s))gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
+    if(s===33509.6&&t===right)gable(batch,t,pt,box,eave,roof,depth,white,tint,extra,false,true)
     if(s===31025&&t===right){
       const d=depth*.47
       for(const y of [.72,3.82]){
@@ -675,7 +682,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         box(t+.012*direction,y,d*.5-.036,.063,h-.018,d,shade)
       }
     }
-    if(!row&&side>0&&t===right&&Math.sin(s*.61)>.5){
+    if(!row&&s!==33509.6&&side>0&&t===right&&Math.sin(s*.61)>.5){
       // Exposed gables facing the oncoming camera. Recessed glazing,
       // old rainwater goods and a cable drop.
       const pipe=color(0x292d28),putty=color(0xe7dbc1)
@@ -712,7 +719,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=plot?!hip&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=plot?!hip&&s!==33509.6&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -781,7 +788,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
   const plainRoof=plot||s>=31690&&s<=31747||s>=31004&&s<=31065||ballacaley||s===30616.8||elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704,30375.7].includes(s)
-  if(s===32127.4||s===32294.4)dormer(batch,pt,box,0,eave,roof,depth,black)
+  if(s===33509.6){
+    dormer(batch,pt,box,3.69,eave,roof,depth,white,1.84)
+  }else if(s===32127.4||s===32294.4)dormer(batch,pt,box,0,eave,roof,depth,black)
   else if(row?s===24731.7:hasDormer&&!plainRoof){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
@@ -1207,7 +1216,7 @@ function street(batch,side,from,to,skew){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
-  if(s>32848&&s<32944||s>33150&&s<33165)return // Private drives on Lezayre Road.
+  if(s>32848&&s<32944||s>33150&&s<33165||s>33370&&s<33378)return // Private drives on Lezayre Road.
   if(s>31875&&s<31970)return // Race barriers close the mill entrances and Kella Road.
   if(s>32172&&s<32182)return
   if(s>32520&&s<32554||s>32649&&s<32668)return // Roped access and marshal barriers before Ginger Hall.
@@ -1435,7 +1444,7 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31744.36||s>=31778&&s<=31808&&x<0){
       const inward=s===31782||s===31807.3
       roadsideGables(batch,site,inward?a+(s===31782?-1:1)*Math.PI/2:a,s,inward?depth:length,inward?length:depth)
-    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4||s===33251.5){
+    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4||s===33251.5||s===33377.8||s===33524.9){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(rhencullenRow(s)){
       cottage(batch,s,x,length+.045,rise,depth,a,true,site)
@@ -1462,8 +1471,8 @@ export function streets(section,batch,from,to,heights){
   for(const [a,b] of [[24522,24612],[27127.3,27238],[30008,30164],[30297,30348],[31135,31206],[31213,31240]]){
     if(to>a&&from<b)pavement(batch,1,Math.max(a,from),Math.min(b,to),a,b,Infinity)
   }
-  for(const [s,side,d] of lezayrePoles){
-    if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(s===32738||s===32950?0xd62315:0xffdc16))
+  for(const [s,side,d,paint=0xffdc16] of lezayrePoles){
+    if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(paint))
   }
   for(const s of [23839,23883,27016,27642,31086,31933])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
