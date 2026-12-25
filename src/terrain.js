@@ -77,6 +77,12 @@ function bankHeight(s,x,d){
     const field=smooth(31961,31979,s)*smooth(32189,32169,s)
     return -.047+mix(natural,smooth(1.65,3.71,d)*(.26+.57*rough+.012*Math.min(d,17)),field)
   }
+  if(x<0&&s>=32189&&s<32367){
+    // Cut back the grass above the footpath to form the spectator bank.
+    const bank=smooth(32189,32198,s)*smooth(32367,32350,s)
+    const turf=smooth(1.76,3.48,d)*(.936+rough*.58+.094*Math.cos(.142*s))
+    return -.047+mix(natural,turf,bank*smooth(16,7,d))
+  }
   if(s>31433&&s<31722){
     // A low field edge at the foot of the slope leaves a clear view north.
     const field=smooth(31433,31464,s)*smooth(31722,31668,s)

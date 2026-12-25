@@ -761,6 +761,16 @@ export function landmarks(batch,from,to){
   if(here(32014.5))approachBoard(batch,32014.5,-1)
   if(here(32046.5))countdown(batch.trim,32046.5,4)
   if(here(32125.5))countdown(batch.trim,32125.5,3)
+  if(here(32205.5))countdown(batch.trim,32205.5,2)
+  if(here(32266))gardenWalls(batch,1,32260.2,[32264.4,32271.7,32277.3])
+  if(here(32294)){
+    gardenWalls(batch,1,32288,[32294.7,32300.4])
+    const p=(u,h,d=0)=>point(32294+d,-width(32294)-3.48+u,h)
+    for(const i of [-1,1])batch.trim.line(p(i*.798,.37),p(i*.798,3.11),.043,zinc)
+    batch.trim.box(p(0,1.99),2.28,1.264,.129,heading(32294),zinc)
+    batch.sign.quad(p(-1.13,2,-.073),p(1.13,2,-.073),p(1.13,3.244,-.073),p(-1.13,3.244,-.073),
+      white,390/2048,216/2048,2058/2048,1611/2048)
+  }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)

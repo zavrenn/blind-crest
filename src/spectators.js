@@ -5,7 +5,7 @@ import {ground,landPoint} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
-  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+distance)
@@ -139,7 +139,7 @@ function viewingDeck(trim,heights,start,n){
 }
 
 function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
-  const starter=area==='finish'
+  const starter=area==='finish',hillside=area==='hillside'
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
@@ -160,18 +160,21 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     }
     const begin=bodies.vertices.length/3
     const pair=Math.sin(j*2.11+start)
-    const back=area!=='bank'&&!paved&&!behind&&layout()<.479
+    const back=hillside?layout()<.137:area!=='bank'&&!paved&&!behind&&layout()<.479
     behind=back
-    const step=area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
+    const seated=hillside&&!back
+    const chair=seated&&layout()<.217
+    const step=hillside?.936:area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
-    const verge=deck?deck.front+(back?rand(1.68,2.12):rand(.59,.91)):
+    const verge=hillside?(back?rand(4.62,5.08):chair?rand(3.79,3.96):rand(3.11,3.82)):deck?deck.front+(back?rand(1.68,2.12):rand(.59,.91)):
       area==='bank'?(start===24228?5.43:rand(2.83,3.55)):
       area==='fence'?(back?rand(4.61,5.12):rand(3.17,3.69)):
       (rails?rand(.834,paved?1.056:1.176):rand(1.131,1.549))+(back?.927+layout()*.491:0)
     const height=rand(1.566,1.947),scale=height/1.8
     let stanceYaw=rand(.238,1.64)
     // Stand facing uphill to follow the bikes over the jump.
+    if(seated)stanceYaw=1.283+rand(-.52,.54)
     if(area==='crest')stanceYaw=1.789+.245*pair
     const w=rand(.886,1.187),slim=random()<.368
     let slack=rand(-.054,.151)+(!back&&rails?.094*extra():0)
@@ -203,7 +206,8 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     const shade=!filming&&gesture>.892
     const pocket=!filming&&gesture>.521&&!shade
     const rest=rails&&!back&&!filming&&!marshal&&gesture>.164&&gesture<.77
-    if(rest){
+    if(seated)slack=chair?-.088+.061*pair:.149+rand(-.176,.161)
+    else if(rest){
       stanceYaw=1.487+.163*pair
       slack=.247+.067*pair
     }else if(!back&&!rails&&area!=='bank'){
@@ -215,8 +219,8 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     const x=side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
     const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'&&start!==28001&&start!==28017?.102:.023)
     const [cx,roadY,cz]=point(s,x,base)
-    const cy=deck?deck.level-.015:roadY
-    const stance=extra()*.16-.08
+    const cy=deck?deck.level-.015:seated?roadY-(chair?.511:.787)*scale:roadY
+    const stance=seated?0:extra()*.16-.08
     const heel=.08+extra()*.08
     const light=(c,k)=>c.clone().multiplyScalar(k)
     const p=(u,y,d=0)=>{
@@ -246,7 +250,48 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     }
     const oval=(u,y,z,dx,dy,dz,mat,n=9)=>shape([[-1,.03],[-.73,.713],[0,1],[.73,.713],[1,.03]].map(([a,r])=>[y+dy*a,z,r*dx,r*dz,.901+.19*a,u]),mat,n)
     const chest=slim?.181:.211
+    const turf=(u,d)=>{
+      const across=Math.cos(stanceYaw),along=side*Math.sin(stanceYaw)
+      const t=s-(along*u+across*d)*scale,v=x+(across*u-along*d)*scale
+      return (point(t,v,ground(t,v))[1]-cy)/scale
+    }
+    if(chair){
+      const seat=light(tee,.54)
+      for(const u of [-.252,.252]){
+        line([u,turf(u,.236)-.01,.236],[u,.867,-.173],.016,steel)
+        line([u,turf(u,-.22)-.01,-.22],[u,.851,.238],.016,steel)
+        line([u,.814,-.149],[u,1.356,-.297],.018,ink)
+        line([u,.846,.228],[u,1.064,.228],.014,steel)
+        line([u,1.064,.246],[u,1.064,-.196],.026,seat)
+      }
+      bodies.quad(p(-.26,1.356,-.298),p(.26,1.356,-.298),p(.26,.824,-.151),p(-.26,.824,-.151),seat)
+      box([0,.811,.036],.508,.033,.41,seat)
+    }
+    const shorts=seated&&layout()<.273
     for(const i of [-1,1]){
+      if(seated){
+        // Plant each heel on the slope. Two equal leg segments meet at
+        // the raised knee, keeping the thighs clear of the bank.
+        const u=i*rand(.076,.246)
+        let d=chair?rand(.404,.619):rand(.345,.762)
+        let y=turf(u,d)+.086
+        while(Math.hypot(.92-y,d)>.897&&d>.327){
+          d-=.032
+          y=turf(u,d)+.086
+        }
+        const drop=.92-y,span=Math.hypot(drop,d)
+        const bend=Math.sqrt(Math.max(0,.451**2-span*span*.25))/span
+        const knee=[i*rand(.096,.227),.92-drop*.5+d*bend,d*.5+drop*bend]
+        line([i*.091,.92,0],knee,.117,denim,.084,10)
+        const calf=shorts?skin:denim
+        oval(...knee,.086,.09,.092,light(calf,.91))
+        line(knee,[u,y,d],.081,calf,.056,10)
+        line([u,y+.049,d],[u,y,d],.066,shorts?tee:light(denim,.69))
+        oval(u,y-.021,d+.026,.063,.069,.1,shoes)
+        line([u,y-.038,d-.033],[u,y+.019,d+.163],.057,shoes,.043,9)
+        line([u,y-.083,d-.047],[u,y-.024,d+.163],.026,light(shoes,.48))
+        continue
+      }
       const stride=rand(-.066,.045)+i*leadHand*heel,ankle=i*rand(.098,.211),knee=i*rand(.063,.14)
       const cuff=i*.091
       box([ankle,.002,stride+.045],.113,.019,.238,light(shoes,.4))
@@ -285,7 +330,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
       for(let k=0;k<4;k++)box([pose,1.312-k*.026,slack+.154],.146-.017*k,.013,.007,tee)
     }
 
-    const fold=!filming&&random()<.42&&!(cheer||shade)
+    const fold=!filming&&random()<.42&&!(cheer||shade||seated&&slack>.17)
     const aim=rand(1.375,back?1.856:1.705)
     const style=rng(Math.round(s*23612))
     const beard=!slim&&style()<.521
@@ -328,6 +373,9 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
         elbow[1]=cheer?1.663:1.488
         elbow[2]=slack+.238
         hand=[pose+i*(cheer?.255+.24*style():.087),cheer?1.913:1.724,slack+(cheer?.334+ease:.217)]
+      }else if(seated&&!filming&&!fold){
+        elbow=[pose+i*bulk,1.151,slack+.147]
+        hand=[chair?.25*i:.126*i,chair?1.087:1.084+.065*pair,chair?.19:slack+.374]
       }else if(!fold&&pocket&&(i===leadHand||gesture>.756)){
         elbow[2]=slack-.086
         hand=[pose+i*.152,.897,slack+.112]
@@ -455,9 +503,9 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
         head.toArray(bodies.vertices,k*3)
       }
       const h=(bodies.vertices[3*k+1]-cy)/scale
-      const shoulders=rest||starter?0:camera?1:phone?.836:.29
+      const shoulders=rest||starter||seated&&!filming?0:camera?1:phone?.836:.29
       const weight=k>=armStart&&k<neckStart?shoulders:
-        shoulders*smooth(.63,1.42,h)+(1-shoulders)*smooth(1.512,1.622,h)
+        shoulders*smooth(seated?1.16:.63,1.42,h)+(1-shoulders)*smooth(1.512,1.622,h)
       joints.push(pivot[0],pivot[2],lead,side*weight*follow)
       sight.push(stanceYaw+aimBias,Math.abs(x))
     }
@@ -480,7 +528,7 @@ const crowds=[
   [24719,-1,3],[24734,-1,2],[24745,1,2],[24800,-1,7],
   [24974,-1,2],[25328,-1,4],[25595,-1,3],[26045,1,2],[26527,-1,2],[26662,-1,2],[26733,1,2],
   [27549,-1,6],[27553,1,2],[28001,-1,1],[28017,1,9],[28345,1,2],
-  [30944,-1,8],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
+  [30944,-1,8],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
 export function spectators(){
@@ -549,6 +597,12 @@ export function audience(section,batch,from,to,heights){
   if(from<=31930&&31930<to)group(section,batch,{s:31929,side:1,n:5,area:'garden',setback:.92})
   if(from<=31965&&31965<to)group(section,batch,{s:31963.4,side:-1,n:5,area:'marshals',rails:{start:31960.64,count:4,distance:1.63}})
   if(from<=32131.8&&32131.8<to)group(section,batch,{s:32131.8,side:1,n:2,area:'paving',setback:.52})
+  if(from<=32176&&32176<to)group(section,batch,{s:32174,side:-1,n:4,area:'marshals',rails:{start:32173,count:3,distance:1.94}})
+  if(from<=32294&&32294<to)group(section,batch,{s:32290,side:1,n:7,area:'garden',setback:.68})
+  for(const [s,n] of [[32199,5],[32210,10],[32224,15],[32241,12],[32255,8],[32265,15],[32281,11],
+    [32297,14],[32312,12],[32325,15],[32341,11]]){
+    if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'hillside'})
+  }
   for(const [s,n] of [[28267,15],[28731,19]]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'garden',setback:1.15})
   }

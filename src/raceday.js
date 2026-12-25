@@ -471,6 +471,8 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=31993&&31993<to)displayCar(batch,heights,31993,9.39,2.81,0x262b36)
   if(from<=32096&&32096<to)displayCar(batch,heights,32096,9.54,3.38,0xf3f5f6,true)
   if(from<=32134&&32134<to)displayCar(batch,heights,32134,10.91,3.76,0x252329)
+  if(from<=32221&&32221<to)displayCar(batch,heights,32221,9.06,3.15,0x232429)
+  if(from<=32224&&32224<to)displayCar(batch,heights,32224,10.16,3.27,0xf3f4f6,'van')
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)
   if(from<31292&&to>31139){
     for(const [s,x,angle,paint,estate] of [

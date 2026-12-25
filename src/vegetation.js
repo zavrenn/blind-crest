@@ -170,7 +170,7 @@ const clearings=[
   [28799,28980,1],[28809,28848,-1],[29089,29167,-1],[29113,29141,1],[29326,29358,-1],[29353,29431,1],
   [29483,29531,1],[29591,30398,-1],[29674,29718,1],[29772,29799,1],
   [30259,30336,1],[30401,30480,-1],[30568,30762],[30762,30782,-1],[30876,31078],[31078,31113,1],
-  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32182]
+  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32349]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -260,7 +260,7 @@ export function planting(section,from,to,heights){
       [30507,1,4.26,1.32],[30522,-1,3.44,1.39],[30533,1,3.99,1.43],[30555,-1,3.12,1.46]]){
       if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
     }
-    if(from<32182&&to>30568){
+    if(from<32349&&to>30568){
       // Mature trees frame the open meadows either side of the Sulby kink.
       for(const [s,bank,d,size,kind] of [
         [30570,-1,3.84,1.36,9],[30595,-1,9.1,1.04,7],[30614,-1,4.51,1.32,2],
@@ -299,7 +299,10 @@ export function planting(section,from,to,heights){
         [32063,1,3.56,1.42,7],[32073,1,4.15,1.52,2],[32080,1,3.92,1.19,6],
         [32116,-1,6.87,1.14,2],
         [32151,1,5.98,1.65,1],[32159,-1,5.43,1.22,7],
-        [32167,1,4.37,1.4,3]]){
+        [32167,1,4.37,1.4,3],[32183,-1,5.47,1.21,8],[32186,1,6.2,1.39,2],
+        [32196,-1,6.1,1.45,1],[32207,-1,5.79,1.27,6],[32219,-1,6.07,1.2,8],
+        [32232,-1,7.12,1.14,3],[32252,-1,6.21,1.4,4],[32265,-1,6.98,1.09,10],
+        [32289,-1,8.2,1.13,3],[32304,-1,7.16,1.39,6],[32323,-1,7.14,1.36,8]]){
         if(bank===side&&s>=from&&s<to)
           trees.push({variant:kind,position:field(s,d,-.41),shape:size,scale:size,angle:s,ivy:kind>=6})
       }
@@ -467,6 +470,30 @@ export function planting(section,from,to,heights){
         if(h<1.2)for(let j=0;j<5;j++)clump(grass,field(s+seed()-.5,d-.24,h*.68),.33,.27,j%2?gold:color(0xe777a7),4)
       }
     }
+    if(from<32350&&to>32181){
+      if(side<0){
+        // The grass is cut short where people sit above the footway.
+        for(let s=Math.max(from,32182);s<Math.min(32350,to);s+=.53+seed()*.37){
+          clump(grass,field(s,2.42,-.028),.79,.14+seed()*.15,seed()<.26?gold:green,4)
+          const under=green.clone().lerp(dark,.48+.49*seed())
+          if(s<32341&&seed()<.76){
+            clump(leaves,field(s,6.52+seed()*.96,.19),3.34,2.58+seed()*2.36,under,6)
+            clump(leaves,field(s,8.29,2.1+seed()),3.6,2.46+seed()*2.94,green,6)
+          }
+          const tufts=gold.clone().lerp(green,.21+seed()*.51)
+          for(let j=0;j<3;j++)clump(grass,field(s+seed()*.51,2.04+seed()*.94,-.023),.46+seed()*.53,.14+seed()*.18,tufts,5)
+        }
+        for(const [s,k,d,size] of [[32215,1,9.54,1.07],[32240,4,7.6,1.06],[32247,0,8.59,.91],
+          [32269,4,7.37,.92],[32278,3,9.17,1.24],[32296,1,10.34,.98],[32315,2,8.22,1.09],[32331,0,9.85,1.16]]){
+          if(s>=from&&s<to)trees.push({variant:roadsideTypes+k,position:field(s,d,-.29),shape:size,scale:size,angle:s})
+        }
+      }else{
+        for(let s=Math.max(from,32313);s<Math.min(32328,to);s+=.87){
+          clump(leaves,field(s,2.71,.16),1.94,1.32+seed()*1.37,green,7)
+          if(seed()<.36)clump(grass,field(s,1.46,.62),.63,.85,gold,5)
+        }
+      }
+    }
     if(from<32182&&to>31919){
       // Low field trees fork at the base, unlike the row overhanging the road.
       for(const [s,bank,d,k,size] of [
@@ -491,7 +518,7 @@ export function planting(section,from,to,heights){
           if(seed()<.72)clump(leaves,field(s,d,.28),1.08,1.51+seed(),green,5)
         }
       }else{
-        for(let s=Math.max(from,31974);s<Math.min(to,32182);s+=.63+seed()*.56){
+        for(let s=Math.max(from,31974);s<Math.min(to,32170);s+=.63+seed()*.56){
           if(Math.abs(s-32014)<2||Math.abs(s-32046)<2||Math.abs(s-32125)<2)continue
           clump(grass,field(s,1.64,.14),1.34,.57+.37*seed(),green,6)
           if(s<32029||s>32101&&s<32116||s>32146)clump(leaves,field(s,3.13,.21),2.81,1.24+seed()*1.47,green,5)
@@ -553,11 +580,11 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
-      if(side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
+      if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
       if(side>0&&(s>=31113&&s<31317||s>31686&&s<31750))continue
-      if(s>24560&&s<32182&&!room(s,side*(width(s)+d),.28))continue
+      if(s>24560&&s<32349&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=side<0&&s>31968&&s<32175||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
+      const pasture=side<0&&s>31968&&s<32352||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
       else if(wooded(s,side)&&!within(clearings,s)){

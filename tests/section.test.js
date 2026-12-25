@@ -122,6 +122,33 @@ test('the Pennybridge crowd stands on level decks above the sloping field',()=>{
   }
 })
 
+test('the spectators on the Sulby Bridge approach sit above the footpath and follow the rider',()=>{
+  const {meshes}=transfer(32240)
+  const people=new Map()
+  for(const mesh of meshes.filter(m=>m.name==='crowd')){
+    const {position,joint}=Object.fromEntries(mesh.attributes)
+    for(let i=0;i<position.length;i+=3){
+      const [s,x]=roadCoordinates(32240,position[i],position[i+2])
+      if(x>0)continue
+      const edge=-x-width(s)
+      assert.ok(edge>2.18)
+      const key=joint[i*4/3+2]
+      const body=people.get(key)??{lowest:Infinity,head:-Infinity,turn:0}
+      const h=position[i+1]-point(s,x)[1]
+      body.lowest=Math.min(body.lowest,h-ground(s,x))
+      body.head=Math.max(body.head,h)
+      body.turn=Math.min(body.turn,joint[i*4/3+3])
+      people.set(key,body)
+    }
+  }
+  const row=[...people.values()]
+  assert.ok(row.some(p=>p.head<2)&&row.some(p=>p.head>2.32))
+  for(const p of row){
+    assert.ok(p.lowest<.06&&p.lowest>-.14)
+    assert.ok(p.turn<-.5)
+  }
+})
+
 test('the three cottages at Rhencullen face the road and leave the landing clear',()=>{
   const {meshes}=transfer(24720)
   const glass=meshes.find(m=>m.name==='window')

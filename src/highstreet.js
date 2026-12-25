@@ -45,6 +45,18 @@ export function signPaint(){
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
       }
     }
+    ctx.save()
+    ctx.fillStyle='#116044'
+    ctx.fillRect(2058,221,390,216)
+    ctx.strokeStyle=ctx.fillStyle='#f4f6e9'
+    ctx.lineWidth=5
+    ctx.strokeRect(2066,229,374,200)
+    ctx.font='bold 39px Arial'
+    ctx.fillText('St Jude’s   ↑',2253,263)
+    ctx.fillText('Andreas  A17',2253,310)
+    ctx.fillRect(2066,341,374,4)
+    ctx.fillText('Ramsey  A3  →',2253,387)
+    ctx.restore()
     // Paint directly onto the exposed stone at Kella Mill.
     ctx.fillStyle='#20212a'
     ctx.font='67px Arial'
@@ -447,7 +459,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -510,6 +522,38 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
       trim.quad(centre,edge(j),edge(j+1),centre,iron)
       trim.line(edge(j),edge(j+1),.018,lead)
     }
+    return
+  }
+  if(s===32248.1){
+    plaster.set(0xded8d5).multiplyScalar(1.42)
+    wing(-3.82,5.22,0,2.69,1.58)
+    wing(2.61,7.64,1.33,2.64,1.91)
+    casement(-3.82,1.06,0,2.18,1.01,2)
+    casement(.11,.78,1.33,1.05,1.36,2)
+    casement(4.48,.79,1.33,1.83,1.39,3)
+    box(2.12,.02,1.28,1.01,2.18,.12,cream)
+    box(2.12,.64,1.204,.72,1.39,.046,glass)
+    box(-4.22,3.52,4.19,.76,1.81,.79,plaster)
+    trim.line(pt(-4.23,5.24,4.21),pt(-4.23,6.51,4.21),.023,lead)
+    trim.line(pt(-4.23,6.42,3.55),pt(-4.23,6.42,4.83),.014,lead)
+    return
+  }
+  if(s===32313.3){
+    plaster.set(0xbebcba)
+    wing(0,length,0,5.96,2.89)
+    const shade=color(0x36363c)
+    const face=(t,h,d=-.019)=>pt(t,h,d)
+    ashlar.quad(face(-3.31,-.36),face(3.31,-.36),face(3.31,5.96),face(-3.31,5.96),shade,3.31,3.11)
+    ashlar.quad(face(-3.31,5.96),face(3.31,5.96),face(.004,8.85),face(-.004,8.85),shade,3.31,1.43)
+    casement(0,6.24,-.05,.74,1.05,1)
+    for(const h of [.73,3.56])for(const t of [-1.39,1.32])casement(t,h,-.06,1.07,1.66,1)
+    for(const i of [-1,1]){
+      const d=depth*.43
+      box(-3.34,2.2+i*1.37,d,.082,1.416,1.14,iron)
+      for(const z of [-.58,.58])box(-3.37,2.2+i*1.37,d+z,.077,1.43,.063,cream)
+      for(const y of [0,.72,1.42])box(-3.39,2.2+i*1.37+y,d,.113,.061,1.24,cream)
+    }
+    trim.line(pt(0,8.72,-.01),pt(0,9.28,-.01),.067,lead,.023)
     return
   }
   if(s===31886.9){
