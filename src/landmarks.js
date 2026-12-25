@@ -56,7 +56,7 @@ function parapet({trim},side){
 
 // Individual spans have a sag proportional to the square of their
 // length. Anchor both ends in world space so bends stay under the wire.
-function overhead({trim},from,to){
+function overhead({trim},from,to,start,end,bank,taps){
   const wood=color(0x614634)
   const tap=(s,side,h,d=0)=>point(s,side*(wallEdge(s,side)+.77)+d,h)
   function pole(s,side){
@@ -76,14 +76,14 @@ function overhead({trim},from,to){
     }
   }
   let last
-  for(let s=5821;s<7450;s+=39){
-    if(s<from-78||junctionsBySide[1].some(([a,b])=>s>a-1&&s<b+1))continue
+  for(let s=start;s<end;s+=39){
+    if(s<from-78||junctionsBySide[bank>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
-      pole(s,1)
-      if(last)for(const d of [-.35,.35])wire(tap(last,1,7.77,d),tap(s,1,7.77,d))
-      if(s===6094||s===6484||s===6991){
-        pole(s,-1)
+      pole(s,bank)
+      if(last)for(const d of [-.35,.35])wire(tap(last,bank,7.77,d),tap(s,bank,7.77,d))
+      if(taps.includes(s)){
+        pole(s,-bank)
         wire(tap(s,1,7.88),tap(s,-1,7.88))
       }
     }
@@ -116,9 +116,24 @@ export function landmarks(batch,from,to){
   if(here(2854))boards(batch,2854,2904,-1,14,.19)
   if(here(2887))boards(batch,2887,2902,1,4,.2)
 
-  if(to>5821&&from<7450)overhead(batch,from,to)
+  if(to>5821&&from<7450)overhead(batch,from,to,5821,7450,1,[6094,6484,6991])
   if(here(4197))boards(batch,4197,4237,-1,5,1.32)
   if(here(4314))boards(batch,4314,4354,1,14,1.3)
+
+  // The paved pull-in extends along the front of the Highlander.
+  if(here(8878)){
+    const p=(s,d)=>point(s,width(s)+d,.004+.022*d)
+    const tar=color(0xc9c5bd)
+    for(let s=8878;s<8944;s++){
+      const depth=u=>Math.min(7.5,.91*(u-8878)+.24,.91*(8944-u)+.24)
+      batch.asphalt.quad(p(s,.01),p(s+1,.01),p(s+1,depth(s+1)),p(s,depth(s)),tar,.34,2.5,s*.34)
+    }
+  }
+  if(to>10255&&from<12190)overhead(batch,from,to,10255,12190,-1,[10411,10840,11152,11815])
+  if(here(11507))boards(batch,11507,11562,-1,1,.16)
+  if(here(12394))signals(batch,12394,-1)
+  if(here(12398))boards(batch,12398,12433,-1,14,1.04)
+  if(here(12421))signals(batch,12421,1)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

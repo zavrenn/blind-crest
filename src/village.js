@@ -384,12 +384,14 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
-  const bare=!terrace&&random()<(s<1900?.085:.29)
-  const face=bare?batch.stone:!terrace&&random()<.294?batch.milk:batch.lime
+  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9].includes(s)
+  const bare=!limewashed&&!terrace&&random()<(s<1900?.085:.29)
+  const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
   const tint=bare?color(0xffffff).multiplyScalar(1.45):color(pick([0xfff8e9,0xffffff,0xf8eed9,0xfffafa,0xefecec,0xe6e9e5,0xe1dad0]))
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const windowPaint=random()<.53?white:paint
+  if(limewashed)tint.set(0xe3edff).multiplyScalar(1.69)
   if(terrace)tint.set(s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   const low=tint.clone().multiplyScalar(.61)
   for (const d of [0,depth]) {
@@ -901,6 +903,10 @@ export function streets(section,batch,from,to,heights){
       const lo=Math.max(a,from),hi=Math.min(b,to)
       if(hi-lo>=.2&&urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
     }
+    if(side>0)for(const [a,b] of [[9467,9584],[10018,10117]]){
+      const lo=Math.max(a,from),hi=Math.min(b,to)
+      if(hi>lo)pavement(batch,side,lo,hi,a,b)
+    }
     for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
       const mid=(a+b)/2
       if(mid>=from&&mid<to)street(batch,side,a,b,tan)
@@ -908,7 +914,7 @@ export function streets(section,batch,from,to,heights){
   }
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

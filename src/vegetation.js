@@ -97,6 +97,18 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   }
 }
 
+// Some narrow lanes have a closed canopy on one bank only.
+const avenues=[
+  [1015,1310],[1650,2110],[3075,3275],[3530,4020],[4150,4340],[4480,5090],
+  [6760,7310,-1],[8020,8260],[8416,8625,1],[8885,9225,-1],[9120,9580,1],
+  [9685,9810],[9926,10260,-1],[10026,10580,1],[10293,10521,-1],
+  [10927,11218,1],[11119,11272,-1],[11394,11813],[11876,12045,1],
+  [12038,12322],[12418,12533,1]
+]
+const clearings=[
+  [4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
+  [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1]
+]
 const treeTypes=12
 
 // Build the verge with the road on the worker. The shared tree models
@@ -127,12 +139,11 @@ export function planting(section,from,to,heights){
     // entrances open and keep foliage away from pit lane and the tower.
     for(let s=from+rand()*3;s<to;){
       const forest=wooded(s,side)
-      const avenue=s>3075&&s<3275||s>3530&&s<4020||s>4150&&s<4340||
-        s>4480&&s<5090||s>6760&&s<7310&&side<0||s>8020&&s<8260||s>8416&&s<8625&&side>0
-      const clearing=side<0&&(s>4375&&s<4441||s>7580&&s<7895||s>8325&&s<8835)||side>0&&s>5910&&s<6135
+      const covers=([a,b,bank])=>s>a&&s<b&&(!bank||bank===side)
+      const clearing=clearings.some(covers)
       const pits=(s<253||s>60600)&&side<0
       const cemetery=side>0&&s>116&&s<369
-      const dense=forest||avenue||cemetery||s>1015&&s<1310||s>1650&&s<2110
+      const dense=forest||cemetery||avenues.some(covers)
       const town=urban(s)
       const spacing=dense?5.8:town?15:24
       const distance=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
@@ -167,7 +178,7 @@ export function planting(section,from,to,heights){
       }
     }
     if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
-      if(!clear(s)||s>2804&&s<2850)continue
+      if(!clear(s)||s>2804&&s<2850||side>0&&s>8878&&s<8944)continue
       // At a switchback the next verge can be just metres away.
       const reach=bankReach(s,side)-width(s)
       const near=urban(s)?wallEdge(s,side)-width(s)+1.24:1.6

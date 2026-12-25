@@ -100,4 +100,7 @@ test('walls and hedges respect the junctions and forecourts on both sides',()=>{
   assert.ok(!kerbs(-1).some(covers(4418)))
   assert.ok(kerbs(1).some(covers(6100)))
   assert.ok(!boundaries(1).some(covers(6100)))
+  assert.ok(!boundaries(1).some(covers(8915)))
+  assert.ok(!boundaries(-1).some(covers(11028)))
+  assert.ok(!boundaries(-1).some(covers(12438)))
 })

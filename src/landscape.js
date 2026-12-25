@@ -308,6 +308,8 @@ function asphalt(maps) {
       float period=mix(6.,9.,openRoad);
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
+      // Long hazard markings link the blind bends through Greeba.
+      if(y>8350.&&y<12402.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
       float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
@@ -320,7 +322,9 @@ function asphalt(maps) {
       // A hand-painted timing stripe between two rows of chequers on
       // either side. Leave a narrow strip of bare asphalt at each edge.
       float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;
+      if(y>=8350.&&y<12535.)whiteEdge=(x>0.&&y>12372.&&y<12446.)?1.:0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
+      if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
       // Double white lines over the blind crest out of Crosby.
       if(y>=7880.&&y<8350.){
         float pair=abs(lane-.146)+erosion;
@@ -367,7 +371,7 @@ function asphalt(maps) {
       float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
-      if(y>3020.&&y<9000.)yellow=0.;
+      if(y>3020.&&y<12535.)yellow=0.;
       base=mix(base,vec3(.64,.381,.044)*(.61+small*2.31),yellow);
       // Raised chequers catch the light on iron covers. Filter the
       // pattern into its mean reflectance beyond the near foreground.
@@ -514,6 +518,7 @@ export function ground(distance,x){
   const s=station(distance)
   const d=Math.max(0,Math.abs(x)-width(s))
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
+  if(x>0&&s>=8878&&s<=8944&&d<7.6)return -.049
   if(urban(s)){
     if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
