@@ -70,6 +70,15 @@ test('the road descends past the Alpine shelter and levels out towards Ballacurn
   assert.ok(elevation(26750)<32)
 })
 
+test('Ballaugh Bridge rises between a tight left and the village crossroads',()=>{
+  assert.ok(heading(27612)-heading(27636)>.48)
+  assert.ok(heading(27674)-heading(27636)>.39)
+  assert.ok(width(27635)<3.2&&width(27654)>4)
+  assert.ok(elevation(27636)>elevation(27622)+.8)
+  assert.ok(elevation(27636)>elevation(27650)+.7)
+  assert.ok(pace(27636)>20&&pace(27636)<27)
+})
+
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
   for(const [s,east,south] of [[555,-436,342],[2115,-1569,1408],[12411,-9910,-3836],
     [38268,5888,-17131],[39462,6005,-16104],[59956,606,-387]]){
