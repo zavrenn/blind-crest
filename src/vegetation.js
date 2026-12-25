@@ -170,7 +170,7 @@ const clearings=[
   [28799,28980,1],[28809,28848,-1],[29089,29167,-1],[29113,29141,1],[29326,29358,-1],[29353,29431,1],
   [29483,29531,1],[29591,30398,-1],[29674,29718,1],[29772,29799,1],
   [30259,30336,1],[30401,30480,-1],[30568,30762],[30762,30782,-1],[30876,31078],[31078,31113,1],
-  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32349]
+  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32460]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -260,7 +260,7 @@ export function planting(section,from,to,heights){
       [30507,1,4.26,1.32],[30522,-1,3.44,1.39],[30533,1,3.99,1.43],[30555,-1,3.12,1.46]]){
       if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
     }
-    if(from<32349&&to>30568){
+    if(from<32423&&to>30568){
       // Mature trees frame the open meadows either side of the Sulby kink.
       for(const [s,bank,d,size,kind] of [
         [30570,-1,3.84,1.36,9],[30595,-1,9.1,1.04,7],[30614,-1,4.51,1.32,2],
@@ -302,7 +302,11 @@ export function planting(section,from,to,heights){
         [32167,1,4.37,1.4,3],[32183,-1,5.47,1.21,8],[32186,1,6.2,1.39,2],
         [32196,-1,6.1,1.45,1],[32207,-1,5.79,1.27,6],[32219,-1,6.07,1.2,8],
         [32232,-1,7.12,1.14,3],[32252,-1,6.21,1.4,4],[32265,-1,6.98,1.09,10],
-        [32289,-1,8.2,1.13,3],[32304,-1,7.16,1.39,6],[32323,-1,7.14,1.36,8]]){
+        [32289,-1,8.2,1.13,3],[32304,-1,7.16,1.39,6],[32323,-1,7.14,1.36,8],
+        [32341,1,4.17,1.34,8],[32349,1,6.83,1.54,2],[32359,1,3.94,1.12,3],
+        [32369,1,4.87,1.21,4],[32379,1,5.38,1.25,1],[32389,1,4.26,1.55,6],
+        [32393,-1,4.73,1.06,2],[32397,1,3.54,1.68,7],[32417,-1,4.45,1.21,4],
+        [32418,1,3.12,1.39,9]]){
         if(bank===side&&s>=from&&s<to)
           trees.push({variant:kind,position:field(s,d,-.41),shape:size,scale:size,angle:s,ivy:kind>=6})
       }
@@ -494,6 +498,25 @@ export function planting(section,from,to,heights){
         }
       }
     }
+    if(from<32423&&to>32339){
+      // A broken crown stands against the sky beyond the bridge.
+      for(const [s,bank,d,k,size] of [
+        [32347,1,9.3,2,1.06],[32357,1,10.62,4,1.32],[32369,1,9.9,0,1.06],[32381,1,9.87,3,1.11],
+        [32386,-1,7.66,1,1.14],[32393,-1,9.2,2,1.43],[32398,-1,4.45,0,.92],
+        [32395,1,8.82,1,1.54],[32416,-1,7.42,4,1.07],[32419,1,6.34,3,1.1]]){
+        if(bank===side&&s>=from&&s<to)
+          trees.push({variant:roadsideTypes+k,position:field(s,d,-.31),shape:size,scale:size,angle:s,bare:s===32398})
+      }
+      for(let s=Math.max(from,32339);s<Math.min(32423,to);s+=.75+seed()*.51){
+        if(side>0&&s<32392){
+          clump(grass,field(s,.74+seed()*1.32,.021),1.41,.15+.14*seed(),green,6)
+        }
+        if(side<0&&s<32386||s>32398&&s<32416)continue
+        const d=side>0&&s<32392?5.28:3.49
+        const shade=green.clone().lerp(dark,.47*seed())
+        clump(leaves,field(s,d,-.19),2.65,.97+seed()*1.35,shade,7)
+      }
+    }
     if(from<32182&&to>31919){
       // Low field trees fork at the base, unlike the row overhanging the road.
       for(const [s,bank,d,k,size] of [
@@ -580,11 +603,12 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
+      if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
       if(side>0&&(s>=31113&&s<31317||s>31686&&s<31750))continue
-      if(s>24560&&s<32349&&!room(s,side*(width(s)+d),.28))continue
+      if(s>24560&&s<32460&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=side<0&&s>31968&&s<32352||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
+      const pasture=side<0&&s>31968&&s<32460||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
       else if(wooded(s,side)&&!within(clearings,s)){
@@ -661,9 +685,9 @@ export function vegetation(maps,renderer){
   bend(oak,clock,.032,false)
   const shadows=new Map()
   function build(scene,trees){
-    for(const {variant,position,shape,scale,angle,ivy} of trees){
+    for(const {variant,position,shape,scale,angle,ivy,bare} of trees){
       for(const type of models[variant]){
-        if(type.material===hedge&&!ivy)continue
+        if(type.material===hedge&&!ivy||type.material===oak&&bare)continue
         const mesh=new T.Mesh(type.geometry,type.material)
         mesh.castShadow=mesh.receiveShadow=true
         mesh.position.set(...position)

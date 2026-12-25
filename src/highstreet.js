@@ -57,6 +57,17 @@ export function signPaint(){
     ctx.fillRect(2066,341,374,4)
     ctx.fillText('Ramsey  A3  →',2253,387)
     ctx.restore()
+    // Race-day covers around the Sulby Bridge right-hander.
+    ctx.save()
+    ctx.fillStyle='#c31433'
+    ctx.fillRect(2054,446,500,94)
+    ctx.font='47px Arial'
+    ctx.fillStyle='#ffffff'
+    ctx.fillText('RL',2252,491)
+    ctx.fillRect(2287,513,85,3)
+    ctx.fillStyle='#321a23'
+    ctx.fillText('360',2328,491)
+    ctx.restore()
     // Paint directly onto the exposed stone at Kella Mill.
     ctx.fillStyle='#20212a'
     ctx.font='67px Arial'

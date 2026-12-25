@@ -219,6 +219,16 @@ test('the stream passes below Ballaugh Bridge without cutting into the kerbs',()
   }
 })
 
+test('the Sulby River crosses under the deck on a skew and clears the parapets',()=>{
+  for(const x of [-18,-9,9,18]){
+    const s=32407.75-.1925*x
+    assert.ok(landPoint(heights,s,x)[1]<12.43+.004*x)
+    const edge=Math.sign(x)*(width(s)+1.5)
+    assert.ok(ground(s,edge)>-.1)
+    for(const bank of [s-12,s+12])assert.ok(landPoint(heights,bank,x)[1]>14)
+  }
+})
+
 test('the side roads follow their mapped skew through the grass banks',()=>{
   for(const side of [-1,1]){
     for(const [a,b,skew] of junctionsBySide[side>0?1:0]){

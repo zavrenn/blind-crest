@@ -100,7 +100,7 @@ export function wall(section,side,start,end,high){
   }
   for(let row=0;row<=levels;row++){
     const coping=row===levels
-    const capped=coping&&(side<0?start>=25347&&start<25488:start>=31080&&start<31113)
+    const capped=coping&&(side<0?start>=25347&&start<25488||start>=32416&&start<32460:start>=31080&&start<31113)
     const repair=side===1&&start>975&&start<1649
     let prev=start
     while(prev<end-.002){
@@ -118,7 +118,7 @@ export function wall(section,side,start,end,high){
       const reach=capped?.195:rand(.048,.152)
       const shape=rand(.216,.791)
       const tilt=capped?0:rand(-.307,.307),skew=capped?0:rand(-.224,.224)
-      const col=rand(.61,1.48)*(side>0?s>1000?1.916:1.5:1.186)
+      const col=rand(.61,1.48)*(side>0?s>=32337&&s<32421?.71:s>1000?1.916:1.5:1.186)
       const r=rand(.92,1.13),blue=rand(.83,1.07)
       // Adjacent runs come from the same quarry. The sheltered lower
       // courses carry moss, while exposed slate bleaches along the top.

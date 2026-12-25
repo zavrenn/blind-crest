@@ -325,6 +325,17 @@ test('Kella Road opens onto a footpath with open fields opposite the wooded bank
   assert.ok(junctionClearance(32175,1,9)<0)
 })
 
+test('the grass at Sulby gives way to a raised footway opposite the outside padding',()=>{
+  assert.ok(!paved(32370,1)&&setback(32370,1)>2.6)
+  assert.ok(junctionClearance(32379,-1,8)<0)
+  assert.ok(vergeObstacles(-1).some(([a,b,d])=>a<32379&&b>32379&&d>2))
+  for(const s of [32398,32407,32414]){
+    assert.ok(paved(s,1)&&!paved(s,-1))
+    assert.ok(vergeObstacles(-1).some(([a,b,d])=>a<s&&b>s&&d<.4))
+    assert.ok(setback(s,1)>1.22)
+  }
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

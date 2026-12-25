@@ -29,6 +29,13 @@ export function ground(distance,x,clearance){
 
 function bankHeight(s,x,d){
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
+  // The Sulby River cuts diagonally beneath the A3. Hold both edges of
+  // the bridge level with the deck until the outside of each parapet.
+  if(s>32391&&s<32425&&d>1.54){
+    const offset=s-32407.75+.1925*x
+    const channel=smooth(1.54,2.96,d)*smooth(10.17,5.52,Math.abs(offset))*smooth(30,17,d)
+    if(channel>0)return mix(-.047,11.66+rough-point(s,x)[1],channel)
+  }
   if(urban(s)){
     // The Ballaugh stream runs along the left gardens, then crosses
     // obliquely below the deck and turns away from Ballaugh Glen Road.
@@ -72,6 +79,11 @@ function bankHeight(s,x,d){
     // The grass beyond the kerb is almost level across the school grounds.
     const lawn=smooth(31105,31132,s)*smooth(31334,31316,s)
     return -.047+mix(natural,smooth(.26,1.27,d)*(.136+.19*rough+.009*d),lawn)
+  }
+  if(x>0&&s>32334&&s<32395){
+    const lawn=smooth(32334,32341,s)*smooth(32395,32390,s)
+    const turf=smooth(.16,.36,d)*(.123+.22*rough+.027*Math.min(d,5))
+    return -.047+mix(natural,turf,lawn)
   }
   if(x<0&&s>31961&&s<32189){
     const field=smooth(31961,31979,s)*smooth(32189,32169,s)

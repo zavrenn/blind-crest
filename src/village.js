@@ -1146,6 +1146,23 @@ function street(batch,side,from,to,skew){
   }
   if(s>31875&&s<31970)return // Race barriers close the mill entrances and Kella Road.
   if(s>32172&&s<32182)return
+  if(side<0&&s>32373&&s<32384){
+    // Red chevrons across St Jude's Road point into the bridge.
+    const {trim}=batch
+    const span=half/4
+    const face=(u,h)=>p(u,2.74,h)
+    for(let i=0;i<8;i++){
+      const a=-half+i*span,b=a+span-.017
+      trim.line(p(a+.09,2.81,-.2),p(a+.09,2.81,1.14),.042,grey)
+      trim.line(p(a+.09,2.81,.82),p(a+.09,3.44,.04),.035,iron)
+      trim.quad(face(a,.13),face(b,.13),face(b,1.12),face(a,1.12),white)
+      const stripe=(x,h)=>p(a+x*span,2.719,h)
+      for(const h of [.134,1.116]){
+        trim.quad(stripe(.14,h),stripe(.56,h),stripe(.89,.625),stripe(.47,.625),red)
+      }
+    }
+    return
+  }
   if(s>31744&&s<31809)return // The house drive leads into a pair of closed side roads.
   if(s>31432&&s<31445)return // Marshals guard the field gate.
   if(s>31260&&s<31291)return // Stone gateposts flank the two driveways.
@@ -1365,20 +1382,18 @@ export function streets(section,batch,from,to,heights){
       if(h&&hi-lo>=.2)wall(section,side,lo,hi,h)
     }
     for(const [a,b] of paths(side)){
-      const lo=Math.max(a,from),hi=Math.min(b,to)
-      if(hi>lo)pavement(batch,side,lo,hi,a,b)
+      // On the inside at Sulby the same kerb runs along the grass and the bridge footway.
+      const start=side>0&&a===32392?32336:a
+      const lo=Math.max(start,from),hi=Math.min(b,to)
+      if(hi>lo)pavement(batch,side,lo,hi,start,b,a)
     }
     for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
       const mid=(a+b)/2
       if(mid>=from&&mid<to)street(batch,side,a,b,tan)
     }
   }
-  if(to>24522&&from<24612)pavement(batch,1,Math.max(24522,from),Math.min(24612,to),24522,24612,true)
-  if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
-  if(to>30008&&from<30164)pavement(batch,1,Math.max(30008,from),Math.min(30164,to),30008,30164,true)
-  if(to>30297&&from<30348)pavement(batch,1,Math.max(30297,from),Math.min(30348,to),30297,30348,true)
-  for(const [a,b] of [[31135,31206],[31213,31240]]){
-    if(to>a&&from<b)pavement(batch,1,Math.max(a,from),Math.min(b,to),a,b,true)
+  for(const [a,b] of [[24522,24612],[27127.3,27238],[30008,30164],[30297,30348],[31135,31206],[31213,31240]]){
+    if(to>a&&from<b)pavement(batch,1,Math.max(a,from),Math.min(b,to),a,b,Infinity)
   }
   for(const s of [23839,23883,27016,27642,31086,31933])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)

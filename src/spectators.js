@@ -5,7 +5,7 @@ import {ground,landPoint} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
-  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173||start===32362?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+distance)
@@ -597,6 +597,7 @@ export function audience(section,batch,from,to,heights){
   if(from<=31930&&31930<to)group(section,batch,{s:31929,side:1,n:5,area:'garden',setback:.92})
   if(from<=31965&&31965<to)group(section,batch,{s:31963.4,side:-1,n:5,area:'marshals',rails:{start:31960.64,count:4,distance:1.63}})
   if(from<=32131.8&&32131.8<to)group(section,batch,{s:32131.8,side:1,n:2,area:'paving',setback:.52})
+  if(from<=32364&&32364<to)group(section,batch,{s:32364,side:-1,n:5,area:'marshals',rails:{start:32362,count:3,distance:1.61}})
   if(from<=32176&&32176<to)group(section,batch,{s:32174,side:-1,n:4,area:'marshals',rails:{start:32173,count:3,distance:1.94}})
   if(from<=32294&&32294<to)group(section,batch,{s:32290,side:1,n:7,area:'garden',setback:.68})
   for(const [s,n] of [[32199,5],[32210,10],[32224,15],[32241,12],[32255,8],[32265,15],[32281,11],

@@ -396,6 +396,29 @@ function ballaughRails({trim,parget},side){
 }
 
 // Keep each strip close to the curved face of the inflated packs.
+// Thin covers follow the inflated pads on the outside of the bridge.
+// Inside, the same fabric hangs between stakes across the grass.
+function sulbyCovers({sign,trim},side){
+  const grass=side>0
+  const start=grass?32346:32385,length=grass?5:6.15
+  for(let i=0;i<(grass?8:5);i++){
+    const first=start+i*length
+    if(grass)for(const s of i===7?[first,first+length]:[first]){
+      const post=h=>point(s,width(s)+2.5,h)
+      trim.line(post(-.11),post(1.118),.04,iron)
+    }
+    const p=(j,t)=>{
+      const f=grass?1-j/16:j/16,s=first+.011+f*(length-.022)
+      const fold=Math.sin(3.14*f)*(.031+.011*Math.sin(j*1.8+i))
+      const d=grass?2.48-fold*t:.199-.017*Math.cos(2.17*j+i)
+      const h=grass?.18+.914*t-fold:.013+.886*t+.013*Math.cos(j*1.79+i)
+      return point(s,side*(width(s)+d),h)
+    }
+    for(let j=0;j<16;j++)sign.quad(p(j,0),p(j+1,0),p(j+1,1),p(j,1),white,
+      30.75/2048,86/2048,(2058+30.75*j)/2048,1512/2048,cream)
+  }
+}
+
 function ballaughCovers({sign},start,side,distance){
   for(let i=0;i<4;i++){
     const p=(j,h)=>{
@@ -770,6 +793,24 @@ export function landmarks(batch,from,to){
     batch.trim.box(p(0,1.99),2.28,1.264,.129,heading(32294),zinc)
     batch.sign.quad(p(-1.13,2,-.073),p(1.13,2,-.073),p(1.13,3.244,-.073),p(-1.13,3.244,-.073),
       white,390/2048,216/2048,2058/2048,1611/2048)
+  }
+  if(here(32366)){
+    sulbyCovers(batch,1)
+    const pole=h=>point(32360,-width(32360)-2.1,h)
+    batch.trim.line(pole(-.37),pole(7.38),.142,iron,.09,9)
+    batch.trim.line(pole(7.28),point(32360,-width(32360)-.34,7.71),.043,zinc)
+    batch.trim.box(point(32360,-width(32360)-.26,7.66),.74,.133,.27,heading(32360),grey)
+  }
+  if(here(32406)){
+    sulbyCovers(batch,-1)
+    const water=color(0x364e47)
+    const surface=(s,x)=>{
+      const [u,,v]=point(s,x)
+      return [u,12.43+.004*x+.013*Math.sin(.8*u+v*1.7),v]
+    }
+    for(let s=32395;s<32420;s++){
+      batch.window.quad(surface(s,-26),surface(s+1,-26),surface(s+1,26),surface(s,26),water,.83,37,s*.83)
+    }
   }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
