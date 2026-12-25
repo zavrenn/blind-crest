@@ -15,7 +15,7 @@ function airFence({pads,trim},start,side,n,distance){
     const s=start+2.05*j
     let panel=j%4<2?red:alternate
     if(start===27611||start===27702)panel=color(0x153562)
-    else if(start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
+    else if(start===29716||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===22957||start===26583)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
@@ -227,13 +227,13 @@ function pits(batch,from,to){
 const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
 // Fit the parked cars to the forecourt at both axles and across the wheel track.
-function displayCar({trim,window},s,x,angle,paint,estate){
+function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const a=heading(s)+angle,c=Math.cos(a),sn=Math.sin(a)
   const [px,,pz]=point(s,x)
   const length=estate?1.07:.96
   const contact=(u,v)=>{
     const [t,d]=roadCoordinates(s,px+c*u*length+sn*v,pz+sn*u*length-c*v)
-    return point(t,d,ground(t,d))[1]
+    return landPoint(heights,t,d)[1]
   }
   const frontY=contact(1.284,0),rearY=contact(-1.266,0)
   const slope=(contact(0,.89)-contact(0,-.89))/1.78
@@ -434,13 +434,23 @@ export function raceFurniture(section,batch,from,to,heights){
       [27530.6,-8.8,.34,0x384a6c,1],[27533.5,-8.4,.22,0x272731],[27537.2,-8.9,.34,0xf1dfb1],
       [27540,-8.4,.28,0x4472a4],[27543.3,-9.4,2.99,0x9a1424,1],[27546.1,-9.1,.23,0x424449],
       [27555.2,-9.7,.28,0xcd8722],[27558.7,-9.71,.04,0x92202a,1],[27569,-8.1,1.27,0x898891,1]]){
-      if(s>=from&&s<to)displayCar(batch,s,x,angle,paint,estate)
+      if(s>=from&&s<to)displayCar(batch,heights,s,x,angle,paint,estate)
     }
   }
-  if(from<=27811&&to>27811)displayCar(batch,27811,-8.98,1.731,0xf9f9f5,1)
+  if(from<=27811&&to>27811)displayCar(batch,heights,27811,-8.98,1.731,0xf9f9f5,1)
   if(from<=28264&&to>28264){
-    displayCar(batch,28260.65,-11.79,-.87,0xe8e9e3,1)
-    displayCar(batch,28256.65,-10.36,-.42,0x29373c)
+    displayCar(batch,heights,28262.4,-8.99,-.87,0xe8e9e3,1)
+    displayCar(batch,heights,28258,-8.62,-.42,0x29373c)
+  }
+  if(from<29760&&to>29665){
+    const paints=[0x334574,0x414140,0xe4e5e1,0x997254,0x29323b,0xd2d2d3,0xa4292e]
+    const random=rng(29665)
+    for(let i=0;i<28;i++){
+      const s=29667.2+i*3.16+.33*Math.sin(i*1.457)
+      const x=-14.72-random()*.81,angle=(random()<.35?Math.PI:0)+.16*random()-.074
+      const paint=paints[Math.floor(random()*paints.length)]
+      if(s>=from&&s<to&&i%8!==4&&i!==12)displayCar(batch,heights,s,x,angle,paint,i%3===1)
+    }
   }
   if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
   flags(batch.trim,section,from,to,heights)

@@ -145,15 +145,15 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const planted=garden()<.315
   const left=-length/2,right=length/2
   const glazedPorch=s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
-  const count=s===27673.5?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
-  const ww=Math.min(length/count-.36,between(.735,1.557))
+  const count=s===27673.5||s===29704?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
+  const ww=s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
   const door=s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
   const cols=pick([1,2,2,3,3,4])
   const rows=pick([1,1,1,2,2])
   const bays=Array.from({length:count},(_,j)=>({t:left+(j+.5)*length/count,w:j===door?1.03:ww,isDoor:j===door}))
   const base=between(.545,.858)
   const recess=glazedPorch?.092:between(.069,.377)
-  const cottage=stories===1&&Math.sin(1.637*s)>.057
+  const cottage=s===29704||stories===1&&Math.sin(1.637*s)>.057
   const timber=frame.clone().multiplyScalar(.701+.4*garden())
   const glazingBars=cottage?Math.max(2,cols):cols
   const threshold=t=>Math.max(pavement(t-.6),pavement(t+.6))+.102
@@ -305,7 +305,7 @@ function glazing(maps){
   })
 }
 
-function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand) {
+function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand,stairWindow) {
   const sign=Math.sign(t)
   const line=(y,d,Y,D,x,r,c)=>batch.trim.line(pt(t+sign*x,y,d),pt(t+sign*x,Y,D),r,c,r,9)
   const lead=color(0x41454a)
@@ -314,7 +314,7 @@ function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand) {
     line(eave-.189,u,eave+roof-.109,depth*.5,.02,.026,grey)
   }
   // Inset attic casement with lintel, sill and a shaded recess.
-  if(rand()<.48){
+  if(!stairWindow&&rand()<.48){
     const d=depth*.5,y=eave+.207,w=.72+rand()*.23,h=.84+.24*rand()
     box(t+.023*sign,y,d,.053,h,w,black)
     box(t+.044*sign,y+.053,d,.033,h*.57,w-.12,color(0x323b3e))
@@ -332,8 +332,8 @@ function gable(batch,t,pt,box,eave,roof,depth,trim,tint,rand) {
   }
   // Some end walls carry a small stair window facing the next garden.
   const detail=rng(Math.round((t+roof+eave)*1795))
-  if(detail()<.42){
-    const d=depth*(.564+.186*detail())
+  if(stairWindow||detail()<.42){
+    const d=depth*(stairWindow?.52:.564+.186*detail())
     const y=eave-2.12,h=1.304,w=.68+.263*detail()
     const pos=(x,z,v)=>pt(t+sign*x,y+v,d+z)
     box(t+sign*.013,y,d,.033,h,w,color(0x1e201e))
@@ -478,9 +478,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
     27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
     27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125,28328,28699.9,
-    28811.2,28949.3,29132.5].includes(s)
-  const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
-  const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
+    28811.2,28949.3,29132.5,29617.5,29692.2].includes(s)
+  const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s===29704||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
+  const face=s===29704?batch.milk:bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
   const tint=bare?color(0xffffff).multiplyScalar(1.45):color(pick([0xfff8e9,0xffffff,0xf8eed9,0xfffafa,0xefecec,0xe6e9e5,0xe1dad0]))
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
@@ -496,7 +496,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   if(s>=27494&&s<=27508)tint.set(0xe4bd8f).multiplyScalar(1.71)
   if(s===27714.9)tint.set(0xe5aea0)
   if(s===27726.5)tint.set(0xc8a485)
-  if(elmville)tint.set(0xfff7cf).multiplyScalar(1.61)
+  if(elmville||s===29617.5||s===29692.2)tint.set(0xfff7cf).multiplyScalar(1.61)
+  if(s===29704)tint.set(0xeee1c5).multiplyScalar(1.46)
   if(s===28699.9)tint.set(0xc1a383).multiplyScalar(1.26)
   if(s===27744.7||s===27837.1)tint.set(0x8d9193)
   if(s===27737.1||s===27744.3||s===27752.4)tint.set(0xf9e2b7).multiplyScalar(1.6)
@@ -512,7 +513,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39)&&t===left&&!hip&&s!==24456.2&&s!==27717.5)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
+    if((!terrace||s<39)&&t===left&&!hip&&s!==24456.2&&s!==27717.5&&s!==29704)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5)
     if(elmville&&t===right)elmvilleWindows(batch,pt,box,t)
     if(!terrace&&!elmville&&Math.sin(s*6.32)>.042){
       const cut=rng(Math.floor(s*36363))
@@ -564,7 +565,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=elmville||s===28811.2||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=elmville||s===28811.2||s===29617.5||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -624,7 +625,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  if(row?s===24731.7:hasDormer&&s!==28699.9&&s!==28811.2&&!elmville&&!ballaugh&&(s<27700||s>27845)){
+  const plainRoof=elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704].includes(s)
+  if(row?s===24731.7:hasDormer&&!plainRoof){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
   }

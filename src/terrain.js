@@ -80,7 +80,10 @@ export function landPoint(heights,s,x,clearance){
   const w=width(s),d=Math.abs(x)-w
   // Measure relief relative to the road edge. This keeps the crest of
   // a cutting even when the elevation grid also picked up tree crowns.
-  const start=mountain(s)?1.35:urban(s)?10:6
+  // The park entrance and exit share a level parking apron. Blend
+  // the coarser hillside relief in beyond the row of parked cars.
+  const park=x<0&&s>29646&&s<29782?smooth(29646,29666,s)*smooth(29782,29762,s):0
+  const start=mountain(s)?1.35:urban(s)?10:6+park*9
   if(d>start){
     const target=terrainHeight(heights,p[0],p[2])
     const [east,,south]=point(s,Math.sign(x)*(w+start))

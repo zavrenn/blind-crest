@@ -223,6 +223,14 @@ test('the left footway crosses the farm entrance and continues past Ballacurn Ro
   assert.ok(paved(28816,-1)&&paved(29142,-1)&&!paved(29155,-1)&&paved(29166,-1))
 })
 
+test('the kerbs change sides at the Wildlife Park entrance',()=>{
+  assert.ok(paved(29598,-1)&&!paved(29598,1))
+  assert.ok(!paved(29653,-1)&&paved(29653,1))
+  assert.ok(paved(29705,1)&&!paved(29705,-1))
+  assert.ok(vergeObstacles(-1).some(([a,b,d])=>a<29720&&b>29720&&d<.5))
+  assert.ok(paved(29800,-1)&&!paved(29800,1))
+})
+
 test('the pads close the outside junction at Douglas Road Corner',()=>{
   const s=23002
   assert.ok(junctionsBySide[0].some(([a,b])=>a<s&&s<b))

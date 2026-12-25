@@ -89,6 +89,18 @@ export function signPaint(){
       }
       ctx.stroke()
     }
+    // Turn the park name along the unused edge of the sheet.
+    ctx.save()
+    ctx.translate(198,725)
+    ctx.rotate(-Math.PI/2)
+    ctx.fillStyle='#1b5241'
+    ctx.fillRect(-210,-51,420,102)
+    ctx.strokeStyle=ctx.fillStyle='#fff5c8'
+    ctx.lineWidth=3
+    ctx.strokeRect(-198,-41,396,82)
+    ctx.font='bold 49px Georgia, serif'
+    ctx.fillText('WILDLIFE PARK',0,3,380)
+    ctx.restore()
     // Small approach signs in the margin beside the village boards.
     ctx.translate(-196,600)
     ctx.strokeStyle='#b0221f'

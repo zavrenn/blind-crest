@@ -282,8 +282,8 @@ function streamCottage({trim,parget}){
   trim.line(gate(28835.6,1.16),gate(28838.2,.21),.028,zinc)
 }
 
-function bendWarning({sign,trim},s){
-  const a=heading(s),x=-width(s)-1.31
+function bendWarning({sign,trim},s,side=-1){
+  const a=heading(s),x=side*(width(s)+1.31)
   const p=(d,h)=>point(s-.047,x+d,h)
   trim.line(point(s+.083,x,-.22),point(s+.083,x,3.15),.048,grey)
   trim.box(point(s,x,2.07),.99,1.13,.061,a,color(0xffdd23))
@@ -318,7 +318,7 @@ function alpineShelter({trim,window}){
   trim.box(p(-3.3,3.59,.64),.11,.98,.23,a,red)
 }
 
-function bridgeApproach({trim,sign},s,side){
+function approachBoard({trim,sign},s,side){
   const a=heading(s),x=side*(width(s)+.98)
   const p=(d,h)=>point(s-.055,x+d,h)
   trim.line(point(s,x,-.3),point(s,x,2.14),.042,zinc)
@@ -394,11 +394,10 @@ function ballaughCovers({sign},start,side,distance){
 }
 
 // The gateways follow the individual front doors around the left bend.
-function ballaughGardens({trim,parget}){
+function gardenWalls({trim,parget},side,start,gates){
   const whitewash=scale(white,1.75)
-  const p=(s,h,d=0)=>point(s,wallEdge(s,1)+d,h)
-  let start=27749
-  for(const gate of [27756.4,27767.4,27777.9,27787.5,27793.7,27808.1,27813.7,27824.7,27831.4,27840.1]){
+  const p=(s,h,d=0)=>point(s,side*(wallEdge(s,side)+d),h)
+  for(const gate of gates){
     const end=gate-.97,cap=.68+.086*Math.cos(gate)
     for(let s=start;s<end;s++){
       const t=Math.min(end,s+1)
@@ -413,11 +412,54 @@ function ballaughGardens({trim,parget}){
       trim.box(p(s,.946,.15),.577,.082,.574,heading(s),whitewash,cream)
       trim.line(p(s,1.016,.15),p(s,1.156,.15),.229,whitewash,.056,4)
     }
-    if(gate===27787.5||gate===27808.1||gate===27831.4){
+    if(gate===27787.5||gate===27808.1||gate===27831.4||gate===29634){
       for(const h of [.31,.941])trim.line(p(end,h,.168),p(gate+.97,h,.168),.026,black)
       for(let i=-5;i<=5;i++)trim.line(p(gate+i*.126,.29,.168),p(gate+i*.126,1.02,.168),.018,black)
     }
     start=gate+.97
+  }
+}
+
+function wildlifePark({trim,sign}){
+  const s=29685.4,a=heading(s)-.38,c=Math.cos(a),sn=Math.sin(a)
+  const [x,y,z]=point(s,-9.65)
+  const p=(d,h,u=0)=>[x+c*d+sn*u,y+h,z+sn*d-c*u]
+  for(const d of [-1.08,1.08]){
+    trim.box(p(d,-.15),.146,2.49,.156,a,zinc,iron)
+    trim.box(p(d,2.32),.21,.081,.208,a,cream)
+  }
+  trim.box(p(0,1.59,-.126),2.95,.714,.107,a,color(0x1b5241))
+  sign.quad(p(-1.46,2.28,-.19),p(-1.46,1.607,-.19),p(1.46,1.607,-.19),p(1.46,2.28,-.19),
+    white,94/2048,410/2048,1943/2048,1118/2048)
+  // Low guard rails between the viewing area and the first blue pads.
+  const rail=(s,h)=>point(s,-width(s)-1.71,h)
+  for(let s=29692;s<=29716;s+=2){
+    trim.box(rail(s,-.21),.131,1.29,.145,heading(s),grey,zinc)
+    if(s===29716)break
+    for(const y of [.39,.79])trim.box(rail(s+1,y),.079,.206,2.023,heading(s+1),blue,iron)
+  }
+}
+
+// A low pitched roof with a wide opening towards the approaching riders.
+function quarryPost({trim,parget,window}){
+  const s=29720,a=heading(s)+.08,c=Math.cos(a),sn=Math.sin(a)
+  const [x,y,z]=point(s,-8.4)
+  const p=(t,h,d)=>[x+c*d+sn*t,y+h,z+sn*d-c*t]
+  const paint=scale(cream,1.42),slate=color(0x66636a)
+  parget.box(p(0,-.3,0),3.2,2.73,5.4,a,paint,grey)
+  for(const dir of [-1,1]){
+    const d=1.94*dir,t=2.71*dir
+    parget.quad(p(t,2.42,-1.61),p(t,2.42,1.61),p(t,3.07,.01),p(t,3.07,-.01),paint,1.6,.34)
+    trim.quad(p(-3.07,2.32,d),p(3.07,2.32,d),p(3.07,3.13,0),p(-3.07,3.13,0),slate)
+    trim.box(p(0,2.17,d),.123,.163,6.14,a,iron)
+    for(const u of [-3,3])trim.line(p(u,2.29,d),p(u,3.11,0),.083,zinc)
+    trim.box(p(t,1.07,0),1.94,1.15,.106,a,iron)
+    window.quad(p(t*1.023,1.151,-.91),p(t*1.023,1.151,.91),p(t*1.023,2.12,.91),p(t*1.023,2.12,-.91),grey)
+  }
+  for(const t of [-1.71,.16,1.94]){
+    trim.box(p(t,1.05,1.62),.084,1.13,1.16,a,iron)
+    trim.box(p(t,1,1.63),.217,.077,1.24,a,grey)
+    window.quad(p(t-.49,1.13,1.68),p(t+.49,1.13,1.68),p(t+.49,2.09,1.68),p(t-.49,2.09,1.68),grey)
   }
 }
 
@@ -520,11 +562,11 @@ export function landmarks(batch,from,to){
     batch.sign.quad(p(-.97,1.06),p(.97,1.06),p(.97,1.59),p(-.97,1.59),white,
       578/2048,157/2048,933/2048,88/2048)
   }
-  if(here(27379))bridgeApproach(batch,27379,-1)
+  if(here(27379))approachBoard(batch,27379,-1)
   if(here(27403))villageSign(batch,27403,-1,true)
 
   if(to>27435&&from<27600)overhead(batch,from,to,27435,27600,1,[27474,27552])
-  if(here(27566))bridgeApproach(batch,27566,1)
+  if(here(27566))approachBoard(batch,27566,1)
   for(const [start,end,side] of [[27433,27463,1],[27488,27512,-1]]){
     const p=(s,h)=>point(s,side*wallEdge(s,side),h)
     for(let s=Math.max(start,from);s<Math.min(end,to);s++){
@@ -548,7 +590,7 @@ export function landmarks(batch,from,to){
   }
 
   if(here(27611))ballaughCovers(batch,27611,1,.35)
-  if(here(27779))ballaughGardens(batch)
+  if(here(27779))gardenWalls(batch,1,27749,[27756.4,27767.4,27777.9,27787.5,27793.7,27808.1,27813.7,27824.7,27831.4,27840.1])
   if(here(27702))ballaughCovers(batch,27702,-1,1.39)
   if(here(27634)){
     for(const side of [-1,1])ballaughRails(batch,side)
@@ -575,6 +617,11 @@ export function landmarks(batch,from,to){
     batch.trim.box(point(29153.91,x,2.35),.632,.65,.044,a,iron)
     batch.sign.quad(p(-.309,2.37),p(.309,2.37),p(.309,2.988),p(-.309,2.988),white,100/2048,100/2048,1546/2048,1148/2048)
   }
+  if(here(29537))approachBoard(batch,29537,-1)
+  if(here(29628))bendWarning(batch,29628,1)
+  if(here(29634))gardenWalls(batch,-1,29623,[29634,29643])
+  if(here(29685.4))wildlifePark(batch)
+  if(here(29720))quarryPost(batch)
   if(here(27998)){
     // A lamp extends over the carriageway from the last cottage pole.
     const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)
