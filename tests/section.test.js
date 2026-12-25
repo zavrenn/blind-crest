@@ -122,6 +122,21 @@ test('the Pennybridge crowd stands on level decks above the sloping field',()=>{
   }
 })
 
+test('the three cottages at Rhencullen face the road and leave the landing clear',()=>{
+  const {meshes}=transfer(24720)
+  const glass=meshes.find(m=>m.name==='window')
+  const {position}=Object.fromEntries(glass.attributes)
+  const plots=[[24729,24734],[24734,24738],[24738,24742.5]]
+  const glazed=new Set()
+  for(let i=0;i<position.length;i+=3){
+    const [s,x]=roadCoordinates(24736,position[i],position[i+2])
+    if(x<0)continue
+    assert.ok(x>width(s)+.5)
+    if(x<6)for(const [a,b] of plots)if(s>a&&s<b)glazed.add(a)
+  }
+  assert.equal(glazed.size,3)
+})
+
 test('adjoining road sections share their edge vertices after transfer',()=>{
   const road=from=>transfer(from).meshes.find(m=>m.name==='road').attributes.find(([key])=>key==='position')[1]
   const before=road(0),after=road(sectionLength),finish=road(FINISH-sectionLength)

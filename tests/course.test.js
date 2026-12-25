@@ -160,6 +160,14 @@ test('Pennybridge opens onto grass before the hedge at Birkin’s Bend',()=>{
   assert.ok(boundaries(1).some(([a,b,h,hedge])=>a<24372&&b>24372&&!h&&hedge>2))
 })
 
+test('the footway at Rhencullen runs past the jump and drops across the driveways',()=>{
+  assert.ok(paved(24650,-1)&&paved(24729,-1)&&paved(24818,-1))
+  assert.ok(!paved(24740,-1)&&!paved(24762,-1))
+  assert.ok(setback(24558,1)>2)
+  assert.ok(!boundaries(1).some(([a,b])=>a<24742&&b>24729))
+  assert.ok(vergeObstacles(1).some(([a,b])=>a<24727&&b>24727))
+})
+
 test('the pads close the outside junction at Douglas Road Corner',()=>{
   const s=23002
   assert.ok(junctionsBySide[0].some(([a,b])=>a<s&&s<b))

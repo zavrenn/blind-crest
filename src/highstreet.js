@@ -279,6 +279,75 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
   trim.line(p(0,top+.83,.3),p(0,top+.83,.35),.48,pale,.48,16)
 }
 
+// At Rhencullen the roofs run back from the kerb. The road passes
+// above the lower windows of the pair on the left.
+export function rhencullenGables({lime,ashlar,trim,window,roof},site,a,s,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const side=s===24872.2?1:-1
+  const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
+  const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
+  const glass=color(0x56707b),shadow=color(0x202425)
+  const box=(t,h,d,l,b,w,tint)=>trim.box(pt(t,h,d),w,b,l,a,tint)
+  function casement(t,h,d,w,b,n){
+    box(t,h,d,w,b,.052,shadow)
+    window.quad(pt(t-w/2,h,d-.04),pt(t+w/2,h,d-.04),pt(t+w/2,h+b,d-.04),pt(t-w/2,h+b,d-.04),glass)
+    for(let i=0;i<=n;i++)box(t+w*(i/n-.5),h,d-.073,.052,b,.08,cream)
+    for(const f of [0,.62,1])box(t,h+b*f,d-.068,w,.043,.089,cream)
+    box(t,h-.087,d-.082,w+.21,.089,.23,lead)
+  }
+  function wing(t,w,d,eave,rise,stone=false){
+    const wall=stone?ashlar:lime,shade=stone?limestone:plaster
+    const start=wall.vertices.length
+    const half=w/2,peak=eave+rise
+    wall.box(pt(t,site.bottom,(depth+d)/2),depth-d,eave-site.bottom,w,a,shade,shade.clone().multiplyScalar(.66))
+    for(const v of [d,depth]){
+      wall.quad(pt(t-half,eave,v),pt(t+half,eave,v),pt(t+.003,peak,v),pt(t-.003,peak,v),shade,w,rise)
+    }
+    if(!stone){
+      lime.heights??=[]
+      for(let i=start+1;i<lime.vertices.length;i+=3)lime.heights.push(lime.vertices[i]-y)
+      for(let i=start/3*2;i<lime.uv.length;i++)lime.uv[i]*=.43
+    }
+    for(const dir of [-1,1]){
+      const u=t+dir*(half+.14)
+      roof.quad(pt(u,eave-.08,d-.19),pt(u,eave-.08,depth+.19),
+        pt(t,peak,depth+.19),pt(t,peak,d-.19),slate,depth*.57,w*.27)
+      trim.line(pt(u,eave-.12,d-.19),pt(t,peak,d-.19),.091,shade,.091,4)
+      trim.line(pt(u,eave-.14,d-.19),pt(u,eave-.14,depth),.061,lead)
+      trim.line(pt(u-dir*.26,-.12,d-.08),pt(u-dir*.26,eave-.14,d-.08),.049,stone?lead:cream)
+    }
+    roof.ridges.push(new Float32Array([...pt(t,peak,d),...pt(t,peak,depth)]))
+    trim.line(pt(t,peak,d-.19),pt(t,peak,depth+.16),.105,lead)
+  }
+  if(s===24829){
+    wing(0,length,0,2.68,1.62,true)
+    return
+  }
+  if(side<0){
+    wing(-2.44,5.12,.14,3.18,1.56)
+    wing(2.56,4.88,0,2.89,1.41)
+    casement(-2.09,2.03,.14,.86,1.19,2)
+    casement(2.61,1.74,0,.81,1.13,2)
+    casement(2.61,.21,0,.89,.79,2)
+  }else{
+    wing(-2.61,4.58,3.91,5.46,1.62)
+    wing(2.29,5.22,0,5.39,1.76)
+    // The return beside the walled garden faces the approaching rider.
+    const t=-length/2
+    box(t,.85,6.49,.075,1.34,2.83,shadow)
+    for(let i=0;i<=4;i++)box(t-.061,.83,5.09+.7*i,.097,1.41,.073,cream)
+    for(const h of [.83,1.68,2.17])box(t-.061,h,6.49,.114,.067,2.92,cream)
+    box(t-.119,.74,6.49,.29,.1,3.02,limestone)
+    casement(-2.75,.78,3.91,2.42,1.34,4)
+    casement(2.44,3.24,0,1.51,1.57,2)
+    casement(2.44,.76,0,1.72,1.39,3)
+  }
+  const cap=side<0?4.73:7.42
+  box(2.24,cap-1.7,2,.76,1.7,.79,plaster)
+  box(2.24,cap,2,.86,.14,.91,lead)
+  for(const d of [1.83,2.17])trim.line(pt(2.24,cap,d),pt(2.24,cap+.46,d),.118,color(0x9c684c))
+}
+
 // The lower entrance wings step out from the long courtroom by the school.
 export function courthouse({stone,trim},site,a,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)

@@ -78,7 +78,7 @@ function parapet({trim},side){
 
 // Individual spans have a sag proportional to the square of their
 // length. Anchor both ends in world space so bends stay under the wire.
-function overhead({trim},from,to,start,end,bank,taps){
+function overhead({trim},from,to,start,end,bank,taps,offset=0){
   const wood=color(0x614634)
   const tap=(s,side,h,d=0)=>point(s,side*(wallEdge(s,side)+.77)+d,h)
   function pole(s,side){
@@ -105,8 +105,8 @@ function overhead({trim},from,to,start,end,bank,taps){
       pole(s,bank)
       if(last)for(const d of [-.35,.35])wire(tap(last,bank,7.77,d),tap(s,bank,7.77,d))
       if(taps.includes(s)){
-        pole(s,-bank)
-        wire(tap(s,1,7.88),tap(s,-1,7.88))
+        pole(s+offset,-bank)
+        wire(tap(s,bank,7.88),tap(s+offset,-bank,7.88))
       }
     }
     last=s
@@ -160,6 +160,29 @@ function rhencullenSign({sign,trim},s,side,warning=false){
   const at=(u,v)=>p(u,v,.056)
   sign.quad(at(-w,h),at(w,h),at(w,top),at(-w,top),white,
     (warning?272:464)/2048,480/2048,(warning?1656:1560)/2048,(warning?1058:1556)/2048)
+}
+
+// The paling fence follows the left kerb through the dip and stops
+// at a galvanised field gate just before the crest.
+function rhencullenFence(trim,from,to){
+  const p=(s,h,d=0)=>point(s,-wallEdge(s,-1)+.085-d,h)
+  const plank=(s,h,w,l,c,d=0)=>trim.box(p(s,h,d),.023,l,w,heading(s),c,scale(c,.64))
+  for(let s=Math.max(24620,from);s<Math.min(24700,to);s+=2){
+    plank(s,-.15,.114,1.4,zinc,.1)
+    for(const h of [.17,.48,1.06])trim.line(p(s,h,.046),p(s+2,h,.046),h===.17?.085:.051,zinc,h===.17?.085:.051,4)
+    for(let i=0;i<11;i++){
+      const t=s+(i+.5)*2/11
+      const wood=scale(cream,.64+.112*Math.sin(t*31))
+      plank(t,.231,.093,.99+.019*Math.sin(t*7),wood)
+    }
+  }
+  if(from>24700||to<=24700)return
+  for(const s of [24700,24706])trim.box(p(s,-.16),.156,1.48,.153,heading(s),zinc)
+  for(let s=24700;s<24706;s+=3){
+    for(let i=0;i<5;i++)trim.line(p(s,.28+i*.216),p(s+3,.28+i*.216),.032,grey)
+    trim.line(p(s,.28),p(s+3,1.14),.027,grey)
+    trim.line(p(s+3,.28),p(s+3,1.14),.031,grey)
+  }
 }
 
 export function landmarks(batch,from,to){
@@ -228,6 +251,8 @@ export function landmarks(batch,from,to){
   if(here(24241))rhencullenSign(batch,24241,-1,true)
   if(here(24371))for(const side of [-1,1])rhencullenSign(batch,24371,side)
   if(to>24524&&from<24570)overhead(batch,from,to,24524,24570,1,[24563])
+  if(to>24620&&from<=24700)rhencullenFence(batch.trim,from,to)
+  if(to>24742.5&&from<24935)overhead(batch,from,to,24742.5,24935,1,[24742.5],-7.5)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

@@ -67,7 +67,8 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
 function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027&&hi<=23786||lo>=24142)
   const variation=wild?1:.28
-  const reach=stone?.53:.088
+  const paling=side<0&&lo>=24622&&hi<=24700
+  const reach=(stone||paling)?.53:.088
   const base=stone?stone-.15:-.17
   const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d),h)
   const top=s=>high+variation*(.13*Math.sin(.389*s)+.073*Math.sin(1.41*s+side)+.051*Math.sin(3.71*s))
@@ -130,7 +131,8 @@ const avenues=[
   [20605,20808],[20923,21062],[21093,21173,-1],[21322,21404],
   [21508,21640,-1],[21640,21983],[22026,22221],[22530,22671],[22841,22894,-1],
   [23179,23185,1],[23448,23507,-1],[23627,23639,1],[23655,23694,-1],[23724,23746,-1],[23764,23785,1],[23839,23895,1],
-  [23943,23981,-1],[23955,24022,1],[23988,24143,-1],[24096,24172,1]
+  [23943,23981,-1],[23955,24022,1],[23988,24143,-1],[24096,24172,1],
+  [24534,24575,-1],[24596,24606],[24620,24667,-1],[24744,24804,-1],[24852,24934,-1]
 ]
 const clearings=[
   [558,593,1],[584,689,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
@@ -143,7 +145,8 @@ const clearings=[
   [22262,22523],[22667,22866,1],[22898,23173],[22741,22802,-1],
   [23187,23258],[23269,23367],[23374,23445],[23450,23554,1],[23510,23611,-1],[23661,23761,1],
   [23835,23945,-1],[23885,23955,1],[24029,24090,1],[24137,24558,-1],
-  [24238,24358,1],[24391,24532,1]
+  [24238,24358,1],[24391,24588,1],[24576,24595,-1],[24606,24621,-1],
+  [24613,24754,1],[24678,24739,-1],[24786,24853,1],[24833,24852,-1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -201,6 +204,9 @@ export function planting(section,from,to,heights){
     }
     if(side<0&&from<=24403&&to>24403)
       trees.push({variant:3,position:field(24403,3.2,-.32),shape:.97,scale:1.05,angle:2.8})
+    for(const [s,bank,d,scale] of [[24599,-1,3.42,.86],[24603,1,3.7,1.04],[24722,1,8.3,.57],[24820,-1,4.4,.97],[24823,1,21,1.33],[24839,1,5.7,.89]]){
+      if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
+    }
     const seed=rng(139+from*421+side)
     // On the exposed straight the grass is cut along the white line.
     // Taller flower heads follow the ditch beyond that narrow strip.
@@ -258,6 +264,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
+      if(s>24560&&s<24934&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&s>24215&&s<24447
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)

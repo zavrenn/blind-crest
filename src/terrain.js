@@ -43,6 +43,12 @@ function bankHeight(s,x,d){
     const bank=smooth(1.41,3.8,d)*(.63+rough+.11*Math.cos(s*.19))
     return -.047+mix(natural,bank,smooth(24212,24231,s)*smooth(24374,24357,s))
   }
+  if(x<0&&s>24699&&s<24832){
+    const bank=smooth(24700,24711,s)*smooth(24739,24733,s)
+    const garden=smooth(24769,24789,s)*smooth(24832,24812,s)
+    const rise=smooth(1.5,2.92,d)*(.91+rough)
+    return -.047+mix(natural,rise,Math.max(bank,garden))
+  }
   return -.047+natural
 }
 
