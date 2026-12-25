@@ -27,7 +27,7 @@ export function feedback(r){
   if(r.practiceTime)return r.practiceTime.toFixed(3)+' s through Quarterbridge'
   if(r.standings){
     const split=Math.abs(r.gap).toFixed(3)
-    return clockText(p.finish)+'   /   '+split+' s '+(r.gap>=0?'ahead of':'behind')+' No. 27'
+    return clockText(p.finish)+'   /   '+split+' s '+(p.position===1?'ahead of':'behind')+' No. '+r.gapTo
   }
   const bend=p.s>CREST&&p.s<=BEND_EXIT+1
   const advice=r.result==='Contact'?'Leave a bike’s width before pulling alongside.':

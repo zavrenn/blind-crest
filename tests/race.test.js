@@ -86,13 +86,14 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   assert.ok(Math.abs(p.finish-r.time)<STEP)
   const {gap,result,standings}=r
   const time=p.finish,speed=p.v
-  assert.ok(!r.rival.finish&&gap>0)
+  const runnerUp=r.rivals.find(b=>b.position===2)
+  assert.ok(!runnerUp.finish&&gap>0)
   for(let i=0;i<180;i++)rollOut(r)
   assert.ok(p.v<speed&&p.s>FINISH+60)
   while(!r.riders.every(b=>b.finish)&&r.time<time+60)rollOut(r)
   assert.equal(p.finish,time)
   assert.equal(r.result,result)
-  assert.equal(r.rival.finish-time,gap)
+  assert.equal(Math.round(runnerUp.finish*1000)-Math.round(time*1000),Math.round(gap*1000))
   assert.deepEqual(standings,r.riders.map(b=>({number:b.number,time:b.finish})).sort((a,b)=>a.time-b.time))
 })
 

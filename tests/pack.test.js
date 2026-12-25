@@ -63,13 +63,18 @@ test('all four places agree with the live timing beam, including late replies',(
     while(!r.result&&r.time<1037)step(r,open)
     assert.equal(r.player.position,index+1)
     assert.equal(r.result,['Victory','Second place','Third place','Fourth place'][index])
-    assert.match(feedback(r),/No\. 27/)
+    const message=feedback(r)
     const table=structuredClone(r.standings)
     for(let i=0;i<2/STEP;i++)rollOut(r)
     const actual=r.riders.map(b=>({number:b.number,time:b.finish})).sort((a,b)=>a.time-b.time)
     assert.deepEqual(table,actual)
     assert.deepEqual(r.standings,actual)
-    assert.equal(r.gap,r.rival.finish-r.player.finish)
+    const opponent=actual[index===0?1:index-1]
+    const ms=Math.round(opponent.time*1000)-Math.round(r.player.finish*1000)
+    assert.equal(r.gap,ms/1000)
+    const split=(Math.abs(ms)/1000).toFixed(3)+' s '+(index?'behind':'ahead of')+' No. '+opponent.number
+    assert.ok(message.endsWith(split))
+    assert.equal(feedback(r),message)
     for(const b of r.riders)assert.equal(actual[b.position-1].number,b.number)
   }
 })

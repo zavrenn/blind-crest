@@ -741,9 +741,14 @@ function classify(race,dt){
   const finish=structuredClone(race)
   while(finish.riders.some(b=>!b.finish))rollOut(finish,dt)
   race.standings=finish.riders.map(b=>({number:b.number,time:b.finish})).sort((a,b)=>a.time-b.time)
-  race.gap=finish.rival.finish-race.player.finish
   for(const b of race.riders)b.position=race.standings.findIndex(o=>o.number===b.number)+1
-  race.result=['Victory','Second place','Third place','Fourth place'][race.player.position-1]
+  const place=race.player.position
+  const opponent=race.standings[place===1?1:place-2]
+  // Keep the finish order at beam precision, but report the difference
+  // between the millisecond times shown in the standings.
+  race.gap=(Math.round(opponent.time*1000)-Math.round(race.player.finish*1000))/1000
+  race.gapTo=opponent.number
+  race.result=['Victory','Second place','Third place','Fourth place'][place-1]
 }
 
 function interactions(race){
