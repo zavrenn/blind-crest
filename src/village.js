@@ -457,7 +457,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
-    27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9].includes(s)
+    27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
+    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -473,6 +474,10 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   if(terrace)tint.set(s>24031&&s<24079?0x787d89:s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   if(s===24611.2||s===25232.8||s===27443||s===27457||s===27526)tint.set(0xfbf4cb).multiplyScalar(1.51)
   if(s>=27494&&s<=27508)tint.set(0xe4bd8f).multiplyScalar(1.71)
+  if(s===27714.9)tint.set(0xe5aea0)
+  if(s===27726.5)tint.set(0xc8a485)
+  if(s===27744.7||s===27837.1)tint.set(0x8d9193)
+  if(s===27737.1||s===27744.3||s===27752.4)tint.set(0xf9e2b7).multiplyScalar(1.6)
   if(row){
     tint.set(s===24731.7?0xf1f7ff:0xffea9e).multiplyScalar(1.62)
     paint.set(s===24731.7?0x842019:0x525c45)
@@ -485,7 +490,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39)&&t===left&&!hip&&s!==24456.2)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
+    if((!terrace||s<39)&&t===left&&!hip&&s!==24456.2&&s!==27717.5)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
     if(!terrace&&Math.sin(s*6.32)>.042){
       const cut=rng(Math.floor(s*36363))
       const rock=bare?color(0xa69e91):tint.clone().multiplyScalar(.803+cut()*.256)
@@ -553,7 +558,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=hip?color(0x888f96):color(s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
   const ridgeEnd=hip?right-hip:right+.18
   if(hip)for(const side of [-1,1]){
     const end=side*(right+.18),peak=pt(side*ridgeEnd,eave+roof,depth*.5)
@@ -596,7 +601,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  if(row?s===24731.7:hasDormer&&!ballaugh){
+  if(row?s===24731.7:hasDormer&&!ballaugh&&(s<27700||s>27845)){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
   }
@@ -644,7 +649,7 @@ function pad(batch,s,x,height) {
   const foot=ground(s,x)
   const base=point(s,x,foot-.026)
   const top=point(s,x,foot+height)
-  const fabric=color(s===27602?0x143a77:0xd5211a).multiplyScalar(.637+.14*Math.cos(s))
+  const fabric=color(s===27602?0x143a77:s===27733.93||s===27737.9?0x252730:0xd5211a).multiplyScalar(.637+.14*Math.cos(s))
   const straps=[.181,.566,.951]
   const cinch=(u,v)=>v+.006*Math.cos(u*TAU+seed)+.002*Math.sin(u*TAU*3+v)
   const cross=(u,v,wrap=0)=>{
@@ -915,9 +920,35 @@ function stationRoad({trim,paving,ashlar,parget}){
   }
 }
 
+// The opening behind the last blue packs leads into the walled garden.
+function ballaughGate(batch){
+  const {trim,parget}=batch
+  const p=(s,h,d=0)=>point(s,-width(s)-2.18-d,h)
+  const wood=rng(711),hinge=color(0x313330)
+  for(let i=0;i<37;i++){
+    const s=27726.57+i*.2
+    const board=color(0x855137).multiplyScalar(.74+wood()*.51)
+    trim.box(p(s,.068),.1,1.602+wood()*.109,.19,heading(s),board,grey)
+  }
+  for(const s of [27726.6,27730.8,27733.93,27737.9]){
+    const angle=heading(s)
+    parget.box(p(s,-.178),.56,1.942,.552,angle,iron,grey)
+    trim.box(p(s,1.714),.629,.114,.646,angle,grey)
+    if(s<27733)continue
+    pad(batch,s,-width(s)-1.75,1.48)
+  }
+  for(const h of [.246,.39,1.194])trim.line(p(27734.1,h),p(27737.83,h),.034,hinge)
+  for(let j=0;j<25;j++){
+    const s=27734.25+j*.14
+    const cap=1.198+.264*Math.sin(j*Math.PI/24)
+    trim.line(p(s,.245),p(s,cap),.014,hinge)
+    trim.line(p(s,cap-.02),p(s,cap+.1),.038,hinge,.002,4)
+  }
+}
+
 function street(batch,side,from,to,skew){
   const s=(from+to)/2,half=(to-from)/2
-  if(side<0&&s>27640&&s<27677)return
+  if(side<0&&(s>27640&&s<27677||s>27800&&s<27808))return
   if(side<0&&s>24132&&s<24191)return // shared garage forecourt
   const p=(u,d,h)=>{
     const t=s+u+d*skew
@@ -1029,6 +1060,7 @@ export function village(maps,frontages){
 
 export function streets(section,batch,from,to,heights){
   batch.roof.ridges=section.ridges
+  if(from<=27734&&27734<to)ballaughGate(batch)
   if(from<=27656&&27656<to)stationRoad(batch)
   if(from<=24171&&24171<to)garageSign(batch,24171,-6.6)
   if(from<=23714&&23714<to)busShelter(batch,23714,-8.24)
@@ -1110,7 +1142,7 @@ export function streets(section,batch,from,to,heights){
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27715||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27866||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

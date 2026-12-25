@@ -157,7 +157,7 @@ const clearings=[
   [25837,25987,-1],[25872,26058,1],[26036,26059,-1],[26121,26201,1],
   [26289,26317,1],[26347,26377,-1],[26392,26585,-1],[26386,26611,1],
   [26790,26845,-1],[26974,27017,-1],[27051,27091,-1],[27042,27385,1],[27134,27384,-1],
-  [27423,27465,1],[27486,27571,-1],[27496,27582,1],[27600,27720,-1],[27626,27717,1]
+  [27423,27465,1],[27486,27571,-1],[27496,27582,1],[27600,27832,-1],[27626,27843,1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -224,7 +224,9 @@ export function planting(section,from,to,heights){
       [27348,-1,6.3,1.06],[27394,1,3.95,1.15],[27427,-1,4.7,1.18],
       [27469,1,4.38,1.12],[27572,-1,11.12,1.09],[27581,1,4.18,1.38],
       [27603,-1,6.22,.94],[27613,1,3.6,1.2],[27627,1,5.29,1.03],[27633,1,7.95,.84],
-      [27640,-1,9.7,.81],[27658,1,19.7,.68],[27684,1,27.8,1.32]]){
+      [27640,-1,9.7,.81],[27658,1,19.7,.68],[27684,1,27.8,1.32],
+      [27753,-1,4.88,.57],[27762,-1,5.63,.54],[27789,-1,5.07,.45],
+      [27828,-1,5.14,.84],[27847,1,4.98,1.38],[27854,1,9.14,1.03]]){
       if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
     }
     // The paddock oaks have room to spread their lower limbs over the lawn.
@@ -256,6 +258,9 @@ export function planting(section,from,to,heights){
       const d=1.55+.83*seed()
       const h=.63+.31*seed()+.17*Math.sin(s*.37)
       spray(grass,field(s,d,-.09),.91+.45*seed(),h,heading(s)+1.34+seed()*.51,.17,green,.51,1,seed)
+    }
+    if(side>0)for(const [s,d] of [[27753,3.19],[27759,3.3],[27764,3.1],[27773,3.19],[27784,3.1],[27799,3.29],[27811,3.11]]){
+      if(s>=from&&s<to)clump(leaves,field(s,d,.23),1.79,1.104,green,7)
     }
     // The woodland edge is staggered. Leave space for the lower branches
     // on both arms of a hairpin and keep them out of adjoining buildings.
@@ -298,7 +303,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
-      if(s>24560&&s<27600&&!room(s,side*(width(s)+d),.28))continue
+      if(s>24560&&s<27866&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)

@@ -80,7 +80,10 @@ function parapet({trim},side){
 // length. Anchor both ends in world space so bends stay under the wire.
 function overhead({trim},from,to,start,end,bank,taps,offset=0){
   const wood=color(0x614634)
-  const tap=(s,side,h,d=0)=>point(s,side*(wallEdge(s,side)+.77)+d,h)
+  const tap=(s,side,h,d=0)=>{
+    const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
+    return point(s,side*edge+d,h)
+  }
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     trim.line(tap(s,side,7.57,-.47),tap(s,side,7.57,.47),.052,iron)
@@ -98,8 +101,9 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     }
   }
   let last
-  for(let s=start;s<end;s+=39){
-    if(s<from-78||junctionsBySide[bank>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+  const spacing=start===27678?42:39
+  for(let s=start;s<end;s+=spacing){
+    if(s<from-2*spacing||junctionsBySide[bank>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
       pole(s,bank)
@@ -327,16 +331,43 @@ function ballaughRails({trim,parget},side){
   }
 }
 
-// Four lengths of printed vinyl over the outside of the left-hander.
 // Keep each strip close to the curved face of the inflated packs.
-function ballaughCovers({sign}){
+function ballaughCovers({sign},start,side,distance){
   for(let i=0;i<4;i++){
     const p=(j,h)=>{
-      const s=27611.05+i*6.15+j*.605
-      return point(s,width(s)+.291,h+.009*Math.sin(j*2.1+i))
+      const s=start+.05+i*6.15+(side<0?10-j:j)*.605
+      return point(s,side*(width(s)+distance-.059),h+.009*Math.sin(j*2.1+i))
     }
     for(let j=0;j<10;j++)sign.quad(p(j+1,.157),p(j,.157),p(j,.929),p(j+1,.929),white,
       49.4/2048,81/2048,(1545+(9-j)*49.4)/2048,258/2048)
+  }
+}
+
+// The gateways follow the individual front doors around the left bend.
+function ballaughGardens({trim,parget}){
+  const whitewash=scale(white,1.75)
+  const p=(s,h,d=0)=>point(s,wallEdge(s,1)+d,h)
+  let start=27749
+  for(const gate of [27756.4,27767.4,27777.9,27787.5,27793.7,27808.1,27813.7,27824.7,27831.4,27840.1]){
+    const end=gate-.97,cap=.68+.086*Math.cos(gate)
+    for(let s=start;s<end;s++){
+      const t=Math.min(end,s+1)
+      const face=(y,h,d,r)=>parget.quad(p(s,y,d),p(t,y,d),p(t,h,r),p(s,h,r),whitewash,t-s,.72,s,0,cream)
+      face(-.14,cap,0,0)
+      face(cap,cap,-.047,.394)
+      face(cap,-.17,.34,.34)
+      trim.line(p(s,cap),p(t,cap),.047,whitewash,.047,5)
+    }
+    for(const s of [start,end]){
+      parget.box(p(s,-.073,.15),.49,1.032,.481,heading(s),whitewash,grey)
+      trim.box(p(s,.946,.15),.577,.082,.574,heading(s),whitewash,cream)
+      trim.line(p(s,1.016,.15),p(s,1.156,.15),.229,whitewash,.056,4)
+    }
+    if(gate===27787.5||gate===27808.1||gate===27831.4){
+      for(const h of [.31,.941])trim.line(p(end,h,.168),p(gate+.97,h,.168),.026,black)
+      for(let i=-5;i<=5;i++)trim.line(p(gate+i*.126,.29,.168),p(gate+i*.126,1.02,.168),.018,black)
+    }
+    start=gate+.97
   }
 }
 
@@ -466,7 +497,9 @@ export function landmarks(batch,from,to){
     }
   }
 
-  if(here(27611))ballaughCovers(batch)
+  if(here(27611))ballaughCovers(batch,27611,1,.35)
+  if(here(27779))ballaughGardens(batch)
+  if(here(27702))ballaughCovers(batch,27702,-1,1.39)
   if(here(27634)){
     for(const side of [-1,1])ballaughRails(batch,side)
     // The water stays nearly level underneath the rising deck.
@@ -481,7 +514,7 @@ export function landmarks(batch,from,to){
     }
   }
 
-  if(to>27678&&from<27718)overhead(batch,from,to,27678,27718,1,[27678],19)
+  if(to>27678&&from<27874)overhead(batch,from,to,27678,27874,1,[27678,27762],19)
   if(here(27686)){
     const rail=(s,h)=>point(s,wallEdge(s,1)+.25,h)
     const post=(s,h)=>batch.trim.line(rail(s,.94),rail(s,h),.025,black)
