@@ -1,6 +1,9 @@
 import {clamp,smooth} from '../math.js'
 import {LENGTH,grade,curvature,heading,position,station,width} from './survey.js'
 
+// Road speed in sixth at the rev limit, before tyre slip (m/s).
+export const TOP_SPEED=92
+
 // Balance the curvature of neighbouring arcs. A bike can use most of the
 // carriageway, but needs room to lean and room for another bike to pass.
 const stride=2,n=LENGTH/stride,clearance=1.78
@@ -95,7 +98,7 @@ for(let i=0;i<n;i++){
   // Compression at the foot of a descent briefly increases available grip.
   const s=i*stride
   const load=1+.36*smooth(.0005,.0025,(grade(s+10)-grade(s-10))/20)
-  speed[i]=Math.min(81,Math.sqrt(12.2*load/Math.max(.0001,Math.abs(arc[i]))))
+  speed[i]=Math.min(TOP_SPEED,Math.sqrt(12.2*load/Math.max(.0001,Math.abs(arc[i]))))
 }
 
 // Propagate each corner's speed back to the braking point, including

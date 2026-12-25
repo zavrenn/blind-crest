@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
 import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,vergeObstacles} from '../src/track.js'
-import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
+import {racingLine,lineSlope,lineBend,pace,TOP_SPEED} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
   `${actual} outside ${target} ± ${tolerance}`)
@@ -132,7 +132,7 @@ test('the line leaves room to lean and respects braking and acceleration limits'
     assert.ok(Math.abs(racingLine(s))<width(s)-1.7)
     assert.ok(Math.abs(lineSlope(s))<.16)
     const v=pace(s)
-    assert.ok(v>0&&v<=81)
+    assert.ok(v>0&&v<=TOP_SPEED)
     const acceleration=(pace(s+2)**2-v*v)/4
     assert.ok(acceleration>=-9.601&&acceleration<=7.351)
     assert.ok(Math.abs(lineBend(s))*v*v<16.6)

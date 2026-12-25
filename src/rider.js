@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { TAU, grid, canvasMap } from './geometry.js'
 import { smooth, rng, bank, grade, curvature, roadRelief } from './track.js'
-import { seatLift } from './race.js'
+import { seatLift, deepTuck } from './race.js'
 import { mesh, group, finish, ball, bar, box, loft, tube, weld } from './model.js'
 
 import {glove,gloveMaterials} from './gloves.js'
@@ -501,8 +501,9 @@ export function racer(frame,m) {
     const stand=.041*free-.012*crest-.63*free*compression+b.weight
     // Keep the chest low behind the screen. Let the bike pitch beneath
     // the rider and leave room for the elbows to open on impact.
+    const low=deepTuck(b)
     const rise=(m.number===8?-.13:m.number===64?-.205:-.17)+.387*b.posture+.112*free-.16*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod-2.06*giveAtBars
-      +extension*(.038-.104*b.tuck+.913*b.dive)-.82*b.surge+.016*breath-.009*tone-2.38*stand+b.bend
+      +extension*(.038-.104*b.tuck-.078*low+.913*b.dive)-.82*b.surge+.016*breath-.009*tone-2.38*stand+b.bend
     hips.position.x=k*.197+(upper-k)*.068
     hips.position.z=.325-.036*b.posture+.008*free-.062*crest-.024*k*k-.005*extension-.18*compression-.45*b.surge
     hips.position.y=.839+.032*b.posture+seatLift(b)+stand
@@ -615,7 +616,7 @@ export function racer(frame,m) {
       shoulder[2]-=.072*outside-.031*extension
       // The outside sleeve must clear the crown of the fuel tank as
       // the rider moves across it. Tuck the inside arm by the ribs.
-      const el=[i*(.339+.024*tone+.006*breath+.043*free+.07*crest+.72*flex+1.76*giveAtBars+.220*outside+extension*.091)+k*.239,
+      const el=[i*(.339+.024*tone+.006*breath+.043*free+.07*crest+.72*flex+1.76*giveAtBars+.220*outside+extension*.091-.046*low)+k*.239,
         .782+.016*tone+.007*breath-.08*inside*(1-.87*release)+.23*rise+.067*free-.046*crest-.61*flex+(.127+.229*release)*outside-extension*.064,
         -.018-.034*inside+.006*free-.061*crest-.046*outside]
       el[0]+=i*b.reachOut*(.61+outside)

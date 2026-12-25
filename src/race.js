@@ -1,4 +1,4 @@
-import {racingLine,lineSlope,lineBend,pace} from './course/line.js'
+import {racingLine,lineSlope,lineBend,pace,TOP_SPEED} from './course/line.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
@@ -9,7 +9,8 @@ const G = 9.81
 // Suspension extension from laden ride height, in metres.
 export const SAG = .035
 const halfBase = .706
-const vmax = [0, 30, 42, 52, 62, 71, 81]
+const vmax = [0, 30, 42, 54, 65, 76, TOP_SPEED]
+const cruiseSpeed=81
 
 function bike(s, x,v=62) {
   // Begin with the suspension settled into the rolling start.
@@ -17,7 +18,7 @@ function bike(s, x,v=62) {
   return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
-    posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, hips:0, hipsV:0,
+    posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
     ripple:0, rippleV:0, rock:0, rockV:0, draft:0, check:0, checkV:0,
@@ -83,6 +84,16 @@ function spring(o,k,to,hz,zeta,dt) {
   o[k] += o[vel]*dt
 }
 
+// It takes a sustained run on a settled bike to get the helmet behind
+// the screen. Use the same fraction for drag, the view and the leathers.
+export function deepTuck(b){
+  return smooth(.25,.91,b.crouch)
+}
+
+function dragFor(b,draft=0){
+  return (.001075-.000459*deepTuck(b)-draft*.000074)*b.v*b.v+.25
+}
+
 function engine(b, gas, brake, draft, dt, rival=false) {
   b.gas = damp(b.gas,gas*(1-brake),gas>b.gas?11:15,dt)
   b.brake = damp(b.brake,brake,12,dt)
@@ -102,8 +113,11 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   const power=521+(rival?styles[b.number].pull*smooth(54,49,b.v):0)
   const torque=.82+.18*smooth(8940,11550,b.rpm)
   const drive=Math.min(rival?11.1:10.7,power/Math.max(1,b.v))*torque
-  const drag = (.001075-draft*.000074)*b.v*b.v + .25
-  const limit=contact?1:smooth(1,.976,b.rearSpeed/vmax[b.gear])
+  const upright=smooth(.22,.039,Math.abs(b.lean))*smooth(.28,.035,Math.abs(b.rollRate))
+  const target=upright*smooth(.127,.025,Math.abs(b.load-1))*smooth(.78,.98,b.tuck)
+  b.crouch=damp(b.crouch,target,target>b.crouch?.59:3,dt)
+  const drag=dragFor(b,draft)
+  const limit=contact&&b.gear<6?1:smooth(1,.976,b.rearSpeed/vmax[b.gear])
   // Unload the dogs, then feed torque back through the driveline.
   const shift=smooth(.006,.035,b.cut)*smooth(.067,.045,b.cut)
   b.power=b.gas*limit*(1-shift)
@@ -131,7 +145,7 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   b.thrust=force-resistance
   b.cornerGrip=Math.sqrt(Math.max(0,grip*grip-force*force))
   b.accel = b.thrust-drag-G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
-  b.v = clamp(b.v + b.accel*dt,0,81.5)
+  b.v = Math.max(0,b.v+b.accel*dt)
 
   // Tyre speeds in metres per second at the tread. In flight the
   // motor only has to spin the rear wheel and driveline. The opposite
@@ -378,7 +392,7 @@ function travel(b,time,dt,rival=false) {
   const buzz=roadInput(b,dt)
   b.flexV+=.43*(support-G+buzz)*dt
   spring(b,'flex',0,2.11,.97,dt)
-  spring(b,'nod',b.flex,2.32,.95,dt)
+  spring(b,'nod',b.flex,2.42,.95,dt)
 }
 
 // Pelvis displacement from the saddle. Fold the legs on the way down,
@@ -403,11 +417,16 @@ const styles={
 // a crest rather than spinning up the unloaded rear tyre.
 function driveAt(b,ratio){
   const s=b.s,v=b.v
-  const goal=pace(s)*ratio
-  const next=pace(s+.28*v)*ratio
+  // Carry speed through a fast kink. Coming out of the bubble adds
+  // drag, but only the approaching corner should demand the brakes.
+  const cruise=cruiseSpeed*ratio
+  const carry=(v-cruise)*smooth(vmax[5],cruiseSpeed,v)
+  const limit=cruise+Math.max(carry,(TOP_SPEED-cruiseSpeed)*ratio*deepTuck(b))
+  const goal=Math.min(limit,pace(s)*ratio)
+  const next=Math.min(limit,pace(s+.28*v)*ratio)
   const accel=(next-goal)/.28
   const request=accel+(goal-v)*3.8+9.81*grade(s)
-  const coast=.001075*v*v+1.75
+  const coast=dragFor(b)+1.5
   const power=Math.min(10.7,521/Math.max(1,v))*.93+1.5
   const release=smooth(6,12,-v*(grade(s+v*.33)-grade(s+v*.08))*4)
   const gas=clamp((request+coast)/power)*(1-.31*release)*(1-.65*smooth(.02,.1,b.flight))
@@ -599,6 +618,7 @@ export function ridingPose(race) {
   const b=race.player
   // On a fast sweeper stay tucked into the bubble. The chassis
   // carries more of the lean when the upper body stays over the tank.
+  const low=deepTuck(b)
   const bankAngle=Math.abs(b.lean)
   const tuck=smooth(54,72,b.v)*(1-smooth(.61,.906,bankAngle))
   const roll=b.lean-(.327-.079*tuck)*b.hips
@@ -611,10 +631,10 @@ export function ridingPose(race) {
   const across=Math.abs(b.hips)
   const lift=smooth(.015,.51,across)*(1-smooth(.49,.92,across))*(1-.656*tuck)
   const x=(.244+.116*room)*hang+.109*reach+.118*race.look+.016*race.lift+race.sway+.79*race.buffet
-  const y=1.248-.04*b.tuck+.046*race.following+race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod+.102*b.posture-.016*race.lift-.024*b.brace
+  const y=1.248-.04*b.tuck-.051*low+.046*race.following+race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod+.102*b.posture-.016*race.lift-.024*b.brace
     +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.043*lift*(1-b.posture)-.068*Math.abs(race.look)
   const forward=.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
-  const z=-.038-.023*b.tuck+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.69*b.surge
+  const z=-.038-.023*b.tuck-.028*low+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.69*b.surge
   const chin=.089*race.lift-.055*race.following-.38*b.nod-.021*b.posture
   return {x,y,z,roll,hang,forward,chin}
 }
@@ -877,7 +897,7 @@ function riderResponse(b,race,dt){
   spring(b,'reachOut',elbow*(.73+turn)+.027*braking-.018*b.tuck+.03*b.brace,3.78,.81,dt)
 
   // Wind pressure at the edge of the screen and in another bike's wake.
-  const wind=(b.v/72)**2*(.57+.42*b.posture+.33*b.brace+.81*b.draft)
+  const wind=(b.v/72)**2*(.57-.23*deepTuck(b)+.42*b.posture+.33*b.brace+.81*b.draft)
   const s=b.s+2.39*b.x
   const gust=Math.sin(.667*s+.43*Math.sin(.31*s))+.46*Math.cos(1.19*s+b.x)
   spring(b,'flutter',wind*gust,6.6,.69,dt)
@@ -959,7 +979,7 @@ function follow(race,dt){
   // Pressure scales with airspeed squared. The neck filters the gusts.
   const wake=smooth(13,2,diff)*smooth(1,2,diff)*smooth(1.49,.434,Math.abs(dx))
   const gust=Math.sin(.217*p.s+1.61*Math.sin(.084*p.s))+.637*Math.cos(.387*p.s+.76*Math.sin(.158*p.s))
-  spring(race,'buffet',(.007+.006*wake)*(p.v/72)**2*gust,3.39,.762,dt)
+  spring(race,'buffet',(.007-.0028*deepTuck(p)+.006*wake)*(p.v/72)**2*gust,3.39,.762,dt)
   // Fore-aft weight transfer through the arms. Vertical response is
   // already in the frame, shoulders and neck shared by the riders.
   spring(race,'head',p.air?0:.0039*p.accel,2.37,.91,dt)

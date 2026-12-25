@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace, rollingStart, rollIn, rollOut, ridingPose, seatLift, SAG, STEP, step, referenceInput} from '../src/race.js'
+import {newRace, rollingStart, rollIn, rollOut, ridingPose, deepTuck, seatLift, SAG, STEP, step, referenceInput} from '../src/race.js'
+import {TOP_SPEED} from '../src/course/line.js'
 import {BEND_EXIT, CREST, FINISH, elevation, width, roadRelief, surfaceY, grade} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
@@ -46,12 +47,18 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   let metres=0,compression=0,rebound=1
   let firstJump=0,secondJump=0,clearance=Infinity
   const bridgeJumps=new Set()
+  let sulby=0,tucked=0,braking=0
   while(!r.result&&r.time<2400){
     step(r,referenceInput(r,.962))
     if(p.s>21015&&p.s<21064)compression=Math.max(compression,p.load)
     if(p.s>21064&&p.s<21124)rebound=Math.min(rebound,p.load)
     if(p.s>24380&&p.s<24445)firstJump=Math.max(firstJump,p.air)
     if(p.s>24710&&p.s<24770)secondJump=Math.max(secondJump,p.air)
+    if(p.s>31400&&p.s<31920){
+      sulby=Math.max(sulby,3.6*p.v)
+      tucked=Math.max(tucked,deepTuck(p))
+      braking=Math.max(braking,p.brake)
+    }
     for(const b of r.riders){
       if(b.s>24360&&b.s<24850)clearance=Math.min(clearance,width(b.s)-Math.abs(b.x))
       if(b.s>24780&&b.s<24800)assert.equal(b.air,0)
@@ -73,6 +80,8 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   assert.ok(clearance>.4,'all riders have room to land at Rhencullen')
   assert.equal(bridgeJumps.size,r.riders.length,'every bike clears the crest at Ballaugh')
   assert.ok(compression>1.5&&rebound<.85&&rebound>0,'suspension loads and releases at Barregarrow')
+  assert.ok(tucked>.95&&sulby>310&&sulby<325,'the rider gets behind the screen on Sulby Straight')
+  assert.ok(braking<.01,'the rider carries speed out of the tuck before braking for Sulby Bridge')
   assert.ok(metres>=FINISH&&p.finish>990&&p.finish<1100)
   assert.ok(Math.abs(p.finish-r.time)<STEP)
   const {gap,result,standings}=r
@@ -142,7 +151,7 @@ test('the gearbox selects fifth under braking and holds sixth on a powered exit'
   // on opposite sides of the apex.
   for(const r of [entry,exit]){
     const braking=r===entry,v=braking?64.15:61
-    Object.assign(r.player,{gear:6,v,frontSpeed:v,rearSpeed:v,rpm:14000*v/81,
+    Object.assign(r.player,{gear:6,v,frontSpeed:v,rearSpeed:v,rpm:14000*v/TOP_SPEED,
       lean:.606,rollRate:braking?.64:-1.26,brake:braking?.6:0,gas:braking?0:1})
   }
   step(entry,{gas:0,brake:.6,steer:0})
@@ -153,6 +162,22 @@ test('the gearbox selects fifth under braking and holds sixth on a powered exit'
     assert.equal(exit.player.cut,0)
   }
   assert.ok(exit.player.v>61&&exit.player.lean<.4)
+})
+
+test('the screen shelters the rider at speed and sixth runs out of revs under drive',()=>{
+  function ride(v,crouch){
+    const r=newRace()
+    Object.assign(r.player,{gear:6,v,frontSpeed:v,rearSpeed:v,rpm:14000*v/TOP_SPEED,crouch})
+    step(r,open)
+    return r
+  }
+  const low=ride(86,1),high=ride(86,0)
+  assert.ok(ridingPose(low).y<ridingPose(high).y-.04)
+  assert.ok(low.player.accel>high.player.accel+2)
+  assert.ok(low.player.power>.99)
+  const cut=ride(TOP_SPEED,1).player
+  assert.equal(cut.power,0)
+  assert.ok(cut.accel<0&&cut.v>TOP_SPEED-.1)
 })
 
 test('the suspension follows the repairs after Ago’s Leap without launching either bike',()=>{
