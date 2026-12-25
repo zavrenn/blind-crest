@@ -16,6 +16,7 @@ The visual benchmark is real helmet-camera racing footage.
 - Stay within the requested scope. Make implementation decisions independently.
 - Prefer solving root causes over applying workarounds.
 - Preserve existing functionality and visual quality.
+- This repository is public. Keep private details and working notes out of tracked files.
 
 ## Realism
 
