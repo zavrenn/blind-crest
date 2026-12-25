@@ -10,7 +10,7 @@ import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,ov
 const curve=points=>new T.CatmullRomCurve3(points.map(vec),false,'catmullrom',.477)
 function skin(frame,mat,side,sections,project,form) {
   const rails=sections.map(curve)
-  const n=88,h=13*(sections.length-1),columns=[]
+  const n=56,h=7*(sections.length-1),columns=[]
   for(let j=0;j<=n;j++){
     columns.push(new T.CatmullRomCurve3(rails.map(c=>c.getPoint(j/n)),false,'catmullrom',.44))
   }
@@ -380,7 +380,7 @@ function nose(frame,m,trim,inside){
         vec3 reflected=reflect(v,n);
         vec3 env=exterior(reflected,1.4);
         vec3 rel=cameraPosition-overTank+eye;
-        vec3 c=nearby(tankProbe,rel,reflected,env,1.6,.308);
+        vec3 c=mix(nearby(tankProbe,rel,reflected,env,1.6,.308),env,smoothstep(4.,8.,length(eye)));
         vec3 inner=refract(v,n,1./1.58);
         vec3 from=mat3(viewMatrix)*eye;
         float thickness=bead?.019:.0037;

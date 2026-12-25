@@ -114,7 +114,8 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
          float d=length(rel);
          if(d<.79) r=mix(r,nearby(controls,rel,reflectVec,r,lod,.44),1.-smoothstep(.48,.79,d));
          float e=length(dist);
-         if(e<1.3) r=mix(r,nearby(bodywork,dist,reflectVec,r,lod,.51),1.-smoothstep(.57,1.3,e));
+         if(e<1.3) r=mix(r,nearby(bodywork,dist,reflectVec,r,lod,.51),
+           (1.-smoothstep(.57,1.3,e))*(1.-smoothstep(4.,8.,length(vViewPosition))));
          // Preserve the sky reflected in polished metal without clipping
          // it to the same value as a glint of direct sunlight.
          float contrast=.406+.619*smoothstep(.143,.972,max(r.b,r.r));
@@ -197,7 +198,8 @@ export function box(o,m,p,size,r=.003) {
   return mesh(o,mergeVertices(new RoundedBoxGeometry(...size,2,r),1e-8),m,p)
 }
 export function ball(o,m,p,size) {
-  const a=mesh(o,new T.SphereGeometry(1,36,24),m,p)
+  const segments=Math.min(36,Math.max(14,Math.ceil(118*Math.sqrt(Math.max(...size)))))
+  const a=mesh(o,new T.SphereGeometry(1,segments,Math.ceil(segments*.66)),m,p)
   a.scale.set(...size);return a
 }
 export function bar(o,m,p,q,r,r2=r,n=24,open=false) {
@@ -209,10 +211,14 @@ export function bar(o,m,p,q,r,r2=r,n=24,open=false) {
 }
 export function tube(o,m,pts,r,n=8,closed=false) {
   const path=new T.CatmullRomCurve3(pts.map(vec),closed)
-  return mesh(o,new T.TubeGeometry(path,Math.max(pts.length*4,18),r,n,closed),m)
+  // A straight stitch needs one span. Long seams already follow dense
+  // samples of the leather surface, unlike a hose with a few control points.
+  const spans=pts.length===2?1:Math.max(10,Math.ceil(pts.length*1.35))
+  return mesh(o,new T.TubeGeometry(path,spans,r,r<.002?Math.min(6,n):n,closed),m)
 }
 export function ring(o,m,p,r,w,axis='x') {
-  const a=mesh(o,new T.TorusGeometry(r,w,10,64),m,p)
+  const segments=Math.min(64,Math.max(16,Math.ceil(152*Math.sqrt(r))))
+  const a=mesh(o,new T.TorusGeometry(r,w,w<.003?7:10,segments),m,p)
   if(axis==='x')a.rotation.y=Math.PI*.5
   if(axis==='y')a.rotation.x=Math.PI*.5
   return a

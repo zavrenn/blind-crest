@@ -163,7 +163,7 @@ export function glove(owner,m,cloth,i,center,player=false){
     // Each cup sits proud of a rolled leather opening. Follow the
     // curved glove instead of cutting the edge of the outer knuckles.
     const cup=(a,r,h)=>shellPoint(u+.103*r*Math.cos(a),.463+.385*r*Math.sin(a),h)
-    const raised=grid(32,12,(b,t,v)=>{
+    const raised=grid(20,7,(b,t,v)=>{
       const r=1-v*.999
       const h=.0007+.0052*Math.sqrt(1-r*r)
       b.vertex(cup(-TAU*t,r,h),[1,1,1],.5+.31*r*Math.cos(TAU*t),.5-.47*r*Math.sin(TAU*t))
@@ -188,7 +188,7 @@ export function glove(owner,m,cloth,i,center,player=false){
     }
     const end=j===0?.89:1
     const grip=loft(finger,cloth.trim,[[0,.006,.017,.012,.025],[0,.016,-.006,.015,.026],
-      [0,.016,-.023,.014,.022],[0,.01,-.035,.014,.016],[0,.001,-.039,.011,.013]],.85)
+      [0,.016,-.023,.014,.022],[0,.01,-.035,.014,.016],[0,.001,-.039,.011,.013]],.85,'z',player?32:16,3)
     grip.scale.y=end
     tube(finger,cloth.trim,[[0,.013,-.032],[0,-.009,-.037],[0,-.027,-.029],[0,-.037,-.014],[0,-.036,.006]],.0121)
     ball(finger,cloth.shell,[0,.035,-.012],[.012,.009,.017])

@@ -406,7 +406,7 @@ function wrinkles(t,a,leg){
 // around the joint. Cloth on the inner radius compresses into the bend.
 export function limb(frame,material,side,kind) {
   const leg=kind==='leg',profileRows=shape[kind]
-  const n=64,h=172,rows=[]
+  const n=44,h=112,rows=[]
   const g=grid(n,h,(b,u,v,j,k)=>{
     const t=mix(profileRows[0][0],profileRows.at(-1)[0],v)
     const angle=(u-.5)*TAU,cos=Math.cos(angle),sin=Math.sin(angle)

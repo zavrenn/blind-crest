@@ -444,7 +444,7 @@ function wheel(parent,m,tire,z,rear,sweep) {
     forged.visible=sweep.value<.069
     spinning.visible=!forged.visible
   }
-  const tyre=new T.LatheGeometry((rear?rearProfile:profile).map(p=>new T.Vector2(p.x,p.y*w)),320)
+  const tyre=new T.LatheGeometry((rear?rearProfile:profile).map(p=>new T.Vector2(p.x,p.y*w)),160)
   tyre.userData.spinProfile=49
   const casing=mesh(o,tyre,tire)
   casing.rotation.z=-Math.PI*.5

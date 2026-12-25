@@ -165,12 +165,12 @@ export function cameraRig(canvas,maps) {
   })
   const field=new T.Frustum(),view=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.62)
   const fairings=riderLights.slice(0,-1).map(light=>{
-    const map=new T.WebGLCubeRenderTarget(384,{
+    const map=new T.WebGLCubeRenderTarget(192,{
       type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
     })
     const camera=new T.CubeCamera(.018,3.02,map)
     camera.layers.set(3)
-    return {light,map,camera}
+    return {light,map,camera,last:-Infinity}
   })
   const stemProbe=new T.CubeCamera(.022,.86,cockpitMap)
   stemProbe.layers.set(3)
@@ -180,7 +180,7 @@ export function cameraRig(canvas,maps) {
   helmet.layers.set(3)
   helmet.layers.enable(5)
   scene.add(helmet)
-  let world,cull,pack,revision=-1
+  let world,cull,pack,revision=-1,lastStem=-Infinity
   const mapCentre=new T.Vector3(Infinity,0,0)
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   // The shield needs depth testing, but only its two colour outputs are sampled.
@@ -723,11 +723,16 @@ export function cameraRig(canvas,maps) {
     scene.background=reflections.texture
     renderer.setOpaqueSort(nearFirst)
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
-    stemProbe.update(renderer,scene)
+    // The stem and the controls travel together. Reproject from the
+    // current mount between captures, refreshing immediately after a seek.
+    if(dt<=0||race.elapsed-lastStem>=1/45||race.elapsed<lastStem){
+      stemProbe.update(renderer,scene)
+      lastStem=race.elapsed
+    }
     mark?.('fairings')
     pack.visible=true
     field.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    let nearest=Infinity
+    let nearest=Infinity,due,priority=0
     for(const f of fairings){
       f.visible=f.root.visible
       bounds.center.set(0,.72,0).applyMatrix4(f.root.matrixWorld)
@@ -737,30 +742,39 @@ export function cameraRig(canvas,maps) {
       // walls. Keep nearby riders in each other's reflections.
       const {x,y,z}=bounds.center
       f.hidden=f.visible&&obscured({x,y:y+1.82,z,r:1.82},camera.position)
-      f.active=f.visible&&!f.hidden&&(f.distance<2.39||field.intersectsSphere(bounds))
+      f.active=f.visible&&!f.hidden&&f.distance<10&&(f.distance<2.39||field.intersectsSphere(bounds))
+      if(!f.active||dt<0||dt>.25||race.elapsed<f.last)f.last=-Infinity
+      if(!f.active)continue
+      // Share one local capture per frame. A close, rapidly growing
+      // reflection has higher priority than a few pixels down the road.
+      const age=race.elapsed-f.last
+      const score=age/(.012+.002*f.distance*f.distance)
+      if(score>priority&&score>=1){due=f;priority=score}
     }
     // The corner of a 90° cube face reaches sqrt(3) times the far
     // distance. Reject whole machines beyond that plus their bounds
     // before traversing their individual parts on each of six faces.
     for(const f of fairings){
-      if(f.active){
+      if(!f.active)continue
+      if(f===due||dt===0){
         const reach=f.camera.children[0].far*Math.sqrt(3)+2
         for(const other of fairings){
           other.root.visible=other.visible&&other.camera.position.distanceTo(f.camera.position)<reach
         }
         bike.visible=helmet.visible=f.distance<reach
         f.camera.update(renderer,scene)
-        if(f.distance<nearest){
-          nearest=f.distance
-          bodywork.value=f.map.texture
-        }
+        f.last=race.elapsed
+      }
+      if(f.last!==-Infinity&&f.distance<nearest){
+        nearest=f.distance
+        bodywork.value=f.map.texture
       }
     }
     bike.visible=helmet.visible=true
     overTank.value.set(-10000,0,0)
-    for(const {light,map,camera,active,root,visible,hidden} of fairings){
+    for(const {light,map,camera,active,root,visible,hidden,last} of fairings){
       root.visible=visible&&!hidden
-      if(active){
+      if(active&&last!==-Infinity){
         light.overTank.value.copy(camera.position)
         light.bodywork.value=map.texture
         if(map.texture===bodywork.value)overTank.value.copy(camera.position)
