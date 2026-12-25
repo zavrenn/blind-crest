@@ -68,6 +68,36 @@ export function signPaint(){
     ctx.fillStyle='#321a23'
     ctx.fillText('360',2328,491)
     ctx.restore()
+    // Yellow cloth across the spectator area and the inside of Ginger Hall.
+    ctx.save()
+    ctx.fillStyle='#ffdf39'
+    ctx.fillRect(2054,548,500,94)
+    ctx.fillStyle='#fffdf6'
+    ctx.beginPath()
+    ctx.moveTo(2403,548)
+    ctx.lineTo(2554,548)
+    ctx.lineTo(2554,642)
+    ctx.lineTo(2352,642)
+    ctx.fill()
+    ctx.fillStyle='#202028'
+    ctx.font='900 26px Arial'
+    ctx.fillText('ENTIRE',2231,574)
+    ctx.fillText('COVER',2231,596)
+    ctx.font='bold 19px Arial'
+    ctx.fillText('insurance',2231,617)
+    ctx.fillStyle='#a22945'
+    ctx.font='italic 900 55px Arial'
+    ctx.fillText('E',2142,595)
+    ctx.fillStyle='#302b28'
+    ctx.font='bold 14px Arial'
+    ctx.fillText('Compare bike and',2405,585)
+    ctx.fillText('multi-bike insurance',2405,603)
+    ctx.fillStyle='#17181b'
+    ctx.font='bold 63px Georgia, serif'
+    ctx.fillText('Ginger Hall Hotel',2304,688,477)
+    ctx.font='bold 55px Georgia, serif'
+    for(const [i,label] of ['Ginger','Hall','Hotel'].entries())ctx.fillText(label,2144+i*161,759,149)
+    ctx.restore()
     // Paint directly onto the exposed stone at Kella Mill.
     ctx.fillStyle='#20212a'
     ctx.font='67px Arial'
@@ -470,7 +500,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5||s===32541.1||s===32546.5?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -532,6 +562,26 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     for(let j=0;j<20;j++){
       trim.quad(centre,edge(j),edge(j+1),centre,iron)
       trim.line(edge(j),edge(j+1),.018,lead)
+    }
+    return
+  }
+  if(s===32541.1||s===32546.5){
+    // The bungalow sits end-on to the narrow footway at Carrick Park.
+    slate.set(0xb7b9bc)
+    wing(0,length,0,2.59,1.31)
+    if(s===32546.5)return
+    casement(-1.81,1.28,0,1.42,1.01,2)
+    casement(1.05,1.49,0,.91,.81,1)
+    const pane=(t,d)=>pt(-t,3.93-t*.389,d)
+    for(const d of [1.74,6.1,10.64]){
+      window.quad(pane(2.44,d),pane(2.44,d+1.24),pane(1.38,d+1.24),pane(1.38,d),glass)
+      for(const t of [1.38,2.44])trim.line(pane(t,d),pane(t,d+1.24),.038,shadow)
+      for(const v of [d,d+1.24])trim.line(pane(1.38,v),pane(2.44,v),.036,shadow)
+    }
+    for(const d of [2.96,9.31]){
+      box(-length/2,.91,d,.075,1.43,2.79,shadow)
+      for(const offset of [-1.33,-.68,.68,1.33])box(-length/2-.045,.96,d+offset,.069,1.34,.067,cream)
+      for(const h of [.87,1.87,2.32])box(-length/2-.069,h,d,.13,.063,2.82,cream)
     }
     return
   }
@@ -1236,6 +1286,114 @@ export function stationRoadCorner({trim,lime,window,roof},site,a,length,depth){
   trim.line(p(l-.069,.092,.116),p(l-.069,eave,.116),.059,lead)
   lime.heights??=[]
   for(let i=start+1;i<lime.vertices.length;i+=3)lime.heights.push(lime.vertices[i]-y)
+}
+
+// The two-storey gable overlooks the spectator shelter. The oriel and
+// main entrance turn the corner onto Claddagh Road.
+export function gingerHall({trim,lime,window,roof,sign},site,a,s,length,depth){
+  const [x,y,z]=site.centre,sn=Math.sin(a),c=Math.cos(a)
+  const p=(t,h,d)=>[x+sn*t+c*(d-depth/2),y+h,z-c*t+sn*(d-depth/2)]
+  const plaster=color(0xf0f5f9).multiplyScalar(2.39),shade=color(0xc4c8cb).multiplyScalar(1.23)
+  const dark=color(0x20202a),slate=color(0x605e60),glass=color(0x526476)
+  const box=(t,h,d,l,b,w,tint)=>trim.box(p(t,h,d),w,b,l,a,tint)
+  if(s===32622.7){
+    const half=length/2
+    for(const side of [-1,1]){
+      const u=side*half
+      roof.quad(p(u,2.62,0),p(u,2.62,depth),p(0,3.68,depth),p(0,3.68,0),dark,4,2)
+      trim.quad(p(0,3.68,0),p(u,2.62,0),p(0,2.62,0),p(0,3.68,0),dark)
+      box(u,2.36,depth/2,.14,.29,depth,dark)
+      for(let j=0;j<=6;j++){
+        const d=depth*j/6
+        box(u,-1.08,d,.077,3.73,.079,lead)
+        trim.line(p(u,2.63,d),p(0,3.68,d),.031,lead)
+      }
+    }
+    return
+  }
+  const start=lime.vertices.length
+  const eave=6.53,peak=8.86
+  const wing=(u,v,d,w,h)=>{
+    lime.box(p((u+v)/2,site.bottom,d+w/2),w,h-site.bottom,v-u,a,plaster,shade)
+  }
+  wing(-7.36,7.81,.16,9.27,eave)
+  wing(-7.79,6.94,9.36,8.64,3.06)
+  wing(6.93,8.98,6.61,6.32,3.12)
+  box(7.95,3.12,9.77,2.24,.15,6.58,slate)
+  const gable=(u,d,w,h,r)=>{
+    const apex=p(u,h+r,d+w/2)
+    lime.quad(p(u,h,d),p(u,h,d+w),apex,apex,plaster,w,r)
+    for(const edge of [d-.12,d+w+.12])trim.line(p(u-.047,h-.09,edge),apex,.091,dark)
+  }
+  gable(-7.36,.16,9.27,eave,peak-eave)
+  gable(-7.79,9.36,8.64,3.06,1.32)
+  gable(6.94,9.36,8.64,3.06,1.32)
+  for(const d of [9.29,18.13])roof.quad(p(-7.92,3.02,d),p(7.07,3.02,d),p(7.07,4.38,13.68),p(-7.92,4.38,13.68),slate,5,2)
+  const ridge=p(3.54,peak,4.79)
+  for(const d of [-.03,9.6]){
+    roof.quad(p(-7.51,eave-.074,d),p(8,eave-.074,d),ridge,p(-7.51,peak,4.79),slate,5.19,1.81)
+    trim.line(p(-7.47,eave-.084,d),p(7.9,eave-.084,d),.099,dark)
+  }
+  roof.quad(p(8,eave-.074,-.03),p(8,eave-.074,9.6),ridge,ridge,slate,3.23,1.81)
+  roof.ridges.push(new Float32Array([...p(-7.51,peak,4.79),...ridge]))
+  for(const [u,d,h] of [[7.66,3.43,9.19],[-1.26,4.63,9.77]]){
+    box(u,5.56,d,.93,h-5.56,1.34,plaster)
+    box(u,h,d,1.04,.143,1.47,lead)
+    for(const i of [-1,0,1])trim.line(p(u,h+.09,d+i*.41),p(u,h+.53,d+i*.41),.144,slate)
+  }
+  // Each face has its own sash orientation and continuous black string courses.
+  function face(t,d,u,v,upper,lower,label=-1){
+    const span=Math.hypot(u-t,v-d),r=(u-t)/span,q=(v-d)/span
+    const at=(l,h,f=0)=>p(t+l*r+q*f,h,d+l*q-r*f)
+    const band=(l,h,f,w,b,breadth,tint)=>trim.box(at(l,h,f),breadth,b,w,a+Math.atan2(q,r),tint)
+    if(label>=0&&label<3){
+      lime.quad(at(0,site.bottom),at(span,site.bottom),at(span,eave),at(0,eave),plaster,span*.47,3.41,0,0,shade)
+      roof.quad(at(-.06,eave,.156),at(span+.06,eave,.156),ridge,ridge,slate,1.7,2.26)
+      trim.line(at(0,eave,.142),ridge,.059,lead)
+    }
+    if(label!==-2){
+      for(const [h,b] of [[.31,.154],[2.48,.097],[3.64,.141],[6.34,.128]])
+        band(span/2,h,.034,span+.059,b,.191,dark)
+      if(label>=0){
+        const long=label===3,w=long?6.66:span-.23,m=long?span/2+.34:span/2
+        sign.quad(at(m+w/2,3.014,.046),at(m-w/2,3.014,.046),at(m-w/2,3.62,.046),at(m+w/2,3.62,.046),
+          cream,(long?490:157)/2048,(long?77:64)/2048,(long?2059:2066+161*label)/2048,(long?1321:1257)/2048)
+      }
+    }
+    for(const first of [false,true])for(const l of first?upper:lower){
+      const door=!first&&label===1
+      const w=door?.67:label===-2?.36:.493
+      const bottom=first?4.02:door?.44:.94,top=first?6.016:2.77
+      const frame=first?plaster:dark
+      band(l,bottom,.107,w*2+.13,top-bottom,.099,dark)
+      if(!door){
+        window.quad(at(l-w,bottom,.168),at(l+w,bottom,.168),at(l+w,top,.168),at(l-w,top,.168),glass)
+        band(l,first?5.041:2.153,.187,w*2,.058,.038,plaster)
+        band(l,bottom-.073,.112,w*2+.24,.105,.33,dark)
+      }else for(let i=0;i<3;i++)band(l,.139*i,.42-.086*i,1.89,.15,.94-.172*i,plaster)
+      for(const side of [-1,1])band(l+side*w,bottom,.177,.087,top-bottom,.076,frame)
+      if(first)band(l,top,.169,w*2+.23,.121,.144,frame)
+      else{
+        const arch=j=>at(l+(w+.02)*(j/4-1),2.758+.213*(1-(j/4-1)**2),.17)
+        for(let i=0;i<8;i++){
+          trim.quad(at(l+w*(i/4-1),2.73,.145),at(l+w*((i+1)/4-1),2.73,.145),arch(i+1),arch(i),dark)
+          trim.line(arch(i),arch(i+1),.086,dark)
+        }
+      }
+    }
+  }
+  face(-7.36,9.43,-7.36,.16,[4.36,5.51],[],-2)
+  face(-7.36,.16,2,.16,[1.24,3.63,6.31],[1.24,3.63,6.31])
+  wing(2,7.81,-1.19,1.36,eave)
+  face(2,-1.19,4.28,-2.43,[1.3],[1.3],2)
+  face(4.28,-2.43,6.18,-2.62,[.956],[.956],1)
+  face(6.18,-2.62,8.27,-1.29,[],[1.26],0)
+  face(8.27,-1.29,7.81,6.61,[2.52,3.97,6.28],[1.97,3.56,5.61,6.89],3)
+  for(const t of [-7.21,1.84])trim.line(p(t,-.16,.036),p(t,eave,.036),.071,dark)
+  box(-7.68,2.27,5.39,1.18,.22,8.42,dark)
+  lime.heights??=[]
+  for(let j=start+1;j<lime.vertices.length;j+=3)lime.heights.push(lime.vertices[j]-y)
+  for(let j=start/3*2;j<lime.uv.length;j++)lime.uv[j]*=.31
 }
 
 // A pair of canted bays flank the entrance. Continue the dark bands

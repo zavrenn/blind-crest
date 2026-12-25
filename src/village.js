@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -132,7 +132,8 @@ const sulbyFronts={
   32294.4:{wall:0xf0f4fa,door:1,bays:3},
   32322.3:{wall:0xbec8db,door:1,rubble:true},
   32468.3:{wall:0xf2f1e9,door:2,porch:true},
-  32494.9:{wall:0xf4f7ff,door:-1,bays:3}
+  32494.9:{wall:0xf4f7ff,door:-1,bays:3},
+  32682.6:{wall:0xf6f9ff,door:2,bays:5,porch:true}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -201,7 +202,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const plot=sulbyFronts[s]
   const hasPorch=plot?.porch||s===31736.35||s>=31690&&s<31709||ballacaley||s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
   const count=plot?.bays||(ballacaley?7:s===27673.5||s===29704?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36)))
-  const ww=plot?.bays?1.48:ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
+  const ww=s===32682.6?.96:plot?.bays?1.48:ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
   const door=plot?plot.door:s===31736.35?4:s===31016.4?0:s===31059.8||s===31008.2||ballacaley||s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
   const cols=plot?.bays?2:s===31736.35||s===31008.2||ballacaley?1:pick([1,2,2,3,3,4])
   const rows=plot||s===31736.35||s===31008.2||ballacaley?1:pick([1,1,1,2,2])
@@ -241,7 +242,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
       // The terraced houses step up the hill. Keep the upstairs lintels
       // level and set the ground-floor bays above the sloping footway.
       const y=small?1.06:entry?step:f===0?base+Math.min(.44,Math.max(-.47,step-.12)):f*2.71+base
-      const h=small?.74:entry?2.17:cottage?1.063+.117*Math.sin(s):f===0?1.427+.217*Math.cos(s*.39):1.192+.157*Math.cos(s*.61)
+      const h=small?.74:entry?2.17:s===32682.6?1.54:cottage?1.063+.117*Math.sin(s):f===0?1.427+.217*Math.cos(s*.39):1.192+.157*Math.cos(s*.61)
       const top=y+h
       wall(lo,hi,floor,y)
       floor=top
@@ -678,7 +679,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=plot?!hip&&(t===left||s===31902.9||s===31842.4||s===32494.9):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=plot?!hip&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -696,6 +697,13 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     }
   }
   const slate=s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  if(s===32682.6){
+    // The centre stack and a downpipe separate the two parts of Lhen View.
+    const t=length*.1
+    face.box(pt(t,eave+roof-.84,depth*.5),1.08,1.91,.73,a,tint)
+    box(t,eave+roof+1.06,depth*.5,.85,.13,1.22,grey)
+    for(const d of [-.24,.24])batch.trim.line(pt(t,eave+roof+1.18,depth*.5+d),pt(t,eave+roof+1.66,depth*.5+d),.13,black)
+  }
   if(s===32494.9)slate.set(0xdde4eb).multiplyScalar(1.39)
   const ridgeEnd=hip?right-hip:right+.18
   if(hip)for(const side of [-1,1]){
@@ -758,6 +766,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       pt(end,slope(end)+h,-.013),pt(t,slope(t)+h,-.013),stone,.714,.193,t,0,grey)
   }
   const pipes=[left+.117,right-.112]
+  if(s===32682.6)pipes.push(length*.1)
   if(ballacaley)pipes.push(length/14)
   for(const t of pipes) {
     const h=slope(t)
@@ -1149,6 +1158,7 @@ function street(batch,side,from,to,skew){
   }
   if(s>31875&&s<31970)return // Race barriers close the mill entrances and Kella Road.
   if(s>32172&&s<32182)return
+  if(s>32520&&s<32554||s>32649&&s<32668)return // Roped access and marshal barriers before Ginger Hall.
   if(side<0&&s>32373&&s<32384){
     // Red chevrons across St Jude's Road point into the bridge.
     const {trim}=batch
@@ -1341,6 +1351,8 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31025){
       // The stone gable faces the course, with the long wall on the drive.
       cottage(batch,s,x,depth,rise,length,a+Math.PI/2,false,site)
+    }else if(s===32622.7||s===32639){
+      gingerHall(batch,site,a,s,length,depth)
     }else if(s===31045.8){
       sulbyGlenHotel(batch,site,a,length,depth)
     }else if(s===31100.2){
@@ -1366,7 +1378,7 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31886.9){
       // The mill's long axis follows the road. Its painted end faces the yard.
       roadsideGables(batch,site,a+Math.PI/2,s,depth,length)
-    }else if(s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5){
+    }else if(s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5||s===32541.1||s===32546.5){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(s===31744.36||s>=31778&&s<=31808&&x<0){
       const inward=s===31782||s===31807.3

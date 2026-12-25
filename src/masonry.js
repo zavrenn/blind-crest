@@ -57,7 +57,7 @@ export function wall(section,side,start,end,high){
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
-  const fieldWall=side<0&&start>=32416&&end<=32489
+  const fieldWall=side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714)
   const top=s=>fieldWall?high:wallTop(s,high)
   const length=end-start
   const rendered=renderedWalls.some(([a,b,bank=-1])=>side===bank&&start>=a&&end<=b)

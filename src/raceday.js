@@ -15,9 +15,9 @@ function airFence({pads,trim},start,side,n,distance){
     const s=start+2.05*j
     let panel=j%4<2?red:alternate
     if(start===32385)panel=color(0xc11c32)
-    else if(start===27611||start===27702)panel=color(0x153562)
+    else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
     else if(start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
-    else if(start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
+    else if(start===32691||start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
     const setback=distance+.057*rnd()
@@ -472,6 +472,7 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=31993&&31993<to)displayCar(batch,heights,31993,9.39,2.81,0x262b36)
   if(from<=32096&&32096<to)displayCar(batch,heights,32096,9.54,3.38,0xf3f5f6,true)
   if(from<=32134&&32134<to)displayCar(batch,heights,32134,10.91,3.76,0x252329)
+  if(from<=32550&&32550<to)displayCar(batch,heights,32550,8.89,3.17,0x173362,true)
   if(from<=32221&&32221<to)displayCar(batch,heights,32221,9.06,3.15,0x232429)
   if(from<=32224&&32224<to)displayCar(batch,heights,32224,10.16,3.27,0xf3f4f6,'van')
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)

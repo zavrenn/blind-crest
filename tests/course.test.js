@@ -344,6 +344,27 @@ test('the field beside the bridge exit opens behind the rails before Carrick Par
   for(const s of [32430,32438,32481,32495])assert.ok(junctionClearance(s,1,4)<0)
 })
 
+test('the approach to Ginger Hall passes the field gate and protected viewing area',()=>{
+  const hotel=buildings.find(([s,x,,,,kind])=>s>32630&&s<32649&&x>0&&kind===3)
+  assert.ok(hotel&&hotel[6]===2)
+  assert.ok(junctionClearance(32530,-1,4)<0&&junctionClearance(32655,1,5)<0)
+  assert.ok(boundaries(-1).some(([a,b,h,hedge])=>a<32579&&b>32579&&!h&&hedge>1))
+  for(const s of [32589,32603,32615]){
+    assert.ok(paved(s,1)&&junctionClearance(s,1,10)<0)
+    assert.ok(vergeObstacles(1).some(([a,b,d])=>a<s&&s<b&&d<.5))
+  }
+})
+
+test('at Ginger Hall the inside wall follows the bend opposite the protected frontage',()=>{
+  const house=buildings.find(([s,x])=>s>32672&&s<32689&&x>0)
+  assert.ok(house&&house[2]>12&&house[4]<-12)
+  for(const s of [32675,32681,32689]){
+    assert.ok(boundaries(-1).some(([a,b,h,hedge])=>a<=s&&b>s&&h<.5&&!hedge))
+    assert.ok(vergeObstacles(1).some(([a,b,d])=>a<s&&s<b&&d<.5))
+    assert.ok(setback(s,-1)<.48)
+  }
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

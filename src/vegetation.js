@@ -66,12 +66,14 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
 // follows the bank under the hedge, with much smaller breaks in its crown.
 function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027&&hi<=23786||lo>=24142)
-  const variation=side<0&&lo>=29104&&hi<=29127?.11:wild?1:.28
+  const clipped=side<0&&(lo>=29104&&hi<=29127||lo>=32534&&hi<=32608)
+  const variation=clipped?.11:wild?1:.28
   const paling=side<0&&(lo>=24622&&hi<=24700||lo>=27135&&hi<=27353)
   const reach=(stone||paling)?.53:.088
   const base=stone?stone-.15:-.17
   // The advance board stands in a recess cut into the hedge.
-  const recess=s=>side<0&&s>29532&&s<29541?.89*Math.min(1,(s-29532)/3,(29541-s)/2):0
+  const recess=s=>side<0&&s>32533&&s<32540?1.23*Math.min(1,(32540-s)/3):
+    side<0&&s>29532&&s<29541?.89*Math.min(1,(s-29532)/3,(29541-s)/2):0
   const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d+recess(s)),h)
   const top=s=>high+variation*(.13*Math.sin(.389*s)+.073*Math.sin(1.41*s+side)+.051*Math.sin(3.71*s))
   const n=Math.ceil((hi-lo)/.33)
@@ -170,7 +172,7 @@ const clearings=[
   [28799,28980,1],[28809,28848,-1],[29089,29167,-1],[29113,29141,1],[29326,29358,-1],[29353,29431,1],
   [29483,29531,1],[29591,30398,-1],[29674,29718,1],[29772,29799,1],
   [30259,30336,1],[30401,30480,-1],[30568,30762],[30762,30782,-1],[30876,31078],[31078,31113,1],
-  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32532]
+  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32744]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -260,7 +262,7 @@ export function planting(section,from,to,heights){
       [30507,1,4.26,1.32],[30522,-1,3.44,1.39],[30533,1,3.99,1.43],[30555,-1,3.12,1.46]]){
       if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
     }
-    if(from<32423&&to>30568){
+    if(from<32744&&to>30568){
       // Mature trees frame the open meadows either side of the Sulby kink.
       for(const [s,bank,d,size,kind] of [
         [30570,-1,3.84,1.36,9],[30595,-1,9.1,1.04,7],[30614,-1,4.51,1.32,2],
@@ -306,7 +308,11 @@ export function planting(section,from,to,heights){
         [32341,1,4.17,1.34,8],[32349,1,6.83,1.54,2],[32359,1,3.94,1.12,3],
         [32369,1,4.87,1.21,4],[32379,1,5.38,1.25,1],[32389,1,4.26,1.55,6],
         [32393,-1,4.73,1.06,2],[32397,1,3.54,1.68,7],[32417,-1,4.45,1.21,4],
-        [32418,1,3.12,1.39,9]]){
+        [32418,1,3.12,1.39,9],
+        [32613,-1,2.33,1.37,6],[32628,-1,3.19,1.32,9],[32634,-1,2.99,1.41,3],
+        [32646,-1,2.41,1.34,6],[32653,-1,4.52,1.09,8],[32699,1,3.59,1.27,6],
+        [32707,1,4.89,1.49,3],[32714,1,3.12,1.11,8],[32721,-1,3.82,1.2,6],
+        [32728,1,4.36,1.35,9],[32737,-1,4.17,1.26,3]]){
         if(bank===side&&s>=from&&s<to)
           trees.push({variant:kind,position:field(s,d,-.41),shape:size,scale:size,angle:s,ivy:kind>=6})
       }
@@ -522,6 +528,26 @@ export function planting(section,from,to,heights){
           trees.push({variant:roadsideTypes+k,position:field(s,d,-.19),shape:scale,scale,angle:s})
       }
     }
+    if(from<32744&&to>32519){
+      // A solitary crown breaks the open view across the field before Ginger Hall.
+      for(const [s,bank,d,k,scale] of [
+        [32532,1,18.7,0,.92],[32561,1,21.7,2,.85],[32579,1,28.9,1,1.21],
+        [32588,1,22.7,3,1.27],[32596,1,23.8,2,1.16],[32608,1,23.1,4,1.33],
+        [32614,1,17.5,1,1.24],[32625,1,28.87,3,1.51],[32634,1,26.07,4,1.05],
+        [32615,-1,8.46,1,1.38],[32620,-1,7.73,4,1.37],[32633,-1,7.12,3,1.27],
+        [32639,-1,8.75,2,1.33],[32649,-1,6.68,1,1.29],[32655,-1,7.6,0,1.28],
+        [32655,-1,28.36,0,1.62],[32663,1,18.86,4,1.47],[32671,1,14.97,0,1.48],[32685,-1,12.38,3,1.42],
+        [32693,1,9.29,0,1.24],[32694,-1,12.23,1,1.09],[32701,1,9.97,2,1.35],
+        [32711,1,8.71,4,1.32],[32715,-1,7.99,0,1.14],[32729,-1,8.13,1,1.19],
+        [32733,1,8.22,3,1.29]]){
+        if(side===bank&&s>=from&&s<to)
+          trees.push({variant:roadsideTypes+k,position:field(s,d,-.22),shape:scale,scale,angle:s})
+      }
+      if(side<0)for(let s=Math.max(from,32608);s<Math.min(to,32664);s+=.48+seed()*.46){
+        clump(leaves,field(s,1.6+seed()*.71,-.17),2.16,1.79+seed()*.83,dark,6)
+        if(seed()<.31)clump(grass,field(s,.48,-.08),.93,.68+seed()*.41,green,5)
+      }
+    }
     if(from<32423&&to>32339){
       // A broken crown stands against the sky beyond the bridge.
       for(const [s,bank,d,k,size] of [
@@ -616,7 +642,7 @@ export function planting(section,from,to,heights){
           clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
           if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
         }
-        if(!town&&!(side<0&&s>=32416&&s<32489)&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
+        if(!town&&!(side<0&&(s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
     }
@@ -629,10 +655,10 @@ export function planting(section,from,to,heights){
       if(!clear(s,d))continue
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
-      if(side>0&&(s>=31113&&s<31317||s>31686&&s<31750))continue
-      if(s>24560&&s<32532&&!room(s,side*(width(s)+d),.28))continue
+      if(side>0&&(s>=31113&&s<31317||s>31686&&s<31750||s>=32553&&s<32583&&d<4.9||s>=32665&&s<32710&&d<6.9))continue
+      if(s>24560&&s<32744&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=side<0&&s>31968&&s<32532||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
+      const pasture=side<0&&s>31968&&s<32608||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
       else if(wooded(s,side)&&!within(clearings,s)){

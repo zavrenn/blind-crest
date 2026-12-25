@@ -84,7 +84,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=32640
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=32738
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -106,11 +106,11 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     }
   }
   let last,lastSide
-  const spacing=s=>start===32433?69:start===27678?(s<27846?42:38):39
+  const spacing=s=>start===32433?(s<32640?69:49):start===27678?(s<27846?42:38):39
   for(let t=start;t<end;t+=spacing(t)){
     const s=t===28834?28840.4:t===28948?28943:t===30755?30758:t
     // The line crosses to the pavement and back before Ballacrye Farm.
-    const side=s===30326?1:s>=28264&&s<28568?-1:bank
+    const side=s===30326?1:s>=28264&&s<28568||s>=32689&&s<=32738?-1:bank
     if(s<from-2*spacing(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
@@ -286,6 +286,10 @@ function bendWarning({sign,trim},s,side=-1){
   const a=heading(s),x=side*(width(s)+1.31)
   const p=(d,h)=>point(s-.047,x+d,h)
   trim.line(point(s+.083,x,-.22),point(s+.083,x,3.15),.048,grey)
+  if(s===32537){
+    sign.quad(p(.451,2.26),p(-.451,2.26),p(-.451,3.08),p(.451,3.08),white,272/2048,232/2048,1656/2048,1304/2048)
+    return
+  }
   trim.box(point(s,x,2.07),.99,1.13,.061,a,color(0xffdd23))
   if(s===28860){
     sign.quad(p(-.461,2.286),p(.461,2.286),p(.461,3.17),p(-.461,3.17),white,104/2048,104/2048,1544/2048,1396/2048)
@@ -416,6 +420,20 @@ function sulbyCovers({sign,trim},side){
     }
     for(let j=0;j<16;j++)sign.quad(p(j,0),p(j+1,0),p(j+1,1),p(j,1),white,
       30.75/2048,86/2048,(2058+30.75*j)/2048,1512/2048,cream)
+  }
+}
+
+function gingerCovers({sign},start,side,n){
+  const pads=side>0
+  for(let i=0;i<n;i++){
+    const face=(j,h)=>{
+      const f=side>0?1-j/16:j/16,s=start+6.15*i+.013+6.124*f
+      const fold=.027*Math.sin(Math.PI*f)+.011*Math.sin(2.42*j+i)
+      const d=(pads?.291:wallEdge(s,-1)-width(s)+.037)-fold
+      return point(s,side*(width(s)+d),(pads?.142:.39)+h*.894-fold)
+    }
+    for(let j=0;j<16;j++)sign.quad(face(j,0),face(j+1,0),face(j+1,1),face(j,1),white,
+      30.75/2048,86/2048,(2058+30.75*j)/2048,1410/2048,cream)
   }
 }
 
@@ -850,7 +868,7 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
-  if(to>32433&&from<32503)overhead(batch,from,to,32433,32503,1,[])
+  if(to>32433&&from<32739)overhead(batch,from,to,32433,32739,1,[])
   if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])
   if(here(32504)){
     const green=color(0x254346)
@@ -864,6 +882,44 @@ export function landmarks(batch,from,to){
         batch.trim.quad(face(s,.137),face(s+2,.137),rail(s+2,h+.137,.851),rail(s,h+.137,.851),scale(green,1.33))
       }
     }
+  }
+  if(here(32531)){
+    // The field gate is roped off opposite the turn into Carrick Park.
+    const post=(s,h)=>point(s,-width(s)-1.41,h)
+    for(const s of [32525.59,32533.94])batch.trim.line(post(s,-.2),post(s,1.21),.06,iron)
+    const rope=i=>post(32525.59+i*.835,.91-.22*Math.sin(i*Math.PI/10))
+    for(let i=0;i<10;i++)batch.trim.line(rope(i),rope(i+1),.019,white)
+    approachBoard(batch,32535.14,-1)
+    bendWarning(batch,32537)
+  }
+  if(here(32568)){
+    for(let s=32554;s<32582;s+=2){
+      const pos=t=>point(t,width(t)+4.22,.14)
+      fieldWall(batch.ashlar,pos(s),pos(s+2),.55,heading(s),2)
+    }
+  }
+  if(here(32599))gingerCovers(batch,32587.1,1,5)
+  if(here(32680)){
+    gingerCovers(batch,32664,-1,4)
+    gingerCovers(batch,32684.34,1,1)
+  }
+  if(here(32689)){
+    const post=(s,h)=>point(s,-wallEdge(s,-1)-.77,h)
+    const lamp=(x,h)=>point(32689,-wallEdge(32689,-1)-.77+x,h)
+    batch.trim.line(lamp(0,6.04),lamp(.93,6.61),.043,grey)
+    batch.trim.box(lamp(.93,6.55),.47,.122,.28,heading(32689),grey,iron)
+    batch.trim.line(post(32689,7.53),point(32683,7.1,5.58),.016,black)
+  }
+  if(to>32664&&from<32714){
+    // White ironwork continues behind the banners along the inside wall.
+    const rail=(s,h)=>point(s,-wallEdge(s,-1)-.092,h)
+    const enamel=scale(white,1.84)
+    for(let s=Math.max(from,32664);s<Math.min(to,32714);s++){
+      batch.trim.line(rail(s,.38),rail(s,1.167),.022,enamel)
+      for(const h of [.61,.824,1.04,1.236])batch.trim.line(rail(s,h),rail(s+1,h),.018,enamel)
+      batch.trim.line(rail(s,1.16),rail(s+.077,1.236),.021,enamel)
+    }
+    if(here(32714))batch.trim.line(rail(32714,.39),rail(32714,1.236),.021,enamel)
   }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
