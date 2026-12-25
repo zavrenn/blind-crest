@@ -1,3 +1,6 @@
+import {clamp,mix,smooth} from './math.js'
+export {clamp,mix,smooth,damp,rng} from './math.js'
+
 export const FINISH = 1870
 export const CREST = 585.5
 export const BRAKE_BOARD = 708
@@ -6,16 +9,6 @@ export const BEND_EXIT = 1013
 export const SUMMIT_WALL_END = 630.12
 export const summitGap = [586.94,590.74]
 export const END = FINISH + 950
-export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
-export const mix = (a, b, t) => a + (b - a) * t
-export const damp = (x, y, rate, dt) => mix(x,y,1-Math.exp(-dt*rate))
-export function smooth(a,b,x) {
-  const t = clamp((x-a)/(b-a))
-  return t*t*(3-2*t)
-}
-export function rng(seed) {
-  return () => ((seed = (Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
-}
 
 // Centreline parametrised by plan distance, in metres. Positive bends turn right.
 export function curvature(s) {

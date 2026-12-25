@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LENGTH,heading,curvature,elevation,position} from '../src/course/survey.js'
+import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
+import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
   `${actual} outside ${target} ± ${tolerance}`)
@@ -29,6 +30,7 @@ test('start, run-in and finish share one road with a continuous heading',()=>{
     near(heading(LENGTH+s)-heading(s),2*Math.PI,1e-12)
   }
   near(heading(.01)-heading(-.01),0,.00005)
+  near(heading(-1e-12),heading(0),1e-10)
   const [x,,z]=position(0,3)
   near(x,3*Math.cos(heading(0)),.001)
   near(z,3*Math.sin(heading(0)),.001)
@@ -56,4 +58,27 @@ test('the route turns north at Ballacraine, climbs from Ramsey and returns to Do
   assert.ok(heading(39485)-heading(39438)<-2.5)
   near(elevation(50677),422,1)
   assert.ok(heading(59978)-heading(59936)>2.9)
+})
+
+test('the line leaves room to lean and respects braking and acceleration limits',()=>{
+  for(let s=0;s<LENGTH;s+=2){
+    assert.ok(Math.abs(racingLine(s))<width(s)-1.7)
+    assert.ok(Math.abs(lineSlope(s))<.16)
+    const v=pace(s)
+    assert.ok(v>0&&v<=81)
+    const acceleration=(pace(s+2)**2-v*v)/4
+    assert.ok(acceleration>=-9.601&&acceleration<=7.351)
+    assert.ok(Math.abs(lineBend(s))*v*v<16.6)
+  }
+  for(const sample of [racingLine,lineSlope,lineBend,pace,width]){
+    assert.equal(sample(-.5),sample(LENGTH-.5))
+    near(sample(-1e-12),sample(0),1e-9)
+  }
+})
+
+test('riders set up outside Quarterbridge and switch sides through Braddan',()=>{
+  assert.ok(racingLine(2050)<-1.5&&racingLine(2115)>.9)
+  assert.ok(pace(1850)>65&&pace(2000)<50&&pace(2115)<20&&pace(2250)>40)
+  assert.ok(racingLine(2795)<-1.5&&racingLine(2872)>1.5)
+  assert.ok(pace(39462)<pace(2795)&&pace(59955)<pace(2795))
 })

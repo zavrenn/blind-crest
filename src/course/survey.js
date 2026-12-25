@@ -1,9 +1,13 @@
+import {mix,smooth} from '../math.js'
 import route from './route.json' with {type:'json'}
 import heights from './elevation.json' with {type:'json'}
 
 const spacing=4
 export const LENGTH=spacing*route.length
-export const station=s=>s-LENGTH*Math.floor(s/LENGTH)
+export function station(s){
+  const u=s-LENGTH*Math.floor(s/LENGTH)
+  return u===LENGTH?0:u
+}
 
 // Periodic cubic B-spline, with control points every four metres of road.
 // Cache the surface frame at half-metre intervals for physics and scenery.
@@ -23,9 +27,9 @@ for(let i=0;i<=count;i++){
 
   // The first and second derivatives give a continuous heading and signed
   // curvature, including across north and through the two hairpins.
-  const mx=.5*r*r,my=.5+t*r,mz=.5*t*t
-  const vx=mx*(bx-ax)+my*(cx-bx)+mz*(dx-cx)
-  const vz=mx*(bz-az)+my*(cz-bz)+mz*(dz-cz)
+  const m0=.5*r*r,m1=.5+t*r,m2=.5*t*t
+  const vx=m0*(bx-ax)+m1*(cx-bx)+m2*(dx-cx)
+  const vz=m0*(bz-az)+m1*(cz-bz)+m2*(dz-cz)
   const xx=r*(cx-2*bx+ax)+t*(dx-2*cx+bx)
   const zz=r*(cz-2*bz+az)+t*(dz-2*cz+bz)
   const yaw=Math.atan2(vx,-vz)
@@ -40,10 +44,42 @@ function at(values,s){
 
 // Keep the extra revolution on each lap so look-ahead and roll-in samples
 // can be subtracted directly, even when they straddle the start line.
-export const heading=s=>at(angle,s)+turn*Math.floor(s/LENGTH)
+export const heading=s=>at(angle,s)+turn*Math.round((s-station(s))/LENGTH)
 export const curvature=s=>at(bend,s)
 export const elevation=s=>at(altitude,s)
 export function position(s,x=0,y=elevation(s)){
   const a=at(angle,s)
   return [at(east,s)+x*Math.cos(a),y,at(south,s)+x*Math.sin(a)]
+}
+
+export const grade=s=>(elevation(s+.705)-elevation(s-.705))/1.41
+
+// Estimated half-width in metres between kerbs, narrowing at bridges and
+// widening across the junctions. Keep the surface continuous at the line.
+const edges=[
+  [0,4.94],[171,4.84],[293,4.31],[401,4.21],[510,4.68],[554,5.08],[630,4.16],
+  [845,4.42],[1010,4.06],[1110,4.12],[1135,4.65],[1180,4.06],[1452,4.26],[1744,4.06],
+  [1854,4.41],[1944,4.26],[2034,4.12],[2073,4.73],[2115,6.2],[2144,6.47],[2180,5.14],
+  [2230,4.16],[2450,4.08],[2660,4.06],[2740,4.45],[2796,4.84],[2822,3.72],[2852,3.73],
+  [2880,4.32],[2946,4.08],[3260,3.82],[4223,4.15],[4520,3.86],[5400,3.72],[6090,3.64],
+  [6690,4.08],[7820,4.21],[8420,3.74],[9690,3.46],[10700,3.36],[11360,3.52],[12366,3.83],
+  [12414,4.98],[12472,3.74],[13770,3.55],[15550,3.4],[16310,3.55],[17190,3.76],
+  [18800,3.45],[20380,3.38],[21000,3.14],[22100,3.61],[22960,3.68],[23300,3.24],
+  [24640,3.5],[25900,3.45],[27330,3.51],[27625,3.49],[27655,3.11],[27710,3.52],
+  [29200,3.48],[30760,3.7],[32000,3.87],[32370,4.45],[32399,3.22],[32461,3.63],
+  [35540,3.57],[37160,3.79],[38050,3.82],[38267,4.56],[38310,3.83],[38455,4.01],
+  [38800,3.8],[39364,3.56],[39460,3.39],[40100,3.43],[41058,3.72],[42000,3.48],
+  [44120,3.74],[47320,3.87],[49600,3.7],[49872,4.12],[50200,3.71],[51600,3.95],
+  [53360,3.62],[55000,3.81],[55538,4.44],[55700,3.72],[57060,4.06],[58000,3.81],
+  [58520,3.63],[59000,4.27],[59100,3.81],[59640,4.09],[59686,3.12],[59898,3.07],
+  [59956,3.56],[60009,2.96],[60072,3.14],[60105,4.47],[60200,4.17],[60550,4.64],[LENGTH,4.94]
+]
+const widths=new Float32Array(LENGTH+1)
+for(let i=1;i<edges.length;i++){
+  const [a,start]=edges[i-1],[b,end]=edges[i]
+  for(let s=a;s<=b;s++)widths[s]=mix(start,end,smooth(a,b,s))
+}
+export function width(s){
+  const u=station(s),i=Math.floor(u)
+  return mix(widths[i],widths[i+1],u-i)
 }
