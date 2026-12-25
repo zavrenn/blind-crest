@@ -31,19 +31,20 @@ function branch(batch,path,radii,segments,tint,seed){
   })
 }
 
-export function tree(wood,leaves,p,h,broad=false,wind=0){
+export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
   const rand=rng(7939+Math.abs(p[2]*7617)|0)
   const range=(a,b)=>mix(a,b,rand())
   const noise=()=>rand()*2-1
   const stem=color(0xf6f4ef).multiplyScalar(range(.82,1.583))
   const radius=h*(broad?range(.0194,.0226):range(.0156,.0261))
   const spread=broad?1.91:range(1.07,1.532)
-  // Roadside trees have had their lower boughs removed. Extend the
-  // clear trunk below the first fork, retaining the crown's own shape.
-  const clear=broad?4.65:2.85
+  // Only the roadside row needs a clear trunk. In a wood the leader
+  // forks close to the ground and the lowest limbs spread into the gaps.
+  const clear=!pruned?.57:broad?4.65:2.85
   const trunk=[vec(p)]
   const rings=[1.79*radius]
-  const count=7+(rand()*4|0),first=broad?range(.19,.266):range(.198,.369)
+  const count=7+(rand()*4|0)
+  const first=!pruned?range(.095,.19):broad?range(.19,.266):range(.198,.369)
   const angle=rand()*TAU
   for(let i=0;i<=count;i++){
     const y=(.763-first)*i/count+first
@@ -63,7 +64,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0){
   rings.splice(1,0,radius*1.129)
   branch(wood,trunk,rings,13,stem,angle)
 
-  const growth=range(.68,1.07)
+  const growth=range(.68,1.07)*(pruned?1:.93)
   const green=color(0xebe2b4).lerp(color(0x9fc3b2),range(0,.93))
   // Young leaves at the end of a bough catch more light. The deeper
   // clusters stay cooler, particularly on trees in the lee of the wall.
@@ -143,10 +144,10 @@ export function tree(wood,leaves,p,h,broad=false,wind=0){
     const az=k*2.39996+angle+noise()*.515
     const r=rings[k+2]
     const reach=h*range(.161,.289)*spread*(1.139-.612*t)*(1+wind*.557*Math.cos(az-.8))
-    const rise=h*(range(.11,.253)-.03*t)*(1-.534*wind)
+    const rise=h*(range(.11,.253)-.03*t)*(1-.534*wind)*(pruned?1:.44+.78*t)
     limb(trunk[k+2],az,reach,rise,r*range(.528,.717),0)
   }
-  if(broad){
+  if(broad||!pruned){
     // Low spreading boughs on mature oaks, crossing the leader at
     // different heights. Keep the windward growth sparse and low.
     for(let j=0;j<3;j++) {

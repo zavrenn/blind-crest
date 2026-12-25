@@ -109,7 +109,7 @@ const clearings=[
   [4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
   [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1]
 ]
-const treeTypes=12
+const roadsideTypes=12,woodlandTypes=6
 
 // Build the verge with the road on the worker. The shared tree models
 // stay on the renderer, so only their placement needs to travel with it.
@@ -135,29 +135,46 @@ export function planting(section,from,to,heights){
       p[1]+=h
       return p
     }
+    const room=(s,x,pad)=>local.every(([u,y,w,h])=>
+      Math.abs(u-s)>w/2+pad||Math.abs(y-x)>h/2+pad+.7)
+    const within=(runs,s)=>runs.some(([a,b,bank])=>s>a&&s<b&&(!bank||bank===side))
     // The road sits below the brow of the gardens. Leave the mapped
     // entrances open and keep foliage away from pit lane and the tower.
     for(let s=from+rand()*3;s<to;){
       const forest=wooded(s,side)
-      const covers=([a,b,bank])=>s>a&&s<b&&(!bank||bank===side)
-      const clearing=clearings.some(covers)
+      const clearing=within(clearings,s)
       const pits=(s<253||s>60600)&&side<0
       const cemetery=side>0&&s>116&&s<369
-      const dense=forest||cemetery||avenues.some(covers)
+      const dense=forest||cemetery||within(avenues,s)
       const town=urban(s)
       const spacing=dense?5.8:town?15:24
       const distance=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
       const d=Math.min(distance,bankReach(s,side)-width(s)-.5)
       const x=side*(width(s)+d)
-      const room=local.every(([u,y,w,h])=>Math.abs(u-s)>w/2+.9||Math.abs(y-x)>h/2+1.6)
-      if(!clearing&&!pits&&clear(s)&&!mountain(s)&&room&&(!town||dense||rand()>.21)){
+      if(!clearing&&!pits&&clear(s)&&!mountain(s)&&room(s,x,.9)&&(!town||dense||rand()>.21)){
         const scale=Math.max(d<7?.98:.8,(dense?.92:.56)+rand()*.57)
         const shape=scale*(.79+rand()*.37)
         const angle=rand()*TAU
-        const variant=Math.floor(rand()*treeTypes)
+        const variant=Math.floor(rand()*roadsideTypes)
         trees.push({variant,position:field(s,d,-.45),shape,scale,angle})
       }
       s+=spacing*(.56+rand()*.86)
+    }
+    // The woodland edge is staggered. Leave space for the lower branches
+    // on both arms of a hairpin and keep them out of adjoining buildings.
+    const seed=rng(139+from*421+side)
+    for(let s=from+6*seed();s<to;s+=4+seed()*7){
+      if(mountain(s)||!clear(s)||within(clearings,s))continue
+      const forest=wooded(s,side)
+      if(!forest&&!within(avenues,s))continue
+      const reach=bankReach(s,side)-width(s)
+      const d=Math.min(reach-.6,7.8+seed()**2*(forest?16:6))
+      if(d<5.5||!room(s,side*(width(s)+d),3.6))continue
+      const scale=.51+.75*seed()
+      const shape=Math.min((d-.82)/8.4,scale*(.78+.48*seed()))
+      const copper=side>0&&s>8502&&s<8581
+      const kind=copper?woodlandTypes-1:Math.floor(seed()*(woodlandTypes-1))
+      trees.push({variant:roadsideTypes+kind,position:field(s,d,-.37),shape,scale,angle:seed()*TAU})
     }
     for(const [a,b,h,high] of boundaries(side)){
       const lo=Math.max(from,a),hi=Math.min(to,b)
@@ -201,9 +218,18 @@ export function planting(section,from,to,heights){
 // canopy width independently of the patch in which the tree is loaded.
 function specimens(bark,oak){
   const types=[]
-  for(let i=0;i<treeTypes;i++){
+  for(let i=0;i<roadsideTypes+woodlandTypes;i++){
     const wood=new Batch(),crown=new Batch()
-    tree(wood,crown,[0,0,i*3.45],10,i%3===0,i>8?.45:0)
+    const pruned=i<roadsideTypes
+    const wind=pruned?i>8?.45:0:i%4===1?.55:0
+    tree(wood,crown,[0,0,i*3.45],pruned?10:8,pruned&&i%3===0,wind,pruned)
+    if(i===roadsideTypes+woodlandTypes-1){
+      for(let j=0;j<crown.colors.length;j+=3){
+        crown.colors[j]*=1.23
+        crown.colors[j+1]*=.156
+        crown.colors[j+2]*=.83
+      }
+    }
     const sample=new T.Group()
     wood.add(sample,bark)
     crown.add(sample,oak)
