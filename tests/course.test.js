@@ -314,6 +314,17 @@ test('the Main Road terraces lead into the open mill yard at Sulby',()=>{
   assert.ok(paved(31887,1)&&!paved(31916,1))
 })
 
+test('Kella Road opens onto a footpath with open fields opposite the wooded bank',()=>{
+  assert.ok(paved(31956,-1)&&paved(31956,1))
+  assert.ok(!paved(31965,-1)&&junctionClearance(31965,-1,8)<0)
+  for(let s=32010;s<=32080;s+=5){
+    assert.ok(paved(s,-1)&&!paved(s,1))
+    assert.ok(boundaries(-1).some(([a,b,h,hedge])=>a<=s&&s<b&&!h&&hedge<1))
+    assert.ok(boundaries(1).some(([a,b,,hedge])=>a<=s&&s<b&&hedge>2.5))
+  }
+  assert.ok(junctionClearance(32175,1,9)<0)
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

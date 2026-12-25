@@ -447,7 +447,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36||s===31897.9?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -539,6 +539,24 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
       casement(t,3.56,0,1.17,1.57,2)
       casement(t-1.97,1.04,0,.84,1.34,1)
     }
+    return
+  }
+  if(s===31917.9){
+    // Rough stone return and a whitewashed end on the old mill lane.
+    wing(0,length,0,4.21,2.91,true)
+    const w=length*.5
+    trim.quad(pt(-w,site.bottom,-.019),pt(w,site.bottom,-.019),pt(w,4.21,-.019),pt(-w,4.21,-.019),cream)
+    trim.quad(pt(-w,4.21,-.019),pt(w,4.21,-.019),pt(.001,7.12,-.019),pt(-.001,7.12,-.019),cream)
+    box(0,.08,-.057,1.24,2.56,.146,color(0x203e3e))
+    box(0,2.58,-.09,1.54,.134,.218,lead)
+    ashlar.box(pt(2.87,site.bottom,4.55),2.42,7.48-site.bottom,2.37,a,lead)
+    trim.line(pt(-w,2.91,-.054),pt(w,3.04,-.054),.022,iron)
+    return
+  }
+  if(s===31969.3){
+    wing(0,length,0,2.64,2.03)
+    box(0,.04,0,5.62,2.33,.182,lead)
+    for(let j=0;j<14;j++)box(0,.09+j*.158,-.095,5.39,.147,.073,plaster)
     return
   }
   if(s===31744.36){

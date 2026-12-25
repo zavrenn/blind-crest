@@ -391,7 +391,7 @@ function flags(trim,section,from,to,heights){
   const graphite=color(0x383b3f)
   for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
     [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74],
-    [24280,-1,2,6.71],[24337,-1,2,6.66],[24417,-1,1,6.42],[27655,-1,1,5.48]]){
+    [24280,-1,2,6.71],[24337,-1,2,6.66],[24417,-1,1,6.42],[27655,-1,1,5.48],[31988.1,1,1,2.8],[32137,1,1,3.26]]){
     if(start<from||start>=to)continue
     const sails=new Batch()
     for(let i=0;i<count;i++){
@@ -399,7 +399,7 @@ function flags(trim,section,from,to,heights){
       const p=vec(landPoint(heights,s,x))
       const height=(s>24240&&s<24430?6.8:4.88)+.24*Math.cos(s)-.39*(i%2)
       trim.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.051,graphite,.038)
-      const tint=start===24280&&i?color(0x266345):[red,navy,cream][i%3]
+      const tint=start===31988.1?graphite:start===24280&&i?color(0x266345):[red,navy,cream][i%3]
       const atUV=(u,v)=>[p.x+1.39*u,p.y+height-1.014*v-.21*u*u,p.z+.876*u]
       // Three lines of chequers by the hoist. Keep the outer panel plain
       // so that the changing light on folds is visible at speed.
@@ -466,6 +466,11 @@ export function raceFurniture(section,batch,from,to,heights){
     displayCar(batch,heights,31878.9,9.04,.42,0xe1e3e5,'van')
     displayCar(batch,heights,31876.8,14.57,-.18,0x343250,'van')
   }
+  if(from<=31936&&31936<to)displayCar(batch,heights,31936,9.13,3.38,0x34465d)
+  if(from<=31963&&31963<to)displayCar(batch,heights,31963,8.93,3.41,0xedbd35,'van')
+  if(from<=31993&&31993<to)displayCar(batch,heights,31993,9.39,2.81,0x262b36)
+  if(from<=32096&&32096<to)displayCar(batch,heights,32096,9.54,3.38,0xf3f5f6,true)
+  if(from<=32134&&32134<to)displayCar(batch,heights,32134,10.91,3.76,0x252329)
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)
   if(from<31292&&to>31139){
     for(const [s,x,angle,paint,estate] of [

@@ -328,6 +328,19 @@ function approachBoard({trim,sign},s,side){
     111/2048,246/2048,801/2048,5/2048)
 }
 
+// Yellow approach markers sit just beyond the kerb before Sulby Bridge.
+function countdown(trim,s,bands){
+  const x=-width(s)-1.48
+  const h=.83
+  const front=(u,y)=>point(s-.082,x+u,h+y)
+  trim.line(point(s,x,-.15),point(s,x,h+1.28),.043,zinc)
+  trim.box(point(s,x-.001,h),.694,1.47,.126,heading(s),color(0xf3bb29))
+  for(let j=0;j<bands;j++){
+    const y=.736+(j-(bands-1)/2)*.303
+    trim.quad(front(-.261,y-.207),front(.261,y+.044),front(.261,y+.202),front(-.261,y-.049),red)
+  }
+}
+
 // Posts and wire continue beside the footway as the fields open up.
 function wireFence(trim,from,to,start,end){
   const p=(s,h)=>point(s,-wallEdge(s,-1)+.22,h)
@@ -732,6 +745,22 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(31902))gardenWalls(batch,-1,31890.5,[31893,31905.3,31909.71])
+  if(here(31923))gardenWalls(batch,-1,31919,[31923,31927.75])
+  if(here(31954))gardenWalls(batch,-1,31947.98,[31954,31960.84])
+  if(here(31945)){
+    const p=(s,y)=>point(s,width(s)+.958,y)
+    for(const [a,b,shade] of [[31938.1,31944,white],[31945.1,31949.2,white],[31949.2,31958.9,iron]]){
+      batch.parget.box(p((a+b)/2,.01),.306,1.027,b-a,heading((a+b)/2),scale(shade,1.66),shade)
+      batch.trim.box(p((a+b)/2,1.037),.38,.076,b-a,heading((a+b)/2),white)
+    }
+  }
+  if(here(31998)){
+    cabbageTree(batch.trim,31998,7.49)
+    gardenWalls(batch,1,31997,[32002])
+  }
+  if(here(32014.5))approachBoard(batch,32014.5,-1)
+  if(here(32046.5))countdown(batch.trim,32046.5,4)
+  if(here(32125.5))countdown(batch.trim,32125.5,3)
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)
