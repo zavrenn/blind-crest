@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
 import {point,width,heading,rng,airFences,boards} from './track.js'
-import {ground} from './landscape.js'
+import {ground} from './terrain.js'
 import {landmarks} from './landmarks.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)

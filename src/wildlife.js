@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {point,heading,smooth,clamp} from './track.js'
-import {ground} from './landscape.js'
+import {ground} from './terrain.js'
 import {perches} from './wake.js'
 import {grid} from './geometry.js'
 

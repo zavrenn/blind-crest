@@ -4,7 +4,7 @@ import {width,point,rng,heading,mix,boundaries,kerbs,paths,buildings,urban,junct
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
-import {ground,landPoint} from './landscape.js'
+import {ground,landPoint} from './terrain.js'
 import {signPaint,shopfront,church,chapel,kiosk,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 

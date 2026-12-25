@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
 import {rng,width,point,heading,mix,clamp,smooth,urban,FINISH} from './track.js'
-import {ground} from './landscape.js'
+import {ground} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved){

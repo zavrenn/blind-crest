@@ -11,6 +11,8 @@ The route and elevation arrays contain periodic cubic B-spline control points at
 
 [Land cover](../../public/landcover.bin) uses field, forest, heath and water boundaries from the same OpenStreetMap extract under the Open Database License. Colours are estimates. The zlib stream contains two bytes per cell for hue and brightness, from west to east in rows starting at the north edge of the terrain grid. Each cell covers eight metres square.
 
+[Field boundaries and trees](../../public/pasture.bin) are estimated from the same OpenStreetMap hedges, field outlines and woodland areas under the Open Database License. Tree positions within woods are sampled. Each record in the zlib stream contains two points in half metres east and south of the grid’s northwest corner, stored as four unsigned little-endian 16-bit integers. A zero in the third slot marks a tree, with the last value indicating broadleaf (0), conifer (1) or isolated tree (2).
+
 [Surrounding terrain](../../public/terrain.bin) uses the same Copernicus DEM. The grid is smoothed and adjusted near the road to follow its elevation while retaining the slope across it. It starts 15,360 m west and 22,528 m north of the start. It contains 849 columns and 913 rows of signed little-endian 16-bit heights in decimetres, spaced 32 m apart.
 
 Elevation data produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

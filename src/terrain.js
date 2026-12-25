@@ -1,7 +1,9 @@
 import * as T from 'three'
+import {fieldRows,fieldGeometry} from './pasture.js'
 import {grid} from './geometry.js'
 import {ocean} from './coast.js'
-import {LENGTH,position} from './course/survey.js'
+import {point,width,station,urban,paved,forecourts,mountain,junctionClearance} from './track.js'
+import {LENGTH,position,roadCoordinates} from './course/survey.js'
 import {mix,smooth} from './math.js'
 
 // Copernicus heights in decimetres on a 32 m east/south grid.
@@ -11,6 +13,87 @@ export function terrainHeight(heights,x,z){
   if(i<0||j<0||i>=columns-1||j>=rows-1)return 0
   const a=j*columns+i,b=a+columns
   return .1*mix(mix(heights[a],heights[a+1],u-i),mix(heights[b],heights[b+1],u-i),v-j)
+}
+
+export function ground(distance,x,clearance){
+  const s=station(distance)
+  const d=Math.max(0,Math.abs(x)-width(s))
+  const edge=clearance??junctionClearance(s,Math.sign(x),d)
+  if(edge<2.4){
+    const sideRoad=-.012+.16*smooth(.3,8,d)
+    if(edge<.18)return sideRoad
+    return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4,edge))
+  }
+  return bankHeight(s,x,d)
+}
+
+function bankHeight(s,x,d){
+  const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
+  for(const [start,end,side,span] of forecourts)
+    if(s>=start&&s<=end&&x*side>0&&d<span+.1)return -.049
+  if(urban(s)){
+    if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
+    if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
+    return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
+  }
+  const side=Math.sign(x)
+  const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
+  const start=d<4&&paved(s,side)?2.31:.25
+  return -.047+smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+}
+
+// Sample the same transition for the banks and the buildings on them.
+// Nearby doorsteps follow the road. Hillside plots follow the height map.
+export function landPoint(heights,s,x,clearance){
+  const p=point(s,x,ground(s,x,clearance))
+  const w=width(s),d=Math.abs(x)-w
+  // Measure relief relative to the road edge. This keeps the crest of
+  // a cutting even when the elevation grid also picked up tree crowns.
+  const start=mountain(s)?1.35:urban(s)?10:6
+  if(d>start){
+    const target=terrainHeight(heights,p[0],p[2])
+    const [east,,south]=point(s,Math.sign(x)*(w+start))
+    const rise=(target-terrainHeight(heights,east,south))*smooth(start,start+6,d)
+    p[1]+=rise+smooth(start,90,d)*(target-p[1]-rise)
+  }
+  return p
+}
+
+// Group nearby road samples by terrain cell. Keep both arms of a
+// switchback so each tree follows the verge on its own side of the hill.
+export function fieldElevation(heights){
+  const near=new Map()
+  for(let s=0;s<LENGTH;s+=16){
+    const [x,,z]=position(s)
+    const u=(x-west)/step,v=(z-north)/step
+    const a=Math.floor(u),b=Math.floor(v)
+    const sample={s,x,z}
+    for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
+      const k=j*columns+i
+      if(!near.has(k))near.set(k,[])
+      near.get(k).push(sample)
+    }
+  }
+  return (x,z)=>{
+    const u=(x-west)/step,v=(z-north)/step,i=Math.floor(u),j=Math.floor(v)
+    const a=j*columns+i,b=a+columns,samples=near.get(a)
+    if(samples){
+      let nearest=100**2,road
+      for(const p of samples){
+        const r=(p.x-x)**2+(p.z-z)**2
+        if(r<nearest){nearest=r;road=p}
+      }
+      if(road){
+        const [s,d]=roadCoordinates(road.s,x,z)
+        if(Math.abs(d)<95)return landPoint(heights,s,d)[1]
+      }
+    }
+    // Sample the same diagonal as the triangles in the distant terrain.
+    const f=u-i,g=v-j
+    return .1*(f+g<1?
+      heights[a]*(1-f-g)+heights[a+1]*f+heights[b]*g:
+      heights[b+1]*(f+g-1)+heights[b]*(1-f)+heights[a+1]*(1-g))
+  }
 }
 
 // Each cell covers eight metres. The two channels describe the hue
@@ -50,8 +133,10 @@ export function fieldColours(shader,cover){
   `+shader.fragmentShader
 }
 
-export async function terrain(scene,maps,clock){
-  const [response,cover]=await Promise.all([fetch('/terrain.bin'),fetch('/landcover.bin').then(landCover)])
+export async function terrain(scene,maps,clock,branches){
+  const [response,cover,fields]=await Promise.all([
+    fetch('/terrain.bin'),fetch('/landcover.bin').then(landCover),fetch('/pasture.bin').then(fieldRows)
+  ])
   if(!response.ok)throw Error('Could not load the Mountain Course terrain')
   const heights=new Int16Array(await response.arrayBuffer())
   if(heights.length!==columns*rows)throw Error('Incomplete terrain data')
@@ -74,6 +159,7 @@ export async function terrain(scene,maps,clock){
       diffuseColor.rgb*=fieldTint(vMapUv*105.,map);
     `)
   }
+  const height=fieldElevation(heights)
   const tiles=new Map(),span=32
   const wavelength=span*step
   function tile(col,row){
@@ -85,6 +171,12 @@ export async function terrain(scene,maps,clock){
       const grass=[.97+.15*moor,1.01-.13*moor,.94+.16*moor]
       b.vertex([x,y||-.32,z],grass,x/105,z/105)
     }),mat)
+    const geometry=fieldGeometry(fields,col,row,west,north,height)
+    if(geometry){
+      const hedge=new T.Mesh(geometry,branches)
+      hedge.matrixAutoUpdate=false
+      mesh.add(hedge)
+    }
     mesh.matrixAutoUpdate=false
     scene.add(mesh)
     return mesh
@@ -104,7 +196,7 @@ export async function terrain(scene,maps,clock){
     }
     for(const [key,obj] of tiles)if(!keep.has(key)){
       scene.remove(obj)
-      obj.geometry.dispose()
+      obj.traverse(part=>part.geometry.dispose())
       tiles.delete(key)
     }
   }

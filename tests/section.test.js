@@ -4,8 +4,9 @@ import {readFileSync} from 'node:fs'
 import {roadCoordinates} from '../src/course/survey.js'
 import {point,width,FINISH,junctionsBySide,junctionClearance} from '../src/track.js'
 import {houseSite} from '../src/village.js'
-import {terrainHeight,landCover} from '../src/terrain.js'
-import {roadSurface,ground,landPoint} from '../src/landscape.js'
+import {terrainHeight,landCover,ground,landPoint,fieldElevation} from '../src/terrain.js'
+import {roadSurface} from '../src/landscape.js'
+import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -26,6 +27,28 @@ test('the land cover grid lines up with the height map from northwest to southea
   assert.ok(water[0]<forest[0]&&forest[0]<heath[0])
   assert.ok(forest[1]<heath[1]&&heath[1]<pasture[1])
   texture.dispose()
+})
+
+test('field rows meet the graded hillside and keep their positions between loads',async()=>{
+  const raw=readFileSync(new URL('../public/pasture.bin',import.meta.url))
+  const rows=await fieldRows(new Response(raw))
+  const height=fieldElevation(heights)
+  for(const [s,d] of [[17131,-41],[20876,64],[30176,33],[30132,37],[39289.7,-35.9],[39646.8,-34]]){
+    const [x,y,z]=landPoint(heights,s,d)
+    assert.ok(Math.abs(height(x,z)-y)<.02)
+  }
+  assert.ok(transfer(17120).meshes.some(part=>part.name==='tufts'))
+  const tile=()=>fieldGeometry(rows,6,14,-15360,-22528,height)
+  const a=tile(),b=tile()
+  assert.ok(a.instanceCount>0&&a.boundingSphere.radius>0)
+  for(const key of ['root','span']){
+    const item=a.getAttribute(key)
+    assert.equal(item.count,a.instanceCount)
+    assert.ok(item.array.every(Number.isFinite))
+    assert.deepEqual(item.array,b.getAttribute(key).array)
+  }
+  a.dispose()
+  b.dispose()
 })
 
 function transfer(from){

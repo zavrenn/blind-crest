@@ -321,7 +321,7 @@ async function main(){
   await next(71)
   const world=new T.Group()
   scene.add(world)
-  const updateCourse=await mountainCourse(world,moving,maps,frontages)
+  const updateCourse=await mountainCourse(world,moving,maps,frontages,renderer)
   await next(82)
   const scatter=debris(world,moving)
   const animals=wildlife(moving)

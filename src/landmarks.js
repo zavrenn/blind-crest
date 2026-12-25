@@ -1,6 +1,6 @@
 import {color} from './geometry.js'
 import {point,heading,width,wallEdge,forecourts,junctionsBySide} from './track.js'
-import {ground} from './landscape.js'
+import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
 const iron=color(0x333536),blue=color(0x224782),black=color(0x14161a)

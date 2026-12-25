@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
-import {FINISH,CREST,smooth,mix,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,wooded,station,paved,forecourts,junctionClearance} from './track.js'
+import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,wooded,junctionClearance} from './track.js'
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
 import {bankReach} from './course/survey.js'
-import {terrainHeight,fieldColours} from './terrain.js'
+import {landPoint,fieldColours} from './terrain.js'
 
 function asphalt(maps) {
   const [[first,a],[second,b],[last,c]]=resurfaced
@@ -513,50 +513,6 @@ const turfShader=`
       return c*clamp(.863+soil*.938+gorse*.733,.57,1.537);
   }
 `
-
-export function ground(distance,x,clearance){
-  const s=station(distance)
-  const d=Math.max(0,Math.abs(x)-width(s))
-  const edge=clearance??junctionClearance(s,Math.sign(x),d)
-  if(edge<2.4){
-    const sideRoad=-.012+.16*smooth(.3,8,d)
-    if(edge<.18)return sideRoad
-    return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4,edge))
-  }
-  return bankHeight(s,x,d)
-}
-
-function bankHeight(s,x,d){
-  const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
-  for(const [start,end,side,span] of forecourts)
-    if(s>=start&&s<=end&&x*side>0&&d<span+.1)return -.049
-  if(urban(s)){
-    if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
-    if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
-    return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
-  }
-  const side=Math.sign(x)
-  const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
-  const start=d<4&&paved(s,side)?2.31:.25
-  return -.047+smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
-}
-
-// Sample the same transition for the banks and the buildings on them.
-// Nearby doorsteps follow the road. Hillside plots follow the height map.
-export function landPoint(heights,s,x,clearance){
-  const p=point(s,x,ground(s,x,clearance))
-  const w=width(s),d=Math.abs(x)-w
-  // Measure relief relative to the road edge. This keeps the crest of
-  // a cutting even when the elevation grid also picked up tree crowns.
-  const start=mountain(s)?1.35:urban(s)?10:6
-  if(d>start){
-    const target=terrainHeight(heights,p[0],p[2])
-    const [east,,south]=point(s,Math.sign(x)*(w+start))
-    const rise=(target-terrainHeight(heights,east,south))*smooth(start,start+6,d)
-    p[1]+=rise+smooth(start,90,d)*(target-p[1]-rise)
-  }
-  return p
-}
 
 function roadside(section,heights,side,from,to){
   const land=new Batch(),blend=[]

@@ -3,8 +3,9 @@ import {Batch,color,TAU} from './geometry.js'
 import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,wallEdge,boundaries,junctionClearance,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree} from './trees.js'
+import {foliage} from './pasture.js'
 import {botany} from './botany.js'
-import {landPoint} from './landscape.js'
+import {landPoint} from './terrain.js'
 
 // A gust travels inland. Stem bases stay planted and seed heads lean
 // further than leaves. The same wave reaches the gorse a little later.
@@ -180,9 +181,18 @@ export function planting(section,from,to,heights){
       }
       s+=spacing*(.56+rand()*.86)
     }
+    const seed=rng(139+from*421+side)
+    // On the exposed straight the grass is cut along the white line.
+    // Taller flower heads follow the ditch beyond that narrow strip.
+    for(let i=Math.max(16642,from);i<Math.min(17294,to);i+=.24){
+      if(!clear(i,1.3))continue
+      const d=(side<0?.68:1.89)+seed()*.76
+      const h=.26+.42*seed()+.16*Math.sin(i*.061+side)
+      const tip=seed()<.44?1:0
+      spray(grass,field(i,d,-.09),.92+seed()*.73,h,heading(i)+1.26+seed()*.87,.12,green,.42,tip,seed)
+    }
     // The woodland edge is staggered. Leave space for the lower branches
     // on both arms of a hairpin and keep them out of adjoining buildings.
-    const seed=rng(139+from*421+side)
     for(let s=from+6*seed();s<to;s+=4+seed()*7){
       if(mountain(s)||within(clearings,s))continue
       const forest=wooded(s,side)
@@ -266,11 +276,12 @@ function specimens(bark,oak){
   return types
 }
 
-export function vegetation(maps){
+export function vegetation(maps,renderer){
   const bark=new T.MeshLambertMaterial({vertexColors:true,map:maps.bark,side:T.DoubleSide})
   const {oak,hedge,gorse,tufts}=botany(maps)
   const interior=new T.MeshLambertMaterial({map:maps.moss,vertexColors:true,side:T.DoubleSide})
   const models=specimens(bark,oak)
+  const branches=foliage(renderer,[models[roadsideTypes],models[roadsideTypes+2],models[0],models[9]],hedge.map)
   const clock={value:0,wakes:{value:Array.from({length:4},()=>new T.Vector4())}}
   bend(tufts,clock,.105)
   bend(gorse,clock,.052)
@@ -306,5 +317,5 @@ export function vegetation(maps){
       clock.wakes.value[i].set(px,pz,v*Math.sin(a)+vx*Math.cos(a),vx*Math.sin(a)-v*Math.cos(a))
     })
   }
-  return {materials:{interior,hedge,gorse,tufts},build,update}
+  return {materials:{interior,hedge,gorse,tufts},branches,build,update}
 }

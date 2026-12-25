@@ -72,11 +72,11 @@ function assemble(part,materials){
   return mesh
 }
 
-export async function mountainCourse(world,moving,maps,frontages){
+export async function mountainCourse(world,moving,maps,frontages,renderer){
   const meeting=raceDay()
-  const hills=await terrain(moving,maps,meeting.time)
+  const trees=vegetation(maps,renderer)
+  const hills=await terrain(moving,maps,meeting.time,trees.branches)
   const road=landscape(maps,hills.cover),town=village(maps,frontages),crowd=spectators()
-  const trees=vegetation(maps)
   const materials={...town,...crowd,...meeting,...road,...trees.materials}
   const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
   const sections=new Map()
