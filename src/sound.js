@@ -241,6 +241,7 @@ export function audio(frontages){
     if(ctx.state!=='running')ctx.resume()
   }
   return {
+    unlock,
     signal(go,race){
       unlock()
       // All engines are already under load on the rolling start.

@@ -100,13 +100,14 @@ export function createHUD(root,assist){
       if(target.dataset.number!==String(info.number))target.dataset.number=info.number
       text(gap,info.gap.toFixed(3))
     }
-    const time=clockText(race.time)
+    const time=clockText(race.time-(race.gateTime??0))
     text(clock,time.slice(0,-4))
     text(fraction,time.slice(-4))
     left.classList.toggle('near',assist.traffic&&info.left)
     right.classList.toggle('near',assist.traffic&&info.right)
     const p=race.player,g=guidance(p),corner=g.preview
-    progress.style.transform='scaleX('+Math.max(0,p.s/FINISH)+')'
+    const from=race.section?.from??0,to=race.section?.to??FINISH
+    progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'
     instruments.hidden=!assist.instruments
     text(speed,String(Math.round(p.v*3.6)))
     text(gear,String(p.gear))

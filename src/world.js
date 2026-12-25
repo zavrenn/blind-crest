@@ -44,6 +44,10 @@ function lookAhead(survey){
       for(const id of ready.keys())if(!wanted.includes(id))ready.delete(id)
       request()
     },
+    async prime(ids){
+      this.prepare(ids)
+      while(worker&&busy&&wanted===ids)await new Promise(requestAnimationFrame)
+    },
     take(id){
       const data=ready.get(id)
       ready.delete(id)
@@ -93,13 +97,25 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     sections.set(from,{meshes,ridges,wave})
   }
   let centre=-Infinity
+  function windowAt(s){
+    const next=Math.floor(s/size)*size
+    const ids=new Set()
+    for(let i=-3;i<=13;i++)ids.add(station(next+i*size))
+    return ids
+  }
+  // A practice jump can replace the whole window. Give the worker the
+  // new route before starting the clock, reserving synchronous construction
+  // for the initial load and browsers without workers.
+  function prepare(s){
+    const missing=Array.from(windowAt(s)).filter(id=>!sections.has(id))
+    if(missing.length)return stream.prime(missing)
+  }
   function load(s){
     hills.update(eye.fromArray(point(s)))
     const next=Math.floor(s/size)*size
     if(next===centre)return
     centre=next
-    const keep=new Set()
-    for(let i=-3;i<=13;i++)keep.add(station(centre+i*size))
+    const keep=windowAt(s)
     for(const [id,{meshes}] of sections){
       if(keep.has(id))continue
       for(const obj of meshes){
@@ -114,7 +130,7 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     world.userData.revision++
   }
   load(0)
-  return (race,contacts,warmup)=>{
+  function update(race,contacts,warmup){
     const s=race.player.s
     if(!warmup)load(s)
     road.update(race,contacts)
@@ -123,4 +139,5 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     crowd.rider.value=s
     sections.get(FINISH-size)?.wave?.(race)
   }
+  return {update,prepare}
 }

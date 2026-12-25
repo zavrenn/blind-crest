@@ -218,6 +218,8 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
 .gear{font-size:1.8em;background:#e0ff34;color:#10150e;padding:.18em .34em;text-shadow:none;border-radius:2px}
 .instruments span,.entry b::after{font:bold .67em Arial;text-transform:uppercase;letter-spacing:.03em}
 .nav{position:fixed;top:var(--hud-top);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:.33em;white-space:nowrap}
+body.play #countdown[data-count="0"]:not([hidden])+#hud .nav{animation:show-cue .68s both}
+@keyframes show-cue{0%,82%{opacity:0}100%{opacity:1}}
 .preview,.signals b{
   background:linear-gradient(110deg,#080d14f2,#091019ce);box-shadow:0 2px 12px #0002;
   border-radius:2px;transform:skew(-10deg);display:flex;align-items:center;text-transform:uppercase
@@ -259,6 +261,29 @@ h2{margin:0 0 .67em;font-size:23px;font-weight:900;font-style:italic;letter-spac
 dialog label{display:flex;align-items:center;justify-content:space-between;padding:.66em 0;border-top:1px solid #fff2;font-size:15px;font-weight:bold;cursor:pointer}
 dialog input{width:19px;height:19px;accent-color:#e0ff34;cursor:pointer}
 dialog button{background:#e0ff34;color:#11170b;width:100%;padding:1em;margin-top:1em;border-radius:3px}
+#sections{width:min(94vw,820px)}
+#sections form{display:grid;grid-template-columns:1fr 1.14fr;align-items:center;gap:4vw}
+#sections canvas{width:100%;aspect-ratio:1;cursor:crosshair}
+#sections p{font-size:12px;color:#bcc6d3;text-align:center;margin:0}
+#sections select,#sections input{border:1px solid #ffffff4a;border-radius:3px;background:#161e29;color:#fff;font:600 15px Arial;padding:.65em}
+#sections select{width:100%;margin-bottom:1em}
+#sections input{width:7em;height:auto;font-variant-numeric:tabular-nums}
+#sections output{display:block;min-height:2.8em;color:#e0ff34;padding-block:.62em;font:bold 14px Arial}
+#sections button{margin:0}
+#sections .secondary{width:auto;color:white;padding-inline:1.35em}
+#staging{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#090d14db;text-transform:uppercase;font-style:italic;font-weight:900}
+#result .actions{flex-wrap:wrap}
+@media(max-width:610px) and (orientation:portrait){
+  #sections form{grid-template-columns:1fr;gap:1em}
+  #sections canvas{max-width:34vh;margin:auto}
+}
+@media(max-height:420px){
+  #sections canvas{width:auto;height:65vh;margin:auto}
+  #sections form{padding:10px 20px}
+  #sections h2{margin:0 0 .3em}
+  #sections label{padding:.35em 0}
+  #sections select{margin-bottom:.5em}
+}
 @media(max-width:760px){
   .nav{top:calc(var(--hud-top) + 4.1em);font-size:12px}
   .paused #result{padding-inline:4vw;gap:3vw}

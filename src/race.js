@@ -54,7 +54,7 @@ export function rollIn(race,seconds,beforeStep){
   const target=-.5+t*t*t*(1-.5*t)
   while(race.time+STEP<=target+1e-9&&!race.result){
     if(race.time+STEP*2>target+1e-9)beforeStep?.()
-    step(race,approach)
+    step(race,race.section?referenceInput(race):approach)
   }
   if(t===1)race.time=0
   return Math.max(0,target-race.time)
@@ -68,14 +68,47 @@ export function newRace(){
 
 // Reproduce the full-throttle approach including tyre loads, suspension,
 // rider posture and the other bikes. Keep the cached run independent of retries.
-let checkpoint
-export function practiceStart(){
+let checkpoint,custom
+export function practiceStart(section){
+  if(section){
+    const {from,to}=section
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to>FINISH||from>=to)throw new RangeError('Invalid practice gates')
+    if(custom?.section.from!==from||custom.section.to!==to)custom=sectionApproach(from,to)
+    return structuredClone(custom)
+  }
   if(!checkpoint){
     const r=newRace()
     while(!r.result&&r.player.s<1570)step(r,approach)
     checkpoint={...r,time:-.5,practice:true}
   }
   return structuredClone(checkpoint)
+}
+
+// Run in from up the road so the suspension, gears and rider have settled
+// even when the selected gate is halfway through a bend or a jump. Keep
+// the last half-second for the moving countdown and time the gate exactly.
+function sectionApproach(from,to){
+  const r=rollingStart()
+  if(from>310){
+    for(const [i,b] of r.riders.entries()){
+      const s=from-260+[0,17,38,62][i],v=.9*pace(s)
+      const gear=vmax.findIndex(limit=>v<=limit*.98)
+      Object.assign(b,bike(s,racingLine(s),v),{number:b.number,gear,rpm:14000*v/vmax[gear],lungs:b.number})
+    }
+    rank(r.riders)
+  }
+  const start=structuredClone(r)
+  let ticks=0
+  while(r.player.s<from&&!r.result){
+    step(r,referenceInput(r))
+    ticks++
+  }
+  if(r.result)throw new Error('Unable to reach the practice gate')
+  for(let i=0;i<ticks-Math.round(.5/STEP);i++)step(start,referenceInput(start))
+  start.time=-.5
+  start.practice=true
+  start.section={from,to}
+  return start
 }
 function spring(o,k,to,hz,zeta,dt) {
   const omega = 2*Math.PI*hz
@@ -727,9 +760,13 @@ export function step(race, input, dt=STEP) {
   if(outside>margin||race.offTime>.9||outside>-1.57&&hitsRoadside(race,outside))race.result='Off course'
   if(start>=CREST&&start<TURN_IN&&input.brake>.12)race.brakeAt??=start
   if(start<TURN_IN&&p.s>=TURN_IN)race.entrySpeed=speed+(p.v-speed)*(TURN_IN-start)/(p.s-start)
-  if(race.practice&&p.s>=BEND_EXIT&&!race.result){
-    race.practiceTime=race.time-dt*(p.s-BEND_EXIT)/(p.s-start)
-    race.result='Bend clear'
+  if(race.section&&start<race.section.from&&p.s>=race.section.from){
+    race.gateTime=race.time-dt*(p.s-race.section.from)/(p.s-start)
+  }
+  const end=race.section?.to??BEND_EXIT
+  if(race.practice&&p.s>=end&&!race.result){
+    race.practiceTime=race.time-dt*(p.s-end)/(p.s-start)-(race.gateTime??0)
+    race.result=race.section?'Section clear':'Bend clear'
   }
   if(p.finish&&!race.result)classify(race,dt)
   follow(race,dt)

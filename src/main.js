@@ -13,6 +13,7 @@ import {keyMap,readControls,readPad,touchSteer} from './controls.js'
 import {FINISH,BEND_EXIT} from './track.js'
 import {clockText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
+import {practicePicker,sectionLabel} from './practice.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -50,6 +51,17 @@ const count=$('#count')
 const coach=$('#coach')
 const cue=$('#coach span')
 const assists=$('#assists')
+const sections=$('#sections')
+let prepareCourse,selected
+const pick=practicePicker(sections,section=>{
+  selected=section
+  practiceBend()
+})
+function chooseSection(){
+  if(!['ready','paused','end'].includes(mode))return
+  if(mode==='ready'||race.practice)pick(selected)
+  else pick(null,race.player.s)
+}
 const updateHUD=createHUD($('#hud'),assistSettings(assists))
 $('#options').onclick=()=>assists.showModal()
 assists.onclose=()=>$('#options').blur()
@@ -69,7 +81,8 @@ hudToggle.onclick=()=>{
   hudToggle.blur()
 }
 function practiceDistance(){
-  const tip=Math.max(0,Math.ceil(BEND_EXIT-race.player.s))+' m left'
+  const metres=Math.max(0,Math.ceil((race.section?.to??BEND_EXIT)-race.player.s))
+  const tip=(metres>=1000?(metres/1000).toFixed(2)+' km':metres+' m')+' left'
   if(cue.textContent!==tip)cue.textContent=tip
 }
 let tester
@@ -79,8 +92,8 @@ function pauseHelp(){
   return 'W  Throttle   /   S  Brake   /   A D  Steer   /   Q E  Fine steer   /   '+(race.practice?'B  Retry':'R  Restart')
 }
 function shortcuts(){
-  $('#practice kbd').textContent=usingPad?'X':'B'
-  $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'B')
+  $('#practice kbd').textContent=usingPad?'X':'M'
+  $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'M')
   $('#hud-toggle kbd').textContent=usingPad?'View':'H'
   if(mode==='paused')$('#result p').textContent=pauseHelp()
 }
@@ -108,6 +121,7 @@ function changeMode(state,time=performance.now()) {
   document.body.className=state
   document.body.classList.toggle('finished',coasting)
   $('#intro').hidden=mode!=='ready'
+  $('#staging').hidden=mode!=='staging'
   coach.hidden=!race.practice||(mode!=='play'&&mode!=='countdown')
   if(!coach.hidden)practiceDistance()
   countdown.hidden=true
@@ -121,40 +135,56 @@ function changeMode(state,time=performance.now()) {
     const paused=mode==='paused'
     if(paused){
       $('#overview .map-caption span').textContent=(Math.max(0,race.player.s)/1000).toFixed(2)+' / '+(FINISH/1000).toFixed(2)+' km'
-      drawCourse($('#overview canvas'),race)
+      drawCourse($('#overview canvas'),race,race.section)
     }
-    $('#event-name').textContent=race.practice?'QUARTERBRIDGE':'BLIND CREST'
+    $('#event-name').textContent=race.section?sectionLabel(race.section):race.practice?'QUARTERBRIDGE':'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=paused?pauseHelp():feedback(race)
     showStandings(race.standings)
-    $('#record').textContent=coasting&&!tester?personalBest(race.practice?'bend':'race',race.practiceTime??race.player.finish):''
+    const record=race.section?'section:'+race.section.from+'-'+race.section.to:race.practice?'bend':'race'
+    $('#record').textContent=coasting&&!tester?personalBest(record,race.practiceTime??race.player.finish):''
     $('#telemetry').textContent=paused||coasting&&!race.practice?'':braking(race)
-    $('#next').textContent=paused?'Resume':race.practice?'Retry bend':'Race again'
-    $('#alternate span').textContent=race.practice?'Race menu':'Practice bend'
+    $('#next').textContent=paused?'Resume':race.practice?'Retry':'Race again'
+    $('#alternate span').textContent=race.practice?'Race menu':'Practice'
+    $('#choose').hidden=!race.practice
     shortcuts()
   }
   dirty=true
   then=time
 }
-function reset(){
-  if(mode==='loading')return
-  race=rollingStart();bank=0
-  changeMode('ready')
-}
+function reset(){if(mode!=='loading')setRun(rollingStart(),false)}
 function signal(n){
   countdown.dataset.count=n
   count.textContent=n||'GO!'
   countdown.hidden=false
   audioEngine.signal(n===0,race)
 }
+const nextFrame=()=>new Promise(requestAnimationFrame)
+async function setRun(next,play){
+  race=next
+  bank=0
+  const pending=prepareCourse(race.player.s)
+  if(pending){
+    changeMode('staging')
+    dirty=false
+    await pending
+    if(race!==next)return
+    // Upload buffers and meter the new scene behind the transition.
+    dirty=true
+    await nextFrame()
+    await nextFrame()
+    if(race!==next)return
+  }
+  if(!play)return changeMode('ready')
+  changeMode('countdown')
+  const seconds=race.practice?2:3
+  signal(seconds)
+  then=performance.now()+seconds*1000
+}
 function start(practice=false){
-  if(mode==='end'||practice)reset()
-  if(mode==='ready'){
-    if(practice)race=practiceStart()
-    changeMode('countdown')
-    const seconds=practice?2:3
-    signal(seconds)
-    then=performance.now()+seconds*1000
+  if(mode==='ready'||mode==='end'||practice){
+    audioEngine.unlock()
+    setRun(practice?practiceStart(selected):rollingStart(),true)
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')
@@ -223,12 +253,12 @@ function key(id,k,time){
     start()
     if(mode==='play')then=time
   }else advance(time)
-  if(k!=null && (mode==='countdown'||mode==='play')){
+  if(k!=null && (mode==='countdown'||mode==='play'||mode==='staging')){
     held.set(id,k==='left'?-1:k==='right'?1:k)
   }else held.delete(id)
 }
 function pause(){
-  if(mode==='countdown')reset()
+  if(mode==='countdown'||mode==='staging')reset()
   else if(mode==='play')changeMode('paused')
 }
 function usePad(active){
@@ -238,7 +268,7 @@ function usePad(active){
   shortcuts()
 }
 function pollController(){
-  if(padIndex<0||document.hidden||!document.hasFocus()||assists.open)return
+  if(padIndex<0||document.hidden||!document.hasFocus()||assists.open||sections.open)return
   const prev=pad
   pad=readPad(navigator.getGamepads()[padIndex])
   if(!pad){
@@ -267,7 +297,7 @@ addEventListener('gamepadconnected',e=>{
   }
 })
 addEventListener('keydown',e=>{
-  if(assists.open)return
+  if(assists.open||sections.open)return
   const go=e.code==='Enter'||e.code==='Space'
   if(go&&e.target instanceof HTMLButtonElement)return
   if(e.code in keyMap||go)e.preventDefault()
@@ -279,6 +309,10 @@ addEventListener('keydown',e=>{
   }
   if(go||e.code in keyMap||e.code==='KeyR'||e.code==='KeyB')usePad(false)
   if(e.code==='KeyB')practiceBend()
+  if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+    e.preventDefault()
+    chooseSection()
+  }
   if(e.code==='KeyR'){
     const throttle=Array.from(held).find(([,v])=>v==='gas')
     reset()
@@ -294,12 +328,12 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
 addEventListener('blur',()=>{if(!tester)pause()})
 addEventListener('resize',()=>{
-  if(mode==='paused')drawCourse($('#overview canvas'),race)
+  if(mode==='paused')drawCourse($('#overview canvas'),race,race.section)
   dirty=true
 })
 $('#launch').onclick=$('#next').onclick=launch
-$('#practice').onclick=practiceBend
-$('#alternate').onclick=()=>race.practice?reset():practiceBend()
+$('#practice').onclick=$('#choose').onclick=chooseSection
+$('#alternate').onclick=()=>race.practice?reset():chooseSection()
 $('#pause').onclick=pause
 for(const b of arrows){
   const control=b.dataset.control
@@ -332,7 +366,8 @@ async function main(){
   await next(71)
   const world=new T.Group()
   scene.add(world)
-  const updateCourse=await mountainCourse(world,moving,maps,frontages,renderer)
+  const {update:updateCourse,prepare}=await mountainCourse(world,moving,maps,frontages,renderer)
+  prepareCourse=prepare
   await next(82)
   const scatter=debris(world,moving)
   const animals=wildlife(moving)

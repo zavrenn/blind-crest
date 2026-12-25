@@ -24,7 +24,8 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 | S or ↓ | Brake |
 | A / D or ← / → | Steer left or right |
 | Q / E | Make small left or right corrections at 30% steering input |
-| B | Practice Quarterbridge from the menu or retry it during practice |
+| M | Choose a practice section from the menu, pause or results |
+| B | Start or retry the selected section, initially Quarterbridge |
 | H | Show or hide the race HUD |
 | Escape or P | Pause or resume |
 | R | Return to the rolling start |
@@ -42,6 +43,8 @@ Open **Assists** before a race or while paused to choose the map, corner preview
 Hold the throttle down Bray Hill and leave room to land after Ago’s Leap. On the approach to Quarterbridge, brake between the **300** and **250** boards. Aim for about 75 km/h, hold right as the road turns and accelerate as it opens up.
 
 Press **B** from the start screen to practice Quarterbridge. The run starts at speed on the approach and ends as you exit the corner.
+
+For another section, select **Practice** or press **M**. Pick a preset, tap the map to move the start or enter the two distances in kilometres to the nearest metre. Opening the picker during a paused race sets up a run starting 200 m back. Each pair of timing gates has its own best time. Use **B** to retry with the same starting conditions.
 
 ## Simulation and rendering
 

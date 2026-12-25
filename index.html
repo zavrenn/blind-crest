@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Blind Crest. Race three riders. Enter to start, B to practice the bend. Hold W for throttle, S for brakes, A and D to steer, Q and E for fine adjustments. H toggles the race HUD. R restarts and Escape pauses."></canvas>
+  <canvas id="game" aria-label="Blind Crest. Race three riders. Enter to start, B to practice, M to choose a section. Hold W for throttle, S for brakes, A and D to steer, Q and E for fine adjustments. H toggles the race HUD. R restarts and Escape pauses."></canvas>
   <section id="load"><div><span class="flag"></span>BLIND CREST</div><progress max="100" value="0"></progress><small></small></section>
   <div id="intro" hidden>
     <div class="event">
@@ -19,7 +19,7 @@
     <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="/licenses.txt" target="_blank" rel="noopener">Copernicus DEM &amp; credits</a></div>
     <div class="start">
       <div class="actions">
-        <button id="practice" class="secondary"><kbd>B</kbd> Practice bend</button>
+        <button id="practice" class="secondary" aria-haspopup="dialog"><kbd>M</kbd> Practice</button>
         <button id="launch">Start race <svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h6l6 8-6 8H2l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor"/></svg></button>
       </div>
       <div class="keys"><span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Q</kbd><kbd>E</kbd> Fine steer</span></div>
@@ -66,13 +66,29 @@
     <h1></h1><p></p>
     <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
-    <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button></div></div>
+    <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button>
+    <button id="choose" class="secondary" aria-haspopup="dialog">Sections</button></div></div>
     <aside id="overview">
       <div class="map-caption"><strong>Mountain Course</strong><span></span></div>
       <canvas aria-label="Full course and rider positions"></canvas>
       <div class="legend"><span>You</span><span>27</span><span>8</span><span>64</span></div>
     </aside>
   </section>
+  <dialog id="sections" aria-labelledby="sections-title">
+    <form>
+      <div>
+        <h2 id="sections-title"><span class="flag"></span>Practice</h2>
+        <select aria-label="Section preset"></select>
+        <label>Start (km)<input name="from" type="number" min="0" max="60.719" step=".001" required></label>
+        <label>Finish (km)<input name="to" type="number" min=".001" max="60.72" step=".001" required></label>
+        <output></output>
+        <div class="actions"><button>Ride section</button><button type="button" class="secondary">Back</button></div>
+      </div>
+      <div><canvas aria-label="Choose a starting point on the Mountain Course"></canvas>
+      <p>Select a point on the route to move the start.</p></div>
+    </form>
+  </dialog>
+  <div id="staging" hidden role="status"><span class="flag"></span>Preparing section</div>
   <button id="options" class="secondary" aria-haspopup="dialog">Assists</button>
   <dialog id="assists" aria-labelledby="assists-title">
     <form method="dialog">

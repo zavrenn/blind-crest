@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace,practiceStart,rollIn,rollOut,step,STEP} from '../src/race.js'
-import {BEND_EXIT} from '../src/track.js'
+import {newRace,practiceStart,referenceInput,rollIn,rollOut,step,STEP} from '../src/race.js'
+import {BEND_EXIT,FINISH} from '../src/track.js'
 import {braking,feedback,personalBest} from '../src/results.js'
 
 const open={gas:1,brake:0,steer:0}
@@ -64,5 +64,34 @@ test('the field on either side of No. 27 at the practice exit leaves room during
       assert.equal(r.bump,0)
       if(Math.abs(p.s-o.s)<1.7)assert.ok(Math.abs(p.x-o.x)>.3)
     }
+  }
+})
+
+test('custom timing gates work across jumps, a hairpin, the mountain and the finish',()=>{
+  for(const from of [0,1254,27644,39458,44010,FINISH-150,FINISH-1]){
+    const to=Math.min(FINISH,from+185),section={from,to}
+    const r=practiceStart(section)
+    rollIn(r,1)
+    assert.ok(r.player.s>=from&&r.player.s<from+.55)
+    assert.ok(r.gateTime<=1e-8&&r.gateTime>=-STEP)
+    const retry=practiceStart(section)
+    for(let i=1;i<=37;i++)rollIn(retry,i/37)
+    assert.deepEqual(r,retry)
+    while(!r.result&&r.time<25)step(r,referenceInput(r))
+    assert.equal(r.result,'Section clear')
+    assert.equal(r.standings,undefined)
+    const {lastS,s}=r.player
+    const time=r.time-STEP*(s-to)/(s-lastS)-r.gateTime
+    assert.equal(r.practiceTime,time)
+    assert.ok(feedback(r).endsWith(((to-from)/1000).toFixed(3)+' km'))
+    for(let i=0;i<90;i++)rollOut(r)
+    assert.equal(r.practiceTime,time)
+    assert.equal(retry.result,'')
+  }
+})
+
+test('invalid or reversed practice gates cannot start the simulation',()=>{
+  for(const [from,to] of [[1,1],[800,600],[-1,10],[50,FINISH+1],[NaN,100],[1,1.5]]){
+    assert.throws(()=>practiceStart({from,to}),RangeError)
   }
 })

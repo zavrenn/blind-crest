@@ -24,6 +24,7 @@ export function personalBest(kind,seconds){
 
 export function feedback(r){
   const p=r.player
+  if(r.practiceTime&&r.section)return clockText(r.practiceTime)+'   /   '+((r.section.to-r.section.from)/1000).toFixed(3)+' km'
   if(r.practiceTime)return r.practiceTime.toFixed(3)+' s through Quarterbridge'
   if(r.standings){
     const split=Math.abs(r.gap).toFixed(3)
