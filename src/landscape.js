@@ -323,13 +323,18 @@ function asphalt(maps) {
       // either side. Leave a narrow strip of bare asphalt at each edge.
       float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;
       if(y>=8350.&&y<12535.)whiteEdge=(x>0.&&y>12372.&&y<12446.)?1.:0.;
-      if(y>=21714.&&y<23027.||y>=23786.&&y<24934.)whiteEdge=0.;
+      if(y>=21714.&&y<23027.||y>=23786.&&y<25770.)whiteEdge=0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
       // Double white lines over the crests at Crosby and Cronk-y-Voddy.
       if(y>=7880.&&y<8350.||y>=17542.&&y<17882.){
         float pair=abs(lane-.146)+erosion;
         paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
+      }
+      // Only the left line is continuous through the right at Bishopscourt.
+      if(y>=25400.&&y<25664.){
+        float pair=abs(lane-.146)+erosion;
+        paint=(1.-smoothstep(.051-dx,.064+dx,pair))*(x<0.?1.:dash);
       }
       // Controlled crossings at the village junctions.
       float crossingD=min(min(abs(y-279.),abs(y-7669.)),min(abs(y-569.),abs(y-1151.)));
@@ -347,6 +352,13 @@ function asphalt(maps) {
         float giveWay=stopLine*step(.19,fract(x*1.45));
         paint=max(stripes,giveWay)*step(.18,edgeDistance);
       }else paint=max(paint,stopLine*step(.257,edgeDistance));
+      // Pull back to the left ahead of the solid white line.
+      if(y>25360.&&y<25369.){
+        float t=(y-25361.)/6.;
+        float offset=abs(x-.42+1.16*t*t)+erosion;
+        float w=t<.71?.104:.37*(1.-t)/.29;
+        paint=max(paint,(1.-smoothstep(w-.014-dx,w+.014+dx,offset))*step(0.,t)*step(t,1.));
+      }
       // Direction arrows on the run down to the junction.
       float arrowD=y-(y<1985.?1941.:2030.);
       float shaft=abs(lane-1.87);

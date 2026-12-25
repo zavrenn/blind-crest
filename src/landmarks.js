@@ -185,6 +185,59 @@ function rhencullenFence(trim,from,to){
   }
 }
 
+// A short close-boarded screen gives way to two rails around the paddock.
+function bishopscourtFence(trim,from,to){
+  const p=(s,h,d=0)=>point(s,-width(s)-1.54-d,h)
+  const timber=color(0xd4a463),oak=color(0x907d5f)
+  for(let s=Math.max(25222,from);s<Math.min(to,25246);s+=2){
+    trim.box(p(s,-.17,.08),.124,2.16,.13,heading(s),oak)
+    for(let i=0;i<14;i++){
+      const t=s+(i+.5)/7
+      const wood=scale(timber,.84+.137*Math.sin(t*23))
+      trim.box(p(t,-.15),.043,2.06,.141,heading(t),wood,oak)
+    }
+    trim.line(p(s,1.91),p(s+2,1.91),.063,oak,.063,4)
+  }
+  if(from<=25246&&to>25246)trim.box(p(25246,-.17,.08),.124,2.16,.13,heading(25246),oak)
+  if(from<=25338&&to>25338)trim.box(p(25338,-.4,.51),.146,1.59,.15,heading(25338),oak,zinc)
+  for(let s=Math.max(from,25250);s<Math.min(to,25338);s+=2){
+    trim.box(p(s,-.4,.51),.146,1.59,.15,heading(s),oak,zinc)
+    for(const h of [.54,1.06])trim.line(p(s,h,.42),p(s+2,h,.42),.077,oak,.077,4)
+  }
+}
+
+function estateEntrance({ashlar,trim}){
+  const a=heading(25343)
+  const p=(s,h,d=0)=>point(s,-width(s)-3.9-d,h)
+  const green=color(0x253d31)
+  for(const s of [25339.8,25346.2]){
+    ashlar.box(p(s,-.28),.82,2.41,.86,a,white,grey)
+    trim.box(p(s,2.1),.97,.18,1,a,grey,zinc)
+    trim.box(p(s,2.28),.73,.12,.79,a,grey)
+    for(const h of [.21,.86,1.6])trim.line(p(s,h),p(25343,h),.04,green)
+  }
+  for(let i=-17;i<=17;i++){
+    const s=25343+.159*i
+    trim.line(p(s,.13),p(s,1.83-.09*Math.cos(.18*i)),.018,green)
+  }
+  // Pillar box in front of the stone pier.
+  const box=(h,d=0)=>p(25346.2,h,d-.79)
+  trim.line(box(-.18),box(.27),.244,black,.244,16)
+  trim.line(box(.27),box(1.41),.221,red,.221,16)
+  trim.line(box(1.41),box(1.48),.277,red,.277,16)
+  trim.line(box(1.48),box(1.57),.248,red,.031,16)
+  trim.box(box(.74,-.22),.014,.24,.16,a,white)
+  trim.box(box(1.17,-.215),.043,.058,.26,a,black)
+}
+
+function bendWarning({sign,trim},s){
+  const a=heading(s),x=-width(s)-1.31
+  const p=(d,h)=>point(s-.047,x+d,h)
+  trim.line(point(s+.083,x,-.22),point(s+.083,x,3.15),.048,grey)
+  trim.box(point(s,x,2.07),.99,1.13,.061,a,color(0xffdd23))
+  sign.quad(p(-.451,2.26),p(.451,2.26),p(.451,3.08),p(-.451,3.08),white,272/2048,232/2048,1656/2048,1078/2048)
+}
+
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -252,7 +305,11 @@ export function landmarks(batch,from,to){
   if(here(24371))for(const side of [-1,1])rhencullenSign(batch,24371,side)
   if(to>24524&&from<24570)overhead(batch,from,to,24524,24570,1,[24563])
   if(to>24620&&from<=24700)rhencullenFence(batch.trim,from,to)
-  if(to>24742.5&&from<24935)overhead(batch,from,to,24742.5,24935,1,[24742.5],-7.5)
+  if(to>24742.5&&from<25052)overhead(batch,from,to,24742.5,25052,1,[24742.5],-7.5)
+  if(to>25222&&from<25338)bishopscourtFence(batch.trim,from,to)
+  if(here(25343))estateEntrance(batch)
+  if(here(25392))bendWarning(batch,25392)
+  if(to>25522&&from<25740)overhead(batch,from,to,25522,25740,1,[25600])
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

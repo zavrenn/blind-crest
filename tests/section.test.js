@@ -137,6 +137,21 @@ test('the three cottages at Rhencullen face the road and leave the landing clear
   assert.equal(glazed.size,3)
 })
 
+test('the Bishopscourt tower rises above the hall behind the estate wall',()=>{
+  const {meshes}=transfer(25360)
+  const {position,wallHeight}=Object.fromEntries(meshes.find(m=>m.name==='stone').attributes)
+  assert.equal(wallHeight.length,position.length/3)
+  const top=[0,0]
+  for(let i=0;i<wallHeight.length;i++){
+    const [s,x]=roadCoordinates(25400,position[i*3],position[i*3+2])
+    if(x<-35&&x>-63&&s>25376&&s<25408){
+      const wing=s<25391?0:1
+      top[wing]=Math.max(top[wing],wallHeight[i])
+    }
+  }
+  assert.ok(top[0]>10&&top[1]>top[0]+3)
+})
+
 test('adjoining road sections share their edge vertices after transfer',()=>{
   const road=from=>transfer(from).meshes.find(m=>m.name==='road').attributes.find(([key])=>key==='position')[1]
   const before=road(0),after=road(sectionLength),finish=road(FINISH-sectionLength)

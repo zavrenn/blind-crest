@@ -99,23 +99,24 @@ export function wall(section,side,start,end,high){
   }
   for(let row=0;row<=levels;row++){
     const coping=row===levels
+    const capped=coping&&side<0&&start>=25347&&start<25488
     const repair=side===1&&start>975&&start<1649
     let prev=start
     while(prev<end-.002){
       const soldier=coping&&repair&&Math.sin(.35*prev)+Math.sin(.104*prev)>.68
-      const len=rand(.172,.743)*(soldier?.62:coping?.769:.949+.294*Math.cos(.377*prev+row*2.65))
+      const len=capped?rand(.77,1.33):rand(.172,.743)*(soldier?.62:coping?.769:.949+.294*Math.cos(.377*prev+row*2.65))
       const next=prev+len+.153>end?end:prev+len
       const s=(prev+next)*.5
       b.index=strips[Math.floor(s-start)]
       const ds=.532*(next-prev)
       const low=bedHeight(s,row)
-      const high=coping?low+rand(.087,.213)*(soldier?1.35:.92):bedHeight(s,row+1)
+      const high=capped?low+.14:coping?low+rand(.087,.213)*(soldier?1.35:.92):bedHeight(s,row+1)
       const dh=(high-low)*.559
       const y=(high+low)*.5
       const count=11
-      const reach=rand(.048,.152)
+      const reach=capped?.195:rand(.048,.152)
       const shape=rand(.216,.791)
-      const tilt=rand(-.307,.307),skew=rand(-.224,.224)
+      const tilt=capped?0:rand(-.307,.307),skew=capped?0:rand(-.224,.224)
       const col=rand(.61,1.48)*(side>0?s>1000?1.916:1.5:1.186)
       const r=rand(.92,1.13),blue=rand(.83,1.07)
       // Adjacent runs come from the same quarry. The sheltered lower

@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,rhencullenGables,courthouse,chapel,kiosk,busShelter,garageSign,fillingStation} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,rhencullenGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -443,7 +443,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   random=rng(7729+Math.round(s*10))
   const extra=rng(8713+Math.floor(s*1e4))
   const side=Math.sign(x),left=-length/2,right=length/2
-  const roof=s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const hip=s===25232.8?depth*.5:0
+  const roof=hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
   const eave=stories*2.75+(terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
   const [px,cy,pz]=centre
@@ -454,8 +455,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
-    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4].includes(s)
-  const bare=!limewashed&&!terrace&&(s===13316||s===23960||random()<(s<1900?.085:.29))
+    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8].includes(s)
+  const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
   const tint=bare?color(0xffffff).multiplyScalar(1.45):color(pick([0xfff8e9,0xffffff,0xf8eed9,0xfffafa,0xefecec,0xe6e9e5,0xe1dad0]))
@@ -467,7 +468,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
   if(s===23638.2||s===24456.2)tint.set(0xefe1b2).multiplyScalar(1.5)
   if(terrace)tint.set(s>24031&&s<24079?0x787d89:s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
-  if(s===24611.2)tint.set(0xfbf4cb).multiplyScalar(1.51)
+  if(s===24611.2||s===25232.8)tint.set(0xfbf4cb).multiplyScalar(1.51)
   if(row){
     tint.set(s===24731.7?0xf1f7ff:0xffea9e).multiplyScalar(1.62)
     paint.set(s===24731.7?0x842019:0x525c45)
@@ -480,7 +481,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39)&&t===left&&s!==24456.2)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
+    if((!terrace||s<39)&&t===left&&!hip&&s!==24456.2)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
     if(!terrace&&Math.sin(s*6.32)>.042){
       const cut=rng(Math.floor(s*36363))
       const rock=bare?color(0xa69e91):tint.clone().multiplyScalar(.803+cut()*.256)
@@ -523,15 +524,17 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     const base=face.vertices.length/3
     face.quad(pt(t,bottom),pt(t,bottom,depth),pt(t,eave,depth),pt(t,eave),tint,depth/2,(eave-bottom)/2,0,0,low)
     const middle=depth*.5
-    face.vertex(pt(t,eave+roof,middle),tint,middle*.5,(eave+roof-bottom)*.5)
-    face.index.push(base+3,base+2,base+4)
-    for(const d of [0,depth]) {
-      const over=t+Math.sign(t)*.17
-      batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
+    if(!hip){
+      face.vertex(pt(t,eave+roof,middle),tint,middle*.5,(eave+roof-bottom)*.5)
+      face.index.push(base+3,base+2,base+4)
+      for(const d of [0,depth]){
+        const over=t+Math.sign(t)*.17
+        batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
+      }
     }
-    const stack=terrace?t===left||!row&&s>50:random()<.75
+    const stack=hip?t===left:terrace?t===left||!row&&s>50:random()<.75
     if(stack) {
-      const chimney=t-Math.sign(t)*.345
+      const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
       face.box(pt(chimney,eave+roof-.93,depth*.5),.94,2.16,.59,a,chimneyTint,tint)
       box(chimney,eave+roof-.42,depth*.5,.64,.479,1.014,grey,black)
@@ -546,7 +549,12 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=color(s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=hip?color(0x888f96):color(s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const ridgeEnd=hip?right-hip:right+.18
+  if(hip)for(const side of [-1,1]){
+    const end=side*(right+.18),peak=pt(side*ridgeEnd,eave+roof,depth*.5)
+    batch.roof.quad(pt(end,eave-.15,-.21),pt(end,eave-.15,depth+.21),peak,peak,slate,depth/2.6,1.8)
+  }
   for(const d of [-.21,depth+.21]){
     if(d<0&&Math.abs(x)-depth*.5<width(s)+1.8){
       // The eye passes close enough to see the lapped edges of these slates.
@@ -577,11 +585,11 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
       continue
     }
-    batch.roof.quad(pt(left-.18,eave-.15,d),pt(right+.18,eave-.15,d),pt(right+.18,eave+roof,depth*.5),pt(left-.18,eave+roof,depth*.5),slate,length/2.6,1.8)
+    batch.roof.quad(pt(left-.18,eave-.15,d),pt(right+.18,eave-.15,d),pt(ridgeEnd,eave+roof,depth*.5),pt(-ridgeEnd,eave+roof,depth*.5),slate,length/2.6,1.8)
   }
-  batch.trim.line(pt(left-.21,eave+roof,depth*.5),pt(right+.21,eave+roof,depth*.5),.115,grey)
+  batch.trim.line(pt(-ridgeEnd,eave+roof,depth*.5),pt(ridgeEnd,eave+roof,depth*.5),.115,grey)
   const ridge=[]
-  for(let i=0;i<=8;i++)ridge.push(...pt(mix(left,right,i/8),eave+roof,depth*.5))
+  for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
   if(row?s===24731.7:hasDormer){
@@ -989,6 +997,8 @@ export function streets(section,batch,from,to,heights){
     const site=houseSite(heights,s,x,length,depth,angle)
     if(s===609.6||s===641.2||s===678.9){
       upperSchool(batch,s,site,a,length,depth)
+    }else if(s===25400.9){
+      bishopscourt(batch,site,a)
     }else if(s===23128.6){
       courthouse(batch,site,a,length,depth)
     }else if(kind===4&&(s===16314||s===20496.8||s===23277.6||s===23923.3)){

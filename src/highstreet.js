@@ -348,8 +348,7 @@ export function rhencullenGables({lime,ashlar,trim,window,roof},site,a,s,length,
   for(const d of [1.83,2.17])trim.line(pt(2.24,cap,d),pt(2.24,cap+.46,d),.118,color(0x9c684c))
 }
 
-// The lower entrance wings step out from the long courtroom by the school.
-export function courthouse({stone,trim},site,a,length,depth){
+function stonework({stone,trim},site,a){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
   const pt=(t,h,d)=>[x+d*c+t*sn,y+h,z+d*sn-t*c]
   const start=stone.vertices.length
@@ -357,22 +356,35 @@ export function courthouse({stone,trim},site,a,length,depth){
   const low=rock.clone().multiplyScalar(.72)
   const block=(t,b,d,w,h,l)=>stone.box(pt(t,b,d),w,h,l,a,rock,low)
   const coping=color(0xb9b9b2),base=site.bottom
-  const wing=4.36,hall=length-2*wing
-  function battlements(t,span,w,h){
-    block(t,base,0,w,h-base,span)
-    trim.box(pt(t,h-.14,0),w+.22,.18,span+.22,a,coping,lead)
-    trim.box(pt(t,h,0),w-.25,.064,span-.25,a,lead)
+  function battlements(t,span,w,h,d=0){
+    block(t,base,d,w,h-base,span)
+    trim.box(pt(t,h-.14,d),w+.22,.18,span+.22,a,coping,lead)
+    trim.box(pt(t,h,d),w-.25,.064,span-.25,a,lead)
     for(const side of [-1,1]){
       const count=Math.round(span/1.32)
       for(let i=0;i<=count;i++){
         const u=t+(span-.56)*(i/count-.5)
-        block(u,h,side*(w*.5-.23),.5,.61,.61)
-        trim.box(pt(u,h+.61,side*(w*.5-.23)),.57,.066,.66,a,coping)
+        block(u,h,d+side*(w*.5-.23),.5,.61,.61)
+        trim.box(pt(u,h+.61,d+side*(w*.5-.23)),.57,.066,.66,a,coping)
       }
       const n=Math.round(w/1.32)
-      for(let j=1;j<n;j++)block(t+side*(span*.5-.25),h,(j/n-.5)*(w-.56),.64,.61,.52)
+      for(let j=1;j<n;j++)block(t+side*(span*.5-.25),h,d+(j/n-.5)*(w-.56),.64,.61,.52)
     }
   }
+  function finish(){
+    // Weather the stonework from ground level across all the wings.
+    stone.heights??=[]
+    for(let j=start+1;j<stone.vertices.length;j+=3)stone.heights.push(stone.vertices[j]-y)
+    for(let j=start/3*2;j<stone.uv.length;j++)stone.uv[j]*=.38
+  }
+  return {pt,battlements,block,coping,rock,finish}
+}
+
+// The lower entrance wings step out from the long courtroom by the school.
+export function courthouse(batch,site,a,length,depth){
+  const {trim}=batch
+  const {pt,battlements,coping,finish}=stonework(batch,site,a)
+  const wing=4.36,hall=length-2*wing
   battlements(0,hall,depth,6.49)
   const front=(u,h,r)=>pt(u,h,-depth*.5-r)
   for(const side of [-1,1]){
@@ -384,10 +396,48 @@ export function courthouse({stone,trim},site,a,length,depth){
     trim.line(front(side*(hall*.5-.23),-.31,.11),front(side*(hall*.5-.23),6.41,.11),.067,lead)
   }
   for(const t of [-4,0,4])lancet(trim,front,t,2.63,cream)
-  // Coarse blocks with weathering measured from street level.
-  stone.heights??=[]
-  for(let j=start+1;j<stone.vertices.length;j+=3)stone.heights.push(stone.vertices[j]-y)
-  for(let j=start/3*2;j<stone.uv.length;j++)stone.uv[j]*=.38
+  finish()
+}
+
+// The hall and tower hide their roofs behind high parapets. The chapel
+// steps back from the tower and ends in a faceted apse under green slate.
+export function bishopscourt(batch,site,a){
+  const {trim,stone,roof}=batch
+  const {pt,battlements,block,coping,rock,finish}=stonework(batch,site,a)
+  const base=site.bottom,slate=color(0x788886),pane=color(0x314148)
+  battlements(-13.58,13.5,16.8,10.55,2.48)
+  battlements(-1.82,10.1,11.9,14.03,3.94)
+  for(const [t,length,d,floors,cols] of [[-13.58,13.5,10.88,3,3],[-1.82,10.1,9.89,4,2]]){
+    const face=(u,h,r)=>pt(t+u,h,d+r)
+    trim.box(face(0,3.37,.03),.27,.18,length,a,coping)
+    for(let i=0;i<cols;i++)for(let j=0;j<floors;j++){
+      const u=(i-(cols-1)*.5)*3.62,h=.85+j*3.28
+      trim.box(face(u,h,.04),.14,1.97,1.32,a,cream)
+      trim.box(face(u,h+.09,.12),.033,1.79,1.13,a,pane)
+      trim.box(face(u,h+.91,.15),.03,.068,1.17,a,cream)
+      trim.box(face(u,h,.15),.03,1.94,.052,a,cream)
+      trim.box(face(u,h-.11,.08),.33,.13,1.58,a,coping)
+    }
+  }
+  for(const d of [-9.15,-4.49]){
+    block(-3.37,base,d,4.71,8.25-base,7.1)
+    for(const side of [-1,1])roof.quad(pt(-7,8.17,d+side*2.45),pt(.29,8.17,d+side*2.45),
+      pt(.29,10.92,d),pt(-7,10.92,d),lead,2.6,1.52)
+  }
+  block(8.39,base,-4.02,8.18,6.74-base,16.58)
+  const tip=pt(16.68,11.47,-4.02)
+  for(const side of [-1,1]){
+    const d=-4.02+side*4.09
+    roof.quad(pt(0,6.67,d+side*.17),pt(16.68,6.67,d+side*.17),tip,pt(0,11.47,-4.02),slate,5.84,2.7)
+    for(const t of [5.3,8.83,12.36,15.89])lancet(trim,(u,h,r)=>pt(u,h,d+side*r),t,3.26,coping)
+    const edge=(q,h)=>pt(16.68+4.09*Math.sin(q),h,-4.02+side*4.09*Math.cos(q))
+    for(let i=0;i<2;i++){
+      const q=i*Math.PI/4,r=q+Math.PI/4
+      stone.quad(edge(q,base),edge(r,base),edge(r,6.74),edge(q,6.74),rock,3.13,6.74-base)
+      roof.quad(edge(q,6.74),edge(r,6.74),tip,tip,slate,1.19,2.65)
+    }
+  }
+  finish()
 }
 
 // Small roadside chapels with lancets on the long walls. At Barregarrow
