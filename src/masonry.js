@@ -100,7 +100,7 @@ export function wall(section,side,start,end,high){
   }
   for(let row=0;row<=levels;row++){
     const coping=row===levels
-    const capped=coping&&side<0&&start>=25347&&start<25488
+    const capped=coping&&(side<0?start>=25347&&start<25488:start>=31080&&start<31113)
     const repair=side===1&&start>975&&start<1649
     let prev=start
     while(prev<end-.002){
@@ -130,7 +130,7 @@ export function wall(section,side,start,end,high){
       // light bands on the low inside stones at the apex.
       const marked=side>0&&(s>1092&&s<1162||s>2090&&s<2167)&&low<.387
       const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46
-      const paint=marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
+      const paint=capped&&side>0?2.21:marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
       const endFace=next===end?1:prev===start?-1:0
       const u0=random(),v0=random(),scale=rand(.43,1.09)
       const slope=(top(next)-top(prev))/(next-prev)

@@ -225,6 +225,11 @@ export function signPaint(){
       ctx.fillText(name,1458,y,121)
       if(y<1010)ctx.fillRect(1393,y+8,129,1)
     }
+    ctx.fillStyle='#fff1d4'
+    ctx.fillRect(1558,506,468,51)
+    ctx.fillStyle='#3f332e'
+    ctx.font='bold 39px Georgia, serif'
+    ctx.fillText('SULBY GLEN HOTEL',1792,533,421)
     ctx.translate(1792,256)
     ctx.fillStyle='#1a2026'
     ctx.beginPath()
@@ -493,11 +498,11 @@ export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,de
   for(const d of [1.83,2.17])trim.line(pt(2.24,cap,d),pt(2.24,cap+.46,d),.118,color(0x9c684c))
 }
 
-function stonework({stone,trim},site,a){
+function stonework({stone,trim},site,a,brightness=2.57){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
   const pt=(t,h,d)=>[x+d*c+t*sn,y+h,z+d*sn-t*c]
   const start=stone.vertices.length
-  const rock=color(0xd2e1f4).multiplyScalar(2.57)
+  const rock=color(0xd2e1f4).multiplyScalar(brightness)
   const low=rock.clone().multiplyScalar(.72)
   const block=(t,b,d,w,h,l)=>stone.box(pt(t,b,d),w,h,l,a,rock,low)
   const coping=color(0xb9b9b2),base=site.bottom
@@ -642,6 +647,76 @@ export function chapel(batch,site,angle,length,depth,stone=false){
   trim.box(face(0,eaves+1.24,.08),1.34,.78,.145,a,lead)
   trim.box(face(0,eaves+1.24,.145),1.17,.61,.12,a,cream)
   trim.line(pt(0,eaves+pitch,-l-.25),pt(0,eaves+pitch,l+.25),.136,lead)
+}
+
+// The gable faces the course. The square corner of the chapel gives
+// way to an octagonal belfry and a flared slate spire.
+export function sulbyChurch(batch,site,a){
+  const {trim,stone,roof}=batch
+  const {pt,block,rock,coping,finish}=stonework(batch,site,a,1.96)
+  coping.multiplyScalar(.73)
+  const w=5.26,l=10.51,base=site.bottom,eave=5.61,peak=11.42
+  const slate=color(0x727888),glass=color(0x1d252b)
+  block(0,base,0,l*2,eave-base,2*w)
+  for(const side of [-1,1]){
+    const t=side*(w+.19),d=side*l
+    stone.quad(pt(-w,eave,d),pt(w,eave,d),pt(0,peak,d),pt(0,peak,d),rock,w*2,peak-eave)
+    roof.quad(pt(t,eave-.09,-l-.21),pt(t,eave-.09,l+.21),pt(0,peak,l+.21),pt(0,peak,-l-.21),slate,6.7,2.24)
+    trim.line(pt(t,eave-.083,-l-.22),pt(0,peak,-l-.22),.104,coping)
+    trim.line(pt(t,eave-.08,-l-.22),pt(t,eave-.08,l+.22),.084,lead)
+    const wall=(u,h,r)=>pt(side*(w+r),h,u)
+    for(let i=0;i<6;i++){
+      const at=-6.16+2.76*i
+      lancet(trim,wall,at,2.97,coping)
+      block(side*w,base,at-1.38,.45,4.93-base,.87)
+      trim.box(wall(at-1.38,4.87,.13),.55,.139,.72,a,coping)
+    }
+  }
+  trim.line(pt(0,peak,-l-.25),pt(0,peak,l+.25),.1,lead)
+  roof.ridges.push(new Float32Array([...pt(0,peak,-l),...pt(0,peak,l)]))
+  const front=(t,h,r=.11)=>pt(t,h,-l-r)
+  for(const t of [-1.55,0,1.55])lancet(trim,(u,h,r)=>front(u,h+3.1,r),t,t?2.84:3.62,coping)
+  for(const side of [-1,1]){
+    const edge=i=>front(side*2.35*(1-(i/12)**1.82),6.18+3.19*i/12,.23)
+    for(let j=0;j<12;j++)trim.line(edge(j),edge(j+1),.115,coping)
+    trim.line(front(side*2.35,3.74,.23),edge(0),.115,coping)
+    block(side*3.07,base,-l,.97,7.54-base,.54)
+    trim.box(front(side*3.07,7.52,0),1.07,.18,.64,a,coping)
+    trim.box(front(side*1.64,.07,.37),.07,2.51,1.47,a,iron)
+    trim.box(front(side*1.64,.11,.43),.08,2.27,1.29,a,color(0x573028))
+    for(let j=-3;j<=3;j++)trim.line(front(side*1.64+j*.17,.18,.48),front(side*1.64+j*.17,2.37,.48),.014,iron)
+    trim.line(front(side*3.16,2.75,.72),front(0,3.57,.72),.091,lead)
+  }
+  trim.line(front(0,8.28,.15),front(0,8.28,.19),.617,glass,.617,20)
+  for(let j=0;j<6;j++){
+    const petal=i=>front(.54*Math.cos(i*TAU/6),8.28+.54*Math.sin(i*TAU/6),.225)
+    trim.line(petal(j),petal(j+1),.075,coping)
+    trim.line(petal(j),front(0,8.28,.225),.032,coping)
+  }
+  block(0,base,-l,.71,2.74-base,6.31)
+  stone.quad(front(-3.16,2.74,.36),front(3.16,2.74,.36),front(0,3.54,.36),front(0,3.54,.36),rock,6.3,.86)
+  for(const side of [-1,1])roof.quad(front(0,3.57,0),front(0,3.57,.77),front(side*3.19,2.74,.77),front(side*3.19,2.74,0),slate,.29,1.3)
+  const tower=(t,y,d)=>pt(t-4.45,y,d-9.48)
+  block(-4.45,base,-9.48,3.18,8.78-base,3.18)
+  for(const h of [.35,4.58,8.64])trim.box(tower(0,h,0),3.39,.167,3.39,a,coping,lead)
+  for(const h of [.31,4.18]){
+    lancet(trim,(u,y,r)=>tower(.68*u,h+y,-1.59-r),0,2.11,coping)
+    for(const d of [-.58,.58])lancet(trim,(u,y,r)=>tower(-1.59-r,h+y,d+u*.51),0,2.11,coping)
+  }
+  const ring=(i,r,h)=>tower(Math.cos(i*TAU/8)*r,h,Math.sin(i*TAU/8)*r)
+  for(let i=.5;i<8;i++){
+    stone.quad(ring(i,1.61,8.73),ring(i+1,1.61,8.73),ring(i+1,1.61,11.96),ring(i,1.61,11.96),rock,1.29,3.23)
+    trim.line(ring(i,1.62,8.76),ring(i,1.62,12),.134,coping)
+    for(const j of [.19,.5,.81])trim.line(ring(i+j,1.56,11.58),ring(i+j,1.61,11.89),.095,coping,.124,6)
+    trim.line(ring(i,1.67,11.89),ring(i+1,1.67,11.89),.13,lead)
+    for(const [r,h,q,y] of [[1.77,12,.89,13.82],[.89,13.82,.044,17.16]]){
+      roof.quad(ring(i,r,h),ring(i+1,r,h),ring(i+1,q,y),ring(i,q,y),slate,.43,1.2)
+      trim.line(ring(i,r,h),ring(i,q,y),.029,lead)
+    }
+  }
+  trim.line(tower(0,17,0),tower(0,17.87,0),.038,iron)
+  trim.line(tower(-.24,17.58,0),tower(.24,17.58,0),.033,iron)
+  finish()
 }
 
 // A square stone bell tower stands above the trees in the churchyard.
@@ -841,6 +916,97 @@ export function stationRoadCorner({trim,lime,window,roof},site,a,length,depth){
   trim.line(p(l-.069,.092,.116),p(l-.069,eave,.116),.059,lead)
   lime.heights??=[]
   for(let i=start+1;i<lime.vertices.length;i+=3)lime.heights.push(lime.vertices[i]-y)
+}
+
+// A pair of canted bays flank the entrance. Continue the dark bands
+// around all three faces and set the sash frames behind their surrounds.
+export function sulbyGlenHotel({trim,parget,roof,window,sign},site,a,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const l=length*.5,w=depth*.5,eave=9.43,peak=12.38
+  const plaster=color(0xffebbf).multiplyScalar(1.58),stone=color(0xc6b99d)
+  const wood=color(0x403334),dark=color(0x1d191c),slate=color(0x707279)
+  const p=(t,h,d=0)=>[x+t*sn+c*(d+w),y+h,z-t*c+sn*(d+w)]
+  const box=(t,h,d,span,b,r,tint,base=tint)=>trim.box(p(t,h,d),r,b,span,a,tint,base)
+  parget.box(p(0,site.bottom,-w),depth,eave-site.bottom,length,a,plaster,stone)
+  for(const side of [-1,1]){
+    const edge=side*l,d=side*(w+.17)-w
+    parget.quad(p(edge,eave),p(edge,eave,-depth),p(edge,peak,-w),p(edge,peak,-w),plaster,depth,peak-eave)
+    roof.quad(p(-l-.13,eave-.12,d),p(l+.13,eave-.12,d),p(l+.13,peak,-w),p(-l-.13,peak,-w),slate,l*.68,w*.38)
+    trim.line(p(-l,eave-.14,d),p(l,eave-.14,d),.091,wood)
+    trim.line(p(edge,eave,d),p(edge,peak,-w),.099,stone)
+    box(side*(l-.42),peak-.93,-w,.79,1.97,1.64,plaster)
+    box(side*(l-.42),peak+1.02,-w,.96,.18,1.86,lead)
+    trim.line(p(side*(l-.16),-.1,.08),p(side*(l-.16),eave-.11,.08),.06,wood)
+  }
+  roof.ridges.push(new Float32Array([...p(-l,peak,-w),...p(l,peak,-w)]))
+  const floor=[.93,4.19,7.31]
+  const bands=[[.04,.29],[.81,.103],[3.48,.121],[3.98,.093],[6.44,.13],[7.09,.084],[9.22,.12]]
+  for(const [h,b] of bands)box(0,h,0,length,b,.22,wood,dark)
+  for(let t=-l+.16;t<l;t+=.39)box(t,9.03,.12,.066,.229,.194,wood)
+  for(let t=-l+1;t<l;t+=1.93)box(t,6.69,.052,1.34,.286,.086,wood)
+  function sash(t,f,d,theta,b){
+    const h=floor[f],rise=f===0?2.16:f===1?1.96:1.62
+    const face=(u,v,r)=>p(t+u*Math.cos(theta)-r*Math.sin(theta),h+v,d+u*Math.sin(theta)+r*Math.cos(theta))
+    const bevel=(u,v,r,span,height,depth,tint)=>trim.box(face(u,v,r),depth,height,span,a+theta,tint)
+    bevel(0,0,.016,b,rise,.048,dark)
+    for(const side of [-1,1]){
+      bevel(side*(b*.5+.067),-.052,.064,.152,rise+.148,.125,plaster)
+      bevel(side*(b*.5+.147),.02,.079,.057,rise+.17,.158,wood)
+      bevel(side*(b*.5-.02),.03,.071,.057,rise,.046,wood)
+      bevel(side*b*.342,.04,.052,b*.236,rise-.052,.014,stone)
+    }
+    const glass=color(f?0x84929e:0x485459)
+    window.quad(face(-b/2,0,.069),face(b/2,0,.069),face(b/2,rise,.069),face(-b/2,rise,.069),glass)
+    bevel(0,rise*.56,.089,b,.072,.074,wood)
+    bevel(0,-.06,.09,b+.35,.093,.24,wood)
+    bevel(0,rise,.104,b+.34,.164,.157,plaster)
+    bevel(0,rise+.152,.091,b+.39,.065,.19,wood)
+    for(const i of [-1,0,1])bevel(i*b*.394,rise+.055,.196,.049,.044,.027,dark)
+  }
+  for(const t of [-8.99,-6.71,-4.37,-2.06,5.11]){
+    for(let f=0;f<3;f++)if(f||t!==-6.71&&t!==5.11)sash(t,f,0,0,1.18)
+  }
+  const entrance=5.11
+  for(const t of [entrance-3.27,entrance+3.27]){
+    const edge=[[-1.76,-.02],[-.85,1.05],[.85,1.05],[1.76,-.02]]
+    for(let j=0;j<3;j++){
+      const [u,d]=edge[j],[v,e]=edge[j+1]
+      const r=(u+v)*.5,q=(d+e)*.5,angle=Math.atan2(e-d,v-u)
+      parget.quad(p(t+u,-.18,d),p(t+v,-.18,e),p(t+v,eave,e),p(t+u,eave,d),plaster,1.56,5.21,0,0,stone)
+      for(const [h,b] of bands)trim.box(p(t+r,h,q),.21,b,Math.hypot(v-u,e-d)+.092,a+angle,wood,dark)
+      for(let f=0;f<3;f++)sash(t+r,f,q,angle,j===1?1.07:.74)
+      trim.box(p(t+r,6.68,q),.164,.264,.986,a+angle,wood)
+      const tip=p(t,10.64,.34)
+      roof.quad(p(t+u,eave,d+.18),p(t+v,eave,e+.18),tip,tip,slate,1,.8)
+      trim.line(p(t+u,eave,d+.18),tip,.061,lead)
+    }
+    trim.line(p(t,10.64,.34),p(t,10.64,-2.34),.068,lead)
+    for(const side of [-1,1]){
+      const q=side*1.83
+      roof.quad(p(t+q,eave,.17),p(t+q,eave,-2.44),p(t,10.64,-2.44),p(t,10.64,.34),slate,1.2,1.06)
+    }
+  }
+  for(const t of [-6.71,entrance]){
+    const main=t===entrance,d=main?1.59:1.19
+    box(t,.04,.082,1.79,2.96,.176,wood)
+    for(const side of [-1,1]){
+      box(t+side*.397,.13,.168,.741,2.59,.062,dark)
+      box(t+side*.397,1.02,.2,.57,1.47,.024,color(0x465559))
+      box(t+side*.11,1.04,.245,.034,.27,.052,brass)
+      const s=t+side*1.45
+      trim.line(p(s,.12,d-.17),p(s,2.99,d-.17),main?.072:.163,main?iron:plaster,.092,10)
+      for(const h of [.06,2.88])box(s,h,d-.17,.407,.168,.391,wood)
+    }
+    box(t,.051,.36,2.69,.128,.96,lead)
+    box(t,3.001,d*.5,3.84,.583,d,main?plaster:stone,stone)
+    for(const h of [2.97,3.55])box(t,h,d*.5,4.04,.097,d+.16,main?stone:wood)
+    for(let i=-8;i<=8;i++)trim.line(p(t+i*.21,3.61,d),p(t+i*.21,4.18,d),.045,main?plaster:iron)
+    box(t,4.17,d,3.71,.083,.152,wood)
+    if(main){
+      const face=(i,h)=>p(t+1.83*i,h,d+.014)
+      sign.quad(face(-1,3.09),face(1,3.09),face(1,3.51),face(-1,3.51),cream,456/2048,46/2048,1564/2048,470/2048)
+    }
+  }
 }
 
 // The short, twin-chimney elevation of The Raven faces the bridge.

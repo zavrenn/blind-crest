@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
-import {buildings,boundaries,kerbs,junctionsBySide,setback,paths,paved,vergeObstacles} from '../src/track.js'
+import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,vergeObstacles} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -269,6 +269,18 @@ test('the cottages beside Ballacaley Road end before the staggered junction',()=
   assert.ok(junctionsBySide[1].some(([a,b])=>a>=end&&a<30599&&b>30599))
   assert.ok(vergeObstacles(1).some(([a,b,d])=>a<30580&&b>30580&&d<.5))
   assert.ok(paved(30683,-1)&&!paved(30683,1))
+})
+
+test('the Sulby crossroads separate the hotel frontage from the chapel grounds',()=>{
+  const hotel=buildings.find(([s,x,,,,kind])=>s>31034&&s<31064&&x<0&&kind===3)
+  const church=buildings.find(([s,x,,,,kind])=>s>31085&&s<31115&&x>0&&kind===4)
+  assert.ok(hotel&&church)
+  const [start,end]=junctionsBySide[0].find(([a,b])=>a<31072&&b>31072)
+  assert.ok(hotel[0]+hotel[2]/2<start&&church[0]-church[2]/2>end)
+  assert.ok(paved(31045,-1)&&!paved(31045,1))
+  for(let s=31036;s<=31056;s++)assert.ok(junctionClearance(s,-1,4)<0)
+  assert.ok(!boundaries(-1).some(([a,b])=>a<start&&b>31035))
+  assert.ok(boundaries(1).some(([a,b,h])=>a<=31100&&b>31100&&h<1))
 })
 
 test('the kerbs change sides at the Wildlife Park entrance',()=>{

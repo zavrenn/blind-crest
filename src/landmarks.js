@@ -674,6 +674,7 @@ export function landmarks(batch,from,to){
   if(to>30581&&from<30601)wireFence(batch.trim,from,to,30581,30601)
   if(here(30574))gardenWalls(batch,1,30573,[30576.5])
   if(here(30608))cabbageTree(batch.trim,30608,6.99)
+  if(here(31036))boards(batch,31036,31056,-1,0,.48)
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)
