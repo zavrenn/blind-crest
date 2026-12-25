@@ -160,7 +160,10 @@ export function lightCourse(scene){
             // The marine layer lies below the upland road. Distant cliff
             // bases soften more than ridges viewed through clear air.
             float marine=exp(-.037*max(0.,surfacePos.y))*smoothstep(78.,586.,path);
-            float opticalDepth=fogDensity*path+.213*marine;
+            // Keep nearby field boundaries legible before the ridges
+            // fade into the haze at the edge of the terrain.
+            float density=mix(.48,1.37,smoothstep(920.,5220.,path));
+            float opticalDepth=fogDensity*path*density+.213*marine;
             vec3 air=mix(vec3(.222,.336,.526),fogColor,smoothstep(108.,826.,path));
 
             // Sea spray sits in hollows. Forward scattering is warmer in
@@ -175,7 +178,7 @@ export function lightCourse(scene){
             // The short line of sight across the dry crown is clearer
             // than the same distance down through the trees.
             float high=smoothstep(16.,32.,min(cameraPosition.y,surfacePos.y));
-            opticalDepth-=.000442*high*min(127.,path);
+            opticalDepth-=.000233*high*min(127.,path);
             air+=vec3(.36,.243,.134)*pow(intoSun,4.)*(.34+.66*sunThrough);
             }
 

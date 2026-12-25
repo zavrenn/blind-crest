@@ -31,7 +31,7 @@ export function buildSection(from,{heights,finishes}){
     if(b.heights&&geometry)geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
     section.add(name,geometry)
   }
-  const grove=planting(section,from,to)
+  const grove=planting(section,from,to,heights)
   return {from,meshes,ridges,grove,marshal:section.marshal}
 }
 

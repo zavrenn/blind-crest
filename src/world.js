@@ -75,7 +75,7 @@ function assemble(part,materials){
 export async function mountainCourse(world,moving,maps,frontages){
   const meeting=raceDay()
   const hills=await terrain(moving,maps,meeting.time)
-  const road=landscape(maps),town=village(maps,frontages),crowd=spectators()
+  const road=landscape(maps,hills.cover),town=village(maps,frontages),crowd=spectators()
   const trees=vegetation(maps)
   const materials={...town,...crowd,...meeting,...road,...trees.materials}
   const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})

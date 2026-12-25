@@ -42,7 +42,7 @@ generated with OpenAI Sound.
 
 Mountain Course
 
-Road geometry, buildings, junctions and woodland © OpenStreetMap contributors.
+Road geometry, buildings, junctions, woodland and land cover © OpenStreetMap contributors.
 Adapted from the Geofabrik Isle of Man extract under the Open Database License.
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/

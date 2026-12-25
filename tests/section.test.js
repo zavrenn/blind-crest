@@ -2,12 +2,29 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {point,width,FINISH} from '../src/track.js'
-import {terrainHeight} from '../src/terrain.js'
+import {terrainHeight,landCover} from '../src/terrain.js'
 import {roadSurface,ground,landPoint} from '../src/landscape.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
+
+test('the land cover grid lines up with the height map from northwest to southeast',async()=>{
+  const file=readFileSync(new URL('../public/landcover.bin',import.meta.url))
+  const texture=await landCover(new Response(file))
+  const {data,width,height}=texture.image
+  assert.equal(width,3392)
+  assert.equal(height,3648)
+  function sample(x,z){
+    const i=2*(Math.floor((z+22528)/8)*width+Math.floor((x+15360)/8))
+    return Array.from(data.slice(i,i+2))
+  }
+  const water=sample(-2529,-5892),forest=sample(-9541,1302)
+  const heath=sample(-3199,-9714),pasture=sample(-3859,5772)
+  assert.ok(water[0]<forest[0]&&forest[0]<heath[0])
+  assert.ok(forest[1]<heath[1]&&heath[1]<pasture[1])
+  texture.dispose()
+})
 
 function transfer(from){
   const data=buildSection(from,{heights,finishes})

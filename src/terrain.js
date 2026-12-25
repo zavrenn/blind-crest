@@ -13,8 +13,45 @@ export function terrainHeight(heights,x,z){
   return .1*mix(mix(heights[a],heights[a+1],u-i),mix(heights[b],heights[b+1],u-i),v-j)
 }
 
+// Each cell covers eight metres. The two channels describe the hue
+// and brightness of the mapped pasture, woodland, heath or bare ground.
+export async function landCover(response){
+  if(!response.ok)throw Error('Could not load the Mountain Course land cover')
+  const stream=response.body.pipeThrough(new DecompressionStream('deflate'))
+  const data=new Uint8Array(await new Response(stream).arrayBuffer())
+  const w=(columns-1)*4,h=(rows-1)*4
+  if(data.length!==w*h*2)throw Error('Incomplete land cover data')
+  const texture=new T.DataTexture(data,w,h,T.RGFormat)
+  texture.generateMipmaps=true
+  texture.minFilter=T.LinearMipmapLinearFilter
+  texture.magFilter=T.LinearFilter
+  texture.needsUpdate=true
+  return texture
+}
+
+// Both the verges and distant hills sample the same fields in world
+// coordinates. Keep the wet and dry patches within each field as well.
+export function fieldColours(shader,cover){
+  shader.uniforms.landCover={value:cover}
+  shader.fragmentShader=`
+    uniform sampler2D landCover;
+    vec3 fieldTint(vec2 p,sampler2D grass){
+      vec3 detail=texture2D(grass,p/67.).rgb;
+      vec3 drift=texture2D(grass,mat2(.83,.54,-.54,.83)*p/214.).rgb;
+      vec2 extent=vec2(${(columns-1)*step}.,${(rows-1)*step}.);
+      vec2 uv=(p-vec2(${west}.,${north}.)+15.*(detail.rg-drift.rg))/extent;
+      vec2 field=texture2D(landCover,uv,-.27).rg;
+      vec3 colour=mix(vec3(.28,1.,.207),vec3(1.16,1.,.397),field.r);
+      colour=mix(colour,vec3(1.07,1.,.952),smoothstep(.86,.966,field.r));
+      colour=mix(vec3(.52,.88,1.26),colour,smoothstep(.03,.115,field.r));
+      float stain=clamp(.614+1.39*detail.g+1.1*drift.r,.65,1.51);
+      return colour*(.177*field.g*stain);
+    }
+  `+shader.fragmentShader
+}
+
 export async function terrain(scene,maps,clock){
-  const response=await fetch('/terrain.bin')
+  const [response,cover]=await Promise.all([fetch('/terrain.bin'),fetch('/landcover.bin').then(landCover)])
   if(!response.ok)throw Error('Could not load the Mountain Course terrain')
   const heights=new Int16Array(await response.arrayBuffer())
   if(heights.length!==columns*rows)throw Error('Incomplete terrain data')
@@ -31,6 +68,12 @@ export async function terrain(scene,maps,clock){
     }
   }
   const mat=new T.MeshLambertMaterial({map:maps.field,vertexColors:true})
+  mat.onBeforeCompile=shader=>{
+    fieldColours(shader,cover)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      diffuseColor.rgb*=fieldTint(vMapUv*105.,map);
+    `)
+  }
   const tiles=new Map(),span=32
   const wavelength=span*step
   function tile(col,row){
@@ -38,8 +81,8 @@ export async function terrain(scene,maps,clock){
       const a=col*span+j,c=(row+1)*span-i
       const x=west+a*step,z=north+c*step
       const y=bed[c*columns+a]*.1
-      const moor=smooth(215,380,y),field=.85+.17*Math.cos(.011*x+.003*z)+.09*Math.sin(z*.029)
-      const grass=[field+.38*moor,field*1.09-.19*moor,.74*field+.22*moor]
+      const moor=smooth(215,380,y)
+      const grass=[.97+.15*moor,1.01-.13*moor,.94+.16*moor]
       b.vertex([x,y||-.32,z],grass,x/105,z/105)
     }),mat)
     mesh.matrixAutoUpdate=false
@@ -65,5 +108,5 @@ export async function terrain(scene,maps,clock){
       tiles.delete(key)
     }
   }
-  return {heights,update}
+  return {heights,cover,update}
 }

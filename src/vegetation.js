@@ -4,7 +4,7 @@ import {width,point,heading,rng,urban,mountain,wooded,wallEdge,boundaries,juncti
 import {bankReach} from './course/survey.js'
 import {tree} from './trees.js'
 import {botany} from './botany.js'
-import {ground} from './landscape.js'
+import {landPoint} from './landscape.js'
 
 // A gust travels inland. Stem bases stay planted and seed heads lean
 // further than leaves. The same wave reaches the gorse a little later.
@@ -101,7 +101,7 @@ const treeTypes=12
 
 // Build the verge with the road on the worker. The shared tree models
 // stay on the renderer, so only their placement needs to travel with it.
-export function planting(section,from,to){
+export function planting(section,from,to,heights){
   const trees=[]
   const rand=rng(1012+from*9341)
   const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
@@ -119,16 +119,17 @@ export function planting(section,from,to){
     const junctions=junctionsBySide[side>0?1:0].filter(([a,b])=>b>from-8&&a<to+8)
     const clear=s=>junctions.every(([a,b])=>s<a-.5||s>b+.5)
     const field=(s,d,h=0)=>{
-      const x=side*(width(s)+d)
-      return point(s,x,ground(s,x)+h)
+      const p=landPoint(heights,s,side*(width(s)+d))
+      p[1]+=h
+      return p
     }
     // The road sits below the brow of the gardens. Leave the mapped
     // entrances open and keep foliage away from pit lane and the tower.
     for(let s=from+rand()*3;s<to;){
       const forest=wooded(s,side)
       const avenue=s>3075&&s<3275||s>3530&&s<4020||s>4150&&s<4340||
-        s>4480&&s<5090||s>6760&&s<7310&&side<0||s>8020&&s<8260
-      const clearing=side<0&&(s>4375&&s<4441||s>7580&&s<7895)||side>0&&s>5910&&s<6135
+        s>4480&&s<5090||s>6760&&s<7310&&side<0||s>8020&&s<8260||s>8416&&s<8625&&side>0
+      const clearing=side<0&&(s>4375&&s<4441||s>7580&&s<7895||s>8325&&s<8835)||side>0&&s>5910&&s<6135
       const pits=(s<253||s>60600)&&side<0
       const cemetery=side>0&&s>116&&s<369
       const dense=forest||avenue||cemetery||s>1015&&s<1310||s>1650&&s<2110
@@ -172,7 +173,8 @@ export function planting(section,from,to){
       const near=urban(s)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      clump(grass,field(s,d,-.124),.84+rand()*.78,.51+.48*rand(),tint,4)
+      const pasture=side<0&&s>8325&&s<8835
+      clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
       else if(wooded(s,side))clump(leaves,field(s,Math.min(reach,5+rand()*11),-.27),3.5,2.28+rand()*2,green,4)
     }

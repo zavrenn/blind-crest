@@ -9,6 +9,8 @@ The route and elevation arrays contain periodic cubic B-spline control points at
 
 [Buildings](buildings.json), [side roads](junctions.json) and [woodland](woodland.json) are derived from the same OpenStreetMap extract and distributed under the Open Database License. Building footprints are approximated with oriented rectangles. Distances along the course are in metres, with positive lateral offsets to the rider’s right.
 
+[Land cover](../../public/landcover.bin) uses field, forest, heath and water boundaries from the same OpenStreetMap extract under the Open Database License. Colours are estimates. The zlib stream contains two bytes per cell for hue and brightness, from west to east in rows starting at the north edge of the terrain grid. Each cell covers eight metres square.
+
 [Surrounding terrain](../../public/terrain.bin) uses the same Copernicus DEM. The grid starts 15,360 m west and 22,528 m north of the start. It contains 849 columns and 913 rows of signed little-endian 16-bit heights in decimetres, spaced 32 m apart.
 
 Elevation data produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.

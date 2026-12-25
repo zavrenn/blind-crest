@@ -5,7 +5,7 @@ import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,m
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
 import {bankReach} from './course/survey.js'
-import {terrainHeight} from './terrain.js'
+import {terrainHeight,fieldColours} from './terrain.js'
 
 function asphalt(maps) {
   const [[first,a],[second,b],[last,c]]=resurfaced
@@ -534,7 +534,7 @@ export function landPoint(heights,s,x){
 }
 
 function roadside(section,heights,side,from,to){
-  const land=new Batch(),gravel=[]
+  const land=new Batch(),blend=[]
   const strips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
   for(let s=from;s<=to;s+=.5){
     const row=[],w=width(s)
@@ -553,7 +553,7 @@ function roadside(section,heights,side,from,to){
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
       const heather=mountain(s)
       land.vertex(p,[shade*(heather?1.46:.95),shade*(heather?.84:1.06),shade*.96],p[0]/13.1,p[2]/13.1)
-      gravel.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0)
+      blend.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0,smooth(6,83,lateral))
       if(s%16===0)row.push(...p)
       if(s===to||i===strips.length-1)continue
       const a=land.vertices.length/3-1,b=a+strips.length
@@ -562,23 +562,24 @@ function roadside(section,heights,side,from,to){
     if(row.length)section.ridges.push(new Float32Array(row))
   }
   const bank=land.geometry()
-  bank.setAttribute('gravel',new T.Float32BufferAttribute(gravel,1))
+  bank.setAttribute('blend',new T.Float32BufferAttribute(blend,2))
   section.add('turf',bank)
 }
 
-export function landscape(maps){
+export function landscape(maps,cover){
   const clock={value:0}
   const {mat:road,track}=asphalt(maps)
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
   turf.onBeforeCompile=shader=>{
     terrainLight(shader)
+    fieldColours(shader,cover)
     shader.uniforms.breezeClock=clock
     shader.uniforms.grass={value:maps.grass}
     shader.uniforms.detail={value:maps.lawn}
     shader.uniforms.scree={value:maps.cliff}
     shader.uniforms.boulder={value:maps.lichen}
-    shader.vertexShader='attribute float gravel; varying float apron;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n apron=gravel;')
-    shader.fragmentShader='varying float apron; uniform float breezeClock; uniform sampler2D scree,boulder;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.vertexShader='attribute vec2 blend; varying vec2 verge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n verge=blend;')
+    shader.fragmentShader='varying vec2 verge; uniform float breezeClock; uniform sampler2D scree,boulder;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 detailN;
       vec3 turf=turfAt(vMapUv,map,scree,detailN);
       // On the steepest facets the soil gives way to fractured slate.
@@ -599,7 +600,7 @@ export function landscape(maps){
       rock=mix(rock*vec3(1.29,1.207,1.19),rock.ggg*vec3(1.113,1.172,1.246),steep);
       rock*=(.493+.654*smoothstep(.064,.277,split))*(.681+.537*smoothstep(.05,.235,seam.g));
       vec3 soil=mix(turf,rock,face*(.87+.125*steep));
-      float apronEdge=smoothstep(.27,.83,apron+detailN.x*1.74);
+      float apronEdge=smoothstep(.27,.83,verge.x+detailN.x*1.74);
       soil=mix(soil,vec3(.157,.129,.101)*(.31+split*2.94+seam.g*2.411),apronEdge);
       // Wind lines on the moor, with rust-coloured dry patches over the exposed rock.
       vec2 field=vMapUv*mat2(.33,.19,-.13,.71);
@@ -618,7 +619,7 @@ export function landscape(maps){
       soil*=mix(vec3(1.),mix(vec3(.693,.782,.759),vec3(1.18,1.113,.93),seed)
         +vec3(.188,.174,.114)*beam*seed,(1.-face)*(1.-apronEdge)*.73);
       soil*=mix(vec3(1.),mix(vec3(.62,.817,.85),vec3(1.12,1.,.837),patchy)*grain,(1.-face)*(1.-apronEdge)*.87);
-      diffuseColor.rgb*=soil;
+      diffuseColor.rgb*=mix(soil,fieldTint(pos,map),verge.y*(1.-.79*face));
     `).replace('#include <opaque_fragment>',`
       // Diffuse transmission through the tips of grass above shaded slopes.
       outgoingLight+=diffuseColor.rgb*vec3(.167,.163,.113)*(1.-face);
