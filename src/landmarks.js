@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,forecourts,junctionsBySide} from './track.js'
+import {point,heading,width,wallEdge,junctionsBySide} from './track.js'
 import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -150,14 +150,6 @@ function douglasCorner({trim}){
   trim.box(at(-.081,2.465),.493,.11,.01,angle,white)
 }
 
-function forecourt({asphalt},start,end,side,span){
-  const p=(s,d)=>point(s,side*(width(s)+d),.004+.022*d)
-  const depth=u=>Math.min(span,.91*(u-start)+.24,.91*(end-u)+.24)
-  const tar=color(0xc9c5bd)
-  for(let s=start;s<end;s++)
-    asphalt.quad(p(s,.01),p(s+1,.01),p(s+1,depth(s+1)),p(s,depth(s)),tar,.34,span/3,s*.34)
-}
-
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -184,8 +176,6 @@ export function landmarks(batch,from,to){
   if(to>5821&&from<7450)overhead(batch,from,to,5821,7450,1,[6094,6484,6991])
   if(here(4197))boards(batch,4197,4237,-1,5,1.32)
   if(here(4314))boards(batch,4314,4354,1,14,1.3)
-
-  for(const plot of forecourts)if(here(plot[0]))forecourt(batch,...plot)
 
   if(to>10255&&from<12190)overhead(batch,from,to,10255,12190,-1,[10411,10840,11152,11815])
   if(here(11507))boards(batch,11507,11562,-1,1,.16)

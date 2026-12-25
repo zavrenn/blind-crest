@@ -47,7 +47,7 @@ function guardrail(section,start,end){
   section.add('trim',rail.geometry())
 }
 
-const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21022,21044],[21824,21853],[23310,23369],[23443,23509]]
+const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21022,21044],[21824,21853],[23310,23369],[23443,23509],[23888,23906],[24121,24132]]
 
 // Uneven courses of split fieldstone. Each stone has a broken face, a
 // rounded shoulder and an inset edge darkened where it beds on its neighbours.

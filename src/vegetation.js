@@ -65,7 +65,7 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
 // The woody interior keeps a hedge opaque in silhouette. A longer wave
 // follows the bank under the hedge, with much smaller breaks in its crown.
 function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
-  const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027)
+  const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027&&hi<=23786||lo>=24142)
   const variation=wild?1:.28
   const reach=stone?.53:.088
   const base=stone?stone-.15:-.17
@@ -101,6 +101,13 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     for(let y=base;y<h-.37;y+=.51){
       spray(leaves,pt(s,d-.11,y),size*1.24,Math.min(size,h-y+.04),a+rand()-.5,.12,shade,.48,rand()*4|0,rand)
     }
+    if(side<0&&s>23828&&s<23877&&Math.sin(s*1.23)+.57*Math.sin(s*.74)>.12){
+      const petals=color(Math.cos(s*.53)>.5?0xffca5b:Math.sin(s*1.47)>.2?0xfe7398:0xd74854).multiplyScalar(2.5)
+      for(let i=0;i<6;i++){
+        const y=h-.69*rand()-.23
+        spray(leaves,pt(s+.31*rand(),d-.19,y),.16+.22*rand(),.23+.14*rand(),a+rand()-.5,.08,petals,.69,rand()*4|0,rand)
+      }
+    }
     for(let i=0;i<3;i++){
       const u=.28+rand()*.84
       spray(leaves,pt(s,u-.145,h-.42),size,.43+rand()*.26*variation,a+i*2.19,.19,shade,.34,rand()*4|0,rand)
@@ -122,7 +129,8 @@ const avenues=[
   [18122,18261,-1],[18834,19080],[19662,19918],[19991,20207],[20315,20443,1],
   [20605,20808],[20923,21062],[21093,21173,-1],[21322,21404],
   [21508,21640,-1],[21640,21983],[22026,22221],[22530,22671],[22841,22894,-1],
-  [23179,23185,1],[23448,23507,-1],[23627,23639,1],[23655,23694,-1],[23724,23746,-1],[23764,23895,1]
+  [23179,23185,1],[23448,23507,-1],[23627,23639,1],[23655,23694,-1],[23724,23746,-1],[23764,23785,1],[23839,23895,1],
+  [23943,23981,-1],[23955,24022,1],[23988,24143,-1],[24096,24172,1]
 ]
 const clearings=[
   [558,593,1],[584,689,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
@@ -133,7 +141,8 @@ const clearings=[
   [17670,17736,-1],[17998,18758,1],[18474,18676,-1],[19162,19274],[19448,19621,-1],
   [20216,20392,-1],[20447,20602],[20813,20919,-1],[21100,21340,1],[21415,21630,1],
   [22262,22523],[22667,22866,1],[22898,23173],[22741,22802,-1],
-  [23187,23258],[23269,23367],[23374,23445],[23450,23554,1],[23510,23611,-1],[23661,23761,1]
+  [23187,23258],[23269,23367],[23374,23445],[23450,23554,1],[23510,23611,-1],[23661,23761,1],
+  [23835,23945,-1],[23885,23955,1],[24029,24090,1],[24137,24216,-1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 

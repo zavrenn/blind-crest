@@ -278,9 +278,10 @@ export function courthouse({stone,trim},site,a,length,depth){
 
 // Small roadside chapels with lancets on the long walls. At Barregarrow
 // the three taller windows in the end gable face the crossroads.
-export function chapel(batch,site,angle,length,depth){
-  const {lime,trim,roof}=batch
-  const start=lime.vertices.length
+export function chapel(batch,site,angle,length,depth,stone=false){
+  const {trim,roof}=batch
+  const faceMaterial=stone?batch.stone:batch.lime
+  const start=faceMaterial.vertices.length
   const [x,y,z]=site.centre
   const across=depth>length
   const a=across?angle+Math.PI/2:angle
@@ -288,13 +289,13 @@ export function chapel(batch,site,angle,length,depth){
   const pt=(d,h,t)=>[x+d*u+t*v,y+h,z+d*v-t*u]
   const l=.5*Math.max(length,depth),w=.5*Math.min(length,depth)
   const eaves=across?5.54:5.19,pitch=.54*w
-  const tint=(across?cream:limestone).clone().multiplyScalar(1.43)
+  const tint=stone?color(0xc4dafa).multiplyScalar(2.17):(across?cream:limestone).clone().multiplyScalar(1.43)
   const slate=color(0x73777d)
   const base=Math.min(-1.95,site.bottom)
-  lime.box(pt(0,base,0),2*w,eaves-base,2*l,a,tint,limestone)
+  faceMaterial.box(pt(0,base,0),2*w,eaves-base,2*l,a,tint,limestone)
   for(const side of [-1,1]){
     const edge=side*(w+.19),end=side*l
-    lime.quad(pt(-w,eaves,end),pt(w,eaves,end),pt(0,eaves+pitch,end),pt(0,eaves+pitch,end),tint,w,pitch)
+    faceMaterial.quad(pt(-w,eaves,end),pt(w,eaves,end),pt(0,eaves+pitch,end),pt(0,eaves+pitch,end),tint,w,pitch)
     roof.quad(pt(edge,eaves-.09,-l-.23),pt(edge,eaves-.09,l+.23),
       pt(0,eaves+pitch,l+.23),pt(0,eaves+pitch,-l-.23),slate,l*.66,w*.76)
     trim.line(pt(edge,eaves-.08,-l-.26),pt(edge,eaves-.08,l+.26),.094,iron)
@@ -308,16 +309,24 @@ export function chapel(batch,site,angle,length,depth){
     for(let j=0;j<n;j++)lancet(trim,wall,2*l*((j+.5)/n-.5),2.36)
     trim.line(wall(.91*l,.11,.12),wall(.91*l,eaves,.12),.068,iron)
   }
-  lime.heights??=[]
-  for(let j=start+1;j<lime.vertices.length;j+=3)lime.heights.push(lime.vertices[j]-y)
+  faceMaterial.heights??=[]
+  for(let j=start+1;j<faceMaterial.vertices.length;j+=3)faceMaterial.heights.push(faceMaterial.vertices[j]-y)
+  if(stone)for(let i=start/3*2;i<faceMaterial.uv.length;i++)faceMaterial.uv[i]*=.32
   if(!across){
     const back=(d,h,r)=>pt(d,h,-l-r)
     for(const i of [-1,1])lancet(trim,back,i*w*.52,2.44)
-    trim.box(back(0,-.29,.09),1.88,3.05,.25,a,limestone)
-    trim.box(back(0,-.26,.23),1.55,2.77,.11,a,iron)
-    trim.box(back(0,2.48,.24),1.85,.17,.44,a,cream)
-    trim.line(back(0,eaves+.52,.05),back(0,eaves+.52,.18),.43,limestone,.43,20)
-    trim.line(back(0,eaves+.52,.18),back(0,eaves+.52,.21),.32,lead,.32,20)
+    if(stone){
+      const upper=(d,h,r)=>back(d,h+3.59,r)
+      for(const i of [-1,0,1])lancet(trim,upper,i*1.66,i?.94:1.78,limestone)
+      trim.box(back(0,eaves+pitch-.23,-.19),.74,.94,.65,a,lead)
+      trim.box(back(0,eaves+pitch+.64,-.19),.87,.16,.76,a,limestone)
+    }else{
+      trim.box(back(0,-.29,.09),1.88,3.05,.25,a,limestone)
+      trim.box(back(0,-.26,.23),1.55,2.77,.11,a,iron)
+      trim.box(back(0,2.48,.24),1.85,.17,.44,a,cream)
+      trim.line(back(0,eaves+.52,.05),back(0,eaves+.52,.18),.43,limestone,.43,20)
+      trim.line(back(0,eaves+.52,.18),back(0,eaves+.52,.21),.32,lead,.32,20)
+    }
   }
   const face=(d,h,r)=>pt(d,h,l+r)
   for(const i of [-1,0,1])lancet(trim,face,i*w*.46,i?3.04:3.69)
@@ -432,6 +441,18 @@ export function kiosk({trim,window,sign},s,offset){
     const w=1.04*Math.sqrt(1-(j/8)**2)
     box(0,2.329+j*.023,0,w,.025,w,red)
   }
+}
+
+// A narrow price board at the exit from the garage.
+export function garageSign({trim,sign},s,offset){
+  const [x,y,z]=point(s,offset),a=heading(s)
+  const p=(u,h,v=0)=>[x+u*Math.cos(a)-v*Math.sin(a),y+h,z+u*Math.sin(a)+v*Math.cos(a)]
+  const orange=color(0xc94421)
+  trim.box(p(0,-.4),1.17,4.44,.37,a,orange)
+  trim.box(p(0,3.19),1.51,1.06,.46,a,cream)
+  const face=(u,h)=>p(u,h,.24)
+  sign.quad(face(-.66,3.32),face(.66,3.32),face(.66,4.12),face(-.66,4.12),cream,.199,.119,.002,.003)
+  sign.quad(face(-.51,1.06),face(.51,1.06),face(.51,3.09),face(-.51,3.09),cream,.165,.123,.216,.001)
 }
 
 // The canopy follows the skew of the forecourt and projects almost

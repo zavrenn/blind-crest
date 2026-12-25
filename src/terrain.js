@@ -2,7 +2,7 @@ import * as T from 'three'
 import {fieldRows,fieldGeometry} from './pasture.js'
 import {grid} from './geometry.js'
 import {ocean} from './coast.js'
-import {point,width,station,urban,paved,forecourts,mountain,junctionClearance} from './track.js'
+import {point,width,station,urban,paved,mountain,junctionClearance} from './track.js'
 import {LENGTH,position,roadCoordinates} from './course/survey.js'
 import {mix,smooth} from './math.js'
 
@@ -29,8 +29,6 @@ export function ground(distance,x,clearance){
 
 function bankHeight(s,x,d){
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
-  for(const [start,end,side,span] of forecourts)
-    if(s>=start&&s<=end&&x*side>0&&d<span+.1)return -.049
   if(urban(s)){
     if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)

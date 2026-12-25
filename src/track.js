@@ -14,7 +14,13 @@ export const buildings=footprints.concat([
   [23346,-15.6,14.9,9.3,3,0,2],[23576,-13.1,12.6,11.3,-2,0,1],
   [23605,17.6,13.2,12.9,8,0,1],[23684,9.1,12.4,7.7,2,0,2],
   [23723,10.3,8.4,10,-1,9,1],[23739,11.2,10.8,10.5,2,0,2],
-  [23752,-10.3,13.2,9.8,3,0,2],[23763,-10,8.8,9.4,1,0,2]
+  [23752,-10.3,13.2,9.8,3,0,2],[23763,-10,8.8,9.4,1,0,2],
+  [23800,9.4,12.7,8.7,3,0,2],[23825,10,13.2,9,1,0,2],
+  [23822,-16,13.7,10,7,0,1],[23871,-15.8,15.7,9.3,2,0,2],
+  [23891,-17.9,12.7,9.8,-8,0,2],[23916,8.3,17.4,7.6,-1,0,2],
+  [23943,12,10.3,7.6,6,0,1],[23960,8.65,11.4,8.7,1,0,2],
+  [24044,10.4,20.7,9.2,-2,6,2],[24068,10.6,18.8,8.6,-4,6,2],
+  [24086,12.2,11.1,11.1,-1,0,2]
 ])
 export {clamp,mix,smooth,rng,damp} from './math.js'
 export const FINISH=LENGTH
@@ -86,11 +92,17 @@ for(const [s,side,angle,w] of junctions){
     last[1]=Math.max(last[1],centre+span)
   }else list.push([centre-span,centre+span,tan])
 }
+// Paved pull-ins, measured from the edge of the carriageway.
+export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
+  [14351,14396,-1,2.36],[14689,14736,1,3.51],[17685,17711,-1,3.8],[17873,17902,-1,3.1],
+  [23049,23107,1,12.2],[23140,23183,1,16],[23216,23241,-1,7.4],[23696,23723,-1,9.2],[24132,24191,-1,15.5]]
+
 // Cut each side road into the bank itself. Use the same flared mouth
 // and skew to keep the trunks and undergrowth out of the carriageway.
-const approaches=junctionsBySide.map(roads=>{
+const approaches=junctionsBySide.map((roads,i)=>{
   const bins=Array.from({length:Math.ceil(LENGTH/80)},()=>[])
-  for(const road of roads){
+  const aprons=forecourts.filter(([,,side])=>side===(i?1:-1)).map(([a,b,,span])=>[a,b,0,span])
+  for(const road of roads.concat(aprons)){
     const [a,b,skew]=road
     const lo=Math.max(0,a+Math.min(0,22*skew)-3)
     const hi=Math.min(LENGTH-1,b+Math.max(0,22*skew)+3)
@@ -103,7 +115,12 @@ export function junctionClearance(s,side,d){
   if(d>22)return 4
   const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]
   let edge=4
-  for(const [a,b,skew] of nearby){
+  for(const [a,b,skew,span] of nearby){
+    if(span){
+      // Taper each end of the pull-in back to the carriageway.
+      edge=Math.min(edge,Math.max(d-span,d-.24-.91*Math.min(s-a,b-s)))
+      continue
+    }
     const t=s-d*skew
     edge=Math.min(edge,Math.max(a-t,t-b)+Math.min(1.29,.46*d))
   }
@@ -132,13 +149,8 @@ for(const [s,side,count,distance] of airFences){
 }
 for(const side of backing)side[0]=side[LENGTH]=Math.max(side[0],side[LENGTH])
 
-// Paved pull-ins, measured from the edge of the carriageway.
-export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
-  [14351,14396,-1,2.36],[14689,14736,1,3.51],[17685,17711,-1,3.8],[17873,17902,-1,3.1],
-  [23049,23107,1,12.2],[23140,23183,1,16],[23216,23241,-1,7.4],[23696,23723,-1,9.2]]
-
 // Short lengths of raised footway outside the villages, by bank.
-const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,24142,.86]]
+const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,24216,.86]]
 const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18],
   [16248,17555,.85],[17555,19218,1.12],[19328,20461,1.18],
   [20697,21019,.87],[21043,22071,.96],[22194,23027,.76]]
@@ -298,7 +310,12 @@ const verges=[
   [23531,0,0,0,0],[23534,.54,1.28,0,0],[23559,.6,.98,.71,1.28],
   [23567,0,0,0,1.4],[23585,0,1.39,.38,0],[23619,0,0,.68,1.85],
   [23639,0,0,0,0],[23650,.55,1.58,.68,1.66],[23677,0,1.85,0,0],
-  [23696,0,0,0,0],[23725,0,1.9,0,0],[23745,0,0,0,2.24],[23769,0,2.04,.81,1.43],[23786]
+  [23696,0,0,0,0],[23725,0,1.9,0,0],[23745,0,0,0,2.24],[23769,0,2.04,.81,1.43],
+  [23786,0,2.23,0,0],[23837,.54,1.61,.48,1.07],[23865,.61,1.27,.64,0],
+  [23888,.75,0,.58,0],[23906,1.04,0,0,0],[23927,.85,0,.67,1.32],[23955,.68,1.22,0,0],
+  [23966,0,.86,1.16,1.48],[23986,0,1.13,.87,1.57],[24031,0,1.88,.64,0],[24066,0,2.23,.58,0],
+  [24097,.81,2.18,.63,1.31],[24121,1.11,0,.38,1.65],[24132,0,0,.42,1.83],[24179,0,0,0,1.22],
+  [24191,0,1.73,0,1.02],[24216]
 ]
 
 function limits(side){

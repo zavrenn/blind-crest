@@ -5,7 +5,7 @@ import {ground} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved){
-  const steel=color(start>550&&start<590||start>23040&&start<23120?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+.354)
@@ -434,6 +434,7 @@ const crowds=[
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
   [23152,1,9],[23223,-1,14],[23261,-1,8],[23343,-1,6],[23573,-1,10],[23703,-1,6],
+  [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],
   [27668,-1,12],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
@@ -445,9 +446,10 @@ export function spectators(){
 }
 
 export function audience(section,batch,from,to){
+  if(from<=23783.1&&23783.1<to)barrier(batch.trim,23783.1,-1,3,false)
   for(const [s,side,n] of crowds){
     if(s<from||s>=to)continue
-    const area=s<150||s>2750&&s<2900?'fence':urban(s)?'paving':'bank'
+    const area=s<150||s>2750&&s<2900?'fence':urban(s)||s>24132&&s<24216?'paving':'bank'
     const rails=area==='paving'&&![525,1107,1140,2084].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
     group(section,batch,{s,side,n,area,rails})
   }

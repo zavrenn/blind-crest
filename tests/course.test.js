@@ -142,7 +142,9 @@ test('Kirk Michael pavements meet across the village limits and drop at side roa
   assert.ok(!paved(23026,-1)&&paved(23028,-1))
   assert.ok(paved(23028,1)&&!paved(23046,1))
   assert.ok(paved(23910,-1)&&!paved(23910,1))
-  assert.ok(!paved(24200,-1))
+  assert.ok(paved(24162,-1)&&paved(24200,-1))
+  assert.ok(!paved(24174,-1)&&!paved(24207,-1))
+  assert.ok(!boundaries(-1).some(([a,b])=>a<24162&&b>24162))
 })
 
 test('the pads close the outside junction at Douglas Road Corner',()=>{

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,heading,FINISH,junctionsBySide,junctionClearance} from '../src/track.js'
+import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -155,6 +155,16 @@ test('the side roads follow their mapped skew through the grass banks',()=>{
   }
   assert.ok(junctionClearance(20480,-1,8)<0)
   assert.ok(junctionClearance(20476,-1,8)>0)
+})
+
+test('paved pull-ins cut into the bank across their full central span',()=>{
+  for(const [start,end,side,span] of forecourts){
+    const s=(start+end)/2
+    for(let d=0;d<span;d+=.5){
+      assert.ok(junctionClearance(s,side,d)<0)
+      assert.ok(ground(s,side*(width(s)+d))<.16)
+    }
+  }
 })
 
 test('the valley rises to the left of Laurel Bank and falls towards the river',()=>{
