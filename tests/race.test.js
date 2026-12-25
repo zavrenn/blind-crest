@@ -44,10 +44,17 @@ test('the moving countdown hands over at the same line and speed at every cadenc
 test('a full lap clears every bend, resolves late finishes and preserves the split on roll-out',()=>{
   const r=newRace(),p=r.player
   let metres=0,compression=0,rebound=1
+  let firstJump=0,secondJump=0,clearance=Infinity
   while(!r.result&&r.time<2400){
     step(r,referenceInput(r,.962))
     if(p.s>21015&&p.s<21064)compression=Math.max(compression,p.load)
     if(p.s>21064&&p.s<21124)rebound=Math.min(rebound,p.load)
+    if(p.s>24380&&p.s<24445)firstJump=Math.max(firstJump,p.air)
+    if(p.s>24710&&p.s<24770)secondJump=Math.max(secondJump,p.air)
+    for(const b of r.riders){
+      if(b.s>24360&&b.s<24850)clearance=Math.min(clearance,width(b.s)-Math.abs(b.x))
+      if(b.s>24780&&b.s<24800)assert.equal(b.air,0)
+    }
     assert.equal(r.contacts,0)
     if(p.s>=metres){
       for(const b of r.riders){
@@ -58,6 +65,9 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
     }
   }
   assert.equal(r.result,'Victory')
+  assert.ok(firstJump>.01&&firstJump<.18,'the bike briefly lifts before the right at Rhencullen')
+  assert.ok(secondJump>firstJump&&secondJump<.25,'the second jump lifts the bike higher alongside the cottages')
+  assert.ok(clearance>.4,'all riders have room to land at Rhencullen')
   assert.ok(compression>1.5&&rebound<.85&&rebound>0,'suspension loads and releases at Barregarrow')
   assert.ok(metres>=FINISH&&p.finish>990&&p.finish<1100)
   assert.ok(Math.abs(p.finish-r.time)<STEP)

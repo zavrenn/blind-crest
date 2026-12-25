@@ -3,7 +3,7 @@ import {LENGTH,grade,curvature,heading,position,station,width} from './survey.js
 
 // Balance the curvature of neighbouring arcs. A bike can use most of the
 // carriageway, but needs room to lean and room for another bike to pass.
-const stride=2,n=LENGTH/stride
+const stride=2,n=LENGTH/stride,clearance=1.78
 const X=new Float64Array(n),Z=new Float64Array(n)
 const U=new Float64Array(n),V=new Float64Array(n)
 const xs=new Float64Array(n),zs=new Float64Array(n)
@@ -13,8 +13,22 @@ for(let i=0;i<n;i++){
   const s=i*stride,a=heading(s)
   const [x,,z]=position(s)
   X[i]=x;Z[i]=z;U[i]=Math.cos(a);V[i]=Math.sin(a)
-  limit[i]=Math.min(2.12,width(s)-1.78)*(1-.68*smooth(.025,.103,Math.abs(curvature(s))))
+  limit[i]=Math.min(2.12,width(s)-clearance)*(1-.68*smooth(.025,.103,Math.abs(curvature(s))))
 }
+
+// Over a sharp crest the tyres can lose contact. Leave extra room to
+// drift across the road until the suspension settles after landing.
+for(let i=0;i<n;i++){
+  const s=i*stride
+  const lift=smooth(.033,.041,grade(s-7)-grade(s+7))
+  if(!lift)continue
+  for(let d=-44;d<=98;d+=stride){
+    const j=(i+d/stride+n)%n
+    const extra=.75*lift*smooth(-44,0,d)*smooth(98,36,d)
+    limit[j]=Math.min(limit[j],width(s+d)-clearance-extra)
+  }
+}
+
 // Signed inverse radius of the circle through three samples of the line.
 function measureBends(h){
   for(let i=0;i<n;i++){

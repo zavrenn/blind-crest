@@ -55,6 +55,13 @@ test('the descent into Barregarrow bottoms out as the road turns left',()=>{
   assert.ok(curvature(21011)>0&&curvature(21054)<0)
 })
 
+test('the two Rhencullen crests rise above the approach and the dip between them',()=>{
+  assert.ok(elevation(24400)-elevation(24290)>2.5)
+  assert.ok(elevation(24400)-elevation(24648)>2.5)
+  assert.ok(elevation(24727)-elevation(24648)>2)
+  assert.ok(elevation(24727)-elevation(24870)>2.5)
+})
+
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
   for(const [s,east,south] of [[555,-436,342],[2115,-1569,1408],[12411,-9910,-3836],
     [38268,5888,-17131],[39462,6005,-16104],[59956,606,-387]]){
