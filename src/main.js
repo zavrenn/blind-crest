@@ -358,7 +358,11 @@ async function main(){
   }
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
-    tester=(await import('./review.js')).review(()=>race,()=>{reset();race=newRace()},changeMode)
+    tester=(await import('./review.js')).review(()=>race,({frame,timing})=>{
+      race=frame
+      bank=0
+      updateHUD(race,timing)
+    },changeMode)
   }
   let lastFrame=then
   const animate=now=>{

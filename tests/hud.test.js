@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {referenceLap} from '../src/review.js'
 import {clockText,raceTiming} from '../src/hud.js'
 import {newRace,rollingStart,rollIn,step} from '../src/race.js'
 
@@ -68,4 +69,17 @@ test('the live gap follows all three rivals and switches to second place when le
   assert.deepEqual([...positions],[4,3,2,1])
   assert.equal(r.result,'')
   assert.equal(r.player.position,1)
+})
+
+test('seeking backward and forward preserves the live gap and rider history',()=>{
+  const seek=referenceLap()
+  const {frame,timing}=seek(2130)
+  const info=timing()
+  assert.ok(info.gap>0)
+  const expected=structuredClone(frame)
+  step(frame,{gas:1,brake:0,steer:0})
+  seek(0)
+  const again=seek(2130)
+  assert.deepEqual(again.frame,expected)
+  assert.deepEqual(again.timing(),info)
 })

@@ -57,10 +57,10 @@ export function createHUD(root){
   function text(node,value){
     if(node.textContent!==value)node.textContent=value
   }
-  return race=>{
+  return (race,history)=>{
     if(current!==race){
       current=race
-      sample=raceTiming(race)
+      sample=history??raceTiming(race)
       position.hidden=!!race.practice
       text(total,'/ '+race.riders.length)
     }

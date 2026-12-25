@@ -52,7 +52,7 @@ Press **B** from the start screen to practice Quarterbridge. The run starts at s
 
 - `npm test` runs the simulation, controls, HUD and rendering tests.
 - `npm run build` creates the production site in `dist/`. Use `npm run preview` to serve it locally.
-- [Frame inspection](http://127.0.0.1:5188/?test=0) is available only on the development server. Set `test` to a distance in metres. Keys 0–9 select checkpoints, [ and ] step along the route, G drives a reference run, F freezes it, H toggles measurements and Shift+H toggles the race HUD.
+- [Frame inspection](http://127.0.0.1:5188/?test=0) is available only on the development server. Set `test` to a distance in metres. Press J to jump to another distance, 0–9 for opening checkpoints or [ and ] to step along the route. G drives a reference run, F freezes it, H toggles measurements and Shift+H toggles the race HUD.
 
 ## License
 
