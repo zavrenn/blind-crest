@@ -154,5 +154,6 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
       limb(trunk[j+2],angle+1.67+j*2.17,h*range(.33,.593),h*range(.018,.119),radius*range(.39,.527),0)
     }
   }
+  return {trunk,rings}
 }
 

@@ -5,7 +5,7 @@ import {ground,landPoint} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
-  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773||start===30596.7?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+distance)
@@ -480,7 +480,7 @@ const crowds=[
   [24719,-1,3],[24734,-1,2],[24745,1,2],[24800,-1,7],
   [24974,-1,2],[25328,-1,4],[25595,-1,3],[26045,1,2],[26527,-1,2],[26662,-1,2],[26733,1,2],
   [27549,-1,6],[27553,1,2],[28001,-1,1],[28017,1,9],[28345,1,2],
-  [30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
+  [30944,-1,8],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
 export function spectators(){
@@ -517,6 +517,13 @@ export function audience(section,batch,from,to,heights){
   }
   if(from<=29891&&29891<to)group(section,batch,{s:29891,side:1,n:3,area:'marshals',setback:1.79})
   if(from<=30365&&30365<to)group(section,batch,{s:30365,side:-1,n:4,area:'marshals',setback:1.24})
+  if(from<=30597&&30597<to)
+    group(section,batch,{s:30597,side:1,n:7,area:'paving',rails:{start:30596.7,count:2,distance:1.51}})
+  if(from<=30604&&30604<to)group(section,batch,{s:30604,side:-1,n:2,area:'marshals',setback:.94})
+  if(from<=30764&&30764<to){
+    group(section,batch,{s:30764,side:-1,n:8,area:'garden',setback:1.08})
+    group(section,batch,{s:30774,side:-1,n:2,area:'marshals',setback:.95})
+  }
   if(from<=29773&&29773<to)barrier(batch.trim,29773,1,4,false,1.37)
   for(const [s,n] of [[28267,15],[28731,19]]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'garden',setback:1.15})

@@ -260,6 +260,17 @@ test('the farmyard opens towards the road beside the Quarry Bends workshops',()=
   assert.ok(setback(30318,1)>2.4)
 })
 
+test('the cottages beside Ballacaley Road end before the staggered junction',()=>{
+  const [s,x,length,depth]=buildings.find(([s,x])=>s>30576&&s<30595&&x>0&&x<10)
+  const end=s+length/2
+  assert.ok(x-depth/2>width(s)+1.2&&x-depth/2<width(s)+1.6)
+  assert.ok(paved(s,1)&&!paved(30599,1)&&!paved(30605,-1))
+  assert.ok(!boundaries(1).some(([a,b])=>a<end-.1&&b>s-length/2))
+  assert.ok(junctionsBySide[1].some(([a,b])=>a>=end&&a<30599&&b>30599))
+  assert.ok(vergeObstacles(1).some(([a,b,d])=>a<30580&&b>30580&&d<.5))
+  assert.ok(paved(30683,-1)&&!paved(30683,1))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

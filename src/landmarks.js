@@ -84,7 +84,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<30640
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -108,7 +108,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
   let last,lastSide
   const spacing=s=>start===27678?(s<27846?42:38):39
   for(let t=start;t<end;t+=spacing(t)){
-    const s=t===28834?28840.4:t===28948?28943:t
+    const s=t===28834?28840.4:t===28948?28943:t===30755?30758:t
     // The line crosses to the pavement and back before Ballacrye Farm.
     const side=s===30326?1:s>=28264&&s<28568?-1:bank
     if(s<from-2*spacing(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
@@ -329,10 +329,10 @@ function approachBoard({trim,sign},s,side){
 }
 
 // Posts and wire continue beside the footway as the fields open up.
-function ballacurnFence(trim,from,to){
+function wireFence(trim,from,to,start,end){
   const p=(s,h)=>point(s,-wallEdge(s,-1)+.22,h)
   const wood=color(0x827565)
-  for(let s=Math.max(27136,from);s<Math.min(27344,to);s+=4){
+  for(let s=Math.max(start,from);s<Math.min(end,to);s+=4){
     trim.box(p(s,-.26),.099,1.36,.097,heading(s),wood,iron)
     for(const h of [.33,.64,.98])trim.line(p(s,h),p(s+4,h),.012,zinc,.012,4)
   }
@@ -418,6 +418,26 @@ function gardenWalls({trim,parget},side,start,gates){
       for(let i=-5;i<=5;i++)trim.line(p(gate+i*.126,.29,.168),p(gate+i*.126,1.02,.168),.018,black)
     }
     start=gate+.97
+  }
+}
+
+// The multi-stemmed cabbage tree just beyond Ballacaley Road.
+function cabbageTree(trim,s,x){
+  const bark=color(0x756250),green=color(0x617039),gold=color(0xc2b875)
+  const p=(u,h,d)=>point(s+u,x+d,h)
+  trim.line(p(0,-.25,0),p(.17,2.43,.08),.31,bark,.222,9)
+  for(const [i,u,h,d] of [[0,0,5.27,.27],[1,-.62,4.32,-.38],[2,.84,4.51,.21],[3,.43,3.98,-.74]]){
+    const head=p(u,h,d)
+    trim.line(p(.17,2.37,.08),head,i?.109:.142,bark,.081,8)
+    for(let j=0;j<76;j++){
+      const a=i+j*2.4,b=j/76,r=.43+.63*Math.sin(3.1*b)
+      const leaf=green.clone().lerp(gold,b<.2?.47:.13).multiplyScalar(.57+.74*b+.17*Math.cos(j))
+      const frond=(t,k)=>{
+        const w=.037*k*(1-t*t)
+        return p(u+r*t*Math.cos(a)+w*Math.sin(a),h+t*(.64+1.17*b)-t*t*(1.52-.73*b),d+r*t*Math.sin(a)-w*Math.cos(a))
+      }
+      for(let k=0;k<4;k++)trim.quad(frond(k/4,-1),frond(k/4,1),frond((k+1)/4,1),frond((k+1)/4,-1),leaf)
+    }
   }
 }
 
@@ -555,7 +575,7 @@ export function landmarks(batch,from,to){
     if(here(26836))for(const h of [.38,.74,1.12])batch.trim.line(p(26832,h),p(26841,h),.057,white)
   }
   if(here(27125))noEntry(batch.trim,27125,2.21,1.48)
-  if(to>27136&&from<27344)ballacurnFence(batch.trim,from,to)
+  if(to>27136&&from<27344)wireFence(batch.trim,from,to,27136,27344)
   if(here(27351)){
     const x=-width(27351)-1.67
     const p=(d,h)=>point(27350.93,x+d,h)
@@ -648,9 +668,20 @@ export function landmarks(batch,from,to){
       if(s<30322)for(const h of [.96,1.39])batch.trim.line(at(s,h),at(s+3,h),.037,white)
     }
   }
-  if(to>30326&&from<30571)overhead(batch,from,to,30326,30571,-1,[])
+  if(to>30326&&from<31015)overhead(batch,from,to,30326,31015,-1,[30599,30833],13)
   if(here(30380))gardenWalls(batch,-1,30369,[30382,30391])
   if(here(30463))bendWarning(batch,30463)
+  if(to>30581&&from<30601)wireFence(batch.trim,from,to,30581,30601)
+  if(here(30574))gardenWalls(batch,1,30573,[30576.5])
+  if(here(30608))cabbageTree(batch.trim,30608,6.99)
+  if(here(30923)){
+    const s=30923,a=heading(s),x=-width(s)-2.54
+    const p=(u,h)=>point(s-.055,x+u,h)
+    for(const d of [-.69,.69])batch.trim.line(point(s,x+d,-.15),point(s,x+d,2.69),.047,zinc)
+    batch.trim.box(point(s,x,1.31),2.16,1.8,.084,a,grey)
+    batch.sign.quad(p(-1.07,1.32),p(1.07,1.32),p(1.07,3.1),p(-1.07,3.1),white,
+      131/2048,76/2048,1392/2048,4/2048)
+  }
   if(here(27998)){
     // A lamp extends over the carriageway from the last cottage pole.
     const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)

@@ -144,12 +144,13 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const garden=rng(Math.floor(s*6563))
   const planted=garden()<.315
   const left=-length/2,right=length/2
-  const glazedPorch=s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
-  const count=s===27673.5||s===29704?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
-  const ww=s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
-  const door=s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
-  const cols=pick([1,2,2,3,3,4])
-  const rows=pick([1,1,1,2,2])
+  const ballacaley=s===30585.4
+  const glazedPorch=ballacaley||s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
+  const count=ballacaley?7:s===27673.5||s===29704?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36))
+  const ww=ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
+  const door=ballacaley||s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
+  const cols=ballacaley?1:pick([1,2,2,3,3,4])
+  const rows=ballacaley?1:pick([1,1,1,2,2])
   const bays=Array.from({length:count},(_,j)=>({t:left+(j+.5)*length/count,w:j===door?1.03:ww,isDoor:j===door}))
   const base=between(.545,.858)
   const recess=glazedPorch?.092:between(.069,.377)
@@ -177,12 +178,15 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
     last=hi
     let floor=bottom
     for(let f=0;f<stories;f++){
+      // The adjoining cottage at Ballacaley Road has just one low window.
+      if(ballacaley&&!f&&t>1&&t<6)continue
+      const small=ballacaley&&!f&&t>6
       const entry=isDoor&&f===0
       const step=threshold(t)
       // The terraced houses step up the hill. Keep the upstairs lintels
       // level and set the ground-floor bays above the sloping footway.
-      const y=entry?step:f===0?base+Math.min(.44,Math.max(-.47,step-.12)):f*2.71+base
-      const h=entry?2.17:cottage?1.063+.117*Math.sin(s):f===0?1.427+.217*Math.cos(s*.39):1.192+.157*Math.cos(s*.61)
+      const y=small?1.06:entry?step:f===0?base+Math.min(.44,Math.max(-.47,step-.12)):f*2.71+base
+      const h=small?.74:entry?2.17:cottage?1.063+.117*Math.sin(s):f===0?1.427+.217*Math.cos(s*.39):1.192+.157*Math.cos(s*.61)
       const top=y+h
       wall(lo,hi,floor,y)
       floor=top
@@ -252,8 +256,9 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
         box(t,v-.025,d-.059,w,.057,.075,frame,timber)
         for(const x of [lo+.065,hi-.065])box(x,v,d-.033,.034,h*.5,.047,frame)
       }
-      box(t,y-.107,.008,w+.245,.109,.363,frame,frame.clone().multiplyScalar(.73))
-      box(t,y-.036,-.015,w+.259,.051,.383,frame,timber)
+      const sill=ballacaley?iron:frame
+      box(t,y-.107,.008,w+.245,.109,.363,sill,sill.clone().multiplyScalar(.73))
+      box(t,y-.036,-.015,w+.259,.051,.383,sill,timber)
       if(planted&&f===0&&garden()>.299)windowBox(batch.trim,pt,box,t,y+.012,w,garden)
       if(random()<.59)box(t,top+.015,.007,w+.296,.153,.075,shell,shell.clone().multiplyScalar(.723))
     }
@@ -463,8 +468,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const extra=rng(8713+Math.floor(s*1e4))
   const side=Math.sign(x),left=-length/2,right=length/2
   const elmville=s===29132.5
+  const ballacaley=s===30585.4
   const hip=s===25232.8?depth*.5:0
-  const roof=elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const roof=s===30616.8?1.44:ballacaley?1.68:elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
   const eave=stories*2.75+(terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
   const [px,cy,pz]=centre
@@ -478,7 +484,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
     27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
     27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125,28328,28699.9,
-    28811.2,28949.3,29132.5,29617.5,29692.2,30375.7].includes(s)
+    28811.2,28949.3,29132.5,29617.5,29692.2,30375.7,30585.4,30608.6,30616.8].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s===29704||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=s===29704?batch.milk:bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -486,7 +492,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const row=rhencullenRow(s)
   const ballaugh=s===27673.5||s===27685||s===27694.8
-  const windowPaint=row||ballaugh||random()<.53?white:paint
+  const windowPaint=ballacaley||row||ballaugh||random()<.53?white:paint
+  if(ballacaley)paint.set(0x21375e)
   if(limewashed)tint.set(0xe3edff).multiplyScalar(1.69)
   if(s===24510.8)tint.set(0xb9b4ac)
   if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
@@ -565,7 +572,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -582,7 +589,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
   const ridgeEnd=hip?right-hip:right+.18
   if(hip)for(const side of [-1,1]){
     const end=side*(right+.18),peak=pt(side*ridgeEnd,eave+roof,depth*.5)
@@ -625,7 +632,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  const plainRoof=elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704,30375.7].includes(s)
+  const plainRoof=ballacaley||s===30616.8||elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704,30375.7].includes(s)
   if(row?s===24731.7:hasDormer&&!plainRoof){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
@@ -642,7 +649,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     batch.paving.quad(pt(t,slope(t),-.013),pt(end,slope(end),-.013),
       pt(end,slope(end)+h,-.013),pt(t,slope(t)+h,-.013),stone,.714,.193,t,0,grey)
   }
-  for(const t of [left+.117,right-.112]) {
+  const pipes=[left+.117,right-.112]
+  if(ballacaley)pipes.push(length/14)
+  for(const t of pipes) {
     const h=slope(t)
     const pipe=black
     batch.trim.line(pt(t,h+.16,-.064),pt(t,eave-.225,-.064),.052,pipe,.054,9)
@@ -1001,6 +1010,7 @@ function street(batch,side,from,to,skew){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
+  if(side>0&&s>30598&&s<30600)return // The crowd barriers close Ballacaley Road.
   if(side<0&&s>29149&&s<29160){
     const {trim,sign}=batch
     // The B9 is closed off behind its stop line on race days.

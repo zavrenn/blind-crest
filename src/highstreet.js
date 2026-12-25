@@ -212,6 +212,19 @@ export function signPaint(){
     ctx.fillRect(986,991,2,13)
     ctx.fillRect(992,991,2,13)
     ctx.fillRect(961,1004,54,2)
+    // Direction board in the meadow before the Sulby crossroads.
+    ctx.fillStyle='#14634f'
+    ctx.fillRect(1390,942,135,78)
+    ctx.fillStyle='#814c32'
+    ctx.fillRect(1390,1002,135,18)
+    ctx.fillStyle=ctx.strokeStyle='#f7f5dc'
+    ctx.lineWidth=1.5
+    ctx.strokeRect(1393,945,129,73)
+    ctx.font='bold 14px Arial'
+    for(const [name,y] of [['Ramsey  ↑',955],['←  Clenagh',974],['Sulby Glen  →',993],['Reservoir  →',1011]]){
+      ctx.fillText(name,1458,y,121)
+      if(y<1010)ctx.fillRect(1393,y+8,129,1)
+    }
     ctx.translate(1792,256)
     ctx.fillStyle='#1a2026'
     ctx.beginPath()
