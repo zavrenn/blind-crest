@@ -604,7 +604,8 @@ export function cameraRig(canvas,maps) {
   const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
   const lastEye=new T.Vector3(),vibration=new T.Euler(0,0,0,'YXZ')
   renderer.initTexture(residue(11,true))
-  function render(race) {
+  function render(race,mark) {
+    mark?.('visibility')
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
     const judder=race.bump*.03*Math.sin(s*1.22)
     const pitch=b.pitch+b.dive+b.rock
@@ -679,6 +680,7 @@ export function cameraRig(canvas,maps) {
     // Resolve the sun at the current helmet position before taking
     // reflections. All views share the same moving casters for this frame.
     bike.visible=helmet.visible=false
+    mark?.('sun')
     renderer.shadowMap.autoUpdate=false
     renderer.shadowMap.needsUpdate=true
     camera.layers.set(7)
@@ -688,15 +690,18 @@ export function cameraRig(canvas,maps) {
     // The asphalt samples the bikes' depth atlas even in the environment
     // probe. Populate it before the first road draw and keep it in sync.
     moving.visible=world.visible=false
+    mark?.('shadows')
     bikeShadows(renderer,scene,bike,pack.children,skyDir,race,shutter)
     moving.visible=world.visible=true
     pack.children[fairings.length].visible=false
     helmet.visible=true
     pack.visible=false
+    mark?.('world cube')
     probe.position.copy(camera.position)
     probeRange.value=true
     probe.update(renderer,scene)
     probeRange.value=false
+    mark?.('scenery')
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(exposed)
@@ -705,6 +710,7 @@ export function cameraRig(canvas,maps) {
     renderer.render(darken,screen)
     moving.visible=world.visible=false
     bike.visible=true
+    mark?.('cockpit')
     cockpitShadow(renderer,scene,bike,skyDir)
     bodywork.value=controls.value=reflections.texture
     overTank.value.set(10000,10000,10000)
@@ -718,6 +724,7 @@ export function cameraRig(canvas,maps) {
     renderer.setOpaqueSort(nearFirst)
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
     stemProbe.update(renderer,scene)
+    mark?.('fairings')
     pack.visible=true
     field.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     let nearest=Infinity
@@ -766,11 +773,13 @@ export function cameraRig(canvas,maps) {
     // Clear only colour. The original per-sample depths still hide
     // anything behind the road crest, including partially visible tyres.
     sky.visible=false
+    mark?.('bikes')
     renderer.setClearAlpha(0)
     renderer.autoClearDepth=false
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.autoClearDepth=true
+    mark?.('develop')
     moving.visible=world.visible=sky.visible=true
     renderer.setRenderTarget(riders)
     darken.material.uniforms.vehicle.value=true

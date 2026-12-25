@@ -53,6 +53,7 @@ Press **B** from the start screen to practice Quarterbridge. The run starts at s
 - `npm test` runs the simulation, controls, HUD and rendering tests.
 - `npm run build` creates the production site in `dist/`. Use `npm run preview` to serve it locally.
 - [Frame inspection](http://127.0.0.1:5188/?test=0) is available only on the development server. Set `test` to a distance in metres. Press J to jump to another distance, 0–9 for opening checkpoints or [ and ] to step along the route. G drives a reference run, F freezes it, H toggles measurements and Shift+H toggles the race HUD.
+- [Moving benchmark](http://127.0.0.1:5188/?test=0&bench=14) runs the reference rider after loading. Set `bench` to a duration in seconds. After 12 warm-up frames it records display intervals, draw calls, thousands of triangles and CPU submission times by pass. GPU timings use asynchronous WebGL timer queries when available. Compare at the same drawing buffer size with the tab active. Try 0 m for the pack, 1800 m for braking and 43900 m for open mountain roads.
 
 ## License
 

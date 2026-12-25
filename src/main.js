@@ -342,7 +342,7 @@ async function main(){
     updateCourse(frame,contacts,warmup)
     scatter(frame,camera)
     animals(frame)
-    render(frame)
+    render(frame,tester?.mark)
   }
   // First use still uploads geometry and mip chains, and compiles the
   // shadow/reflective variants. Draw representative views under the
@@ -362,12 +362,13 @@ async function main(){
       race=frame
       bank=0
       updateHUD(race,timing)
-    },changeMode)
+    },changeMode,renderer)
   }
   let lastFrame=then
   const animate=now=>{
     const dt=Math.max(0,(now-lastFrame)/1000)
     lastFrame=now
+    if(mode==='play')tester?.begin(dt)
     pollController()
     if(coasting)finishShot(now)
     if(mode==='play'||mode==='countdown')advance(now)

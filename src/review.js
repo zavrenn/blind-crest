@@ -20,7 +20,7 @@ export function referenceLap(){
   }
 }
 
-export function review(get,restore,mode){
+export function review(get,restore,mode,renderer){
   const hud=document.createElement('pre')
   hud.style='position:fixed;left:3px;top:0;color:white;background:#000b;z-index:10;font:12px monospace;margin:0;padding:4px;'
   document.body.append(hud)
@@ -72,11 +72,94 @@ export function review(get,restore,mode){
     if(e.key==='h')hud.hidden=!hud.hidden
     if(e.key==='r'||e.key==='w')auto=false
   })
-  seek(Number(new URLSearchParams(location.search).get('test'))||0)
-  return {drive,get rate(){return rate},report(dt){
+  const params=new URLSearchParams(location.search)
+  seek(Number(params.get('test'))||0)
+  const seconds=Number(params.get('bench'))
+  let profile
+  if(seconds>0){
+    profile=benchmark(renderer,seconds,()=>mode('inspect'))
+    mode('play')
+  }
+  return {drive,begin:dt=>profile?.begin(dt),mark:profile?.mark,get rate(){return rate},report(dt){
     const r=get(),p=r.player
     elapsed+=dt;frames++
     if(elapsed>=.55){fps=Math.round(frames/elapsed);elapsed=frames=0}
     hud.textContent=[Math.floor(p.s)+'m',Math.round(p.v*3.6)+'kph',p.x.toFixed(1)+'x',(r.rival.s-p.s).toFixed(1)+'gap',fps+'fps',rate+'×',r.result].join('  ')
+    profile?.end()
   }}
+}
+
+// Measure actual display intervals, including section boundaries. Sample
+// GPU passes asynchronously so the profiler never waits for a fence.
+function benchmark(renderer,seconds,stop){
+  const panel=document.createElement('pre')
+  panel.style='position:fixed;left:3px;bottom:3px;background:#080c11e6;color:white;padding:9px;font:12px monospace;pointer-events:none'
+  document.body.append(panel)
+  const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const pending=[],stages=new Map(),frames=[]
+  let elapsed=0,warmup=12,active,done=false,refresh=0
+  function mark(name){
+    if(done||warmup>0||(!active&&name!=='update'))return
+    const now=performance.now()
+    if(active){
+      const {row,start,query}=active
+      if(query){
+        gl.endQuery(timer.TIME_ELAPSED_EXT)
+        pending.push(active)
+      }
+      row.cpu+=now-start
+      row.calls+=renderer.info.render.calls
+      row.tris+=renderer.info.render.triangles
+      active=null
+    }
+    if(!name)return
+    renderer.info.reset()
+    if(!stages.has(name))stages.set(name,{cpu:0,calls:0,tris:0,gpu:0,count:0})
+    const query=timer&&frames.length%7===1&&pending.length<48&&gl.createQuery()
+    if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+    active={row:stages.get(name),start:now,query}
+  }
+  function begin(dt){
+    if(done||warmup>0)return
+    const disjoint=timer&&gl.getParameter(timer.GPU_DISJOINT_EXT)
+    while(pending.length&&(disjoint||gl.getQueryParameter(pending[0].query,gl.QUERY_RESULT_AVAILABLE))){
+      const {row,query}=pending.shift()
+      if(!disjoint){
+        row.gpu+=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6
+        row.count++
+      }
+      gl.deleteQuery(query)
+    }
+    elapsed+=dt
+    frames.push(dt*1000)
+    renderer.info.autoReset=false
+    mark('update')
+  }
+  function end(){
+    if(done)return
+    if(warmup>0){warmup--;return}
+    if(!active)return
+    mark()
+    renderer.info.autoReset=true
+    if(elapsed<refresh&&elapsed<seconds)return
+    refresh=elapsed+.75
+    const n=frames.length,sorted=frames.slice().sort((a,b)=>a-b)
+    const percentile=p=>sorted[Math.ceil(p*n)-1].toFixed(1)
+    const lines=[
+      gl.drawingBufferWidth+'×'+gl.drawingBufferHeight+'   '+n+' frames   '+(n/elapsed).toFixed(1)+' FPS',
+      'ms  p50 '+percentile(.5)+'  p95 '+percentile(.95)+'  p99 '+percentile(.99)+'  max '+percentile(1),
+      'pass            calls    kTris     CPU      GPU'
+    ]
+    for(const [key,r] of stages){
+      const values=[Math.round(r.calls/n),Math.round(r.tris/n/1000),(r.cpu/n).toFixed(2),r.count?(r.gpu/r.count).toFixed(2):'—']
+      lines.push(key.padEnd(13)+values.map(v=>String(v).padStart(8)).join(''))
+    }
+    panel.textContent=lines.join('\n')
+    if(elapsed>=seconds){
+      done=true
+      for(const {query} of pending)gl.deleteQuery(query)
+      stop()
+    }
+  }
+  return {begin,mark,end}
 }
