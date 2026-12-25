@@ -308,8 +308,8 @@ function asphalt(maps) {
       float period=mix(6.,9.,openRoad);
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
-      // Long hazard markings link the blind bends through Greeba.
-      if(y>8350.&&y<12402.)end=period/3.;
+      // Long hazard markings link the blind bends through Greeba and Glen Helen.
+      if(y>8350.&&y<12402.||y>12535.&&y<16058.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
       float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);

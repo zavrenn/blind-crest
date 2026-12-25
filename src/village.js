@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,kerbs,buildings,urban,junctionsBySide} from './track.js'
+import {width,point,rng,heading,mix,boundaries,kerbs,paths,buildings,urban,junctionsBySide} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
@@ -406,8 +406,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
-  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9].includes(s)
-  const bare=!limewashed&&!terrace&&random()<(s<1900?.085:.29)
+  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7].includes(s)
+  const bare=!limewashed&&!terrace&&(s===13316||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
   const tint=bare?color(0xffffff).multiplyScalar(1.45):color(pick([0xfff8e9,0xffffff,0xf8eed9,0xfffafa,0xefecec,0xe6e9e5,0xe1dad0]))
@@ -927,7 +927,7 @@ export function streets(section,batch,from,to,heights){
       const lo=Math.max(a,from),hi=Math.min(b,to)
       if(hi-lo>=.2&&urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
     }
-    if(side>0)for(const [a,b] of [[9467,9584],[10018,10117]]){
+    for(const [a,b] of paths(side)){
       const lo=Math.max(a,from),hi=Math.min(b,to)
       if(hi>lo)pavement(batch,side,lo,hi,a,b)
     }

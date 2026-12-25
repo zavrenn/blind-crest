@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,junctionsBySide} from './track.js'
+import {point,heading,width,wallEdge,forecourts,junctionsBySide} from './track.js'
 import {ground} from './landscape.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -99,9 +99,22 @@ function boards(batch,start,end,side,label,reach){
     const pt=(u,h)=>point(u,side*(width(u)+reach),h)
     for(const u of [s,t])batch.trim.line(pt(u,-.22),pt(u,1.19),.038,grey)
     const l=side>0?t:s,r=side>0?s:t
-    batch.print.quad(pt(l,.14),pt(r,.14),pt(r,1.163),pt(l,1.163),cream,.996,.061,.002,1-(label+1)/16+.0006)
+    if(typeof label==='number')
+      batch.print.quad(pt(l,.14),pt(r,.14),pt(r,1.163),pt(l,1.163),cream,.996,.061,.002,1-(label+1)/16+.0006)
+    else{
+      batch.trim.quad(pt(l,.14),pt(r,.14),pt(r,.39),pt(l,.39),label)
+      batch.trim.quad(pt(l,.39),pt(r,.39),pt(r,1.163),pt(l,1.163),blue)
+    }
     batch.trim.line(pt(s,1.19),pt(t,1.19),.031,black)
   }
+}
+
+function forecourt({asphalt},start,end,side,span){
+  const p=(s,d)=>point(s,side*(width(s)+d),.004+.022*d)
+  const depth=u=>Math.min(span,.91*(u-start)+.24,.91*(end-u)+.24)
+  const tar=color(0xc9c5bd)
+  for(let s=start;s<end;s++)
+    asphalt.quad(p(s,.01),p(s+1,.01),p(s+1,depth(s+1)),p(s,depth(s)),tar,.34,span/3,s*.34)
 }
 
 export function landmarks(batch,from,to){
@@ -120,20 +133,18 @@ export function landmarks(batch,from,to){
   if(here(4197))boards(batch,4197,4237,-1,5,1.32)
   if(here(4314))boards(batch,4314,4354,1,14,1.3)
 
-  // The paved pull-in extends along the front of the Highlander.
-  if(here(8878)){
-    const p=(s,d)=>point(s,width(s)+d,.004+.022*d)
-    const tar=color(0xc9c5bd)
-    for(let s=8878;s<8944;s++){
-      const depth=u=>Math.min(7.5,.91*(u-8878)+.24,.91*(8944-u)+.24)
-      batch.asphalt.quad(p(s,.01),p(s+1,.01),p(s+1,depth(s+1)),p(s,depth(s)),tar,.34,2.5,s*.34)
-    }
-  }
+  for(const plot of forecourts)if(here(plot[0]))forecourt(batch,...plot)
+
   if(to>10255&&from<12190)overhead(batch,from,to,10255,12190,-1,[10411,10840,11152,11815])
   if(here(11507))boards(batch,11507,11562,-1,1,.16)
   if(here(12394))signals(batch,12394,-1)
   if(here(12398))boards(batch,12398,12433,-1,14,1.04)
   if(here(12421))signals(batch,12421,1)
+
+  if(to>12564&&from<13256)overhead(batch,from,to,12564,13256,-1,[12681,12876,13188])
+  if(here(14219))boards(batch,14219,14244,-1,color(0xe7bc3c),.18)
+  if(here(15880))boards(batch,15880,15910,-1,white,.18)
+  if(here(15910))boards(batch,15910,15955,-1,14,.18)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

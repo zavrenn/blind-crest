@@ -8,9 +8,10 @@ const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color
 function airFence({pads,trim},start,side,n,distance){
   const rnd=rng(start*113)
   const web=color(0x282727)
+  const alternate=start===15646||start===15687?navy:cream
   for(let j=0;j<n;j++){
     const s=start+2.05*j
-    const fabric=(j%4<2?red:cream).clone().multiplyScalar(.82+.29*rnd())
+    const fabric=(j%4<2?red:alternate).clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
     const setback=distance+.057*rnd()
     const eye=(t,h,d)=>{

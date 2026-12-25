@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,urban,mountain,wooded,wallEdge,boundaries,junctionsBySide,buildings} from './track.js'
+import {width,point,heading,rng,urban,paths,forecourts,mountain,wooded,wallEdge,boundaries,junctionsBySide,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree} from './trees.js'
 import {botany} from './botany.js'
@@ -80,6 +80,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     const d=.118+.072*Math.cos(s*2.7)
     const row=[pt(s,d,base),pt(s,d-.054,h-.29),pt(s,d+.093,h-.124),pt(s,.92,h-.166),pt(s,1.19,base)]
     ridge.set(row[2],j*3)
+    if(!j||j===n)core.quad(row[0],row[4],row[3],row[2],tint,1,h-base,s,0,shadow)
     if(last)for(let k=0;k<4;k++){
       const c=tint.clone().multiplyScalar((.67+.6*rand())*(k===2?1.6:1))
       core.quad(last[k],row[k],row[k+1],last[k+1],c,.42,k===0?high:1,s,0,k===0?shadow:c)
@@ -106,11 +107,15 @@ const avenues=[
   [6760,7310,-1],[8020,8260],[8416,8625,1],[8885,9225,-1],[9120,9580,1],
   [9685,9810],[9926,10260,-1],[10026,10580,1],[10293,10521,-1],
   [10927,11218,1],[11119,11272,-1],[11394,11813],[11876,12045,1],
-  [12038,12322],[12418,12533,1]
+  [12038,12322],[12418,12533,1],[12535,12865],[12865,13113,1],
+  [13057,13248,-1],[13356,13538,-1],[13419,13571,1],[13618,14207,-1],
+  [13948,14198,1],[14408,15510,-1],[15402,15524,1],[15645,15766],[15952,16097,-1]
 ]
 const clearings=[
   [4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
-  [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1]
+  [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1],
+  [12883,13038,-1],[13248,13355,-1],[13265,13407,1],[14208,14324,-1],
+  [14349,14397,-1],[14649,14733,1],[15534,15663,1],[15889,15961,-1],[15973,16093,1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -175,10 +180,11 @@ export function planting(section,from,to,heights){
       if(d<5.5||!room(s,side*(width(s)+d),3.6))continue
       const scale=.51+.75*seed()
       const shape=Math.min((d-.82)/8.4,scale*(.78+.48*seed()))
-      const copper=side>0&&s>8502&&s<8581
+      const copper=side>0&&(s>8502&&s<8581||s>15620&&s<15661)
       const kind=copper?woodlandTypes-1:Math.floor(seed()*(woodlandTypes-1))
       trees.push({variant:roadsideTypes+kind,position:field(s,d,-.37),shape,scale,angle:seed()*TAU})
     }
+    const paved=s=>urban(s)||paths(side).some(([a,b])=>s>=a&&s<b)
     for(const [a,b,h,high] of boundaries(side)){
       const lo=Math.max(from,a),hi=Math.min(to,b)
       if(lo>=hi)continue
@@ -186,7 +192,7 @@ export function planting(section,from,to,heights){
       for(let s=lo+.08;s<hi;s+=.16+rand()*.42){
         const growth=.48+.44*Math.sin(.072*s+side)+.39*Math.cos(.169*s)
         const d=wallEdge(s,side)-width(s)
-        const town=urban(s)
+        const town=paved(s)
         const tint=green.clone().multiplyScalar(.63+.72*rand())
         const hedgeHeight=town?.72+growth:.86+.46*growth
         if(high===undefined&&(growth>.19||wooded(s,side))){
@@ -194,14 +200,14 @@ export function planting(section,from,to,heights){
           clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
           if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
         }
-        if(!town)clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
+        if(!town&&d>.36)clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
     }
     if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
-      if(!clear(s)||s>2804&&s<2850||side>0&&s>8878&&s<8944)continue
+      if(!clear(s)||s>2804&&s<2850||within(forecourts,s))continue
       // At a switchback the next verge can be just metres away.
       const reach=bankReach(s,side)-width(s)
-      const near=urban(s)?wallEdge(s,side)-width(s)+1.24:1.6
+      const near=paved(s)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=side<0&&s>8325&&s<8835

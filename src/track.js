@@ -1,10 +1,14 @@
 import {LENGTH,station,curvature,heading,elevation,position,width,grade} from './course/survey.js'
 import {clamp,mix,smooth} from './math.js'
-import buildings from './course/buildings.json' with {type:'json'}
+import footprints from './course/buildings.json' with {type:'json'}
 import junctions from './course/junctions.json' with {type:'json'}
 import woodland from './course/woodland.json' with {type:'json'}
 
-export {curvature,heading,elevation,station,grade,width,buildings}
+export {curvature,heading,elevation,station,grade,width}
+// Estimates for the stone and white houses visible beyond Ballig junction.
+export const buildings=footprints.concat([
+  [13316,-14,8.1,10.8,-4,0,2],[13342,-11.6,13.4,8.1,-8,0,2]
+])
 export {clamp,mix,smooth,rng,damp} from './math.js'
 export const FINISH=LENGTH
 export const CREST=1252
@@ -82,7 +86,8 @@ export const wooded=(s,side)=>forest[Math.floor(station(s)/20)]>>(side>0?2:0)&3
 export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.68],
   [1110,1,11,.19],[1136,-1,7,.47],[2081,-1,12,.39],[2768,-1,12,.32],
   [2807,1,9,.23],[2860,-1,17,.34],[2895,1,8,.34],
-  [9770,1,6,.36],[10692,1,9,.47],[60701,-1,9,.32]]
+  [9770,1,6,.36],[10692,1,9,.47],[13978,-1,6,.3],[14408,1,5,.32],
+  [15646,-1,5,.31],[15687,-1,4,.27],[60701,-1,9,.32]]
 // Allow for the inflated packs and the projecting faces of the stones.
 const backing=[new Float32Array(LENGTH+1),new Float32Array(LENGTH+1)]
 for(const [s,side,count,distance] of airFences){
@@ -101,16 +106,32 @@ const footway=new Float32Array(LENGTH+1)
 for(const [a,b] of streets){
   for(let i=a;i<=b;i++)footway[i]=(a?smooth(a,a+16,i):1)*(b<LENGTH?smooth(b,b-16,i):1)
 }
+
+// Paved pull-ins, measured from the edge of the carriageway.
+export const forecourts=[[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
+  [14351,14396,-1,2.36],[14689,14736,1,3.51]]
+
+// Short lengths of raised footway outside the villages, by bank.
+const leftPaths=[[15185,15303]]
+const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18]]
+export const paths=side=>side<0?leftPaths:rightPaths
+const pathWidth=new Float32Array(LENGTH+1)
+for(const [a,b,extra] of rightPaths){
+  if(!extra)continue
+  for(let i=a;i<=b;i++)pathWidth[i]=extra*smooth(a,a+14,i)*smooth(b,b-16,i)
+}
 export function setback(s,side){
   const u=station(s),i=Math.floor(u)
   const town=mix(footway[i],footway[i+1],u-i)
   const bridge=smooth(2740,2792,u)*smooth(2930,2876,u)
-  const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):0
+  const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):
+    smooth(12650,12670,u)*smooth(12749,12727,u)
   const line=u>LENGTH/2?u-LENGTH:u
   const pit=side<0?smooth(-45,0,line)*smooth(185,158,line):0
   const base=mix(.57+1.51*town+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
-  return Math.max(base,mix(edge[i],edge[i+1],u-i))
+  const path=side>0?mix(pathWidth[i],pathWidth[i+1],u-i):0
+  return Math.max(base+path,mix(edge[i],edge[i+1],u-i))
 }
 export const wallEdge=(s,side)=>width(s)+setback(s,side)
 export const wallTop=(s,h)=>h+.029*Math.sin(.49*s)+.027*Math.sin(.183*s)+.014*Math.sin(2.04*s)
@@ -132,9 +153,8 @@ function uninterrupted(side){
 const leftKerbs=uninterrupted(-1),rightKerbs=uninterrupted(1)
 export const kerbs=side=>side<0?leftKerbs:rightKerbs
 
-// From the exit of Braddan through Ballacraine. Each change gives the
-// heights of the stonework and of the hedge above road level, left then
-// right. A zero pair leaves the view open across a lawn or forecourt.
+// Heights of the stonework and hedge above road level, left then right.
+// A zero pair leaves the view open across a lawn or forecourt.
 const verges=[
   [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
   [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4031,.71,1.04,.43,1.39],
@@ -160,7 +180,23 @@ const verges=[
   [11502,.83,0,.62,1.67],[11609,0,1.77,0,2.19],[11765,.65,1.93,.68,1.25],
   [11915,.76,0,0,1.86],[11969,.56,1.94,0,1.47],[12166,.75,1.34,0,2.09],
   [12273,.83,0,.62,1.32],[12332,.74,0,.43,1.14],[12380,.68,0,0,.97],
-  [12410,0,0,0,2.02],[12466,.68,0,0,2.31],[12535]
+  [12410,0,0,0,2.02],[12466,.68,0,0,2.31],
+  // Ballig and Doran's Bend
+  [12535,.76,2.08,.41,1.91],[12666,1.31,2.41,0,1.68],[12734,.68,1.67,.59,2.17],
+  [12858,.56,1.08,.47,2.24],[12958,0,0,0,2.34],[13008,.65,1.36,0,2.15],
+  [13117,.57,2.16,.73,1.32],[13248,.7,1.32,.8,0],[13299,0,0,.71,0],
+  [13351,.71,1.69,.81,1.27],[13464,.58,2.28,.57,1.13],[13618,.51,1.54,.78,1.92],
+  // Laurel Bank and the wooded valley above the River Neb
+  [13744,.92,2.21,.38,1.52],[13935,1.02,1.91,0,2.17],[14038,.59,2.32,.74,1.62],
+  [14170,.83,0,.53,1.34],[14231,.47,1.03,.93,0],[14295,0,1.66,.81,1.91],
+  [14351,0,0,.67,1.18],[14396,1.09,2.24,0,1.83],[14583,.86,1.95,.73,1.36],
+  [14642,.5,2.64,0,0],[14736,.66,2.34,.57,1.65],[14841,.7,1.47,.89,2.07],
+  [15043,.53,1.78,.75,1.53],[15185,0,1.12,.58,2.19],[15303,.51,1.27,.91,1.78],
+  [15437,.63,1.14,1.04,2.32],[15510,.88,1.94,.6,0],
+  // Glen Helen to Sarah's Cottage
+  [15600,.84,0,.6,0],[15633,.62,1.31,.57,1.14],[15674,.84,1.53,.73,2.38],
+  [15730,.89,0,.57,2.45],[15814,.65,1.94,.98,2.28],[15892,.76,0,.44,2.26],
+  [15957,.68,1.29,0,1.91],[16058]
 ]
 
 function limits(side){

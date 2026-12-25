@@ -39,7 +39,7 @@ export function pavement(b,side,start,end,from,to){
   }
   const top=(s,d,h=0)=>point(s,side*(width(s)+d),height(s)+h)
   const open=start===from?start-.69:start,close=end===to?end+.64:end
-  const stone=color(0xb3afa9).multiplyScalar(1.31+.59*random())
+  const stone=color(from===13744||from===14170?0xcead97:0xb3afa9).multiplyScalar(1.31+.59*random())
   const granite=color(0xc3c0b7).multiplyScalar(1.994)
   const iron=color(0x766f68)
   let nextDrain=start+2+random()*4
@@ -55,8 +55,8 @@ export function pavement(b,side,start,end,from,to){
     if(close-t<.31)t=close
     const worn=noise()*.017,stub=.013+.016*random()
     const tint=stone.clone().multiplyScalar((s>2094&&s<2160?1.83:1.36)*(.974+.427*noise()+.165*Math.cos(.588*s)))
-    const striped=side>0&&(s>1088&&s<1162||s>2088&&s<2167||s>4176&&s<4257||s>6060&&s<6161||
-      s>9470&&s<9580||s>10020&&s<10114||s>11222&&s<11315)
+    const striped=side<0?s>15188&&s<15300:(s>1088&&s<1162||s>2088&&s<2167||s>4176&&s<4257||s>6060&&s<6161||
+      s>9470&&s<9580||s>10020&&s<10114||s>11222&&s<11315||s>13748&&s<13932||s>14175&&s<14236)
     const lip=granite.clone().multiplyScalar((striped?(Math.floor(s)%2?1.88:.043):1)*(.93+.69*noise()+.238*Math.cos(.733*s)))
     const strike=s=>point(s,side*(width(s)+d0(s)),.001)
     const gutter=s=>point(s,side*(width(s)-.136+.049*Math.sin(s*1.2)+.057*Math.cos(.71*s+side)),.0019)

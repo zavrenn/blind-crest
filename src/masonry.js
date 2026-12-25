@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {Batch,grid,TAU} from './geometry.js'
-import {rng,point,smooth,wallEdge,wallTop} from './track.js'
+import {Batch,color,grid,TAU} from './geometry.js'
+import {rng,point,heading,smooth,wallEdge,wallTop} from './track.js'
 
 export function masonry(maps){
   const stone=new T.MeshStandardMaterial({map:maps.lichen,normalMap:maps.lichenN,
@@ -30,27 +30,63 @@ export function masonry(maps){
   return stone
 }
 
+// Twin corrugated steel beams in front of the cottage at Glen Helen.
+function guardrail(section,start,end){
+  const rail=new Batch(),steel=color(0x878d93),shade=color(0x3f474b)
+  const at=(s,d,h)=>point(s,-wallEdge(s,-1)-d,h)
+  for(let s=start;s<end;s+=.5){
+    const t=Math.min(s+.5,end)
+    if(s%2===0)rail.box(at(s,.14,-.24),.11,1.08,.15,heading(s),steel,shade)
+    for(const h of [.17,.53]){
+      const row=u=>[.046,-.06,-.06,.014,-.06,-.06,.046].map((d,i)=>at(u,d,h+i*.052))
+      const a=row(s),b=row(t)
+      for(let k=1;k<a.length;k++)
+        rail.quad(a[k-1],b[k-1],b[k],a[k],k%3===1?shade:steel)
+    }
+  }
+  section.add('trim',rail.geometry())
+}
+
 // Uneven courses of split fieldstone. Each stone has a broken face, a
 // rounded shoulder and an inset edge darkened where it beds on its neighbours.
 export function wall(section,side,start,end,high){
+  if(side<0&&start>=15600&&start<15633)return guardrail(section,start,end)
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
   const top=s=>wallTop(s,high)
   const length=end-start
+  const rendered=side<0&&start>=12666&&start<12734
   const bed=grid(5,Math.ceil(length*2),(b,u,v,j)=>{
     const s=start+v*length, k=side>0?j:5-j
+    if(rendered){
+      // The white retaining wall at Ballig has a narrow projecting cap.
+      const d=[-.063,-.059,-.089,-.089,.475,.475][k]
+      const y=[-.24,high,high,high+.084,high+.084,-.36][k]
+      const shade=[.86,1.62,1.35,1.62,1.21,.65][k]
+      const wrap=[-.24,high,high+.03,high+.114,high+.678,high+2.43][k]
+      b.vertex(point(s,side*(edge(s)+d),y),[shade*.89,shade,shade*1.13],s,wrap)
+      return
+    }
     const inset=[.078,.088,.094,.224,.477,.493][k]
     const h=[-.26,.45,.96,.98,.97,-.4][k]
     b.vertex(point(s,side*(edge(s)+inset),h*top(s)),[.245,.258,.256],s/2,h*.6)
   })
-  section.add('moss',bed)
+  if(rendered){
+    // Close the two exposed ends where the stone wall steps down.
+    for(const s of [start,end])if(s===12666||s===12734){
+      const i=s===start?0:bed.getAttribute('position').count-6
+      bed.setIndex([...bed.index.array,i,i+1,i+4,i,i+4,i+5,i+1,i+2,i+3,i+1,i+3,i+4])
+    }
+  }
+  section.add(rendered?'parget':'moss',bed)
   // The continuous core blocks the fields behind the individual stones.
   // Use the actual upper edge so gaps and lowered walls stay open.
   const ridge=[],positions=bed.getAttribute('position')
   for(let j=side>0?2:3;j<positions.count;j+=6)
     ridge.push(positions.getX(j),positions.getY(j),positions.getZ(j))
   section.ridges.push(new Float32Array(ridge))
+  if(rendered)return
   const b=new Batch()
   // Store consecutive stones together across all courses. This lets a
   // reflection face skip the parts of a long wall outside its frustum.

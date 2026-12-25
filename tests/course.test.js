@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
-import {boundaries,kerbs,junctionsBySide} from '../src/track.js'
+import {boundaries,kerbs,junctionsBySide,setback,paths} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -103,4 +103,14 @@ test('walls and hedges respect the junctions and forecourts on both sides',()=>{
   assert.ok(!boundaries(1).some(covers(8915)))
   assert.ok(!boundaries(-1).some(covers(11028)))
   assert.ok(!boundaries(-1).some(covers(12438)))
+})
+
+test('Laurel Bank has room for the raised footway on the inside of both right turns',()=>{
+  for(const s of [13875,14210]){
+    assert.ok(paths(1).some(([a,b])=>a<s&&s<b))
+    assert.ok(setback(s,1)>1.5)
+    assert.ok(setback(s,-1)<.8)
+  }
+  assert.ok(setback(12700,-1)<.4)
+  assert.ok(boundaries(-1).some(([a,b,h])=>a<12700&&b>12700&&h>1.2))
 })
