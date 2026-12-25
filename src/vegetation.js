@@ -66,7 +66,7 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
 // follows the bank under the hedge, with much smaller breaks in its crown.
 function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027&&hi<=23786||lo>=24142)
-  const variation=wild?1:.28
+  const variation=side<0&&lo>=29104&&hi<=29127?.11:wild?1:.28
   const paling=side<0&&(lo>=24622&&hi<=24700||lo>=27135&&hi<=27353)
   const reach=(stone||paling)?.53:.088
   const base=stone?stone-.15:-.17
@@ -140,7 +140,8 @@ const avenues=[
   [26845,26972,-1],[27017,27051,-1],[27091,27134,-1],[27385,27423],
   [27423,27485,-1],[27465,27496,1],[27571,27600,-1],[27581,27626,1],
   [27848,27998,-1],[27853,27903,1],[27925,27977,1],[28011,28054,-1],[28152,28244],[28230,28345,1],
-  [28345,28453,1],[28367,28409,-1],[28710,28792,-1],[28754,28792,1]
+  [28345,28453,1],[28367,28409,-1],[28710,28809,-1],[28754,28799,1],
+  [28848,29089,-1],[28980,29113,1],[29167,29256,-1],[29141,29256,1]
 ]
 const clearings=[
   [558,593,1],[584,689,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
@@ -161,7 +162,8 @@ const clearings=[
   [26790,26845,-1],[26974,27017,-1],[27051,27091,-1],[27042,27385,1],[27134,27384,-1],
   [27423,27465,1],[27486,27571,-1],[27496,27582,1],[27600,27832,-1],[27626,27843,1],
   [27903,27925,1],[27977,28149,1],[27998,28011,-1],[28054,28152,-1],
-  [28244,28367,-1],[28409,28710,-1],[28453,28754,1]
+  [28244,28367,-1],[28409,28710,-1],[28453,28754,1],
+  [28799,28980,1],[28809,28848,-1],[29089,29167,-1],[29113,29141,1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -236,7 +238,10 @@ export function planting(section,from,to,heights){
       [28272.4,-1,8.4,1.34],[28288,-1,4.6,1.24],[28363,-1,4.5,1.21],
       [28435,-1,7.1,1.29],[28464,1,4.7,1.42],[28496,-1,3.6,1.18],
       [28562,-1,3.85,1.37],[28586,1,5.64,1.43],[28626,1,11.1,1.06],
-      [28728,-1,4.9,1.41],[28742,-1,6.8,1.53],[28761,1,5.82,1.26]]){
+      [28728,-1,4.9,1.41],[28742,-1,6.8,1.53],[28761,1,5.82,1.26],
+      [28793,-1,3.87,1.38],[28824,-1,7.66,1.25],[28830,-1,3.42,1.38],
+      [28864,-1,5.47,1.27],[28917,-1,3.17,1.27],[28985,1,5.12,1.5],
+      [29025,-1,4.36,1.36],[29042,1,3.22,1.27],[29142,-1,6.51,1.04],[29174,1,4.75,1.33]]){
       if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
     }
     // The paddock oaks have room to spread their lower limbs over the lawn.
@@ -288,6 +293,35 @@ export function planting(section,from,to,heights){
     if(side<0&&from<=28272&&to>28272){
       for(const s of [28271.9,28272.5,28273.1])clump(grass,field(s,8.11,-.11),1.14,.63,green,5)
     }
+    if(side>0){
+      for(const [s,d,scale,kind] of [[28820.6,5.96,1.03,1],[28841,10.12,.73,4],[28937,6.17,.58,5],[28944,8.26,.51,4]]){
+        if(s>=from&&s<to)trees.push({variant:roadsideTypes+kind,position:field(s,d,-.21),shape:scale*.74,scale,angle:s})
+      }
+      const blue=color(0x8585e9),rose=color(0xf597b5)
+      for(let s=Math.max(28796,from);s<Math.min(to,28818);s+=.43){
+        const h=.63+.36*Math.sin(.71*s)
+        clump(leaves,field(s,1.19,.85),1.42,h,green,7)
+        if(seed()<.47)continue
+        for(let j=0;j<6;j++)clump(leaves,field(s+.37*seed(),.81,.91+.61*h+seed()*.38),.24,.24,j%3?blue:rose,4)
+      }
+      for(let s=Math.max(28931,from);s<Math.min(to,28947);s+=.83){
+        clump(leaves,field(s,3.9,.14),2.17,1.74,seed()>.74?gold:green,6)
+      }
+    }
+    if(from<29256&&to>28792){
+      // Brambles spill over the uncut banks. Leave paths and the
+      // clipped garden hedge at Elmville clear of trailing branches.
+      for(const [a,b,,high] of boundaries(side)){
+        if(!high||a<28792||b>29256||side<0&&a>=29083&&a<29128)continue
+        for(let s=Math.max(a,from)+.32;s<Math.min(to,b)-.19;s+=.59+.62*seed()){
+          if(seed()>.59+.28*Math.sin(.32*s)||side>0&&s>29140&&s<29157)continue
+          const d=wallEdge(s,side)-width(s)
+          const h=high*.63+.51*seed()
+          clump(leaves,field(s,d+.78,h-.24),1.06+.48*seed(),.77+seed(),green,5)
+          if(side>0&&d>.5)clump(grass,field(s,d+.06,.08),.53,.42+.72*seed(),green,5)
+        }
+      }
+    }
     // The woodland edge is staggered. Leave space for the lower branches
     // on both arms of a hairpin and keep them out of adjoining buildings.
     for(let s=from+6*seed();s<to;s+=4+seed()*7){
@@ -329,7 +363,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
-      if(s>24560&&s<28792&&!room(s,side*(width(s)+d),.28))continue
+      if(s>24560&&s<29256&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)

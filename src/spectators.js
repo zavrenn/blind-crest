@@ -180,7 +180,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,49848,55555,60095].includes(start)
+    const marshal=starter||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,49848,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -508,6 +508,7 @@ export function audience(section,batch,from,to,heights){
   if(from<=27667&&to>27667)group(section,batch,{s:27667,side:-1,n:13,area:'crest'})
   if(from<=27695&&to>27695)group(section,batch,{s:27695,side:1,n:21,area:'crest'})
   if(from<=28136&&to>28136)group(section,batch,{s:28136,side:-1,n:8,area:'paving'})
+  if(from<=28833&&28833<to)group(section,batch,{s:28833,side:-1,n:3,area:'marshals',setback:.93})
   for(const [s,n] of [[28267,15],[28731,19]]){
     if(from<=s&&s<to)group(section,batch,{s,side:-1,n,area:'garden',setback:1.15})
   }

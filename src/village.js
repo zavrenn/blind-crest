@@ -440,12 +440,31 @@ export function houseSite(heights,s,x,length,depth,angle,offset=0){
   return {centre,bottom:Math.min(-1.18,low-y-.61),slope}
 }
 
+// Three tall sashes face the pavement on the gable at Elmville.
+function elmvilleWindows({window},pt,box,t){
+  const wine=color(0x793328),glass=color(0x7b868f)
+  for(const [d,y] of [[2.38,.38],[2.38,3.31],[7.49,3.31]]){
+    const at=(u,h)=>pt(t+.049,y+h,d+u)
+    box(t+.014,y,d,.039,1.84,1.083,grey)
+    window.quad(at(-.45,.04),at(.45,.04),at(.45,1.76),at(-.45,1.76),glass)
+    for(const side of [-1,1]){
+      box(t+.049,y,d+side*.507,.132,1.83,.104,wine)
+      box(t+.082,y,d+side*.441,.067,1.78,.053,white)
+    }
+    for(const h of [.03,.94,1.76])box(t+.077,y+h,d,.084,.062,.923,white)
+    box(t+.082,y,d,.057,1.77,.031,white)
+    box(t+.052,y+1.81,d,.104,.11,1.117,wine)
+    box(t+.114,y-.098,d,.249,.133,1.211,wine)
+  }
+}
+
 function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope}) {
   random=rng(7729+Math.round(s*10))
   const extra=rng(8713+Math.floor(s*1e4))
   const side=Math.sign(x),left=-length/2,right=length/2
+  const elmville=s===29132.5
   const hip=s===25232.8?depth*.5:0
-  const roof=hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const roof=elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
   const eave=stories*2.75+(terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
   const [px,cy,pz]=centre
@@ -458,7 +477,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
     27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
-    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125,28328,28699.9].includes(s)
+    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125,28328,28699.9,
+    28811.2,28949.3,29132.5].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -476,6 +496,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   if(s>=27494&&s<=27508)tint.set(0xe4bd8f).multiplyScalar(1.71)
   if(s===27714.9)tint.set(0xe5aea0)
   if(s===27726.5)tint.set(0xc8a485)
+  if(elmville)tint.set(0xfff7cf).multiplyScalar(1.61)
   if(s===28699.9)tint.set(0xc1a383).multiplyScalar(1.26)
   if(s===27744.7||s===27837.1)tint.set(0x8d9193)
   if(s===27737.1||s===27744.3||s===27752.4)tint.set(0xf9e2b7).multiplyScalar(1.6)
@@ -492,7 +513,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   }
   for(const t of [left,right]){
     if((!terrace||s<39)&&t===left&&!hip&&s!==24456.2&&s!==27717.5)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
-    if(!terrace&&Math.sin(s*6.32)>.042){
+    if(elmville&&t===right)elmvilleWindows(batch,pt,box,t)
+    if(!terrace&&!elmville&&Math.sin(s*6.32)>.042){
       const cut=rng(Math.floor(s*36363))
       const rock=bare?color(0xa69e91):tint.clone().multiplyScalar(.803+cut()*.256)
       const direction=Math.sign(t)
@@ -542,7 +564,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75
+    const stack=elmville||s===28811.2||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -602,7 +624,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  if(row?s===24731.7:hasDormer&&s!==28699.9&&!ballaugh&&(s<27700||s>27845)){
+  if(row?s===24731.7:hasDormer&&s!==28699.9&&s!==28811.2&&!elmville&&!ballaugh&&(s<27700||s>27845)){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
   }
@@ -635,6 +657,10 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     const start=s===24736.3?left+1.34:s===24731.7?.94:left
     box((start+right)/2,-.27,-.31,right-start,.63,.58,shell,grey)
     for(let t=start+.09;t<right;t+=.13)sprig(batch.trim,pt,t,.335,-.34,.17+.141*extra(),extra)
+  }
+  if(s===28811.2){
+    for(const t of [left,right])box(t,-.35,depth*.5,.032,.634,depth,black)
+    box(0,-.35,-.01,length,.634,.043,black)
   }
   shopfront(batch,pt,box,s,side,length,eave)
   face.heights??=[]
@@ -796,13 +822,14 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
     trim.box(pt(face*(w+offset),h,t),thickness,height,width,a,paint)
   if(shed||mill){
     const bays=mill?Math.max(1,Math.floor(length/7.5)):1
-    const door=Math.min(mill?3.88:2.47,length/bays-.44)
+    const garage=s===28829.8
+    const door=Math.min(mill?3.88:garage?3.82:2.47,length/bays-.44)
     const top=mill?3.77:1.98
     for(let i=0;i<bays;i++){
       const t=(i+.5)*length/bays-l
-      box(t,-.65,door+.21,top+.81,.18,grey)
-      box(t,-.46,door,top+.46,.12,iron,.058)
-      for(let h=.26;h<top;h+=.227)box(t,h,door,.036,.05,grey,.126)
+      box(t,-.65,door+.21,top+.81,.18,garage?shell:grey)
+      box(t,-.46,door,top+.46,.12,garage?color(0x75362d):iron,.058)
+      for(let h=.26;h<top;h+=.227)box(t,h,door,.036,.05,garage?color(0x4d231c):grey,.126)
       if(mill)box(t,top+.34,door+.68,.83,.216,dark)
     }
     if(mill)for(let t=-l+.16;t<l;t+=.63){
@@ -971,6 +998,22 @@ function street(batch,side,from,to,skew){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
+  if(side<0&&s>29149&&s<29160){
+    const {trim,sign}=batch
+    // The B9 is closed off behind its stop line on race days.
+    const yellow=color(0xf4c737)
+    const post=(u,h)=>p(u,3.17,h)
+    for(const u of [-3.57,0,3.57]){
+      trim.line(post(u,-.27),post(u,1.11),.059,yellow)
+      trim.line(post(u,.45),p(u,3.95,.044),.045,grey)
+    }
+    for(const h of [.33,.94])trim.line(post(-3.57,h),post(3.57,h),.061,yellow)
+    const face=(u,v)=>p(3.95+u,1.89,v)
+    trim.line(p(3.95,1.81,-.18),p(3.95,1.81,2.37),.054,iron)
+    sign.quad(face(-.413,1.699),face(.413,1.699),face(.413,2.525),face(-.413,2.525),white,
+      104/2048,104/2048,1544/2048,1272/2048)
+    return
+  }
   for(let x=-half+.3;x<half-.52;x+=1.21)
     batch.trim.quad(p(x,.18,.022),p(x+.63,.18,.022),p(x+.63,.37,.022),p(x,.37,.022),white)
   if(side>0&&s>27649&&s<27658){
@@ -1114,7 +1157,10 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(s===609.6||s===641.2||s===678.9){
+    if(s===29132.5){
+      // On this square footprint the entrance is on the garden side.
+      cottage(batch,s,x,length,rise,depth,a+Math.PI/2,false,site)
+    }else if(s===609.6||s===641.2||s===678.9){
       upperSchool(batch,s,site,a,length,depth)
     }else if(s===27658.3||s===27664.6){
       stationRoadCorner(batch,site,a,length,depth)

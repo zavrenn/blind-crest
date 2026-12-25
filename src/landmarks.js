@@ -84,8 +84,13 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
+  const single=s=>s>=28796&&s<29030
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
+    if(single(s)){
+      trim.line(tap(s,side,7.64),tap(s,side,7.85),.124,grey,.124,9)
+      return
+    }
     trim.line(tap(s,side,7.57,-.47),tap(s,side,7.57,.47),.052,iron)
     for(const d of [-.35,.35])trim.line(tap(s,side,7.59,d),tap(s,side,7.79,d),.064,cream)
   }
@@ -102,14 +107,17 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
   }
   let last,lastSide
   const spacing=s=>start===27678?(s<27846?42:38):39
-  for(let s=start;s<end;s+=spacing(s)){
+  for(let t=start;t<end;t+=spacing(t)){
+    const s=t===28834?28840.4:t===28948?28943:t
     // The line crosses to the pavement and back before Ballacrye Farm.
     const side=s>=28264&&s<28568?-1:bank
     if(s<from-2*spacing(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
       pole(s,side)
-      if(last)for(const d of [-.35,.35])wire(tap(last,lastSide,7.77,d),tap(s,side,7.77,d))
+      if(last)for(const d of single(s)?[0]:[-.35,.35]){
+        wire(tap(last,lastSide,7.77,d),tap(s,side,7.77,d))
+      }
       if(taps.includes(s)){
         pole(s+offset,-bank)
         wire(tap(s,bank,7.88),tap(s+offset,-bank,7.88))
@@ -240,11 +248,50 @@ function estateEntrance({ashlar,trim}){
   trim.box(box(1.17,-.215),.043,.058,.26,a,black)
 }
 
+function streamCottage({trim,parget}){
+  const p=(s,h,d=0)=>point(s,wallEdge(s,1)+.13+d,h)
+  const green=color(0x325241)
+  for(const h of [.91,1.58])trim.line(p(28825,h,.078),p(28832,h,.078),.043,iron)
+  for(let i=0;i<49;i++){
+    const s=28825.11+.14*i
+    trim.box(p(s,.68),.056,1.03+.022*Math.sin(i),.126,heading(s),scale(green,.75+.26*Math.cos(31*s)),iron)
+  }
+  // Whitewashed gateposts and the end of the speed restriction.
+  for(const s of [28817.93,28825.16]){
+    parget.box(p(s,-.23),.53,1.94,.54,heading(s),scale(white,1.63),grey)
+    trim.box(p(s,1.71),.61,.095,.61,heading(s),cream)
+    for(const side of [-1,1]){
+      const t=s+.31*side
+      trim.quad(p(t,1.8,-.31),p(t,1.8,.31),p(s,2.04),p(s,2.04),white)
+      trim.quad(p(t,1.8,.31*side),p(s-.31*side,1.8,.31*side),p(s,2.04),p(s,2.04),white)
+    }
+  }
+  const s=28824.56,a=heading(s),x=width(s)+.97
+  trim.line(point(s,x,-.21),point(s,x,2.38),.047,zinc)
+  disc(trim,point(s-.076,x,2.23),a,.362,grey)
+  disc(trim,point(s-.089,x,2.23),a,.352,white)
+  const stripe=(d,h)=>point(s-.104,x+d,2.23+h)
+  trim.quad(stripe(-.292,-.183),stripe(-.181,-.293),stripe(.292,.183),stripe(.181,.293),black)
+  const gate=(s,h)=>point(s,width(s)+1.43,h)
+  for(const t of [28832,28833,28838.2,28840])trim.line(gate(t,-.17),gate(t,1.35),.063,zinc)
+  for(let j=0;j<6;j++){
+    const h=.21+j*.19
+    trim.line(gate(28832,h),gate(28840,h),.024,grey)
+  }
+  trim.line(gate(28833,.21),gate(28835.6,1.16),.028,zinc)
+  trim.line(gate(28835.6,1.16),gate(28838.2,.21),.028,zinc)
+}
+
 function bendWarning({sign,trim},s){
   const a=heading(s),x=-width(s)-1.31
   const p=(d,h)=>point(s-.047,x+d,h)
   trim.line(point(s+.083,x,-.22),point(s+.083,x,3.15),.048,grey)
   trim.box(point(s,x,2.07),.99,1.13,.061,a,color(0xffdd23))
+  if(s===28860){
+    sign.quad(p(-.461,2.286),p(.461,2.286),p(.461,3.17),p(-.461,3.17),white,104/2048,104/2048,1544/2048,1396/2048)
+    trim.box(point(s-.045,x,2.09),.889,.175,.024,a,white)
+    return
+  }
   sign.quad(p(-.451,2.26),p(.451,2.26),p(.451,3.08),p(-.451,3.08),white,272/2048,232/2048,1656/2048,1078/2048)
 }
 
@@ -517,8 +564,17 @@ export function landmarks(batch,from,to){
     }
   }
 
-  if(to>27678&&from<28792)overhead(batch,from,to,27678,28792,1,[27678,27762],19)
+  if(to>27678&&from<29030)overhead(batch,from,to,27678,29030,1,[27678,27762],19)
   if(here(28425))bendWarning(batch,28425)
+  if(here(28825))streamCottage(batch)
+  if(here(28860))bendWarning(batch,28860)
+  if(here(29154)){
+    const x=width(29154)+.88,a=heading(29154)
+    const p=(u,h)=>point(29153.88,x+u,h)
+    batch.trim.line(point(29154,x,-.56),point(29154,x,3.32),.092,zinc,.071,10)
+    batch.trim.box(point(29153.91,x,2.35),.632,.65,.044,a,iron)
+    batch.sign.quad(p(-.309,2.37),p(.309,2.37),p(.309,2.988),p(-.309,2.988),white,100/2048,100/2048,1546/2048,1148/2048)
+  }
   if(here(27998)){
     // A lamp extends over the carriageway from the last cottage pole.
     const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)

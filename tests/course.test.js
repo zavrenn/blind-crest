@@ -220,6 +220,7 @@ test('the left footway crosses the farm entrance and continues past Ballacurn Ro
   assert.ok(paved(27989,1)&&!paved(28004,1))
   assert.ok(paved(28139,-1)&&!paved(28139,1))
   assert.ok(paved(28681,-1)&&!paved(28681,1))
+  assert.ok(paved(28816,-1)&&paved(29142,-1)&&!paved(29155,-1)&&paved(29166,-1))
 })
 
 test('the pads close the outside junction at Douglas Road Corner',()=>{

@@ -89,6 +89,43 @@ export function signPaint(){
       }
       ctx.stroke()
     }
+    // Small approach signs in the margin beside the village boards.
+    ctx.translate(-196,600)
+    ctx.strokeStyle='#b0221f'
+    ctx.lineWidth=8
+    ctx.fillStyle='#fffbea'
+    ctx.beginPath()
+    ctx.moveTo(0,-41)
+    ctx.lineTo(44,36)
+    ctx.lineTo(-44,36)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle='#181817'
+    ctx.beginPath()
+    for(const [x,y] of [[-21,17],[-18,9],[-19,6],[-14,8],[-8,5],[13,6],[18,8],[18,13],[20,19],[17,18],
+      [16,24],[13,24],[12,17],[10,17],[8,24],[5,24],[6,16],[-6,16],[-7,24],[-10,24],[-11,15],[-18,19]])ctx.lineTo(x,y)
+    ctx.fill()
+    ctx.translate(0,124)
+    ctx.strokeStyle='#fffdf5'
+    ctx.lineWidth=4
+    ctx.fillStyle='#bb231a'
+    ctx.beginPath()
+    for(let j=0;j<8;j++){
+      const a=(j+.5)*TAU/8
+      ctx.lineTo(49*Math.cos(a),49*Math.sin(a))
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle='#fffdf5'
+    ctx.font='bold 32px Arial'
+    ctx.fillText('STOP',0,2,79)
+    ctx.fillStyle='#ff6913'
+    ctx.fillRect(-52,74,104,104)
+    ctx.fillStyle='#151515'
+    ctx.font='bold 83px Arial'
+    ctx.fillText('18',0,130,92)
     ctx.restore()
     ctx.translate(0,1024)
     ctx.fillStyle='#bd241e'
