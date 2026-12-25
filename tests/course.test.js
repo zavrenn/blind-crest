@@ -283,6 +283,15 @@ test('the Sulby crossroads separate the hotel frontage from the chapel grounds',
   assert.ok(boundaries(1).some(([a,b,h])=>a<=31100&&b>31100&&h<1))
 })
 
+test('the school drive connects the tree-lined verge to the parking area',()=>{
+  assert.ok(paved(31170,-1)&&!paved(31170,1))
+  assert.ok(junctionClearance(31170,1,5)>0)
+  for(let d=0;d<=21;d++)assert.ok(junctionClearance(31210-.176*d,1,d)<0)
+  for(let s=31142;s<31207;s++)assert.ok(junctionClearance(s,1,18)<0)
+  assert.ok(paved(31276,1)&&!paved(31326,1))
+  assert.ok(!boundaries(-1).some(([a,b])=>a<31441&&b>31433))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

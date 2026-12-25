@@ -68,6 +68,11 @@ function bankHeight(s,x,d){
     const bank=smooth(1.27,3.58,d)*(.89+rough+.09*Math.cos(.16*s))
     return -.047+mix(natural,bank,smooth(30872,30898,s)*smooth(31008,30983,s))
   }
+  if(x>0&&s>31105&&s<31334){
+    // The grass beyond the kerb is almost level across the school grounds.
+    const lawn=smooth(31105,31132,s)*smooth(31334,31316,s)
+    return -.047+mix(natural,smooth(.26,1.27,d)*(.136+.19*rough+.009*d),lawn)
+  }
   if(x<0&&s>24699&&s<24832){
     const bank=smooth(24700,24711,s)*smooth(24739,24733,s)
     const garden=smooth(24769,24789,s)*smooth(24832,24812,s)
@@ -88,7 +93,8 @@ export function landPoint(heights,s,x,clearance){
   // at the Wildlife Park and the workshops after Quarry Bends.
   const park=x<0&&s>29646&&s<29782?smooth(29646,29666,s)*smooth(29782,29762,s):0
   const yard=x>0&&s>30249&&s<30364?smooth(30249,30267,s)*smooth(30364,30339,s):0
-  const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard
+  const school=x>0&&s>31101&&s<31348?smooth(31101,31133,s)*smooth(31348,31318,s):0
+  const start=mountain(s)?1.35:urban(s)?10:6+9*park+29*yard+36*school
   if(d>start){
     const target=terrainHeight(heights,p[0],p[2])
     const [east,,south]=point(s,Math.sign(x)*(w+start))

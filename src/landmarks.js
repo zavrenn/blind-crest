@@ -675,6 +675,25 @@ export function landmarks(batch,from,to){
   if(here(30574))gardenWalls(batch,1,30573,[30576.5])
   if(here(30608))cabbageTree(batch.trim,30608,6.99)
   if(here(31036))boards(batch,31036,31056,-1,0,.48)
+  if(here(31274)){
+    // Iron rails sit on the low stone plinth, with a pier at each driveway.
+    const p=(s,h)=>point(s,wallEdge(s,1)+.22,h)
+    for(const [a,b] of [[31241,31259.8],[31266.2,31284.6],[31291.5,31303],[31309,31318]]){
+      const n=Math.ceil((b-a)/2.5)
+      for(let j=0;j<n;j++){
+        const u=a+(b-a)*j/n,v=a+(b-a)*(j+1)/n
+        for(const h of [.68,1.12])batch.trim.line(p(u,h),p(v,h),.028,iron)
+        if(j){
+          batch.trim.line(p(u,.27),p(u,1.27),.042,black)
+          batch.trim.line(p(u,1.21),p(u,1.36),.079,iron,.011,5)
+        }
+      }
+      for(const s of [a,b]){
+        batch.parget.box(p(s,-.04),.56,1.32,.54,heading(s),grey,iron)
+        batch.trim.box(p(s,1.26),.61,.11,.61,heading(s),white,grey)
+      }
+    }
+  }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)

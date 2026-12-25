@@ -719,6 +719,122 @@ export function sulbyChurch(batch,site,a){
   finish()
 }
 
+// Separate bellcotes rise above the old school and St Stephen's.
+// The opening goes through the masonry, leaving the sky behind the bell.
+function bellcote({trim},p,a){
+  const block=(u,h,d,w,b,r,paint)=>trim.box(p(u,h,d),r,b,w,a,paint,lead)
+  for(const side of [-1,1]){
+    block(side*.532,-.44,0,.366,1.47,.764,lead)
+    block(side*.532,.92,0,.429,.127,.84,lead)
+    for(let j=0;j<6;j++){
+      const edge=i=>p(side*.357*Math.cos(Math.PI*i/12),.93+.49*Math.sin(Math.PI*i/12),-.417)
+      trim.line(edge(j),edge(j+1),.107,limestone)
+    }
+    const x=side*.894
+    trim.quad(p(x,1.26,-.56),p(x,1.26,.56),p(0,2.08,.56),p(0,2.08,-.56),lead)
+    for(const d of [-.55,.55]){
+      trim.line(p(x,1.26,d),p(0,2.08,d),.091,limestone)
+      trim.quad(p(0,1.3,d),p(x,1.3,d),p(0,2.04,d),p(0,2.04,d),limestone)
+    }
+    trim.line(p(side*.63,.95,0),p(side*.47,1.32,0),.199,limestone,.226,6)
+  }
+  block(0,1.21,0,1.46,.24,.856,limestone)
+  trim.line(p(0,.31,0),p(0,.75,0),.226,iron,.14,12)
+  trim.line(p(0,.271,0),p(0,.34,0),.283,lead,.23,12)
+  trim.line(p(0,.18,0),p(0,1.29,0),.046,iron)
+  trim.line(p(0,2.05,0),p(0,2.59,0),.053,iron)
+  trim.line(p(-.17,2.42,0),p(.17,2.42,0),.047,iron)
+}
+
+export function sulbySchool(batch,site,a,length,depth,school){
+  const {roof,stone,trim,window}=batch
+  const {pt,rock,block,finish}=stonework(batch,site,a,school?1.61:2.06)
+  const eave=school?4.79:3.54,peak=school?8.36:6.67
+  const w=depth*.5,l=length*.5,base=site.bottom
+  const slate=color(school?0x81858a:0x9b9c9f)
+  const front=(u,h,r=0)=>pt(u,h,-w-r)
+  const box=(t,h,r,b,rise,d,paint)=>trim.box(front(t,h,r),d,rise,b,a,paint,lead)
+  block(0,base,0,depth,eave-base,length)
+  for(const side of [-1,1]){
+    const t=side*l,d=side*(w+.19)
+    stone.quad(pt(t,eave,-w),pt(t,eave,w),pt(t,peak,0),pt(t,peak,0),rock,depth,peak-eave)
+    roof.quad(pt(-l-.13,eave-.1,d),pt(l+.13,eave-.1,d),pt(l+.13,peak,0),pt(-l-.13,peak,0),slate,.32*length,2.1)
+    trim.line(pt(-l-.18,eave-.12,d),pt(l+.18,eave-.12,d),.095,iron)
+    trim.line(pt(t+side*.15,eave-.11,d),pt(t+side*.15,peak,0),.107,limestone)
+    for(let j=0;j<eave/.337;j++)box(t-side*.079,j*.337,.012,j%2?.235:.38,.319,.111,limestone)
+    trim.line(front(t-side*.197,-.07,.12),front(t-side*.197,eave,.12),.066,iron)
+  }
+  trim.line(pt(-l,peak,0),pt(l,peak,0),.087,lead)
+  roof.ridges.push(new Float32Array([...pt(-l,peak,0),...pt(l,peak,0)]))
+  // A modest cross-gable projects into the lawn on both sites.
+  const wing=school?2.54:1.86,r=school?1.13:1.76,h=school?7.62:5.09
+  block(0,base,-w-r*.5,r,eave-base,2*wing)
+  stone.quad(front(-wing,eave,r),front(wing,eave,r),front(0,h,r),front(0,h,r),rock,wing*2,h-eave)
+  for(const side of [-1,1]){
+    const t=side*(wing+.12)
+    roof.quad(front(t,eave-.119,r+.178),front(t,eave-.119,-w),front(0,h,-w),front(0,h,r+.178),slate,2.2,1.6)
+    trim.line(front(t,eave-.119,r+.178),front(0,h,r+.178),.113,limestone)
+    box(side*wing,base,r,.22,eave-base,.19,limestone)
+    if(!school)for(const t of [side*3.84,side*5.33]){
+      roof.quad(front(t-.41,eave+.716,-1.2),front(t+.41,eave+.716,-1.2),
+        front(t+.41,eave+1.485,-2.52),front(t-.41,eave+1.485,-2.52),iron)
+    }
+  }
+  if(school){
+    bellcote(batch,(u,y,d)=>front(u,h+y+.035,r-.61-d),a)
+    for(const [t,d,b] of [[0,r,5.05],[-(l+wing)*.5,0,l-wing],[(l+wing)*.5,0,l-wing]])box(t,1.74,d,b,.137,.22,lead)
+  }else{
+    box(0,0,r,1.32,2.52,.11,lead)
+    box(0,0,r+.099,1.15,2.41,.091,color(0x2e3f4c))
+    box(0,1.02,r+.162,.89,1.21,.06,iron)
+  }
+  for(const t of school?[-8.17,-4.99,0,4.99,8.17]:[-4.1,4.1]){
+    const panes=t?2:3,b=panes*.61,y=school?2.06:.83,h=school?2.12:1.86,d=t?0:r
+    box(t,y-.043,d,b+.36,h+.29,.188,limestone)
+    box(t,y,d+.11,b,h,.073,iron)
+    const p=(q,v)=>front(t+b*q,y+v,d+.159)
+    window.quad(p(-.5,0),p(.5,0),p(.5,h),p(-.5,h),color(0x678293))
+    for(let i=0;i<=panes;i++)box(t+b*(i/panes-.5),y,d+.17,.089,h,.102,cream)
+    for(const v of [0,h*.56,h])box(t,y+v,d+.17,b+.08,.082,.105,cream)
+    box(t,y-.124,d+.082,b+.481,.14,.32,limestone)
+  }
+  finish()
+}
+
+// The nave runs away from the road. The lower hall joins the west side.
+export function stStephen(batch,site,a,length,depth){
+  const {stone,roof,trim}=batch
+  const {pt,rock,block,finish}=stonework(batch,site,a,1.84)
+  const l=depth*.5,w=length*.5,eave=5.01,peak=9.06
+  const front=(u,h,r=0)=>pt(u,h,-l-r)
+  const slate=color(0x858687)
+  block(0,site.bottom,0,depth,eave-site.bottom,length)
+  for(const side of [-1,1]){
+    const t=side*(w+.18),d=side*l
+    stone.quad(pt(-w,eave,d),pt(w,eave,d),pt(0,peak,d),pt(0,peak,d),rock,length,peak-eave)
+    roof.quad(pt(t,eave-.13,-l-.16),pt(t,eave-.13,l+.16),pt(0,peak,l+.16),pt(0,peak,-l-.16),slate,l*.64,2.11)
+    trim.line(front(t,eave-.12,.19),front(0,peak,.19),.142,limestone)
+    trim.line(pt(t,eave-.138,-l-.16),pt(t,eave-.138,l+.16),.106,iron)
+    for(const d of [-7.16,-4.15,-1.14,1.87,4.88,7.59]){
+      if(side<0&&d>-3&&d<7)continue
+      lancet(trim,(u,y,r)=>pt(side*(w+r),y,d+u),0,2.75,limestone)
+    }
+    block(side*(w-.16),site.bottom,-l,.67,5.27-site.bottom,.49)
+    trim.box(front(side*(w-.16),5.22,0),.832,.194,.61,a,limestone)
+  }
+  trim.line(pt(0,peak,-l-.17),pt(0,peak,l+.17),.113,lead)
+  roof.ridges.push(new Float32Array([...pt(0,peak,-l),...pt(0,peak,l)]))
+  for(const i of [-1,0,1])lancet(trim,(u,y,r)=>front(u*.82,y+2.7,r),1.51*i,i?1.46:2.61,limestone)
+  lancet(trim,(u,y,r)=>front(u*1.81,y-.92,r),0,2.13,limestone)
+  for(const i of [-1,1]){
+    trim.box(front(i*.493,.03,.218),.1,2.11,.956,a,color(0x422f26),iron)
+    for(let j=1;j<6;j++)trim.line(front(i*j*.166,.08,.28),front(i*j*.166,2.1,.28),.013,iron)
+    trim.line(front(i*.93,1.67,.296),front(i*.35,1.67,.296),.046,iron)
+  }
+  bellcote(batch,(u,y,d)=>front(u,peak-.17+y,-.12-d),a)
+  finish()
+}
+
 // A square stone bell tower stands above the trees in the churchyard.
 // Model the projecting string courses, buttresses and recessed belfry
 // individually. The silhouette is visible from the foot of the climb.

@@ -443,6 +443,15 @@ export function raceFurniture(section,batch,from,to,heights){
     displayCar(batch,heights,28258,-8.62,-.42,0x29373c)
   }
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)
+  if(from<31292&&to>31139){
+    for(const [s,x,angle,paint,estate] of [
+      [31148,21.8,3.16,0x34394a,1],[31151,21.8,-.04,0xc7c3b8],
+      [31168,21.8,.07,0x71879a],[31173.8,21.6,3.18,0x372d29,1],
+      [31177,21.9,.03,0xe5e5df],[31197,21.9,3.1,0x384156,1],
+      [31250.4,8.89,1.53,0x9e272c],[31289,10.4,-.11,0x27313b,1]]){
+      if(s>=from&&s<to)displayCar(batch,heights,s,x,angle,paint,estate)
+    }
+  }
   if(from<29760&&to>29665){
     const paints=[0x334574,0x414140,0xe4e5e1,0x997254,0x29323b,0xd2d2d3,0xa4292e]
     const random=rng(29665)

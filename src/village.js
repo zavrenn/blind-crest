@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,sulbyGlenHotel,sulbyChurch,stationRoadCorner,ballaughShelter} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,ballaughShelter} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -1058,6 +1058,8 @@ function street(batch,side,from,to,skew){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
+  if(s>31432&&s<31445)return // Marshals guard the field gate.
+  if(s>31260&&s<31291)return // Stone gateposts flank the two driveways.
   if(s>31018&&s<31080)return // Race barriers span the crossroads and hotel forecourt.
   if(side>0&&s>30598&&s<30600)return // The crowd barriers close Ballacaley Road.
   if(side<0&&s>29149&&s<29160){
@@ -1233,6 +1235,12 @@ export function streets(section,batch,from,to,heights){
       sulbyGlenHotel(batch,site,a,length,depth)
     }else if(s===31100.2){
       sulbyChurch(batch,site,a)
+    }else if(s===31253||s===31273.7){
+      sulbySchool(batch,site,a,length,depth,s===31273.7)
+    }else if(s===31308.5){
+      stStephen(batch,site,a,length,depth)
+    }else if(s===31297.2){
+      distantHouse(batch,s,x,length,depth,a,rise,kind,site)
     }else if(s===27675.2){
       raven(batch,site,a,length,depth)
     }else if(s===27692.2&&x>0){
@@ -1271,6 +1279,9 @@ export function streets(section,batch,from,to,heights){
   if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
   if(to>30008&&from<30164)pavement(batch,1,Math.max(30008,from),Math.min(30164,to),30008,30164,true)
   if(to>30297&&from<30348)pavement(batch,1,Math.max(30297,from),Math.min(30348,to),30297,30348,true)
+  for(const [a,b] of [[31135,31206],[31213,31240]]){
+    if(to>a&&from<b)pavement(batch,1,Math.max(a,from),Math.min(b,to),a,b,true)
+  }
   for(const s of [23839,23883,27016,27642,31086])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
