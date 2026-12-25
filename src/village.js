@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales} from './highstreet.js'
+import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,ballaughShelter} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -455,7 +455,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
-    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526].includes(s)
+    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,27669.4,27674.1,27687.9,27714.9].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -865,6 +865,14 @@ function street(batch,side,from,to,skew){
   }
   for(let x=-half+.3;x<half-.52;x+=1.21)
     batch.trim.quad(p(x,.18,.022),p(x+.63,.18,.022),p(x+.63,.37,.022),p(x,.37,.022),white)
+  if(side>0&&s>27649&&s<27658){
+    // The stop line crosses just the outbound lane of Ballaugh Glen Road.
+    const mark=(u,d)=>p(u,d,.026)
+    batch.trim.quad(mark(-3.41,.537),mark(0,.537),mark(0,.795),mark(-3.41,.795),white)
+    batch.sign.quad(mark(-2.921,3.34),mark(-.297,3.34),mark(-.297,1.352),mark(-2.921,1.352),white,
+      336/2048,86/2048,1048/2048,2/2048)
+    return
+  }
   for(const d of [3.6,3.94])batch.trim.line(p(-half+1.27,d,.94),p(half-1.27,d,.94),.043,d===3.6?white:red)
   for(const u of [1.27-half,0,half-1.27])batch.trim.line(p(u,3.6,-.12),p(u,3.6,1.18),.049,iron)
 }
@@ -998,6 +1006,10 @@ export function streets(section,batch,from,to,heights){
     const site=houseSite(heights,s,x,length,depth,angle)
     if(s===609.6||s===641.2||s===678.9){
       upperSchool(batch,s,site,a,length,depth)
+    }else if(s===27675.2){
+      raven(batch,site,a,length,depth)
+    }else if(s===27692.2){
+      ballaughShelter(batch,s,x)
     }else if(s===27537){
       carSales(batch,site,a,length,depth)
     }else if(s===25400.9){
@@ -1034,7 +1046,7 @@ export function streets(section,batch,from,to,heights){
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27656||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27715||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

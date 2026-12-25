@@ -4,11 +4,11 @@ import {rng,width,point,heading,mix,clamp,smooth,urban,paved as hasFootway,FINIS
 import {ground,landPoint} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
-function barrier(batch,start,side,n,paved){
+function barrier(batch,start,side,n,paved,distance=.354){
   const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
-    const x=side*(width(s)+.354)
+    const x=side*(width(s)+distance)
     return point(s,x,groundY(s,x)+h)
   }
   for(let i=0;i<n;i++){
@@ -146,7 +146,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
   const bodies=new Batch(),joints=[],sight=[]
   const extra=rng(218454+start*1933)
   const paved=area==='paving'
-  const grip=rails&&barrier(batch.trim,rails.start,side,rails.count,paved)
+  const grip=rails&&barrier(batch.trim,rails.start,side,rails.count,paved,rails.distance)
   const ink=color(0x151415),white=color(0xf5f3ea),steel=color(0x9a9a95)
   // People arrive in pairs and small groups, leaving gaps by the wall.
   // Back-row observers stand between shoulders to see the approaching bikes.
@@ -212,7 +212,8 @@ function group(section,batch,{s:start,side,n,area,rails,deck}){
     }
     const yaw=heading(s)+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
-    const x=side*(width(s)+(starter?1.28:rest?.354+.57*scale:verge))
+    const offset=(rails?.distance??.354)-.354
+    const x=side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
     const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'?.102:.023)
     const [cx,roadY,cz]=point(s,x,base)
     const cy=deck?deck.level-.015:roadY
@@ -498,6 +499,10 @@ export function audience(section,batch,from,to,heights){
   for(const [s,n] of [[27521,6],[27537,5],[27554,9]])if(s>=from&&s<to)barrier(batch.trim,s,-1,n,true)
   if(from<=25852&&to>25852)barrier(batch.trim,25852,-1,4,false)
   if(from<=23783.1&&23783.1<to)barrier(batch.trim,23783.1,-1,3,false)
+  if(from<=27649&&to>27649){
+    group(section,batch,{s:27649,side:1,n:17,area:'crest',rails:{start:27648.72,count:5,distance:5.6}})
+  }
+  if(from<=27695&&to>27695)group(section,batch,{s:27695,side:1,n:21,area:'crest'})
   for(const [s,side,n] of crowds){
     if(s<from||s>=to)continue
     const area=s<150||s>2750&&s<2900?'fence':urban(s)||s>24132&&s<24216?'paving':'bank'

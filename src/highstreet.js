@@ -139,6 +139,30 @@ export function signPaint(){
     ctx.font='italic 900 76px Arial'
     ctx.fillStyle='#9c2136'
     ctx.fillText('FAST LANE',1792,829,439)
+    ctx.fillStyle='#19171a'
+    ctx.font='bold 67px Georgia, serif'
+    ctx.fillText('THE',1792,914)
+    ctx.fillText('RAVEN',1792,984)
+    ctx.fillStyle='#fffaec'
+    ctx.font='bold 104px Arial'
+    ctx.fillText('STOP',1216,982)
+    ctx.fillStyle='#23323a'
+    ctx.fillRect(943,941,91,81)
+    ctx.strokeStyle='#b59d69'
+    ctx.lineWidth=2
+    ctx.strokeRect(948,946,81,70)
+    ctx.fillStyle='#f6dd98'
+    ctx.beginPath()
+    ctx.moveTo(956,969)
+    ctx.lineTo(969,963)
+    ctx.bezierCurveTo(977,951,985,961,987,970)
+    ctx.bezierCurveTo(1007,972,1001,990,1025,1001)
+    ctx.lineTo(1002,997)
+    ctx.bezierCurveTo(970,997,978,977,972,970)
+    ctx.fill()
+    ctx.fillRect(986,991,2,13)
+    ctx.fillRect(992,991,2,13)
+    ctx.fillRect(961,1004,54,2)
     ctx.translate(1792,256)
     ctx.fillStyle='#1a2026'
     ctx.beginPath()
@@ -676,6 +700,107 @@ export function garageSign({trim,sign},s,offset){
   const face=(u,h)=>p(u,h,.24)
   sign.quad(face(-.66,3.32),face(.66,3.32),face(.66,4.12),face(-.66,4.12),cream,.199,.119,.002,.003)
   sign.quad(face(-.51,1.06),face(.51,1.06),face(.51,3.09),face(-.51,3.09),cream,.165,.123,.216,.001)
+}
+
+// The short, twin-chimney elevation of The Raven faces the bridge.
+// Its public entrance is around the corner on the long north wall.
+export function raven({trim,lime:plaster,window,sign,pads,roof},site,a,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const l=length*.5,w=depth*.5,eave=5.72,peak=7.63
+  const p=(t,h,d)=>[x+t*sn+c*d,y+h,z-t*c+sn*d]
+  const box=(t,h,d,span,b,r,tint,base=tint)=>trim.box(p(t,h,d),r,b,span,a,tint,base)
+  const lime=color(0xfff6e2).multiplyScalar(1.69),slate=color(0x716d6d)
+  const paint=color(0xfaffff),blue=color(0x193453),tile=color(0x972e25)
+  const glass=color(0x7992a2)
+  const start=plaster.vertices.length
+  plaster.box(p(0,site.bottom,0),depth,eave-site.bottom,length,a,lime,lime.clone().multiplyScalar(.85))
+  box(0,5.52,0,length+.17,.234,depth+.19,lime)
+  box(0,-.18,0,length+.12,.297,depth+.093,lead)
+  for(const i of [-1,1]){
+    const d=i*(w+.15),edge=i*(l+.16)
+    roof.quad(p(-l-.16,eave,d),p(l+.16,eave,d),p(l-2.02,peak,0),p(2.02-l,peak,0),slate,l,w*.61)
+    roof.quad(p(edge,eave,-w-.15),p(edge,eave,w+.15),p(i*(l-2.02),peak,0),p(i*(l-2.02),peak,0),slate,w,w*.61)
+    trim.line(p(-l,eave,d),p(l,eave,d),.07,lead)
+    box(edge-.16*i,.01,-w-.12,.092,eave,.091,lead)
+  }
+  roof.ridges.push(new Float32Array([...p(2.02-l,peak,0),...p(l-2.02,peak,0)]))
+  for(const d of [-2.34,2.02]){
+    plaster.box(p(.743-l,5.44,d),1.51,2.68,1.49,a,lime)
+    box(.74-l,8.11,d,1.63,.123,1.68,slate)
+    for(const k of [-1,1]){
+      const u=d+.337*k
+      trim.line(p(.76-l,8.13,u),p(.76-l,8.64,u),.155,k>0?tile:cream,.12,10)
+      trim.line(p(.76-l,8.61,u),p(.76-l,8.69,u),.159,iron,.161,10)
+    }
+  }
+  plaster.heights??=[]
+  for(let i=start+1;i<plaster.vertices.length;i+=3)plaster.heights.push(plaster.vertices[i]-y)
+  const face=(u,h,out=0)=>p(-l-out,h,u)
+  function sash(u,h,front=false){
+    const pt=(k,v,d)=>front?p(u+k,h+v,-w-d):face(u+k,h+v,d)
+    const beam=(k,v,b,r,d)=>trim.box(pt(k,v,d),front?.093:b,r,front?b:.093,a,paint)
+    trim.box(pt(0,0,.021),front?.052:1.064,1.44,front?1.064:.052,a,iron)
+    window.quad(pt(-.51,0,.058),pt(.51,0,.058),pt(.51,1.42,.058),pt(-.51,1.42,.058),glass)
+    for(const k of [-.508,0,.508])beam(k,0,.078,1.421,.104)
+    for(const v of [0,.812,1.386])beam(0,v,1.1,.063,.104)
+    beam(0,-.08,1.284,.129,.141)
+  }
+  for(const d of [.041,1.93])sash(d,2.963)
+  for(const t of [-5.41,-2.93,0,2.97,5.54]){
+    sash(t,3.279,true)
+    if(t)sash(t,1.041,true)
+  }
+  box(0,.03,-w-.049,1.58,2.6,.121,paint)
+  box(0,.08,-w-.127,1.351,2.416,.052,blue)
+  box(0,2.57,-w-.321,2.16,.189,.784,lead)
+  for(const t of [-.31,.31])box(t,1.18,-w-.16,.481,1.061,.077,glass)
+  trim.line(face(.99,.19,.064),face(.99,eave,.064),.042,lead)
+  box(-l-.067,.268,3.04,.139,1.08,1.43,tile)
+  box(-l-.094,3.011,3.691,.178,1.346,1.562,iron)
+  sign.quad(face(2.946,3.057,.196),face(4.414,3.057,.196),face(4.414,4.308,.196),face(2.946,4.308,.196),
+    cream,87/2048,76/2048,945/2048,5/2048)
+  for(const d of [-4.176,-2.725,-1.274]){
+    trim.line(face(d,4.98),face(d,4.98,.371),.03,lead)
+    trim.line(face(d,4.98,.37),face(d,4.83,.3),.072,lead,.116)
+  }
+  sign.quad(face(-4.435,2.82,.044),face(-.512,2.82,.044),face(-.512,4.61,.044),face(-4.435,4.61,.044),
+    cream,388/2048,142/2048,1598/2048,7/2048)
+  // Two stacked packs wrap the corner, leaving the pavement on Glen Road clear.
+  for(const h of [.087,1.171]){
+    pads.box(face(-2.98,h,.462),4.63,1.071,.93,a,blue,iron)
+    for(const d of [-5.29,-.66]){
+      trim.line(face(d,h,.515),face(d,h+1.058,.515),.42,blue,.408,10)
+    }
+    sign.quad(face(-5.26,h+.069,.939),face(-.72,h+.069,.939),face(-.72,h+.993,.939),face(-5.26,h+.993,.939),
+      cream,494/2048,81/2048,1545/2048,258/2048)
+  }
+}
+
+// Open-fronted shelter inset into the garden wall east of the bridge.
+export function ballaughShelter({trim,lime:plaster,roof},s,x){
+  const a=heading(s),[u,y,z]=point(s,x),c=Math.cos(a),sn=Math.sin(a)
+  const yellow=color(0xffe2a8).multiplyScalar(1.6)
+  const p=(t,h,d)=>[u+d*c+t*sn,y+h,z+d*sn-t*c]
+  const box=(t,h,d,b,r,w,tint)=>trim.box(p(t,h,d),w,r,b,a,tint)
+  box(0,-.21,0,3.75,.319,2.23,lead)
+  const start=plaster.vertices.length
+  plaster.box(p(0,-.12,.95),.25,2.48,3.71,a,yellow,limestone)
+  for(const k of [-1,1]){
+    plaster.box(p(k*1.73,-.09,0),2.12,2.47,.294,a,yellow,limestone)
+    box(k*1.419,.082,-.927,.57,2.19,.28,yellow)
+    box(k*1.11,.106,.55,.142,.392,.46,lead)
+    const t=k*1.972
+    roof.quad(p(t,2.38,-1.24),p(t,2.38,1.207),p(0,2.97,1.207),p(0,2.97,-1.24),lead,1.41,1.62)
+    trim.line(p(t,2.37,-1.221),p(0,2.96,-1.221),.071,iron)
+  }
+  plaster.quad(p(-1.86,2.27,-1.071),p(1.86,2.27,-1.071),p(0,2.951,-1.071),p(0,2.951,-1.071),yellow)
+  plaster.heights??=[]
+  for(let i=start+1;i<plaster.vertices.length;i+=3)plaster.heights.push(plaster.vertices[i]-y)
+  box(0,2.181,-.962,3.68,.221,.204,yellow)
+  box(0,.483,.55,3.13,.083,.43,color(0x835737))
+  box(-1.406,1.03,-1.104,.445,.86,.089,color(0xaa2424))
+  box(-1.406,1.112,-1.153,.357,.643,.024,cream)
+  for(let j=0;j<9;j++)box(-1.406,1.2+j*.061,-1.171,.306,.013,.021,lead)
 }
 
 // The showroom doors sit behind the display cars on the left of Main Road.

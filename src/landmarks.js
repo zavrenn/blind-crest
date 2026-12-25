@@ -481,6 +481,38 @@ export function landmarks(batch,from,to){
     }
   }
 
+  if(to>27678&&from<27718)overhead(batch,from,to,27678,27718,1,[27678],19)
+  if(here(27686)){
+    const rail=(s,h)=>point(s,wallEdge(s,1)+.25,h)
+    const post=(s,h)=>batch.trim.line(rail(s,.94),rail(s,h),.025,black)
+    for(const [a,b] of [[27686,27690],[27694,27714]]){
+      for(let s=a;s<b;s++){
+        for(const y of [1.13,1.682])batch.trim.line(rail(s,y),rail(s+1,y),.032,black)
+        for(let j=0;j<6;j++){
+          const at=s+j/6
+          post(at,1.742)
+          batch.trim.line(rail(at,1.742),rail(at,1.823),.041,iron,.003,4)
+        }
+        if(s>=27694){
+          const board=(u,h)=>point(u,wallEdge(u,1)-.165,h)
+          batch.sign.quad(board(s+1,.437),board(s,.437),board(s,1.243),board(s+1,1.243),cream,
+            98.8/2048,81/2048,(1545+98.8*(4-(s-a)%5))/2048,258/2048)
+        }
+      }
+      post(b,1.818)
+    }
+    // Temporary closure on the pub car park.
+    const sign=(s,h,d=0)=>point(s,width(s)+4.229+d,h)
+    const a=heading(27684)-Math.PI*.5
+    for(const h of [.35,.96])batch.trim.line(sign(27679,h),sign(27686,h),.043,grey)
+    for(const s of [27679,27682,27685.8]){
+      batch.trim.line(sign(s,-.09),sign(s,1.17),.029,iron)
+      if(s===27682)continue
+      disc(batch.trim,sign(s,.729,-.045),a,.343,red)
+      batch.trim.box(sign(s,.658,-.071),.043,.122,.524,a+Math.PI*.5,white)
+    }
+  }
+
   // Split stone garden returns running back from the footways.
   if(from>1610)return
   for(const side of [-1,1]){

@@ -38,6 +38,12 @@ function bankHeight(s,x,d){
       const channel=smooth(27590,27600,s)*smooth(22,14,d)*bank
       if(channel>0)return mix(-.05,32.29+rough-point(s,x)[1],channel)
     }
+    // The pub garden is held above the road by the wall past the shelter.
+    if(x>0&&s>27694&&s<27718&&d>.38&&d<5.5){
+      const garden=smooth(27694,27695,s)*smooth(27718,27713,s)
+      const rise=smooth(.38,.8,d)*smooth(5.5,3.3,d)
+      return -.033+garden*rise*(.932+.019*Math.cos(.74*s))
+    }
     if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
