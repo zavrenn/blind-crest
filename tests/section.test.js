@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {FINISH} from '../src/track.js'
+import {point,width,FINISH} from '../src/track.js'
+import {roadSurface} from '../src/landscape.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -31,7 +32,22 @@ test('a transferred race section retains its road, spectators and visibility bou
 
 test('adjoining road sections share their edge vertices after transfer',()=>{
   const road=from=>transfer(from).meshes.find(m=>m.name==='road').attributes.find(([key])=>key==='position')[1]
-  const before=road(0),after=road(sectionLength)
+  const before=road(0),after=road(sectionLength),finish=road(FINISH-sectionLength)
   const row=before.length/(sectionLength*2+1)
   assert.deepEqual(before.slice(-row),after.slice(0,row))
+  assert.deepEqual(finish.slice(-row),before.slice(0,row))
+})
+
+test('banks do not cover the returning road at tight turns',()=>{
+  // Each pair is a stretch of bank and a point on the other arm of the bend.
+  for(const [bank,s] of [[2085,2192],[39562,39342],[41094,40975],[59917,60003]]){
+    const from=Math.floor(bank/sectionLength)*sectionLength
+    const [x,,z]=point(s)
+    const testBank={ridges:[],add(name,geometry){
+      if(name!=='turf')return
+      const p=geometry.attributes.position
+      for(let i=0;i<p.count;i++)assert.ok(Math.hypot(p.getX(i)-x,p.getZ(i)-z)>width(s))
+    }}
+    roadSurface(testBank,heights,from,from+sectionLength)
+  }
 })

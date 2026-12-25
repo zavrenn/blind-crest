@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
 import {width,point,heading,rng,urban,mountain,wooded,wallEdge,boundaries,junctionsBySide,buildings} from './track.js'
+import {bankReach} from './course/survey.js'
 import {tree} from './trees.js'
 import {botany} from './botany.js'
 import {ground} from './landscape.js'
@@ -118,11 +119,12 @@ export function vegetation(maps){
         const dense=forest||cemetery||s>1015&&s<1310||s>1650&&s<2110
         const town=urban(s)
         const spacing=dense?5.8:town?15:24
-        const d=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
+        const distance=dense?3.1+rand()*6.5:town?4.1+rand()*10:1.95+rand()*11
+        const d=Math.min(distance,bankReach(s,side)-width(s)-.5)
         const x=side*(width(s)+d)
         const room=local.every(([u,y,w,h])=>Math.abs(u-s)>w/2+.9||Math.abs(y-x)>h/2+1.6)
         if(!pits&&clear(s)&&!mountain(s)&&room&&(!town||dense||rand()>.21)){
-          const scale=(dense?.92:.56)+rand()*.57
+          const scale=Math.max(d<7?.98:.8,(dense?.92:.56)+rand()*.57)
           const shape=scale*(.79+rand()*.37)
           const angle=rand()*TAU
           for(const type of models[Math.floor(rand()*models.length)]){
@@ -145,20 +147,23 @@ export function vegetation(maps){
           const tint=green.clone().multiplyScalar(.63+.72*rand())
           const hedgeHeight=town?.72+growth:.86+.46*growth
           if(growth>.19||wooded(s,side)){
-            const p=field(s,d+.79,.35)
+            const p=field(s,d+.99,.35)
             clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
-            if(!town&&rand()>.6)clump(scrub,field(s,d+1.2,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
+            if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
           }
-          if(!town)clump(grass,field(s,.146+rand()*.15,-.07),.37+rand()*.34,.16+.44*rand(),tint,4)
+          if(!town)clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
         }
       }
       if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
         if(!clear(s)||s>2804&&s<2850)continue
-        const d=(urban(s)?wallEdge(s,side)-width(s)+1.24:1.36)+rand()**2*17
+        // At a switchback the next verge can be just metres away.
+        const reach=bankReach(s,side)-width(s)
+        const near=urban(s)?wallEdge(s,side)-width(s)+1.24:1.6
+        const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
         const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
         clump(grass,field(s,d,-.124),.84+rand()*.78,.51+.48*rand(),tint,4)
-        if(mountain(s))clump(scrub,field(s,1.2+rand()*10,-.23),1.77,.67+rand(),dark,4)
-        else if(wooded(s,side))clump(leaves,field(s,5+rand()*11,-.27),3.5,2.28+rand()*2,green,4)
+        if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
+        else if(wooded(s,side))clump(leaves,field(s,Math.min(reach,5+rand()*11),-.27),3.5,2.28+rand()*2,green,4)
       }
     }
     leaves.add(scene,hedge)

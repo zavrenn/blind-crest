@@ -83,3 +83,21 @@ export function width(s){
   const u=station(s),i=Math.floor(u)
   return mix(widths[i],widths[i+1],u-i)
 }
+
+// A bank on the inside of a bend meets the bank of the returning
+// road at their perpendicular bisector. Look along both approaches
+// because the road can double back well beyond a locally straight run.
+export function bankReach(s,side){
+  const i=Math.round(2*station(s))
+  const nx=side*Math.cos(angle[i]),nz=side*Math.sin(angle[i])
+  let limit=130
+  // Four-metre samples over 700 m each way also cover the long return
+  // up the hillside at Ramsey Hairpin.
+  for(let j=i-1400;j<=i+1400;j+=8){
+    const k=j<0?j+count:j>=count?j-count:j
+    const x=east[k]-east[i],z=south[k]-south[i]
+    const projection=x*nx+z*nz
+    if(projection>0)limit=Math.min(limit,(x*x+z*z)/(2*projection))
+  }
+  return limit
+}

@@ -38,6 +38,9 @@ export function tree(wood,leaves,p,h,broad=false,wind=0){
   const stem=color(0xf6f4ef).multiplyScalar(range(.82,1.583))
   const radius=h*(broad?range(.0194,.0226):range(.0156,.0261))
   const spread=broad?1.91:range(1.07,1.532)
+  // Roadside trees have had their lower boughs removed. Extend the
+  // clear trunk below the first fork, retaining the crown's own shape.
+  const clear=broad?4.65:2.85
   const trunk=[vec(p)]
   const rings=[1.79*radius]
   const count=7+(rand()*4|0),first=broad?range(.19,.266):range(.198,.369)
@@ -51,7 +54,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0){
     // survive on the windward face of the crown.
     dest.x+=.154*wind*h*(i?1/count:.39)
     dest.z+=.132*wind*h*(i?1/count:.39)
-    dest.y=p[1]+h*y*(1-.147*wind)
+    dest.y=p[1]+clear+h*y*(1-.147*wind)
     trunk.push(dest)
     rings.push(radius*(1-i/count*.81)*range(.866,1.078))
   }
@@ -70,8 +73,8 @@ export function tree(wood,leaves,p,h,broad=false,wind=0){
     const tilt=range(.067,.181)
     // Branchlets have a common origin, with individual shoots twisting
     // away from it. Small gaps between them remain open to the sun.
-    const shade=(.211+.958*Math.min(1.18,(pivot.y-p[1])/h))*range(.56,1.38)*growth
-    const tint=green.clone().lerp(tips,Math.max(0,(pivot.y-p[1])/h-.53)).multiplyScalar(shade)
+    const shade=(.211+.958*Math.min(1.18,(pivot.y-p[1]-clear)/h))*range(.56,1.38)*growth
+    const tint=green.clone().lerp(tips,Math.max(0,(pivot.y-p[1]-clear)/h-.53)).multiplyScalar(shade)
     const variant=rand()*4|0
     const axis=offset(direction,1,rise).normalize()
     const x=offset(direction+Math.PI*.5,1,0)

@@ -28,6 +28,13 @@ export const crossingAt=s=>crossings[Math.floor(s)]
 // Short wavelengths go through the tyres and the two ends of the
 // suspension. Keep them out of the grade used for gravity and grip.
 export function roadRelief(s,x){
+  const u=station(s)
+  if(u<LENGTH-60)return textureHeight(u,x)
+  const approach=textureHeight(u-LENGTH,x)
+  if(u>=LENGTH-40)return approach
+  return mix(textureHeight(u,x),approach,smooth(LENGTH-60,LENGTH-40,u))
+}
+function textureHeight(s,x){
   const cut=crossingAt(s)
   const d=cut?s-cut[0]+cut[2]*x:0
   const dip=cut?cut[3]*(.31*smooth(3.4,0,Math.abs(d+3.7))-smooth(2.82,0,Math.abs(d))):0

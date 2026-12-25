@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
-import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,curvature,wooded,station} from './track.js'
+import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,wooded,station} from './track.js'
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
+import {bankReach} from './course/survey.js'
 import {terrainHeight} from './terrain.js'
 
 function asphalt(maps) {
@@ -502,16 +503,16 @@ const turfShader=`
   }
 `
 
-export function ground(s,x){
+export function ground(distance,x){
+  const s=station(distance)
   const d=Math.max(0,Math.abs(x)-width(s))
-  const u=station(s)
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
   if(urban(s)){
-    if(x<0&&(u<243||u>60639))return -.065+smooth(12,19,d)*(.27+rough)
+    if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
   }
   const side=Math.sign(x)
-  const rise=mountain(u)?side*.285*Math.cos(u*.00123):.074*Math.sin(s*.017+side)
+  const rise=mountain(s)?side*.285*Math.cos(s*.00123):.074*Math.sin(s*.017+side)
   return -.047+smooth(.25,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
 }
 
@@ -520,18 +521,19 @@ function roadside(section,heights,side,from,to){
   const strips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
   for(let s=from;s<=to;s+=.5){
     const row=[],w=width(s)
-    const radius=.84/Math.max(.003,curvature(s)*side)
+    // Keep the verge full size. Bring the outer strips together where
+    // the inside banks meet and tuck the final strip under the join.
+    const span=Math.min(90,bankReach(s,side)-w)
+    const scale=(span-2.4)/(90-2.4)
     const country=!urban(s),trees=wooded(s,side)
     for(let i=0;i<strips.length;i++){
       const k=side<0?strips.length-1-i:i,d=strips[k]
-      // Compress the inner bank before its normals cross in a hairpin.
-      const limit=Math.max(1,radius-w-1)
-      const lateral=d<1?d:1+limit*Math.tanh((d-1)/limit)
+      const lateral=d<=2.4?d:2.4+(d-2.4)*scale
       const x=side*(lateral+w)
       const p=point(s,x,ground(s,x)-(d<0?.14:0))
       if(d>14){
         const y=terrainHeight(heights,p[0],p[2])
-        p[1]+=smooth(14,90,d)*(y-p[1])-smooth(90,119,d)*8
+        p[1]+=smooth(14,90,lateral)*(y-p[1])-smooth(90,119,d)*8
       }
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
       const heather=mountain(s)
