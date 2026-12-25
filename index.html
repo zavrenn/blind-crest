@@ -43,7 +43,18 @@
         <circle cx="12" cy="14" r="8.5"/><path d="M8.5 1.5h7M12 2v3M18 7.5l2.5-2.6M12 14l3.8-4.4"/>
       </svg>
       <span class="seconds"></span><span class="fraction"></span>
+      <i class="progress"></i>
     </div>
+    <div class="nav">
+      <div class="preview" hidden>
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path/></svg>
+        <div class="bend"><b></b><span></span></div>
+        <div class="entry"><span>ENTRY</span><b></b></div>
+      </div>
+      <div class="signals"><b class="slow" hidden></b><b class="tip" hidden></b><b class="drive" hidden>Accelerate</b></div>
+    </div>
+    <div class="mini"><canvas aria-label="Rotating course map"></canvas></div>
+    <div class="instruments"><b class="speed"></b><span>km/h</span><b class="gear"></b></div>
     <div class="alongside left" role="img" aria-label="Rider alongside on the left"></div>
     <div class="alongside right" role="img" aria-label="Rider alongside on the right"></div>
   </div>
@@ -56,7 +67,27 @@
     <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
     <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button></div></div>
+    <aside id="overview">
+      <div class="map-caption"><strong>Mountain Course</strong><span></span></div>
+      <canvas aria-label="Full course and rider positions"></canvas>
+      <div class="legend"><span>You</span><span>27</span><span>8</span><span>64</span></div>
+    </aside>
   </section>
+  <button id="options" class="secondary" aria-haspopup="dialog">Assists</button>
+  <dialog id="assists" aria-labelledby="assists-title">
+    <form method="dialog">
+      <h2 id="assists-title"><span class="flag"></span>Riding assists</h2>
+      <label>Minimap<input type="checkbox" name="map"></label>
+      <label>Corner preview<input type="checkbox" name="preview"></label>
+      <label>Entry speed<input type="checkbox" name="entry"></label>
+      <label>Braking<input type="checkbox" name="braking"></label>
+      <label>Turn-in<input type="checkbox" name="turn"></label>
+      <label>Acceleration<input type="checkbox" name="drive"></label>
+      <label>Speed and gear<input type="checkbox" name="instruments"></label>
+      <label>Alongside warnings<input type="checkbox" name="traffic"></label>
+      <button>Done</button>
+    </form>
+  </dialog>
   <button id="hud-toggle" aria-keyshortcuts="H" aria-label="Race HUD" aria-pressed="true"><kbd>H</kbd> HUD <span></span></button>
   <script type="module" src="/src/main.js"></script>
 </body>

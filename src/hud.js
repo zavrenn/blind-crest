@@ -1,4 +1,27 @@
 import {FINISH} from './track.js'
+import {drawMini} from './course-map.js'
+import {guidance} from './course/guidance.js'
+
+const arrows=[
+  'M14 41V29Q14 23 19 18L32 6 M19 6H32V19',
+  'M10 41V27Q10 15 22 15H39 M30 6L39 15L30 24',
+  'M10 41V20Q10 8 21 8Q27 8 31 14L39 26 M26 23L39 26L41 13',
+  'M10 41V19A13 13 0 0 1 36 19V35 M27 26L36 35L45 26'
+]
+export function assistSettings(dialog){
+  const values={}
+  for(const box of dialog.querySelectorAll('input')){
+    const key='blind-crest:assist:'+box.name
+    let show=true
+    try{show=localStorage.getItem(key)!=='off'}catch{}
+    values[box.name]=box.checked=show
+    box.onchange=()=>{
+      values[box.name]=box.checked
+      try{localStorage.setItem(key,box.checked?'on':'off')}catch{}
+    }
+  }
+  return values
+}
 
 // Time each rider past the same metre marks. Interpolate between marks so
 // braking, a stationary player or a change of leader can't distort the gap.
@@ -47,13 +70,18 @@ export function clockText(seconds){
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 
-export function createHUD(root){
+export function createHUD(root,assist){
   const find=selector=>root.querySelector(selector)
   const position=find('.position'),place=find('.place'),total=find('.total')
   const target=find('.target'),gap=find('.interval')
   const clock=find('.seconds'),fraction=find('.fraction')
   const left=find('.left'),right=find('.right')
-  let current,sample
+  const mini=find('.mini'),map=find('canvas'),preview=find('.preview')
+  const sign=find('.preview svg'),arrow=find('.preview path'),bend=find('.bend')
+  const name=find('.bend b'),distance=find('.bend span'),entry=find('.entry'),targetSpeed=find('.entry b')
+  const slow=find('.slow'),tip=find('.tip'),drive=find('.drive')
+  const instruments=find('.instruments'),speed=find('.speed'),gear=find('.gear'),progress=find('.progress')
+  let current,sample,lastCorner
   function text(node,value){
     if(node.textContent!==value)node.textContent=value
   }
@@ -75,7 +103,39 @@ export function createHUD(root){
     const time=clockText(race.time)
     text(clock,time.slice(0,-4))
     text(fraction,time.slice(-4))
-    left.classList.toggle('near',info.left)
-    right.classList.toggle('near',info.right)
+    left.classList.toggle('near',assist.traffic&&info.left)
+    right.classList.toggle('near',assist.traffic&&info.right)
+    const p=race.player,g=guidance(p),corner=g.preview
+    progress.style.transform='scaleX('+Math.max(0,p.s/FINISH)+')'
+    instruments.hidden=!assist.instruments
+    text(speed,String(Math.round(p.v*3.6)))
+    text(gear,String(p.gear))
+    mini.hidden=!assist.map
+    if(assist.map)drawMini(map,race,assist.preview&&corner)
+    const showEntry=assist.entry&&corner&&p.s<=corner.apex
+    preview.hidden=!corner||!assist.preview&&!showEntry
+    if(!preview.hidden){
+      if(lastCorner!==corner){
+        const type=corner.angle>2.65?3:corner.angle>1.74?2:corner.angle>.75?1:0
+        text(name,['Fast ','','Tight ','Hairpin '][type]+(corner.side<0?'left':'right'))
+        arrow.setAttribute('d',arrows[type])
+        sign.style.transform='scaleX('+corner.side+')'
+        text(targetSpeed,String(5*Math.round(corner.entry*3.6/5)))
+        lastCorner=corner
+      }
+      sign.toggleAttribute('hidden',!assist.preview)
+      bend.hidden=!assist.preview
+      entry.hidden=!showEntry
+      text(distance,g.distance>0?5*Math.ceil(g.distance/5)+' m':p.s<=corner.apex?'Apex':'Exit')
+    }
+    slow.hidden=!assist.braking||!g.brake&&!g.prepare
+    if(!slow.hidden){
+      slow.classList.toggle('prepare',g.prepare)
+      text(slow,g.prepare?'Brake soon':'Brake')
+      slow.style.setProperty('--pressure',Math.round(g.pressure*100)+'%')
+    }
+    tip.hidden=!assist.turn||!g.turn
+    if(!tip.hidden)text(tip,g.turn<0?'Turn left':'Turn right')
+    drive.hidden=!assist.drive||!g.accelerate
   }
 }

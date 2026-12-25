@@ -33,7 +33,9 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 
 **Touch** — Hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view. With the HUD off, the controls still respond in the same places, including pause at the upper right.
 
-The HUD shows your position, elapsed time and gap to the rider ahead. When you lead, it shows the gap to second place. Side chevrons warn you when another rider draws level. The browser remembers your HUD setting.
+The HUD shows your position, elapsed time and gap to the rider ahead. When you lead, it shows the gap to second place. Side chevrons warn you when another rider draws level. The map rotates with your direction of travel and opens out at speed. Pause for the full course.
+
+Open **Assists** before a race or while paused to choose the map, corner preview, recommended entry speed, braking, turn-in, acceleration, speed and gear, and alongside warnings independently. The cues use the simulated racing line and your current approach speed. They leave you in control. H hides the HUD without changing your saved choices.
 
 ## Riding the opening section
 

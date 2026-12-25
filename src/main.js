@@ -10,8 +10,9 @@ import {wildlife} from './wildlife.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
 import {keyMap,readControls,readPad,touchSteer} from './controls.js'
-import {TURN_IN,BRAKE_BOARD} from './track.js'
-import {clockText,createHUD} from './hud.js'
+import {FINISH,BEND_EXIT} from './track.js'
+import {clockText,createHUD,assistSettings} from './hud.js'
+import {drawCourse} from './course-map.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -48,7 +49,10 @@ const countdown=$('#countdown')
 const count=$('#count')
 const coach=$('#coach')
 const cue=$('#coach span')
-const updateHUD=createHUD($('#hud'))
+const assists=$('#assists')
+const updateHUD=createHUD($('#hud'),assistSettings(assists))
+$('#options').onclick=()=>assists.showModal()
+assists.onclose=()=>$('#options').blur()
 const hudToggle=$('#hud-toggle')
 function showHUD(visible){
   document.body.toggleAttribute('data-clean',!visible)
@@ -64,9 +68,8 @@ hudToggle.onclick=()=>{
   toggleHUD()
   hudToggle.blur()
 }
-function coachBend(){
-  const s=race.player.s
-  const tip=s<BRAKE_BOARD?'Brake between 300 and 250':s<TURN_IN?'Slow to 75 km/h':s<2140?'Hold right through Quarterbridge':'Stand the bike up and accelerate'
+function practiceDistance(){
+  const tip=Math.max(0,Math.ceil(BEND_EXIT-race.player.s))+' m left'
   if(cue.textContent!==tip)cue.textContent=tip
 }
 let tester
@@ -106,7 +109,7 @@ function changeMode(state,time=performance.now()) {
   document.body.classList.toggle('finished',coasting)
   $('#intro').hidden=mode!=='ready'
   coach.hidden=!race.practice||(mode!=='play'&&mode!=='countdown')
-  if(!coach.hidden)coachBend()
+  if(!coach.hidden)practiceDistance()
   countdown.hidden=true
   $('#result').hidden=mode!=='paused'&&mode!=='end'
   if(mode!=='play'&&mode!=='countdown') {
@@ -116,6 +119,10 @@ function changeMode(state,time=performance.now()) {
   }
   if(mode==='paused'||mode==='end'){
     const paused=mode==='paused'
+    if(paused){
+      $('#overview .map-caption span').textContent=(Math.max(0,race.player.s)/1000).toFixed(2)+' / '+(FINISH/1000).toFixed(2)+' km'
+      drawCourse($('#overview canvas'),race)
+    }
     $('#event-name').textContent=race.practice?'QUARTERBRIDGE':'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=paused?pauseHelp():feedback(race)
@@ -231,7 +238,7 @@ function usePad(active){
   shortcuts()
 }
 function pollController(){
-  if(padIndex<0||document.hidden||!document.hasFocus())return
+  if(padIndex<0||document.hidden||!document.hasFocus()||assists.open)return
   const prev=pad
   pad=readPad(navigator.getGamepads()[padIndex])
   if(!pad){
@@ -260,6 +267,7 @@ addEventListener('gamepadconnected',e=>{
   }
 })
 addEventListener('keydown',e=>{
+  if(assists.open)return
   const go=e.code==='Enter'||e.code==='Space'
   if(go&&e.target instanceof HTMLButtonElement)return
   if(e.code in keyMap||go)e.preventDefault()
@@ -285,7 +293,10 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
 addEventListener('blur',()=>{if(!tester)pause()})
-addEventListener('resize',()=>dirty=true)
+addEventListener('resize',()=>{
+  if(mode==='paused')drawCourse($('#overview canvas'),race)
+  dirty=true
+})
 $('#launch').onclick=$('#next').onclick=launch
 $('#practice').onclick=practiceBend
 $('#alternate').onclick=()=>race.practice?reset():practiceBend()
@@ -373,7 +384,7 @@ async function main(){
     if(coasting)finishShot(now)
     if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){
-      if(race.practice)coachBend()
+      if(race.practice)practiceDistance()
       audioEngine.update(race)
       dirty=true
     }

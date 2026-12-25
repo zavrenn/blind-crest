@@ -1,7 +1,7 @@
 * {box-sizing:border-box}
 html,body {background:#0b0d10;color:#fff; margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;font-family:Arial,Helvetica,sans-serif}
 [hidden]{display:none!important}
-canvas,section,#intro{position:fixed;inset:0;width:100%;height:100%}
+#game,section,#intro{position:fixed;inset:0;width:100%;height:100%}
 canvas{display:block;outline:none}
 body.play canvas,body.countdown canvas{cursor:none}
 #load, #result{display:grid;place-content:center;text-align:center;z-index:3}
@@ -197,4 +197,93 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
 @media(any-pointer:coarse) and (max-width:440px){
   .throttle{bottom:calc(var(--bottom) + var(--pad) + 3vh);transform:translateX(-50%)}
   .play #pause{right:var(--hud-right);top:calc(var(--hud-top) + 46px)}
+}
+
+/* Keep the vanishing point clear. The course floats over the shoulder
+   and the next instruction stays in a fixed place above the road. */
+.clock .progress{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#e0ff34;transform-origin:left}
+.mini,.instruments{position:fixed;bottom:calc(4vh + var(--controls,0px))}
+.mini{
+  left:var(--hud-left);width:clamp(125px,20vmin,280px);aspect-ratio:1;
+  background:radial-gradient(ellipse at 50% 62%,#07101999,transparent 71%);
+  mask-image:radial-gradient(closest-side,#000 69%,transparent)
+}
+.mini canvas,#overview canvas{width:100%;aspect-ratio:1}
+.instruments{
+  right:var(--hud-right);display:flex;align-items:baseline;gap:.48em;
+  text-shadow:0 2px 6px #000;transform:skew(-10deg);font-weight:bold;
+  padding:.32em .68em .32em 1em;background:linear-gradient(95deg,transparent,#08101b99 50%)
+}
+.speed,.gear{font:900 2.4em/.95 'Arial Black',Arial,sans-serif;letter-spacing:-.05em}
+.gear{font-size:1.8em;background:#e0ff34;color:#10150e;padding:.18em .34em;text-shadow:none;border-radius:2px}
+.instruments span,.entry b::after{font:bold .67em Arial;text-transform:uppercase;letter-spacing:.03em}
+.nav{position:fixed;top:var(--hud-top);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:.33em;white-space:nowrap}
+.preview,.signals b{
+  background:linear-gradient(110deg,#080d14f2,#091019ce);box-shadow:0 2px 12px #0002;
+  border-radius:2px;transform:skew(-10deg);display:flex;align-items:center;text-transform:uppercase
+}
+.preview{gap:.7em;padding:.48em .84em;min-height:3.35em}
+.preview svg{width:2.13em;height:2.13em;stroke:#e0ff34;stroke-linecap:round;stroke-linejoin:round;stroke-width:5.2;fill:none}
+.bend,.entry{display:grid;gap:.18em;line-height:1;transform:skew(10deg)}
+.bend{min-width:5.45em}
+.bend b,.entry span{font-size:max(10px,.7em);letter-spacing:.085em;color:#d6dee5}
+.bend span,.entry b{font-size:1.37em;font-weight:900}
+.bend:not([hidden])+.entry{border-left:1px solid #ffffff40;padding-left:.83em}
+.entry b{color:#e0ff34}
+.entry b::after{content:' km/h';color:white;font-size:.47em}
+.signals{display:flex;gap:.27em;font-size:.9em;letter-spacing:.055em}
+.signals b{padding:.48em 1.3em;font-weight:900}
+.signals .slow{background:linear-gradient(to right,#f6292c var(--pressure),#c41220 var(--pressure))}
+.signals .prepare{color:#ffcf68;background:#16130deb}
+.signals .tip{background:#e0ff34;color:#090e15}
+.signals .drive{background:#4ce5c2;color:#081613}
+#overview{display:none}
+.paused #result{grid-template-columns:1fr 1fr;align-items:center;gap:4vw;padding-inline:6vw;background:linear-gradient(105deg,#06090ee8,#0b111ac9)}
+.paused h1{font-size:clamp(36px,6.7vw,96px)}
+.paused #result p{max-width:34em;line-height:1.8}
+.paused #overview{display:grid;width:min(100%,66vh,560px);justify-self:center}
+.map-caption,.legend{display:flex;align-items:center;justify-content:space-between;font:bold clamp(11px,1vw,16px) Arial}
+.map-caption{border-bottom:1px solid #fff4;padding-bottom:.85em;font-variant-numeric:tabular-nums}
+.map-caption strong{text-transform:uppercase;letter-spacing:.08em}
+.legend{justify-content:center;gap:1.6em}
+.legend span::before{content:'';display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#e0ff34;margin-right:.46em}
+.legend span:nth-child(2)::before{background:#ff5261}
+.legend span:nth-child(3)::before{background:#ff943d}
+.legend span:nth-child(4)::before{background:#3ee5ce}
+#options{position:fixed;display:none;top:var(--hud-top);right:calc(var(--hud-right) + 12em);z-index:4;min-height:3.35em;font-size:clamp(12px,1vw,16px)}
+body:is(.ready,.paused) #options{display:flex}
+dialog{width:min(90vw,370px);max-height:90vh;padding:0;border:1px solid #ffffff40;background:#0b111af7;color:white;touch-action:pan-y;border-radius:5px}
+dialog::backdrop{background:#03060abe}
+dialog form{padding:clamp(16px,3vh,28px)}
+h2{margin:0 0 .67em;font-size:23px;font-weight:900;font-style:italic;letter-spacing:-.035em;text-transform:uppercase}
+dialog label{display:flex;align-items:center;justify-content:space-between;padding:.66em 0;border-top:1px solid #fff2;font-size:15px;font-weight:bold;cursor:pointer}
+dialog input{width:19px;height:19px;accent-color:#e0ff34;cursor:pointer}
+dialog button{background:#e0ff34;color:#11170b;width:100%;padding:1em;margin-top:1em;border-radius:3px}
+@media(max-width:760px){
+  .nav{top:calc(var(--hud-top) + 4.1em);font-size:12px}
+  .paused #result{padding-inline:4vw;gap:3vw}
+  .paused #result .actions{gap:8px}
+  .paused #result button{font-size:12px;padding:.68em}
+}
+@media(max-width:680px) and (orientation:portrait){
+  .paused #result{grid-template-columns:1fr;text-align:center;gap:3vh;padding:9vh 5vw 2vh}
+  .paused #overview{width:min(85vw,40vh)}
+  .paused #result p{margin:auto}
+  .paused #result .actions{justify-content:center;margin-top:1.2em}
+}
+@media(max-height:570px){
+  .paused #overview{width:min(100%,max(260px,55vh))}
+  #overview canvas{width:min(100%,55vh);justify-self:center}
+  .paused #result{padding-top:13vh}
+  .paused #result h1{margin:.13em 0}
+  .paused #result p{font-size:12px;line-height:1.4}
+}
+@media(max-width:540px){
+  #options{top:max(1.3vh,env(safe-area-inset-top));min-height:2.7em;padding:.45em 1em}
+  .position{font-size:11px}
+  .clock{font-size:11px}
+}
+@media(any-pointer:coarse){
+  body:not([data-pad]){--controls:var(--pad)}
+  body:not([data-pad]) #options{right:calc(var(--hud-right) + 8em);min-height:44px}
 }
