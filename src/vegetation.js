@@ -102,7 +102,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     for(let y=base;y<h-.37;y+=.51){
       spray(leaves,pt(s,d-.11,y),size*1.24,Math.min(size,h-y+.04),a+rand()-.5,.12,shade,.48,rand()*4|0,rand)
     }
-    if(side<0&&s>23828&&s<23877&&Math.sin(s*1.23)+.57*Math.sin(s*.74)>.12){
+    if(side<0&&(s>23828&&s<23877||s>26036&&s<26049)&&Math.sin(s*1.23)+.57*Math.sin(s*.74)>.12){
       const petals=color(Math.cos(s*.53)>.5?0xffca5b:Math.sin(s*1.47)>.2?0xfe7398:0xd74854).multiplyScalar(2.5)
       for(let i=0;i<6;i++){
         const y=h-.69*rand()-.23
@@ -134,7 +134,9 @@ const avenues=[
   [23943,23981,-1],[23955,24022,1],[23988,24143,-1],[24096,24172,1],
   [24534,24575,-1],[24596,24606],[24620,24667,-1],[24744,24804,-1],[24852,24955,-1],
   [24934,24995,1],[24986,25038,-1],[25038,25183],[25183,25245,1],[25336,25361,1],
-  [25428,25515],[25515,25584,-1],[25583,25770]
+  [25428,25515],[25515,25584,-1],[25583,25829],[25829,25867,1],
+  [25987,26036,-1],[26059,26121],[26121,26398,-1],[26201,26289,1],[26317,26386,1],
+  [26585,26651,-1],[26650,26790],[26611,26650,1]
 ]
 const clearings=[
   [558,593,1],[584,689,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
@@ -149,7 +151,9 @@ const clearings=[
   [23835,23945,-1],[23885,23955,1],[24029,24090,1],[24137,24558,-1],
   [24238,24358,1],[24391,24588,1],[24576,24595,-1],[24606,24621,-1],
   [24613,24754,1],[24678,24739,-1],[24786,24853,1],[24833,24852,-1],
-  [24955,24986,-1],[24995,25039,1],[25205,25340,-1],[25349,25418,-1],[25509,25585,1]
+  [24955,24986,-1],[24995,25039,1],[25205,25340,-1],[25349,25418,-1],[25509,25585,1],
+  [25837,25987,-1],[25872,26058,1],[26036,26059,-1],[26121,26201,1],
+  [26289,26317,1],[26347,26377,-1],[26392,26585,-1],[26386,26611,1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -209,7 +213,9 @@ export function planting(section,from,to,heights){
       trees.push({variant:3,position:field(24403,3.2,-.32),shape:.97,scale:1.05,angle:2.8})
     for(const [s,bank,d,scale] of [[24599,-1,3.42,.86],[24603,1,3.7,1.04],[24722,1,8.3,.57],[24820,-1,4.4,.97],[24823,1,21,1.33],[24839,1,5.7,.89],
       [25250,-1,4.4,1.22],[25264,-1,9.8,1.31],[25287,-1,3.8,.99],[25306,-1,6.1,1.22],[25327,-1,4.2,1.17],
-      [25316,1,3.7,1.35],[25358,-1,5.3,1.2],[25372,-1,11.5,1.29],[25409,-1,3.48,1.04]]){
+      [25316,1,3.7,1.35],[25358,-1,5.3,1.2],[25372,-1,11.5,1.29],[25409,-1,3.48,1.04],
+      [25864,-1,3.8,.79],[26164,-1,4.1,1.17],[26376,-1,3.37,1.09],[26469,-1,7.36,.89],
+      [26585,-1,3.15,1.35],[26657,-1,2.71,.96]]){
       if(s>=from&&s<to&&side===bank)trees.push({variant:3,position:field(s,d,-.43),shape:scale,scale,angle:s})
     }
     // The paddock oaks have room to spread their lower limbs over the lawn.
@@ -218,6 +224,12 @@ export function planting(section,from,to,heights){
         [25326,21,1.59,2],[25334,11.68,1.21,3],[25354,17,1.35,2],[25368,23,1.31,4],
         [25379,14.2,1.56,1],[25397,8.7,1.39,5],[25412,18.7,1.39,2]]){
         if(s>=from&&s<to)trees.push({variant:roadsideTypes+kind,position:field(s,d,-.43),shape:size,scale:size,angle:s})
+      }
+    }
+    if(side<0&&from<26632&&to>26579){
+      // Low branches behind the bank screen Alpine Cottage on the exit.
+      for(const [s,d] of [[26583,11.7],[26594,9.2],[26605,7.3],[26622,7.4]]){
+        if(s>=from&&s<to)trees.push({variant:roadsideTypes+1,position:field(s,d,-.59),shape:.83,scale:.91,angle:s})
       }
     }
     const seed=rng(139+from*421+side)
@@ -277,7 +289,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
-      if(s>24560&&s<25770&&!room(s,side*(width(s)+d),.28))continue
+      if(s>24560&&s<26790&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)

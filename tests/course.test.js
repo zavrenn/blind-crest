@@ -176,6 +176,14 @@ test('the footway at Rhencullen runs past the jump and drops across the driveway
   assert.ok(vergeObstacles(1).some(([a,b])=>a<24727&&b>24727))
 })
 
+test('the footway follows Dub Cottage and the outside of Alpine',()=>{
+  assert.ok(!paved(25858,-1)&&paved(26048,-1)&&!paved(26048,1))
+  assert.ok(junctionsBySide[1].some(([a,b])=>a<26045&&b>26045))
+  assert.ok(paved(26532,-1)&&!paved(26532,1))
+  assert.ok(boundaries(1).some(([a,b,h,hedge])=>a<26532&&b>26532&&!h&&hedge>2))
+  assert.ok(vergeObstacles(-1).some(([a,b])=>a<26590&&b>26632))
+})
+
 test('the pads close the outside junction at Douglas Road Corner',()=>{
   const s=23002
   assert.ok(junctionsBySide[0].some(([a,b])=>a<s&&s<b))

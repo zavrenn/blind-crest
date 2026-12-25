@@ -138,16 +138,19 @@ function douglasCorner({trim}){
     trim.line(rail(s,.91),rail(s,2.13),.027,iron)
     for(const h of [1.24,1.45,1.68,1.91,2.09])trim.line(rail(s,h),rail(s+2,h),.014,iron)
   }
-  // The one-way exit beside the school faces approaching riders.
-  const s=23042,angle=heading(s)-.41
-  const [x,y,z]=point(s,width(s)+.76)
+  noEntry(trim,23042,.76,2.52)
+}
+
+function noEntry(trim,s,offset,height){
+  const angle=heading(s)-.41
+  const [x,y,z]=point(s,width(s)+offset)
   const at=(d,h)=>[x+d*Math.sin(angle),y+h,z-d*Math.cos(angle)]
-  trim.line(at(0,0),at(0,2.74),.046,zinc)
-  trim.line(at(-.07,2.52),at(-.046,2.52),.343,grey,.343,24)
-  disc(trim,at(-.046,2.52),angle,.343,grey)
-  disc(trim,at(-.07,2.52),angle,.343,white)
-  disc(trim,at(-.074,2.52),angle,.318,red)
-  trim.box(at(-.081,2.465),.493,.11,.01,angle,white)
+  trim.line(at(0,0),at(0,height+.22),.046,zinc)
+  trim.line(at(-.07,height),at(-.046,height),.343,grey,.343,24)
+  disc(trim,at(-.046,height),angle,.343,grey)
+  disc(trim,at(-.07,height),angle,.343,white)
+  disc(trim,at(-.074,height),angle,.318,red)
+  trim.box(at(-.081,height-.055),.493,.11,.01,angle,white)
 }
 
 function rhencullenSign({sign,trim},s,side,warning=false){
@@ -238,6 +241,29 @@ function bendWarning({sign,trim},s){
   sign.quad(p(-.451,2.26),p(.451,2.26),p(.451,3.08),p(-.451,3.08),white,272/2048,232/2048,1656/2048,1078/2048)
 }
 
+// Open front facing the apex, with the marshal position upstream of the hut.
+function alpineShelter({trim,window}){
+  const s=26532,a=heading(s),c=Math.cos(a),sn=Math.sin(a)
+  const [x,y,z]=point(s,-9.1)
+  const p=(u,h,d)=>[x+c*d+sn*u,y+h,z+sn*d-c*u]
+  const green=color(0x395141),pane=color(0x647779)
+  trim.box(p(0,-.57,0),2.44,.91,4.87,a,zinc)
+  trim.box(p(0,.34,-1.1),.12,2.27,4.67,a,green,iron)
+  trim.box(p(0,2.63,0),2.83,.17,5.18,a,cream,zinc)
+  trim.box(p(0,2.8,0),2.69,.07,5.04,a,green)
+  for(const side of [-1,1]){
+    const u=side*2.27
+    trim.box(p(u,.34,0),2.28,.93,.121,a,green)
+    for(const d of [-1.14,0,1.14])trim.box(p(u,.34,d),.105,2.32,.105,a,cream)
+    window.quad(p(u,1.27,-1.11),p(u,1.27,1.11),p(u,2.63,1.11),p(u,2.63,-1.11),pane)
+    trim.box(p(u,1.19,0),2.41,.09,.17,a,cream)
+    trim.line(p(u,.34,1.08),p(u-side*.63,2.66,1.08),.034,cream)
+  }
+  trim.box(p(0,.79,-.74),.57,.14,4.59,a,cream)
+  trim.line(p(-3.3,-.41,.64),p(-3.3,4.57,.64),.047,zinc)
+  trim.box(p(-3.3,3.59,.64),.11,.98,.23,a,red)
+}
+
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -310,6 +336,10 @@ export function landmarks(batch,from,to){
   if(here(25343))estateEntrance(batch)
   if(here(25392))bendWarning(batch,25392)
   if(to>25522&&from<25740)overhead(batch,from,to,25522,25740,1,[25600])
+
+  if(here(26045))noEntry(batch.trim,26045,1.55,.91)
+  if(to>26040&&from<26080)overhead(batch,from,to,26040,26080,1,[26040],-5.7)
+  if(here(26532))alpineShelter(batch)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

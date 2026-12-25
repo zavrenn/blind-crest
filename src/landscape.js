@@ -323,7 +323,9 @@ function asphalt(maps) {
       // either side. Leave a narrow strip of bare asphalt at each edge.
       float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;
       if(y>=8350.&&y<12535.)whiteEdge=(x>0.&&y>12372.&&y<12446.)?1.:0.;
-      if(y>=21714.&&y<23027.||y>=23786.&&y<25770.)whiteEdge=0.;
+      if(y>=21714.&&y<23027.||y>=23786.&&y<26790.)whiteEdge=0.;
+      if(x<0.&&(y>25962.&&y<26036.||y>26093.&&y<26298.||y>26673.&&y<26790.))whiteEdge=1.;
+      if(x>0.&&(y>26072.&&y<26212.||y>26497.&&y<26565.))whiteEdge=1.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
       // Double white lines over the crests at Crosby and Cronk-y-Voddy.

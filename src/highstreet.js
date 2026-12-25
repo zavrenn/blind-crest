@@ -279,9 +279,8 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
   trim.line(p(0,top+.83,.3),p(0,top+.83,.35),.48,pale,.48,16)
 }
 
-// At Rhencullen the roofs run back from the kerb. The road passes
-// above the lower windows of the pair on the left.
-export function rhencullenGables({lime,ashlar,trim,window,roof},site,a,s,length,depth){
+// These cottages turn their gable ends towards the kerb.
+export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
   const side=s===24872.2?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
@@ -318,6 +317,23 @@ export function rhencullenGables({lime,ashlar,trim,window,roof},site,a,s,length,
     }
     roof.ridges.push(new Float32Array([...pt(t,peak,d),...pt(t,peak,depth)]))
     trim.line(pt(t,peak,d-.19),pt(t,peak,depth+.16),.105,lead)
+  }
+  if(s===26048.4){
+    // Dub Cottage has a blank white gable and a recessed stone wing.
+    wing(-1.72,5.56,0,5.37,1.71)
+    wing(2.78,3.44,2.84,2.64,1.38,true)
+    box(-1.64,.16,-.22,1.83,1.36,.34,color(0x214533))
+    box(-1.64,1.52,-.22,1.94,.09,.41,iron)
+    trim.line(pt(-2.4,1.6,-.07),pt(-2.4,6.37,-.07),.036,lead)
+    trim.line(pt(-2.4,6.37,-.07),pt(-1.73,6.73,-.07),.035,lead)
+    // Oval plaque on the rendered end.
+    const edge=i=>pt(.36+.248*Math.cos(i*TAU/20),3.26+.178*Math.sin(i*TAU/20),-.028)
+    const centre=pt(.36,3.26,-.028)
+    for(let j=0;j<20;j++){
+      trim.quad(centre,edge(j),edge(j+1),centre,iron)
+      trim.line(edge(j),edge(j+1),.018,lead)
+    }
+    return
   }
   if(s===24829){
     wing(0,length,0,2.68,1.62,true)
