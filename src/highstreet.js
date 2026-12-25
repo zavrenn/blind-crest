@@ -45,6 +45,51 @@ export function signPaint(){
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
       }
     }
+    // Rhencullen village boards and the two advance warnings at Pennybridge.
+    ctx.save()
+    ctx.translate(1792,208)
+    ctx.fillStyle='#f7f6ed'
+    ctx.fillRect(-220,-103,440,375)
+    ctx.beginPath()
+    ctx.arc(0,0,191,0,TAU)
+    ctx.fill()
+    ctx.strokeStyle='#ac1d21'
+    ctx.lineWidth=32
+    ctx.beginPath()
+    ctx.arc(0,0,166,0,TAU)
+    ctx.stroke()
+    ctx.fillStyle='#222524'
+    ctx.font='bold 193px Arial'
+    ctx.fillText('40',0,10,253)
+    ctx.font='bold 51px Arial'
+    ctx.fillText('RHENCULLEN',0,229,392)
+    ctx.translate(0,-208)
+    ctx.lineJoin='round'
+    for(const y of [529,755]){
+      ctx.lineWidth=20
+      ctx.strokeStyle='#b0221f'
+      ctx.fillStyle='#f7f6ed'
+      ctx.beginPath()
+      ctx.moveTo(0,y)
+      ctx.lineTo(116,y+195)
+      ctx.lineTo(-116,y+195)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      ctx.strokeStyle='#151515'
+      ctx.beginPath()
+      if(y===529){
+        ctx.moveTo(0,y+167)
+        ctx.lineTo(0,y+70)
+        ctx.moveTo(0,y+119)
+        ctx.lineTo(-49,y+119)
+      }else{
+        ctx.moveTo(-45,y+168)
+        ctx.bezierCurveTo(-36,y+67,47,y+203,0,y+74)
+      }
+      ctx.stroke()
+    }
+    ctx.restore()
     ctx.translate(0,1024)
     ctx.fillStyle='#bd241e'
     ctx.fillRect(0,768,424,256)

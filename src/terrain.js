@@ -37,7 +37,13 @@ function bankHeight(s,x,d){
   const side=Math.sign(x)
   const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
   const start=d<4&&paved(s,side)?2.31:.25
-  return -.047+smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+  const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+  if(x<0&&s>24212&&s<24374){
+    // A grassy lip screens the wheels of the vans at Pennybridge.
+    const bank=smooth(1.41,3.8,d)*(.63+rough+.11*Math.cos(s*.19))
+    return -.047+mix(natural,bank,smooth(24212,24231,s)*smooth(24374,24357,s))
+  }
+  return -.047+natural
 }
 
 // Sample the same transition for the banks and the buildings on them.

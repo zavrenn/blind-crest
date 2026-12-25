@@ -142,7 +142,8 @@ const clearings=[
   [20216,20392,-1],[20447,20602],[20813,20919,-1],[21100,21340,1],[21415,21630,1],
   [22262,22523],[22667,22866,1],[22898,23173],[22741,22802,-1],
   [23187,23258],[23269,23367],[23374,23445],[23450,23554,1],[23510,23611,-1],[23661,23761,1],
-  [23835,23945,-1],[23885,23955,1],[24029,24090,1],[24137,24216,-1]
+  [23835,23945,-1],[23885,23955,1],[24029,24090,1],[24137,24558,-1],
+  [24238,24358,1],[24391,24532,1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -195,6 +196,11 @@ export function planting(section,from,to,heights){
       }
       s+=spacing*(.56+rand()*.86)
     }
+    if(side>0)for(const s of [24261,24308,24333,24429,24463]){
+      if(s>=from&&s<to)trees.push({variant:5,position:field(s,8,-.51),shape:.76,scale:.57,angle:s})
+    }
+    if(side<0&&from<=24403&&to>24403)
+      trees.push({variant:3,position:field(24403,3.2,-.32),shape:.97,scale:1.05,angle:2.8})
     const seed=rng(139+from*421+side)
     // On the exposed straight the grass is cut along the white line.
     // Taller flower heads follow the ditch beyond that narrow strip.
@@ -204,6 +210,12 @@ export function planting(section,from,to,heights){
       const h=.26+.42*seed()+.16*Math.sin(i*.061+side)
       const tip=seed()<.44?1:0
       spray(grass,field(i,d,-.09),.92+seed()*.73,h,heading(i)+1.26+seed()*.87,.12,green,.42,tip,seed)
+    }
+    if(side<0)for(let s=Math.max(24215,from);s<Math.min(24447,to);s+=.16){
+      if(!clear(s,2,.5))continue
+      const d=1.55+.83*seed()
+      const h=.63+.31*seed()+.17*Math.sin(s*.37)
+      spray(grass,field(s,d,-.09),.91+.45*seed(),h,heading(s)+1.34+seed()*.51,.17,green,.51,1,seed)
     }
     // The woodland edge is staggered. Leave space for the lower branches
     // on both arms of a hairpin and keep them out of adjoining buildings.
@@ -247,10 +259,10 @@ export function planting(section,from,to,heights){
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532
+      const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&s>24215&&s<24447
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
-      else if(wooded(s,side)){
+      else if(wooded(s,side)&&!within(clearings,s)){
         const shrub=Math.min(reach,5+rand()*11)
         if(clear(s,shrub,1.8))clump(leaves,field(s,shrub,-.27),3.5,2.28+rand()*2,green,4)
       }

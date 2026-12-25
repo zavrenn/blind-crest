@@ -110,6 +110,18 @@ test('Kirk Michael frontages retain their weathering and painted signs on transf
   }
 })
 
+test('the Pennybridge crowd stands on level decks above the sloping field',()=>{
+  for(const from of [24240,24320,24400]){
+    const {meshes}=transfer(from)
+    assert.ok(meshes.some(m=>m.name==='flag'))
+    const crowd=meshes.find(m=>m.name==='crowd')
+    const {min,max}=crowd.box
+    const [s,x]=roadCoordinates(from,(min.x+max.x)/2,(min.z+max.z)/2)
+    const rise=min.y-landPoint(heights,s,x)[1]
+    assert.ok(x<-10&&rise>1.8&&rise<2.7)
+  }
+})
+
 test('adjoining road sections share their edge vertices after transfer',()=>{
   const road=from=>transfer(from).meshes.find(m=>m.name==='road').attributes.find(([key])=>key==='position')[1]
   const before=road(0),after=road(sectionLength),finish=road(FINISH-sectionLength)

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
 import {point,width,heading,rng,airFences,boards} from './track.js'
-import {ground} from './terrain.js'
+import {roadCoordinates} from './course/survey.js'
+import {ground,landPoint} from './terrain.js'
 import {landmarks} from './landmarks.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
@@ -224,18 +225,90 @@ function pits(batch,from,to){
 }
 const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
-function flags(trim,section,from,to){
+// Race-week pitches line the inside of the field at Pennybridge.
+function campsite(trim,heights,from,to){
+  const pitches=[[24227,13.5,76],[24250,13.8,14],[24268,16.2,95],[24275,12.2,-11],
+    [24288,23.2,77],[24296,24.8,86],[24303,12.9,35],[24315,15.1,109],[24319,22.5,95],
+    [24327,18.7,78],[24333,15.4,87],[24345,21.6,91],[24358,16.2,68],[24364,23.4,74]]
+  const tyre=color(0x191b21),chrome=color(0xbdbdb6),pane=color(0x2b404b)
+  const post=(s,h)=>point(s,-width(s)-4.82,ground(s,-width(s)-4.82)+h)
+  for(let s=24219;s<=24369;s+=3){
+    if(s<from||s>=to)continue
+    trim.box(post(s,-.18),.11,1.09,.11,heading(s),chrome,steel)
+    if(s<24369)for(const h of [.47,.81])trim.line(post(s,h),post(s+3,h),.013,steel,.013,4)
+  }
+  for(const [s,x,turn] of pitches){
+    if(s<from||s>=to)continue
+    const a=heading(s)+turn*Math.PI/180,c=Math.cos(a),sn=Math.sin(a)
+    const [px,y,pz]=landPoint(heights,s,-x)
+    const p=(u,h,t)=>[px+c*u+sn*t,y+h,pz+sn*u-c*t]
+    const box=(u,h,t,w,r,l,tint,base=tint)=>trim.box(p(u,h,t),w,r,l,a,tint,base)
+    const panel=s%2?ivory:cream
+    const stripe=s%3?s%5?navy:steel:red
+    const camper=s%4!==0,end=camper?1.39:2.87
+    const centre=(end-2.87)/2,length=2.87+end
+    box(0,.218,0,2.08,.37,5.8,graphite)
+    box(0,.48,centre,2.29,2.1,length,panel,chrome)
+    box(0,2.58,centre,2.12,.107,length-.13,panel)
+    box(0,2.32,-2.883,1.22,.086,.048,red)
+    box(.24,2.685,-.64,.67,.124,.85,chrome)
+    box(0,1.02,centre,2.31,.083,length,stripe)
+    box(0,1.44,-2.886,1.85,.76,.06,glass,graphite)
+    box(0,.69,-2.904,.51,.128,.04,color(0xf3b940))
+    for(const side of [-1,1]){
+      box(side*.98,.53,-2.897,.24,.27,.06,red)
+      const door=p(side*1.153,.49,-.57)
+      trim.box(door,.057,1.91,.806,a,steel)
+      box(side*1.19,.53,-.57,.039,1.83,.742,panel)
+      box(side*1.22,1.47,-.57,.024,.59,.44,glass)
+      box(side*1.22,1.19,-.83,.039,.059,.105,graphite)
+      for(const t of [-1.73,.55]){
+        box(side*1.151,1.4,t,.051,.87,1.34,graphite)
+        box(side*1.181,1.453,t,.036,.755,1.23,pane,tyre)
+      }
+      trim.line(p(side*1.066,2.58,-2.79),p(side*1.066,2.58,end-.05),.093,panel,.093,8)
+      for(const t of camper?[-1.63,2.08]:[-.35,.35]){
+        const hub=p(side*1.09,0,t)
+        const [station,offset]=roadCoordinates(s,hub[0],hub[2])
+        const base=landPoint(heights,station,offset)[1]
+        const axle=u=>[hub[0]+c*side*u,base+.302,hub[2]+sn*side*u]
+        trim.line(axle(-.25),axle(.03),.326,tyre,.326,12)
+        trim.line(axle(.03),axle(.057),.326,tyre,.192,12)
+        trim.line(axle(.057),axle(.069),.193,chrome,.085,12)
+        trim.line(axle(.069),axle(.081),.086,graphite,.001,12)
+      }
+    }
+    if(camper){
+      box(0,.45,2.25,2,.85,1.82,panel,steel)
+      box(0,1.3,1.94,1.98,.89,1.15,pane,tyre)
+      trim.quad(p(-.99,1.3,2.98),p(.99,1.3,2.98),p(.99,2.19,2.51),p(-.99,2.19,2.51),pane,1,1,0,0,tyre)
+      box(0,2.19,2.04,2.15,.48,1.41,panel,chrome)
+      box(0,2.67,1.74,2.08,.12,1.88,panel)
+      box(0,.68,3.16,1.32,.46,.064,graphite)
+      for(const side of [-1,1]){
+        box(side*.8,1,3.17,.35,.173,.079,ivory)
+        box(side*1.093,1.47,2.19,.24,.28,.14,graphite)
+        const sill=p(side*.99,1.3,2.98),top=p(side*.99,2.19,2.51)
+        trim.quad(sill,top,p(side*.99,1.3,2.51),sill,glass)
+        trim.line(sill,top,.048,panel)
+      }
+    }else box(0,1.26,end+.024,1.94,1.02,.063,glass,tyre)
+  }
+}
+
+function flags(trim,section,from,to,heights){
   const graphite=color(0x383b3f)
   for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
-    [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74]]){
+    [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74],
+    [24280,-1,2,6.71],[24337,-1,2,6.66],[24417,-1,1,6.42]]){
     if(start<from||start>=to)continue
     const sails=new Batch()
     for(let i=0;i<count;i++){
       const s=start+i*(side<0&&start>900?7.8:4.3),x=side*(width(s)+setback)
-      const p=vec(point(s,x,ground(s,x)))
-      const height=4.88+.24*Math.cos(s)-.39*(i%2)
+      const p=vec(landPoint(heights,s,x))
+      const height=(s>24240&&s<24430?6.8:4.88)+.24*Math.cos(s)-.39*(i%2)
       trim.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.051,graphite,.038)
-      const tint=[red,navy,cream][i%3]
+      const tint=start===24280&&i?color(0x266345):[red,navy,cream][i%3]
       const atUV=(u,v)=>[p.x+1.39*u,p.y+height-1.014*v-.21*u*u,p.z+.876*u]
       // Three lines of chequers by the hoist. Keep the outer panel plain
       // so that the changing light on folds is visible at speed.
@@ -282,10 +355,11 @@ export function raceDay(){
   return {time,flag:cloth,flagDepth:depth,print}
 }
 
-export function raceFurniture(section,batch,from,to){
+export function raceFurniture(section,batch,from,to,heights){
   batch.print=new Batch()
   landmarks(batch,from,to)
-  flags(batch.trim,section,from,to)
+  if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
+  flags(batch.trim,section,from,to,heights)
   for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)
   if(from<250||from>=60640)pits(batch,from,to)
   if(from<=591&&to>591)bridge(batch,591)

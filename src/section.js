@@ -24,8 +24,8 @@ export function buildSection(from,{heights,finishes}){
   for(const key of finishes)batch[key]=new Batch()
   roadSurface(section,heights,from,to)
   streets(section,batch,from,to,heights)
-  raceFurniture(section,batch,from,to)
-  audience(section,batch,from,to)
+  raceFurniture(section,batch,from,to,heights)
+  audience(section,batch,from,to,heights)
   for(const [name,b] of Object.entries(batch)){
     const geometry=b.geometry()
     if(b.heights&&geometry)geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))

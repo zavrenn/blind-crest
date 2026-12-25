@@ -150,6 +150,18 @@ function douglasCorner({trim}){
   trim.box(at(-.081,2.465),.493,.11,.01,angle,white)
 }
 
+function rhencullenSign({sign,trim},s,side,warning=false){
+  const a=heading(s),x=side*(width(s)+(side<0?1.99:.85))
+  const [px,y,pz]=point(s,x)
+  const p=(u,h,d=0)=>[px+u*Math.cos(a)-d*Math.sin(a),y+h,pz+u*Math.sin(a)+d*Math.cos(a)]
+  const h=warning?1.47:side>0?1.98:1.49
+  const w=warning?.51:.59,top=h+(warning?1.73:1.23)
+  trim.line(p(0,-.3),p(0,top-.35),.048,zinc)
+  const at=(u,v)=>p(u,v,.056)
+  sign.quad(at(-w,h),at(w,h),at(w,top),at(-w,top),white,
+    (warning?272:464)/2048,480/2048,(warning?1656:1560)/2048,(warning?1058:1556)/2048)
+}
+
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -212,6 +224,10 @@ export function landmarks(batch,from,to){
   }
   if(here(22955))douglasCorner(batch)
   for(const s of [23099,23698])if(here(s))for(const side of [-1,1])beacon(batch,s+side*1.72,side)
+
+  if(here(24241))rhencullenSign(batch,24241,-1,true)
+  if(here(24371))for(const side of [-1,1])rhencullenSign(batch,24371,side)
+  if(to>24524&&from<24570)overhead(batch,from,to,24524,24570,1,[24563])
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

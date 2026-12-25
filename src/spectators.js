@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
 import {rng,width,point,heading,mix,clamp,smooth,urban,paved as hasFootway,FINISH} from './track.js'
-import {ground} from './terrain.js'
+import {ground,landPoint} from './terrain.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved){
@@ -99,7 +99,46 @@ export function chequeredFlag(scene,grip,s){
   }
 }
 
-function group(section,batch,{s:start,side,n,area,rails}){
+// Scaffolding follows the field on its adjustable legs. All spectators
+// stand on the same level boards, including those in the second row.
+function viewingDeck(trim,heights,start,n){
+  const length=n*.837+.86,mid=start+(n-1)*.837*.5
+  const front=7.21,depth=3.45
+  const x=-width(mid)-front-depth*.5
+  const [px,y,pz]=landPoint(heights,mid,x),a=heading(mid)
+  const level=y+2.24
+  const p=(t,d,h=0)=>{
+    const u=depth*.5-d
+    return [px+u*Math.cos(a)+t*Math.sin(a),level+h,pz+u*Math.sin(a)-t*Math.cos(a)]
+  }
+  const zinc=color(0xa8a9a5),steel=color(0x646772),timber=color(0xac9271)
+  const rail=(u,v,r=.038)=>trim.line(u,v,r,zinc)
+  for(let i=0;i<10;i++)trim.box(p(0,(i+.5)*depth/10,-.12),depth/10-.006,.12,length,a,timber,steel)
+  const bays=Math.ceil(length/2.5),span=length/bays
+  for(let i=0;i<=bays;i++){
+    const t=i*span-length*.5
+    for(const d of [0,depth]){
+      const foot=p(t,d)
+      foot[1]=landPoint(heights,mid+t,-width(mid)-front-d)[1]-.27
+      rail(foot,p(t,d,1.28),.048)
+      if(!i)continue
+      for(const h of [-.21,.52,1.12]){
+        const gate=d&&i===bays&&h>0
+        rail(p(t-span,d,h),p(gate?t-1:t,d,h))
+      }
+      rail(p(t-span,d,i%2?-1.89:-.17),p(t,d,i%2?-.17:-1.89))
+    }
+    rail(p(t,0,-.19),p(t,depth,-.19),.072)
+    if(!i||i===bays)for(const h of [.52,1.12])rail(p(t,0,h),p(t,depth,h))
+  }
+  const end=length*.5
+  rail(p(end-1,depth,-.19),p(end-1,depth,1.28))
+  for(const t of [end-.79,end-.18])rail(p(t,depth+.52,-3.12),p(t,depth,1.27))
+  for(let i=0;i<11;i++)rail(p(end-.79,depth+.15+.032*i,-.27*i),p(end-.18,depth+.15+.032*i,-.27*i),.025)
+  return {front,level}
+}
+
+function group(section,batch,{s:start,side,n,area,rails,deck}){
   const starter=area==='finish'
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
@@ -126,7 +165,9 @@ function group(section,batch,{s:start,side,n,area,rails}){
     const step=area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
-    const verge=area==='bank'?rand(2.83,3.55):area==='fence'?(back?rand(4.61,5.12):rand(3.17,3.69)):
+    const verge=deck?deck.front+(back?rand(1.68,2.12):rand(.59,.91)):
+      area==='bank'?(start===24228?5.43:rand(2.83,3.55)):
+      area==='fence'?(back?rand(4.61,5.12):rand(3.17,3.69)):
       (rails?rand(.834,paved?1.056:1.176):rand(1.131,1.549))+(back?.927+layout()*.491:0)
     const height=rand(1.566,1.947),scale=height/1.8
     let stanceYaw=rand(.238,1.64)
@@ -140,7 +181,7 @@ function group(section,batch,{s:start,side,n,area,rails}){
     if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,39462,49848,55555,60095].includes(start)
+    const marshal=starter||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,39462,49848,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -173,7 +214,8 @@ function group(section,batch,{s:start,side,n,area,rails}){
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const x=side*(width(s)+(starter?1.28:rest?.354+.57*scale:verge))
     const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'?.102:.023)
-    const [cx,cy,cz]=point(s,x,base)
+    const [cx,roadY,cz]=point(s,x,base)
+    const cy=deck?deck.level-.015:roadY
     const stance=extra()*.16-.08
     const heel=.08+extra()*.08
     const light=(c,k)=>c.clone().multiplyScalar(k)
@@ -434,7 +476,7 @@ const crowds=[
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
   [23152,1,9],[23223,-1,14],[23261,-1,8],[23343,-1,6],[23573,-1,10],[23703,-1,6],
-  [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],
+  [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],[24228,-1,3],[24377,-1,2],[24512,1,2],
   [27668,-1,12],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
@@ -445,7 +487,12 @@ export function spectators(){
   return {rider,crowd:cloth,crowdDepth:depth}
 }
 
-export function audience(section,batch,from,to){
+export function audience(section,batch,from,to,heights){
+  for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){
+    if(s<from||s>=to)continue
+    const deck=viewingDeck(batch.trim,heights,s,n)
+    group(section,batch,{s,n,side:-1,area:'deck',deck})
+  }
   if(from<=23783.1&&23783.1<to)barrier(batch.trim,23783.1,-1,3,false)
   for(const [s,side,n] of crowds){
     if(s<from||s>=to)continue

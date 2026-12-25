@@ -147,6 +147,12 @@ test('Kirk Michael pavements meet across the village limits and drop at side roa
   assert.ok(!boundaries(-1).some(([a,b])=>a<24162&&b>24162))
 })
 
+test('Pennybridge opens onto grass before the hedge at Birkin’s Bend',()=>{
+  assert.ok(paved(24314,-1)&&paved(24470,-1)&&!paved(24378,-1))
+  assert.ok(!boundaries(-1).some(([a,b])=>a<24370&&b>24216))
+  assert.ok(boundaries(1).some(([a,b,h,hedge])=>a<24372&&b>24372&&!h&&hedge>2))
+})
+
 test('the pads close the outside junction at Douglas Road Corner',()=>{
   const s=23002
   assert.ok(junctionsBySide[0].some(([a,b])=>a<s&&s<b))

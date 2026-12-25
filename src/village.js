@@ -399,7 +399,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   random=rng(7729+Math.round(s*10))
   const extra=rng(8713+Math.floor(s*1e4))
   const side=Math.sign(x),left=-length/2,right=length/2
-  const roof=terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const roof=s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
   const eave=stories*2.75+(terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
   const [px,cy,pz]=centre
@@ -409,7 +409,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9,
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
-    23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086].includes(s)
+    23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
+    24456.2,24493.2,24510.8].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -417,8 +418,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const windowPaint=random()<.53?white:paint
   if(limewashed)tint.set(0xe3edff).multiplyScalar(1.69)
+  if(s===24510.8)tint.set(0xb9b4ac)
   if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
-  if(s===23638.2)tint.set(0xefe1b2).multiplyScalar(1.5)
+  if(s===23638.2||s===24456.2)tint.set(0xefe1b2).multiplyScalar(1.5)
   if(terrace)tint.set(s>24031&&s<24079?0x787d89:s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   const low=tint.clone().multiplyScalar(.61)
   for (const d of [0,depth]) {
@@ -428,7 +430,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39)&&t===left)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
+    if((!terrace||s<39)&&t===left&&s!==24456.2)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra)
     if(!terrace&&Math.sin(s*6.32)>.042){
       const cut=rng(Math.floor(s*36363))
       const rock=bare?color(0xa69e91):tint.clone().multiplyScalar(.803+cut()*.256)
@@ -493,7 +495,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=color(s===23170.5||s===23891||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=color(s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
   for(const d of [-.21,depth+.21]){
     if(d<0&&Math.abs(x)-depth*.5<width(s)+1.8){
       // The eye passes close enough to see the lapped edges of these slates.
