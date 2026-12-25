@@ -26,22 +26,22 @@ test('tyres flatten under load, roll faster at lean and keep their spin in fligh
 test('No. 27 retracts his boot for a bike alongside or for corner entry',()=>{
   const r=practiceStart()
   rollIn(r,1)
-  const ride=({player:p})=>({gas:p.s<684,brake:p.s>=684&&p.v>45&&p.s<846,steer:p.s>814?1:0})
-  while(!r.result&&r.rival.s<746)step(r,ride(r))
+  const ride=({player:p})=>({gas:p.s<1840,brake:p.s>=1840&&p.v>20&&p.s<2112,steer:p.s>2080?1:0})
+  while(!r.result&&r.rival.s<1960)step(r,ride(r))
   const b=r.rival
-  assert.ok(b.brake>.95&&b.legOut>.9)
+  assert.ok(b.brake>.55&&b.legOut>.9)
   assert.ok(r.player.tension>.9)
   const crowded=structuredClone(r)
-  Object.assign(crowded.player,{s:b.s,x:b.x+1.16,v:b.v,vx:b.vx})
+  Object.assign(crowded.player,{s:b.s,x:b.x+1.16,v:b.v,vx:b.vx,y:b.y,vy:b.vy,pitch:b.pitch})
   for(let i=0;i<28;i++){
     step(crowded,ride(crowded))
     step(r,ride(r))
   }
   assert.equal(crowded.contacts,0)
-  assert.ok(crowded.rival.brake>.95&&crowded.rival.legOut<.3)
+  assert.ok(crowded.rival.brake>.55&&crowded.rival.legOut<.3)
   assert.ok(b.legOut>.95)
-  while(!r.result&&b.s<868)step(r,ride(r))
-  assert.ok(b.lean>.8&&b.legOut<.001)
+  while(!r.result&&b.s<2115)step(r,ride(r))
+  assert.ok(b.lean>.7&&b.legOut<.001)
   assert.ok(r.riders.every(o=>o===b||o.legOut===0))
 })
 

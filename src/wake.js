@@ -63,7 +63,7 @@ function stir(s,x,opacity){
 }
 for(let j=0;j<138;j++)stir(156+14*rand(),-2.5+1.34*rand(),.03)
 for(let i=0;i<115;i++)stir(602+11.84*rand(),3.26-1.92*rand()**1.7,.071)
-export const perches=[[1378,-6.16,77],[1384,-7.23,68]]
+export const perches=[[8478,-6.16,77],[8484,-7.23,68]]
 perches.forEach(([s,,lead],bird)=>sites.push({s:s-lead,bird}))
 sites.sort((a,b)=>a.s-b.s)
 

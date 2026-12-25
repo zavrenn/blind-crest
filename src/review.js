@@ -1,4 +1,4 @@
-import {step} from './race.js'
+import {step,referenceInput} from './race.js'
 
 export function review(get,reset,mode){
   const hud=document.createElement('pre')
@@ -7,8 +7,7 @@ export function review(get,reset,mode){
   let auto=true,elapsed=0,frames=0,fps=0,rate=1
   function drive(){
     if(!auto)return
-    const p=get().player
-    return {gas:p.s<684||p.s>918,brake:p.s>=684&&p.v>45&&p.s<846,steer:p.s>814&&p.s<940?1:0}
+    return referenceInput(get())
   }
   function seek(s){
     reset()
@@ -16,7 +15,7 @@ export function review(get,reset,mode){
     while(!get().result&&get().player.s<s)step(get(),drive())
     mode('inspect')
   }
-  const checkpoints=[0,72,365,584,610,678,748,875,1067,1450]
+  const checkpoints=[0,95,410,530,855,1110,1254,2075,2770,2865]
   addEventListener('keydown',e=>{
     if(e.key.match(/^[0-9]$/)) seek(checkpoints[Number(e.key)])
     if(e.key==='['||e.key===']')seek(Math.max(0,get().player.s+(e.key===']'?4:-4)))

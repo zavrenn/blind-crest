@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color} from './geometry.js'
-import {point,width,rng,smooth,roadRelief} from './track.js'
+import {point,width,rng,smooth,roadRelief,setback} from './track.js'
 
 export function flags(maps){
   const mat=new T.MeshStandardMaterial({vertexColors:true,map:maps.broad,normalMap:maps.roadN,
@@ -28,25 +28,25 @@ export function flags(maps){
 
 // Each length of kerb has settled separately. Stone flags have a slight
 // crossfall for drainage. The footway dips through the gates at either end.
-export function pavement(b,side,start,end,reach,opening=false){
+export function pavement(b,side,start,end,from,to){
   const random=rng(6215+start*437+side)
   const noise=()=>random()-.5
   const path=b.paving
   const shade=color(0x4f4740),black=color(0x141512)
   const height=s=>{
-    const ramp=smooth(start-.687,start+1.184,s)*smooth(end+.63,end-1.28,s)
-    return opening?.008:.014+ramp*(.086+.009*Math.sin(2.57*s)+.015*Math.cos(.87*s)+.011*Math.sin(.39*s+side))
+    const ramp=smooth(from-.687,from+1.184,s)*smooth(to+.63,to-1.28,s)
+    return .014+ramp*(.086+.009*Math.sin(2.57*s)+.015*Math.cos(.87*s)+.011*Math.sin(.39*s+side))
   }
   const top=(s,d,h=0)=>point(s,side*(width(s)+d),height(s)+h)
-  const open=start-.69,close=end+.64
+  const open=start===from?start-.69:start,close=end===to?end+.64:end
   const stone=color(0xb3afa9).multiplyScalar(1.31+.59*random())
   const granite=color(0xc3c0b7).multiplyScalar(1.994)
   const iron=color(0x766f68)
   let nextDrain=start+2+random()*4
   const d0=s=>.112+.032*Math.sin(s*.76)+.013*Math.cos(s*3.44)+.027*Math.cos(.287*s+side)
-  const inner=s=>opening?.618:Math.max(.534,reach-width(s)+.646)
+  const inner=s=>setback(s,side)+.646
   const edge=(s,i)=>{
-    const d=d0(s)+(opening?.006:.153)
+    const d=d0(s)+.153
     return d+(inner(s)-d)*i
   }
   const post=(s,i,h)=>top(s,edge(s,i),.026*i+h)
@@ -54,16 +54,17 @@ export function pavement(b,side,start,end,reach,opening=false){
     let t=Math.min(close,s+.786+.337*random())
     if(close-t<.31)t=close
     const worn=noise()*.017,stub=.013+.016*random()
-    const tint=stone.clone().multiplyScalar((opening?2.85:1.22)*(.974+.427*noise()+.165*Math.cos(.588*s)))
-    const lip=granite.clone().multiplyScalar(.93+.69*noise()+.238*Math.cos(.733*s))
+    const tint=stone.clone().multiplyScalar((s>2094&&s<2160?1.83:1.36)*(.974+.427*noise()+.165*Math.cos(.588*s)))
+    const striped=side>0&&(s>1088&&s<1162||s>2088&&s<2167)
+    const lip=granite.clone().multiplyScalar((striped?(Math.floor(s)%2?1.88:.043):1)*(.93+.69*noise()+.238*Math.cos(.733*s)))
     const strike=s=>point(s,side*(width(s)+d0(s)),.001)
     const gutter=s=>point(s,side*(width(s)-.136+.049*Math.sin(s*1.2)+.057*Math.cos(.71*s+side)),.0019)
-    path.quad(gutter(s),gutter(t),strike(t),strike(s),tint.clone().multiplyScalar(opening?.964:.647),
-      t-s,.217,s,0,lip.clone().multiplyScalar(opening?1.887:.689+.252*Math.sin(.678*s+side)))
-    const far=opening?0:.014
+    path.quad(gutter(s),gutter(t),strike(t),strike(s),tint.clone().multiplyScalar(.647),
+      t-s,.217,s,0,lip.clone().multiplyScalar(.689+.252*Math.sin(.678*s+side)))
+    const far=.014
     const base=s=>point(s,side*(width(s)+d0(s)+far),-.197)
     path.quad(base(s),base(t),top(t,d0(t)+far,-.006),top(s,d0(s)+far,-.006),shade,t-s,.267,s,.49,black)
-    if(!opening){
+    {
       // A chipped arris changes the width of the highlight along the curb.
       let last
       for(let j=0;j<=6;j++){
@@ -80,7 +81,7 @@ export function pavement(b,side,start,end,reach,opening=false){
         last=row
       }
     }
-    const segments=opening||inner(s)<1.25?1:2
+    const segments=inner(s)<1.25?1:2
     for(let j=0;j<segments;j++){
       const v=j/segments,w=(j+1)/segments
       const delta=.0045*noise()
@@ -97,7 +98,7 @@ export function pavement(b,side,start,end,reach,opening=false){
         path.quad(post(u,v,-.296),post(u,w,-.296),post(u,w,-.005),post(u,v,-.005),tint,.7,.246,s,v,shade)
       }
     }
-    if(!opening&&s>nextDrain){
+    if(s>nextDrain){
       const drain=(u,d,h)=>{
         const x=side*(width(s+u)+d)
         return point(s+u,x,h+roadRelief(s+u,x))

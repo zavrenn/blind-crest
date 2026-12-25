@@ -39,3 +39,14 @@ Sound effects
 
 The samples in intake.wav and breath.wav were adapted from sound effects
 generated with OpenAI Sound.
+
+Mountain Course
+
+Road geometry, buildings, junctions and woodland © OpenStreetMap contributors.
+Adapted from the Geofabrik Isle of Man extract under the Open Database License.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Terrain and elevations produced using Copernicus WorldDEM-30 © DLR e.V.
+2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under
+COPERNICUS by the European Union and ESA; all rights reserved.

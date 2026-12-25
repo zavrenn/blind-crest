@@ -5,6 +5,8 @@ import {clipRange} from './culling.js'
 // behind it. Keep the lowest elevation and farthest depth in each angular
 // cell, including both sides of a boundary. The helmet and its reflection
 // camera share the same eye position. Near shadow casters stay active.
+const masks=[T.FrontSide,T.BackSide,T.DoubleSide].map(side=>new T.MeshDepthMaterial({side,colorWrite:false}))
+const cache=new WeakMap()
 export function visibility(world){
   const samples=2048, scale=samples/(2*Math.PI)
   const horizons=Array.from({length:7},()=>new Float32Array(samples))
@@ -47,16 +49,19 @@ export function visibility(world){
     return true
   }
   const parts=[],blocksPerRun=6
-  const masks=[T.FrontSide,T.BackSide,T.DoubleSide].map(side=>new T.MeshDepthMaterial({side,colorWrite:false}))
   world.updateMatrixWorld()
   for(const obj of world.children){
+    if(cache.has(obj)){
+      parts.push(cache.get(obj))
+      continue
+    }
     const box=new T.Box3().setFromObject(obj)
     const whole=bound(box)
     // The shadow cascades and six reflection views share these static
     // bounds. Roadside strips are much longer than they are wide.
     const boxLimit=box.expandByScalar(obj.geometry.hasAttribute('joint')?1.25:.014)
     const trim={start:0,end:Infinity}
-    obj.intersectsFrustum=clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
+    if(!obj.geometry.userData.shared)obj.intersectsFrustum=clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
     obj.matrixAutoUpdate=false
     obj.matrixWorldAutoUpdate=false
     // Fill depth from the nearby road, banks, walls and buildings first.
@@ -81,7 +86,9 @@ export function visibility(world){
         runs.push(bound(box))
       }
     }
-    parts.push({obj,depth,whole,runs,trim})
+    const part={obj,depth,whole,runs,trim}
+    cache.set(obj,part)
+    parts.push(part)
   }
   const rows=world.userData.ridges
   return eye=>{

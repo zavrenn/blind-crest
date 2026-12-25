@@ -1,120 +1,10 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
-import {point,width,heading,FINISH,rng,airFences,serviceDrops} from './track.js'
+import {point,width,heading,rng,airFences,boards} from './track.js'
 import {ground} from './landscape.js'
+import {landmarks} from './landmarks.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
-const rope=color(0x584f43)
-
-// Tie each end to a pole below the service lines. The cable carries the
-// tension while the free ends of the pennants lift in the sea breeze.
-function bunting(scene,batch,material,depth,a,b){
-  const pole=(s,side)=>vec(point(s,side*(width(s)+(side<0?.566:.54))+.042*Math.sin(2.2*s+.83)*6.7,6.7))
-  const left=pole(a,-1),right=pole(b,1)
-  const n=Math.round(left.distanceTo(right)/.53)
-  const cord=t=>{
-    const p=left.clone().lerp(right,t)
-    p.y-=3.54*t*(1-t)
-    return p
-  }
-  const flags=new Batch()
-  for(let i=0;i<n;i++){
-    batch.line(cord(i/n).toArray(),cord((i+1)/n).toArray(),.013,rope,.013,4)
-    const tint=[red,cream,navy,cream][i%4]
-    const k=flags.vertices.length/3
-    for(let j=0;j<=5;j++){
-      const drop=j/5
-      for(const side of [-1,1]){
-        const t=(i+.5+side*.383*(1-.993*drop))/n
-        const p=cord(t)
-        p.y-=.492*drop
-        flags.vertex(p.toArray(),tint,side*2,drop)
-      }
-      const l=k+2*j
-      if(j)flags.index.push(l-2,l-1,l,l-1,l+1,l)
-    }
-  }
-  const pieces=flags.add(scene,material)
-  pieces.customDepthMaterial=depth
-  pieces.geometry.computeBoundingBox()
-  pieces.geometry.boundingBox.expandByScalar(.38)
-  pieces.geometry.computeBoundingSphere()
-  pieces.geometry.boundingSphere.radius+=.38
-}
-
-// Open, pegged canvas shelters on sloping ground. The ridge is level,
-// so each leg has a different length and the valance hangs vertically.
-function shelter(batch,s,d,paint){
-  const x=width(s)+d
-  const [cx,cy,cz]=point(s,x,ground(s,x))
-  const a=heading(s),co=Math.cos(a),si=Math.sin(a)
-  const p=(u,y,v)=>[cx+co*u+si*v,cy+y,cz+si*u-co*v]
-  const shade=paint.clone().multiplyScalar(.47)
-  const corners=[[-1.73,-2.7],[1.73,-2.7],[1.73,2.7],[-1.73,2.7]]
-  for(let i=0;i<4;i++){
-    const [u,v]=corners[i],[w,t]=corners[(i+1)%4]
-    const leg=point(s+v,x+u,ground(s+v,x+u)-.31)
-    batch.line(leg,p(u,2.59,v),.041,steel)
-    batch.line(p(u,2.27,v),p(u*.73,2.64,v*.82),.026,steel)
-    batch.line(p(u,2.51,v),p(w,2.51,t),.047,steel)
-    batch.quad(p(u,2.24,v),p(w,2.24,t),p(w,2.64,t),p(u,2.64,v),paint,1,1,0,0,shade)
-    batch.quad(p(u,2.24,v),p(w,2.24,t),p(w,2.29,t),p(u,2.29,v),cream)
-    const peak=(x,z)=>p(.004*x,3.83,z*.36)
-    batch.quad(p(u,2.64,v),p(w,2.64,t),peak(w,t),peak(u,v),paint)
-    batch.line(p(u,2.64,v),peak(u,v),.027,shade)
-  }
-  batch.quad(p(1.71,-.4,-2.68),p(1.71,-.4,2.68),p(1.71,2.5,2.68),p(1.71,2.5,-2.68),shade)
-}
-
-// The tape on the road is the timing line. Centre the gantry on the
-// same station so the rider can judge the last few bike lengths.
-function gantry(scene,batch){
-  const span=width(FINISH)+.83
-  const [cx,cy,cz]=point(FINISH),a=heading(FINISH)
-  const p=(x,h,z)=>[cx+Math.cos(a)*x-Math.sin(a)*z,cy+h,cz+Math.sin(a)*x+Math.cos(a)*z]
-  const tube=(a,b,r=.039)=>batch.line(a,b,r,steel,r,8)
-  for(const z of [-.269,.269]){
-    for(const h of [5.16,6.44])tube(p(-span,h,z),p(span,h,z),.063)
-    for(let i=0;i<14;i++){
-      const u=span*(i/7-1),v=u+span/7
-      tube(p(u,i%2?6.44:5.16,z),p(v,i%2?5.16:6.44,z))
-    }
-  }
-  for(const side of [-1,1]){
-    const x=span*side
-    for(const z of [-.269,.269])for(const k of [-1,1])
-      tube(p(x+k*.26,1.62,z),p(x+k*.26,6.46,z),.057)
-    for(let j=0;j<9;j++){
-      const h=1.62+.535*j
-      tube(p(x-.26*side,h,-.269),p(x-.26*side,h+.535,.269))
-      tube(p(x-.26*side,h,.269),p(x-.26*side,h+.535,-.269))
-    }
-    for(const h of [1.62,2.31,4.92,5.14,6.44])
-      batch.box(p(x,h,0),.67,.097,.67,a,steel)
-  }
-  const map=canvasMap(2048,320,(ctx,w,h)=>{
-    ctx.fillStyle='#141720'
-    ctx.fillRect(0,0,w,h)
-    for(const x of [0,w-384])for(let j=0;j<5;j++)for(let i=0;i<6;i++){
-      ctx.fillStyle=(i+j)%2?'#20222a':'#f8f5e9'
-      ctx.fillRect(x+i*64,j*64,64,64)
-    }
-    ctx.fillStyle='#edf339'
-    for(const x of [396,w-416])ctx.fillRect(x,0,20,h)
-    ctx.textAlign='center'
-    ctx.fillStyle='#fffef2'
-    ctx.font='italic 1000 289px Arial'
-    ctx.fillText('FINISH',w/2,263)
-  })
-  const cloth=new Batch()
-  const edge=span+.31
-  cloth.quad(p(-edge,5.09,.35),p(edge,5.09,.35),p(edge,6.51,.35),p(-edge,6.51,.35),cream)
-  cloth.add(scene,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.83}))
-}
-
-// Padded barriers follow the outside of the bend, leaving breaks
-// for the chevrons and the marshal access. The straps pinch each
-// block of foam and the vinyl rounds over the top.
 function airFence(at,start,side,n,distance){
   const rnd=rng(start*113)
   const web=color(0x282727)
@@ -150,11 +40,146 @@ function airFence(at,start,side,n,distance){
 
 // Course colours on telescopic poles. The leading edge is hoisted
 // against the pole. Wind lifts the free edge and curves the hem.
-function flags(at,scene,cloth,depth){
+const graphite=color(0x242729),ivory=color(0xe8e7e3),glass=color(0x34454a)
+const labels=['MOUNTAIN COURSE','ISLE OF MAN','GRANDSTAND','QUARTERBRIDGE','BRADDAN BRIDGE','UNION MILLS',
+  '300','250','200','150','100','50','START  /  FINISH','PIT LANE','BLIND CREST','RAMSEY']
+function lettering(){
+  const map=canvasMap(2048,2048,ctx=>{
+    for(const [i,text] of labels.entries()){
+      const board=i>=6&&i<=11
+      ctx.fillStyle=board?'#f4f3ea':i%3===1?'#b5261f':'#131921'
+      ctx.fillRect(0,i*128,2048,128)
+      ctx.fillStyle=board?'#141b21':'#edece6'
+      ctx.textAlign='center'
+      ctx.font='italic 900 96px Arial'
+      ctx.save()
+      ctx.translate(1024,128*i+99)
+      ctx.scale((board?1690:1720)/ctx.measureText(text).width,1)
+      ctx.fillText(text,0,0)
+      ctx.restore()
+    }
+  })
+  return new T.MeshStandardMaterial({map,side:T.DoubleSide})
+}
+function sign(b,id,a,d,c,e){
+  b.quad(a,d,c,e,ivory,.996,.061,.002,1-(id+1)/16+.0006)
+}
+function bridge(batch,s){
+  const {trim,print}=batch
+  const p=(x,y,z=0)=>point(s+z,x,y)
+  for(const side of [-1,1]){
+    const x=side*(width(s)+1.14)
+    for(const z of [-.86,.86]){
+      trim.box(p(x,-.2,z),.28,6.18,.35,heading(s),steel)
+      trim.box(p(x,0,z),.62,2.18,.68,heading(s),red)
+      trim.line(p(x,4.2,z),p(x*.67,5.14,z),.095,graphite)
+    }
+    for(let i=0;i<30;i++)trim.box(p(x+side*(1+.27*i),.173*i),.34,.19,1.6,heading(s),steel)
+  }
+  const w=width(s)+2
+  trim.box(p(0,5.09),2*w,.42,2.36,heading(s),graphite)
+  for(const z of [-1.16,1.16]){
+    trim.box(p(0,5.51,z),2*w,1.47,.17,heading(s),steel)
+    for(let i=-w;i<w;i+=.44)trim.line(p(i,6.78,z),p(i,7.71,z),.021,steel)
+    trim.line(p(-w,7.71,z),p(w,7.71,z),.043,steel)
+  }
+  sign(print,0,p(-w,5.26,-1.31),p(w,5.26,-1.31),p(w,6.91,-1.31),p(-w,6.91,-1.31))
+}
+
+function pits(batch,from,to){
+  const {trim,print,asphalt,window}=batch
+  const random=rng(7568+from)
+  const palette=[0x323039,0x27436b,0xddddce,0x9c2c1e,0xd38931,0x1b2024].map(color)
+  for(let s=from;s<to;s+=2){
+    if(s>=240&&s<60640)continue
+    const p=(t,d,y)=>point(s+t,-width(s+t)-d,y)
+    const inner=u=>s>60600?9:Math.max(0,Math.min(12,(245-s-u)*.14))
+    asphalt.quad(p(0,.013,.002),p(0,inner(0)+.1,.002),p(2,inner(2)+.1,.002),p(2,.013,.002),ivory,3,.59,0,s/3.4)
+    if(s<170||s>60600){
+      trim.line(p(0,.57,.1),p(0,.57,2.77),.042,steel)
+      for(const y of [1.28,2.77])trim.line(p(0,.57,y),p(2,.57,y),.032,steel)
+      for(let j=0;j<9;j++){
+        const y=1.21+j*.178
+        trim.line(p(0,.57,y),p(2,.57,y),.009,ironWire,.009,3)
+        trim.line(p(j*.22,.57,1.19),p(j*.22,.57,2.77),.009,ironWire,.009,3)
+      }
+      if(s%8===0)sign(print,s%16===0?1:14,p(0,.17,.15),p(8,.17,.15),p(8,.17,1.12),p(0,.17,1.12))
+    }
+    if(s>=16&&s<134){
+      const a=heading(s)
+      const box=(d,h,w,r,l,c)=>trim.box(p(1,d,h),w,r,l,a,c)
+      box(25,0,11.5,3.3,2.04,grey)
+      box(24.8,9.65,13.66,.42,2.12,steel)
+      box(18.33,9.21,.49,.78,2.1,red)
+      box(18.29,3.07,.33,.5,2.06,cream)
+      box(13.67,0,.34,1.22,2.14,graphite)
+      box(13.78,2.97,3.28,.235,2.1,ivory)
+      trim.line(p(0,13.67,.82),p(0,13.67,3.02),.058,steel)
+      for(let i=0;i<=10;i++){
+        const h=3.4+i*.418,d=19.1+i*.916
+        box(d,h,.97,.46,2.03,grey)
+        if(s%20===0||s>74&&s<90)continue
+        for(let j=0;j<4;j++){
+          const t=.27+.495*j+random()*.081
+          const size=.39+random()*.096
+          trim.box(p(t,d,h+.42),.419,size+.22,.411,a,palette[random()*palette.length|0])
+          trim.box(p(t,d-.07,h+.58+size),.212,.261,.222,a,random()>.56?shell:grey)
+        }
+      }
+      if(s%8===0){
+        box(29.14,3.26,.21,6.57,.22,graphite)
+        trim.line(p(1,29.14,6.76),p(1,19.14,9.59),.116,steel)
+      }
+    }
+  }
+  if(from===0){
+    const s=78,a=heading(s)
+    const box=(x,h,w,height,d,c)=>trim.box(point(s,x,h),w,height,d,a,c)
+    for(let floor=0;floor<5;floor++){
+      const y=floor*3.03
+      box(-18.57,y,8.1,2.66,10.16,glass)
+      box(-18.57,y+2.57,8.92,.54,10.97,ivory)
+      for(let i=0;i<6;i++){
+        trim.box(point(s+2*i-5,-14.4,y),.17,2.71,.11,a,steel)
+        trim.box(point(s-5.16,-22.42+1.54*i,y),.12,2.71,.18,a,steel)
+      }
+      window.quad(point(s-5.21,-22.6,y+.4),point(s-5.21,-14.48,y+.4),
+        point(s-5.21,-14.48,y+2.53),point(s-5.21,-22.6,y+2.53),glass)
+    }
+    box(-18.57,15.27,9.1,.24,11.15,graphite)
+    const p=(t,x,h)=>point(s+t,x,h)
+    for(let j=0;j<22;j++){
+      const y=15+1.27*j,r=.64-.019*j
+      for(const side of [-1,1]){
+        trim.line(p(side*r,-19,y),p(side*(r-.019),-19,y+1.27),.069,grey)
+        trim.line(p(side*r,-19,y),p(-side*(r-.019),-19,y+1.27),.038,steel)
+      }
+    }
+    sign(print,2,p(-5.3,-22.58,12.36),p(-5.3,-14.31,12.36),p(-5.3,-14.31,13.61),p(-5.3,-22.58,13.61))
+    for(let j=0;j<16;j++){
+      const u=6+3*j
+      trim.box(point(u,8,0),1.76,4.43,3.1,heading(u),graphite)
+      for(let i=0;i<7;i++)trim.box(point(u,7.094,.413+i*.558),.09,.046,3.03,heading(u),steel)
+      trim.box(point(u+1.46,7.05,0),.122,4.51,.088,heading(u),steel)
+      for(let k=0;k<7;k++){
+        const y=.53+.558*k
+        trim.box(point(u+.965,7.05,y),.043,.31,.641,heading(u),cream)
+        for(let l=0;l<7;l++){
+          const off=u+.416-l*.24
+          trim.box(point(off,7.04,y),.064,.32,.218,heading(u),random()>.64?grey:navy)
+          if(random()>.3)trim.box(point(off,6.99,y+.034),.034,.23,.061,heading(u),ivory)
+        }
+      }
+      if(j%4===0)sign(print,j===4?12:0,point(u+10.5,6.98,4.4),point(u-1.41,6.98,4.4),point(u-1.41,6.98,5.31),point(u+10.5,6.98,5.31))
+    }
+  }
+}
+const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
+
+function flags(at,scene,cloth,depth,from,to){
   const graphite=color(0x383b3f)
-  for(const [start,side,count,setback] of [[19,-1,2,2.14],[95,1,1,2.12],[276,-1,2,2.01],
-    [374,1,2,2.87],[482,1,1,4.6],[638,1,3,4.4],[832,1,2,2.16],[998,-1,2,2.66],
-    [1212,-1,2,2.67],[1282,1,2,4.37],[1692,-1,2,2.69],[1827,-1,5,2.83],[1852,1,3,2.31],[1882,-1,3,2.55]]){
+  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55]]){
+    if(start<from||start>=to)continue
     const sails=new Batch()
     for(let i=0;i<count;i++){
       const s=start+i*(side<0&&start>900?7.8:4.3),x=side*(width(s)+setback)
@@ -182,7 +207,7 @@ function flags(at,scene,cloth,depth){
   }
 }
 
-export function raceDay(scene,at){
+export function raceDay(){
   const time={value:0}
   function flutter(material){
     material.onBeforeCompile=shader=>{
@@ -210,13 +235,24 @@ export function raceDay(scene,at){
   }
   const cloth=flutter(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}))
   const depth=flutter(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}))
-  flags(at,scene,cloth,depth)
-  for(const [s,side,n,d] of airFences)
-    airFence(at,s,side,n,d)
-  for(const [a,b] of serviceDrops)
-    bunting(scene,at(a).trim,cloth,depth,a,b)
-  for(const [s,d,c] of [[644,6,navy],[1282,6.64,cream],[1848,4.89,navy],[1854,4.89,cream],[1881,5.73,red],[1887,5.73,cream]])
-    shelter(at(s).trim,s,d,c)
-  gantry(scene,at(FINISH).trim)
-  return seconds=>time.value=seconds
+  const print=lettering()
+  return {time,build(scene,batch,from,to){
+    batch.print=new Batch()
+    landmarks(batch,from,to)
+    const at=()=>batch
+    flags(at,scene,cloth,depth,from,to)
+    for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(at,s,side,n,d)
+    if(from<250||from>=60640)pits(batch,from,to)
+    if(from<=531&&to>531)bridge(batch,531)
+    for(const [i,s] of boards.entries())if(s>=from&&s<to){
+      for(const side of [-1,1]){
+        const x=side*(width(s)+.84)
+        const p=(d,y)=>point(s,x+d,y)
+        batch.trim.line(p(0,0),p(0,1.65),.043,steel)
+        sign(batch.print,6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
+      }
+    }
+    batch.print.add(scene,print)
+    delete batch.print
+  }}
 }

@@ -12,13 +12,13 @@ export const group=(parent,p=[0,0,0])=>{
 
 // The sea and the sky share one projection. Cloud fields compress
 // towards the far horizon where they catch light on the wave faces.
-export const skyDir=new T.Vector3(-1.78,1,-.93).normalize()
+export const skyDir=new T.Vector3(-.397,1,.895).normalize()
 const skySpan=3.054
 const alignSun=Math.atan2(skyDir.x,-skyDir.z)-2*Math.atan(Math.tan(Math.PI*(1.0412-.59497))/skySpan)
 export const skyProjection=`
   vec2 skyUv(vec3 d){
     // A single turn of the panorama. Open out the cumulus ahead while
-    // keeping the bright part of the source over the sun behind us.
+    // keeping the bright part of the source over the sun.
     float halfAngle=.5*(atan(d.x,-d.z)-(${alignSun.toFixed(5)}));
     float longitude=-2.*atan(${skySpan}*sin(halfAngle),cos(halfAngle));
     float altitude=asin(clamp(d.y,0.,1.));

@@ -2,7 +2,7 @@
 
 [Play in your browser](https://blind-crest.zavrenn.workers.dev/) · [MIT license](LICENSE)
 
-Race No. 27, No. 8 and No. 64 from a helmet camera on an original 1.87 km road course inspired by the Isle of Man TT. The rolling start puts you in the village at 223 km/h. A competitive run takes about 29 seconds.
+Race No. 27, No. 8 and No. 64 around the 60.72 km Isle of Man TT Mountain Course. The rolling start takes you past the Grandstand at about 225 km/h. A lap takes roughly 17–18 minutes at race pace.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 | S or ↓ | Brake |
 | A / D or ← / → | Steer left or right |
 | Q / E | Make small left or right corrections at 30% steering input |
-| B | Practice the bend from the menu or retry it during practice |
+| B | Practice Quarterbridge from the menu or retry it during practice |
 | H | Show or hide the race HUD |
 | Escape or P | Pause or resume |
 | R | Return to the rolling start |
@@ -35,17 +35,17 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 
 The HUD shows your position, elapsed time and gap to the rider ahead. When you lead, it shows the gap to second place. Side chevrons warn you when another rider draws level. The browser remembers your HUD setting.
 
-## Getting through the coastal bend
+## Riding the opening section
 
-Stay in the slipstream through the village. After the crest, roll off and brake just before the **100** boards. Aim for roughly 160 km/h at the first chevron. Release the brake, lean right and pick up the throttle as the bend opens. Allow space for No. 27 on the exit.
+Hold the throttle down Bray Hill and leave room to land after Ago’s Leap. On the approach to Quarterbridge, brake between the **300** and **250** boards. Aim for about 75 km/h, hold right as the road turns and accelerate as it opens up.
 
-Press **B** from the start screen to practice just this section. You start at speed on the approach to the crest, with coaching cues in place of the standings.
+Press **B** from the start screen to practice Quarterbridge. The run starts at speed on the approach and ends as you exit the corner.
 
 ## Simulation and rendering
 
 - The simulation runs at 180 Hz and interpolates the bikes between physics steps for display. Each rival chooses a line, braking point and passing side. A light brush can cost speed, while a hard impact can end the race.
 - The motorcycle model combines automatic shifting, drag, tyre grip, suspension travel and a ballistic jump. Steering assistance follows shallow curves and fades as lateral acceleration rises. The rider and helmet camera respond to lean, acceleration, braking and landing.
-- Three.js r188 renders the course with WebGL 2, two shadow cascades, HDR lighting and custom road, water and wheel shaders. The camera pass meters exposure and separates the bikes from the scenery’s motion blur.
+- Three.js r188 renders the course with WebGL 2, two shadow cascades, HDR lighting and custom road and wheel shaders. Roadside scenery loads in sections as you ride. The camera pass meters exposure and separates the bikes from the scenery’s motion blur.
 - Web Audio mixes four synthesized engines, wind and mechanical noise with intake and breathing samples.
 
 ## Development

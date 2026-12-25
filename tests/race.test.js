@@ -1,21 +1,21 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace, rollingStart, rollIn, rollOut, ridingPose, seatLift, SAG, STEP, step} from '../src/race.js'
-import {CREST, FINISH, elevation, width, roadRelief, surfaceY, grade} from '../src/track.js'
+import {newRace, rollingStart, rollIn, rollOut, ridingPose, seatLift, SAG, STEP, step, referenceInput} from '../src/race.js'
+import {BEND_EXIT, CREST, FINISH, elevation, width, roadRelief, surfaceY, grade} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
-const controls=(p,marker=684)=>({
-  gas:p.s<marker||p.s>918,
-  brake:p.s>=marker && p.v>45 && p.s<846,
-  steer:p.s>814 && p.s<940 ? 1 : 0
+const controls=(p,marker=1840)=>({
+  gas:p.s<marker||p.s>2135,
+  brake:p.s>=marker&&p.v>20&&p.s<2112,
+  steer:p.s>=2080&&p.s<2165?1:0
 })
 
 function run(drive,observe=()=>{},fps=60){
   const r=newRace()
   let bank=0
-  for(let frame=0;frame<fps*42&&!r.result;frame++){
+  for(let frame=0;frame<fps*45&&!r.result&&r.player.s<BEND_EXIT;frame++){
     bank+=1/fps
-    while(bank>=STEP&&!r.result){
+    while(bank>=STEP&&!r.result&&r.player.s<BEND_EXIT){
       step(r,drive(r.player))
       observe(r)
       bank-=STEP
@@ -27,7 +27,7 @@ function run(drive,observe=()=>{},fps=60){
 test('the moving countdown hands over at the same line and speed at every cadence',()=>{
   const expected=newRace()
   assert.ok(Math.abs(expected.player.s)<.01)
-  assert.ok(Math.abs(expected.player.v-62)<.01)
+  assert.ok(Math.abs(expected.player.v-62.5)<.1)
   for(const fps of [23,60,144]){
     const r=rollingStart()
     let prev=r.player.s
@@ -41,18 +41,33 @@ test('the moving countdown hands over at the same line and speed at every cadenc
   }
 })
 
-test('both riders ease off after crossing and keep the official split',()=>{
-  for(const marker of [665,684]){
-    const r=run(p=>controls(p,marker))
-    const {gap,result,player:p}=r
-    const time=p.finish,speed=p.v
-    assert.ok(time)
-    for(let i=0;i<180;i++)rollOut(r)
-    assert.ok(p.v<speed&&p.s>FINISH+60)
-    assert.equal(p.finish,time)
-    assert.equal(r.result,result)
-    assert.ok(Math.abs(r.rival.finish-time-gap)<1e-7)
+test('a full lap clears every bend, resolves late finishes and preserves the split on roll-out',()=>{
+  const r=newRace(),p=r.player
+  let metres=0
+  while(!r.result&&r.time<2400){
+    step(r,referenceInput(r,.962))
+    assert.equal(r.contacts,0)
+    if(p.s>=metres){
+      for(const b of r.riders){
+        assert.ok(Math.abs(b.x)<width(b.s))
+        assert.ok(Number.isFinite(b.y+b.pitch+b.lean+b.v))
+      }
+      metres+=5
+    }
   }
+  assert.equal(r.result,'Victory')
+  assert.ok(metres>=FINISH&&p.finish>990&&p.finish<1100)
+  assert.ok(Math.abs(p.finish-r.time)<STEP)
+  const {gap,result,standings}=r
+  const time=p.finish,speed=p.v
+  assert.ok(!r.rival.finish&&gap>0)
+  for(let i=0;i<180;i++)rollOut(r)
+  assert.ok(p.v<speed&&p.s>FINISH+60)
+  while(!r.riders.every(b=>b.finish)&&r.time<time+60)rollOut(r)
+  assert.equal(p.finish,time)
+  assert.equal(r.result,result)
+  assert.equal(r.rival.finish-time,gap)
+  assert.deepEqual(standings,r.riders.map(b=>({number:b.number,time:b.finish})).sort((a,b)=>a.time-b.time))
 })
 
 test('the rolling start, gears, chase, apex and overtake form one continuous run',()=>{
@@ -65,56 +80,55 @@ test('the rolling start, gears, chase, apex and overtake form one continuous run
     assert.ok(Math.abs(p.x)<width(p.s))
     assert.ok(Math.abs(o.x)<width(o.s))
     if(!pass && p.s>o.s)pass=p.s
-    if(p.s>850 && p.s<910)lean=Math.max(lean,p.lean)
+    if(p.s>2090 && p.s<2150)lean=Math.max(lean,p.lean)
     gears.add(p.gear)
     bump ||= contact>0
   })
-  assert.ok(pass>980&&pass<FINISH)
+  assert.ok(pass>500&&pass<CREST)
   assert.ok(lean>.76&&lean<1.06)
   assert.ok(gears.has(3)&&gears.has(6))
   assert.equal(bump,false)
-  assert.equal(r.result,'Victory')
-  assert.ok(r.player.finish>28&&r.player.finish<31)
-  assert.ok(r.gap>0)
-  assert.ok(Math.abs(r.player.finish-r.time)<STEP)
+  assert.equal(r.result,'')
+  assert.ok(r.player.s>=BEND_EXIT&&r.player.position===1)
+  assert.ok(r.player.finish===0&&r.time>32&&r.time<40)
 })
 
 test('a steady steering input carries the lean into the corner',()=>{
-  for(const entry of [790,800,814]){
+  for(const entry of [2075,2080,2085]){
     let peak=0, drop=0
-    const result=run(p=>({...controls(p),steer:p.s>entry&&p.s<(entry===814?940:925)?1:0}),({player:p})=>{
-      if(p.s<entry||p.s>865)return
+    const result=run(p=>({...controls(p),steer:p.s>entry&&p.s<2165?1:0}),({player:p})=>{
+      if(p.s<2094||p.s>2116)return
       peak=Math.max(peak,p.lean)
       drop=Math.max(drop,peak-p.lean)
     })
-    assert.ok(result.player.finish)
+    assert.ok(result.player.s>=BEND_EXIT)
     assert.ok(peak>.74)
     assert.ok(drop<.1,'bike stood up by '+(drop*180/Math.PI).toFixed(1)+' degrees')
   }
 })
 
-test('the last downshift happens under braking before full lean, and third holds to the exit',()=>{
+test('the last downshift happens under braking before full lean, and first holds through Quarterbridge',()=>{
   let last=5
   run(controls,({player:p})=>{
     if(p.gear<last){
       assert.ok(p.brake>.7)
       assert.ok(Math.abs(p.lean)<.45)
     }
-    if(p.s>825&&p.s<947)assert.equal(p.gear,3)
+    if(p.s>2080&&p.s<2160)assert.equal(p.gear,1)
     last=p.gear
   })
 })
 
-test('the suspension follows the raised coastal repairs without launching either bike',()=>{
-  for(const marker of [670,684]){
+test('the suspension follows the repairs after Ago’s Leap without launching either bike',()=>{
+  for(const marker of [1832,1840]){
     let onRepairs=false
     const r=run(p=>controls(p,marker),({player,rival})=>{
-      for(const b of [player,rival])if(b.s>1140&&b.s<1765){
+      for(const b of [player,rival])if(b.s>1360&&b.s<1765){
         assert.ok(b.air<.001)
         if(Math.abs(b.heave)>.001)onRepairs=true
       }
     })
-    assert.ok(r.player.finish&&onRepairs)
+    assert.ok(r.player.s>=BEND_EXIT&&onRepairs)
   }
 })
 
@@ -153,32 +167,34 @@ test('the rider looks through the bend before tipping in and holds the upper bod
     while(!r.result&&p.s<s)step(r,controls(p))
     assert.ok(!r.result)
   }
-  reach(780)
+  reach(2075)
   assert.ok(p.gaze>.1&&Math.abs(p.lean)<.04)
-  reach(813)
+  reach(2085)
   assert.ok(p.hips>p.shoulders+.06&&p.shoulders>0)
-  reach(867)
+  reach(2115)
   assert.ok(p.shoulders>.7&&p.hips>.7&&p.posture<.1)
-  reach(930)
-  assert.ok(p.shoulders>p.hips+.05&&p.gaze<.2)
+  reach(2135)
+  assert.ok(p.shoulders>p.hips+.05&&p.gaze<.3)
 })
 
-test('braking earlier changes the winner without changing the opposing pace',()=>{
-  const slow=run(p=>controls(p,670))
+test('braking early costs track position at Quarterbridge and a crash freezes the race',()=>{
+  const slow=run(p=>controls(p,1819))
   const fast=run(controls)
-  assert.equal(slow.result,'Second place')
-  assert.ok(slow.gap<0)
-  assert.ok(Math.abs(fast.player.finish+fast.gap-slow.rival.finish)<1e-7)
-  const snapshot=structuredClone(slow)
-  step(slow,open)
-  assert.deepEqual(snapshot,slow)
+  assert.equal(slow.player.position,4)
+  assert.ok(slow.rival.s>slow.player.s&&fast.rival.s<fast.player.s)
+  assert.ok(slow.time>fast.time)
+  const missed=run(()=>open)
+  assert.equal(missed.result,'Off course')
+  const snapshot=structuredClone(missed)
+  step(missed,open)
+  assert.deepEqual(snapshot,missed)
 })
 
 test('flight follows gravity, ends in suspension compression and depends on speed',()=>{
   function jump(gas){
     const r=newRace(),p=r.player
     let height=0,start=0,landing=0,compression=0
-    while(p.s<680 && r.time<24){
+    while(p.s<CREST+95&&!r.result&&r.time<26){
       const vy=p.vy, air=p.air
       step(r,{...open,gas})
       assert.ok(Math.abs(p.y-elevation(p.s)-p.air)<.0002)
@@ -189,19 +205,19 @@ test('flight follows gravity, ends in suspension compression and depends on spee
       if(landing)compression=Math.min(compression,p.heave)
     }
     assert.ok(start>CREST-20&&start<CREST+5)
-    assert.ok(landing>CREST&&landing<670)
+    assert.ok(landing>CREST&&landing<CREST+60)
     assert.ok(compression<-.01)
     return height
   }
   const fast=jump(1)
-  assert.ok(fast>.4&&fast<.78)
-  assert.ok(jump(.5)<fast*.5)
+  assert.ok(fast>.2&&fast<.42)
+  assert.ok(jump(.8)<fast*.5)
 })
 
 test('a crossfall change on the landing does not launch either bike twice',()=>{
   const r=newRace()
   const touchdown=new Set()
-  while(r.player.s<695&&!r.result){
+  while(r.player.s<CREST+110&&!r.result){
     step(r,open)
     for(const b of [r.player,r.rival]){
       if(b.landed>.05)touchdown.add(b)
@@ -214,10 +230,10 @@ test('a crossfall change on the landing does not launch either bike twice',()=>{
 test('the lead bike absorbs the raised lip and carries its momentum into the landing',()=>{
   const r=newRace(),b=r.rival
   let peak=0,airtime=0,landings=0
-  while(b.s<685&&!r.result&&r.time<14){
+  while(b.s<CREST+100&&!r.result&&r.time<24){
     const velocity=b.vy+b.heaveV, height=b.y+b.heave, flying=b.air>0
     step(r,open)
-    if(b.s<560)continue
+    if(b.s<CREST-50)continue
     const next=b.vy+b.heaveV
     assert.ok(Math.abs(b.y+b.heave-height-.5*(velocity+next)*STEP)<1e-9)
     if(flying)assert.ok(Math.abs(next-velocity+9.81*STEP)<1e-9)
@@ -232,14 +248,14 @@ test('the lead bike absorbs the raised lip and carries its momentum into the lan
     }
   }
   assert.equal(landings,1)
-  assert.ok(peak>.7&&peak<1.1)
-  assert.ok(airtime>.55&&airtime<.85)
+  assert.ok(peak>.06&&peak<.22)
+  assert.ok(airtime>.28&&airtime<.56)
 })
 
-test('No. 27 settles before the lip, pitches up and then picks up drive before landing',()=>{
+test('No. 27 eases the throttle at the lip and pitches down towards the landing',()=>{
   const r=newRace(),b=r.rival
-  let approach=1,launch=0,highest=0,coast=1
-  while(!b.closing&&!r.result&&r.time<12){
+  let approach=1,launch=0,coast=1
+  while(!b.closing&&!r.result&&r.time<24){
     step(r,open)
     if(b.s<CREST-30)continue
     if(!launch&&!b.air)approach=Math.min(approach,b.gas)
@@ -247,20 +263,19 @@ test('No. 27 settles before the lip, pitches up and then picks up drive before l
     const pitch=b.pitch+b.dive
     if(!launch){
       launch=pitch
-      assert.ok(b.gas>approach+.1)
+      assert.ok(b.gas>approach+.065)
     }
-    highest=Math.max(highest,pitch)
     coast=Math.min(coast,b.gas)
     assert.equal(b.load,0)
-    assert.ok(Math.abs(b.lean)<.08)
+    assert.ok(Math.abs(b.lean)<.37)
   }
-  assert.ok(b.closing>0&&coast<.05&&b.gas>.1)
-  assert.ok(highest>launch+.01&&highest>b.pitch+b.dive+.01)
+  assert.ok(b.closing>0&&coast<.45&&b.gas>coast)
+  assert.ok(launch>b.pitch+b.dive+.01)
 })
 
 test('the rear tyre loads first and pitches the fork down into contact',()=>{
   const r=newRace(),b=r.rival
-  while(!b.closing&&!r.result&&r.time<12)step(r,open)
+  while(!b.closing&&!r.result&&r.time<24)step(r,open)
   assert.ok(b.closing>0&&b.wheelLift>0)
   const pitch=b.pitch+b.dive
   let rearOnly=0
@@ -276,7 +291,7 @@ test('the rear tyre loads first and pitches the fork down into contact',()=>{
   }
   assert.ok(rearOnly>.01&&rearOnly<.06)
   assert.ok(b.frontLoad>0&&b.frontLoad<b.load)
-  assert.ok(b.pitch+b.dive<pitch-.01&&b.pitchV<0)
+  assert.ok(b.pitch+b.dive<pitch-.004&&b.pitchV<0)
   const landingSpeed=b.frontSpeed
   step(r,open)
   assert.ok(b.frontSpeed<landingSpeed-.1)
@@ -285,7 +300,7 @@ test('the rear tyre loads first and pitches the fork down into contact',()=>{
 test('the rider folds on the descent and keeps weight on the pegs through touchdown',()=>{
   const r=newRace(),b=r.rival
   let apex=0,atApex=0
-  while(!b.closing&&r.time<12&&!r.result){
+  while(!b.closing&&r.time<24&&!r.result){
     step(r,open)
     if(b.air>apex){
       apex=b.air
@@ -294,7 +309,7 @@ test('the rider folds on the descent and keeps weight on the pegs through touchd
   }
   assert.ok(b.closing>0)
   const atContact=seatLift(b)
-  assert.ok(atApex-atContact>.01,'knees should start bending before impact')
+  assert.ok(atApex-atContact>.004,'knees should start bending before impact')
   for(let i=0;i<Math.round(.1/STEP);i++)step(r,open)
   const compressed=seatLift(b)
   assert.ok(compressed>.01&&compressed<atContact)
@@ -306,10 +321,10 @@ test('the rider folds on the descent and keeps weight on the pegs through touchd
 test('the suspension, shoulders and helmet take the landing in sequence',()=>{
   const r=newRace()
   const traces=[[],[]]
-  while(r.player.s<675&&!r.result&&r.time<14){
+  while(r.player.s<CREST+124&&!r.result&&r.time<24){
     const eye=ridingPose(r)
     step(r,open)
-    if(r.player.s<565)continue
+    if(r.player.s<CREST-56)continue
     const next=ridingPose(r)
     assert.ok(Math.abs(next.y-eye.y)<.3*STEP,'helmet jumped relative to the bars')
     assert.ok(Math.abs(next.chin-eye.chin)<.23*STEP,'gaze snapped down at the landing')
@@ -336,7 +351,7 @@ test('free wheels respond to motor torque and brakes without changing the jump t
     return r.player
   }
   const drive=fly(1,0),coast=fly(0,0),braking=fly(0,1)
-  assert.ok(drive.air>.3)
+  assert.ok(drive.air>.2)
   assert.equal(drive.air,braking.air)
   assert.equal(drive.v,coast.v)
   assert.equal(drive.frontSpeed,coast.frontSpeed)
@@ -349,8 +364,8 @@ test('free wheels respond to motor torque and brakes without changing the jump t
 test('missing the turn, running into the other bike and sustained left steering all end the race',()=>{
   const straight=run(p=>({...controls(p),steer:0}))
   assert.equal(straight.result,'Off course')
-  assert.ok(straight.player.s>800&&straight.player.s<970)
-  const contact=run(()=>open)
+  assert.ok(straight.player.s>2100&&straight.player.s<2150)
+  const contact=run(p=>controls(p,1798))
   assert.equal(contact.result,'Contact')
   const left=run(()=>({...open,steer:-1}))
   assert.equal(left.result,'Off course')
@@ -374,18 +389,13 @@ test('a brush beside the rear wheel does not change longitudinal position',()=>{
 
 test('a glancing pass at the braking boards costs speed without ending the race',()=>{
   const r=newRace(),p=r.player,o=r.rival
-  let brushes=0
-  while(!r.result&&p.s<785){
-    const speed=p.v,closing=p.v-o.v,bump=r.bump
-    step(r,{...open,steer:p.s>688&&p.s<704?1:0})
-    if(r.bump>bump){
-      brushes++
-      assert.ok(closing>6.5)
-      assert.ok(p.v<speed&&speed-p.v<1)
-      assert.ok(p.vx>o.vx)
-    }
-  }
-  assert.equal(brushes,1)
+  place(p,1852,-1,70,-.25)
+  place(o,1852.62,-1.72,63)
+  const speed=p.v
+  step(r,open)
+  assert.ok(r.bump>0&&p.v<speed&&speed-p.v<1)
+  assert.ok(p.vx>o.vx)
+  for(let i=0;i<60;i++)step(r,open)
   assert.equal(r.result,'')
   assert.ok(p.s>o.s)
   assert.equal(r.bump,0)
@@ -407,55 +417,59 @@ test('a small rear tap separates the tyres while hard rear and side impacts end 
   assert.equal(hit(.05,.82,1,6).result,'Contact')
 })
 
-test('a short trip onto the coast verge costs grip and speed but the rider can finish',()=>{
-  let peak=0,entry=0,slow=Infinity,grip=Infinity,rock=0
-  const r=run(p=>p.s<1450?controls(p):{...open,steer:p.s<1580?-1:p.s<1690?1:0},({player:p})=>{
-    if(p.verge<.5)return
-    entry||=p.v
-    slow=Math.min(slow,p.v)
+test('a short trip onto the open mountain verge costs grip and speed but is recoverable',()=>{
+  const r=wide(43780,-1,.45),p=r.player
+  const entry=p.v
+  let grip=Infinity,rock=0
+  for(let i=0;i<350;i++){
+    step(r,{...open,gas:0})
     grip=Math.min(grip,p.cornerGrip)
-    peak=Math.max(peak,Math.abs(p.x)-width(p.s))
     rock=Math.max(rock,Math.abs(p.rock))
-  })
-  assert.ok(peak>.4&&entry-slow>2)
-  assert.ok(grip<8&&rock>.003)
+  }
+  assert.ok(entry-p.v>2&&grip<8&&rock>.003)
   assert.equal(r.offTime,0)
-  assert.equal(r.player.verge,0)
-  assert.ok(r.player.finish)
+  assert.equal(p.verge,0)
+  assert.equal(r.result,'')
+  assert.ok(Math.abs(p.x)<width(p.s))
 })
+
+function place(b,s,x,v,vx=0){
+  Object.assign(b,{s,x,v,vx,y:surfaceY(s),vy:grade(s)*v,lean:0,pitch:grade(s),rollRate:0})
+}
 
 function wide(s,side,distance,lean=0){
   const r=newRace(),x=side*(width(s)+distance)
-  Object.assign(r.player,{s,x,v:32,lean,vx:0,vy:32*grade(s,x),y:surfaceY(s,x)})
+  place(r.player,s,x,32)
+  r.player.lean=lean
   step(r,open)
   return r
 }
 
 test('leaning over an open verge with both tyres on asphalt is safe',()=>{
-  const r=wide(1095,-1,-.05,-.44)
+  const r=wide(43700,-1,-.05,-.44)
   assert.equal(r.result,'')
   assert.equal(r.player.verge,0)
   assert.equal(r.offTime,0)
 })
 
 test('extended and deep departures still end the race',()=>{
-  const grass=wide(1095,-1,.4)
-  for(let i=0;i<.5/STEP;i++)step(grass,open)
+  const grass=wide(43700,-1,.44)
+  const outward={gas:0,brake:0,steer:-.34}
+  for(let i=0;i<.5/STEP;i++)step(grass,outward)
   assert.equal(grass.result,'')
-  for(let i=0;i<.6/STEP;i++)step(grass,open)
+  for(let i=0;i<.6/STEP;i++)step(grass,outward)
   assert.equal(grass.result,'Off course')
   assert.ok(Math.abs(grass.player.x)-width(grass.player.s)<.65)
-  assert.equal(wide(1095,-1,1.1).result,'Off course')
+  assert.equal(wide(43700,-1,1.1).result,'Off course')
 })
 
-test('the recovery margin stops at kerbs, rails, air fences, signs and poles',()=>{
-  assert.equal(wide(70,-1,.1).result,'')
-  assert.equal(wide(70,-1,.25).result,'Off course')
-  assert.equal(wide(562,1,.06).result,'Off course')
-  assert.equal(wide(567,1,.2).result,'')
-  assert.equal(wide(820,-1,.23).result,'Off course')
-  assert.equal(wide(658,-1,.12).result,'Off course')
-  assert.equal(wide(584,1,.12).result,'Off course')
+test('roadside clearance follows the kerbs, walls and air fences',()=>{
+  assert.equal(wide(350,-1,.1).result,'')
+  assert.equal(wide(350,-1,.25).result,'Off course')
+  assert.equal(wide(70,-1,.06).result,'Off course')
+  assert.equal(wide(562,1,.06).result,'')
+  assert.equal(wide(1112,1,.06).result,'Off course')
+  assert.equal(wide(2870,1,.06).result,'Off course')
 })
 
 test('sitting in the wake only helps while the bikes are in line',()=>{
@@ -470,29 +484,27 @@ test('sitting in the wake only helps while the bikes are in line',()=>{
   assert.equal(speed(5,1.5),speed(30,0))
 })
 
-test('No. 27 can retake the lead without clipping a rider who lifts on the coast',()=>{
+test('No. 27 can retake the lead from a rider braking early at Quarterbridge',()=>{
   let pass=0,reply=0
-  const r=run(p=>({...controls(p),gas:p.s<684||p.s>918&&(p.s<1330||p.s>1386)}),({player:p,rival:o,bump})=>{
+  const r=run(p=>controls(p,1819),({player:p,rival:o,bump})=>{
     if(!pass&&p.s>o.s)pass=p.s
     if(pass&&!reply&&p.s<o.s)reply=p.s
     assert.equal(bump,0)
-    if(Math.abs(p.s-o.s)<1)assert.ok(Math.abs(p.x-o.x)>.86)
+    if(Math.abs(p.s-o.s)<1)assert.ok(Math.abs(p.x-o.x)>.72)
   })
-  assert.ok(pass>980&&pass<1330&&reply>1330)
-  assert.equal(r.result,'Second place')
+  assert.ok(pass<CREST&&reply>2000)
+  assert.ok(r.player.s>=BEND_EXIT&&r.rival.s>r.player.s)
 })
 
 test('a blocked rival checks speed and commits to an open side',()=>{
   const start=newRace()
-  while(start.time<19.15&&!start.result)step(start,controls(start.player))
-  for(const [x,side] of [[-.9,1],[-.42,-1]]){
+  for(const [x,side] of [[-1,1],[1,-1]]){
     const r=structuredClone(start),p=r.player,o=r.rival
-    o.passSide=0
-    Object.assign(p,{s:o.s+7,x,v:o.v-5,vx:0})
-    p.y=elevation(p.s)
+    place(p,207,x,60)
+    place(o,200,0,65)
     let brake=0
     for(let t=0;t<5/STEP&&!r.result&&p.s>=o.s;t++){
-      step(r,{...open,gas:.93})
+      step(r,{...open,gas:.91})
       brake=Math.max(brake,o.brake)
       if(o.passSide)assert.equal(o.passSide,side)
       assert.ok(Math.abs(o.x)<width(o.s)-.5)
@@ -503,33 +515,24 @@ test('a blocked rival checks speed and commits to an open side',()=>{
   }
 })
 
-test('an early turn-in can catch the inside wall with both tyres on the road',()=>{
-  const corner=entry=>run(p=>({...controls(p),steer:p.s>entry&&p.s<925?1:0}))
-  // With the smoother roll-in, the second line clears the first
-  // stones but clips the return where the wall recess ends.
-  for(const [entry,from,to] of [[780,860,871],[784,875,883]]){
-    const tight=corner(entry)
-    assert.equal(tight.result,'Off course')
-    const b=tight.player
-    assert.ok(b.s>from&&b.s<to)
-    assert.ok(b.x>0&&b.x<width(b.s)-.7)
-  }
-  assert.equal(corner(800).result,'Victory')
+test('an inside lean can catch the stone wall at Braddan with both tyres on the road',()=>{
+  const tight=wide(2870,1,-.4,.76)
+  assert.equal(tight.result,'Off course')
+  assert.ok(tight.player.x<width(tight.player.s)-.3)
+  assert.equal(wide(2870,1,-.4,0).result,'')
 })
 
-test('rolling out of the bend keeps the road in view during a pass',()=>{
-  let peak=0,opposite=0,glance=0,alongside=false
+test('the rider glances at the other bikes while keeping the descent in view',()=>{
+  let peak=0,glance=0,alongside=false
   const r=run(controls,({player:p,rival:o,sight,lookV})=>{
+    if(p.s<700||p.s>1000)return
     peak=Math.max(peak,Math.abs(p.rollRate))
-    if(p.s>=940&&p.s<1040)opposite=Math.min(opposite,p.lean)
-    if(p.s>990&&p.s<1430){
-      if(Math.abs(o.s-p.s)<1)alongside=true
-      glance=Math.max(glance,Math.abs(sight))
-      assert.ok(Math.abs(lookV)<.5)
-    }
+    if(Math.abs(o.s-p.s)<1)alongside=true
+    glance=Math.max(glance,Math.abs(sight))
+    assert.ok(Math.abs(lookV)<.64)
   })
-  assert.ok(peak<1.43&&opposite>-.13)
-  assert.ok(r.player.finish&&alongside&&glance>.08&&glance<.23)
+  assert.ok(peak<1.6&&alongside)
+  assert.ok(r.player.s>=BEND_EXIT&&glance>.08&&glance<.36)
 })
 
 test('a full stop, downshift and restart work without reverse travel',()=>{
@@ -542,7 +545,7 @@ test('a full stop, downshift and restart work without reverse travel',()=>{
   assert.ok(p.s>s+8&&p.v>10)
 })
 
-test('fixed physics steps give identical finishes across different rendering cadences',()=>{
+test('fixed physics steps give identical corner exits across different rendering cadences',()=>{
   const reference=run(controls)
   for(const fps of [24,30,90,144,240])assert.deepEqual(run(controls,undefined,fps),reference)
 })
@@ -561,7 +564,8 @@ test('weight transfers through the suspension and the driven wheel slips under p
 
 test('a loaded rear tyre shares grip between drive and cornering',()=>{
   const r=newRace(),p=r.player
-  while(p.s<932&&!r.result)step(r,controls(p))
+  while(p.s<2115&&!r.result)step(r,controls(p))
+  p.gas=1;p.brake=0
   const upright=structuredClone(r)
   upright.player.lean=0
   const unloaded=structuredClone(upright)
@@ -578,10 +582,10 @@ test('the helmet banks progressively and the rider stays inside as the bike stan
     const p=r.player
     lean=Math.max(lean,p.lean)
     tilt=Math.max(tilt,-r.tilt)
-    if(p.s>940&&p.s<963&&p.rollRate<-1&&p.hips>Math.sin(p.lean))exit=true
+    if(p.s>2120&&p.s<2190&&p.rollRate<-1&&p.hips>Math.sin(p.lean))exit=true
     if(p.air)assert.equal(p.load,0)
     assert.ok(Math.abs(r.tiltV)<.9&&Math.abs(r.horizonV)<.8)
   })
-  assert.ok(r.player.finish&&exit)
+  assert.ok(r.player.s>=BEND_EXIT&&exit)
   assert.ok(tilt>.18*lean&&tilt<.45*lean)
 })

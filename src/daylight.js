@@ -23,20 +23,21 @@ export const cloudLight=`
   }
 `
 
-function survey(renderer,world,sky){
-  const map=new T.WebGLRenderTarget(2048,4096,{
+const map=new T.WebGLRenderTarget(2048,4096,{
     format:T.RGFormat,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
-  const overhead=new T.OrthographicCamera(-span/2,span/2,span,-span,1,512)
+const materials=new Map()
+export function survey(renderer,world,sky,eye){
+  const overhead=new T.OrthographicCamera(-span/2,span/2,span,-span,1,1024)
   overhead.up.set(0,0,-1)
   const uv=toMap.value
-  overhead.position.set((.5-uv.z)/uv.x,256,(.5-uv.w)/uv.y)
+  uv.z=.5-eye.x*uv.x
+  uv.w=.5-eye.z*uv.y
+  overhead.position.set(eye.x,740,eye.z)
   overhead.lookAt(overhead.position.x,0,overhead.position.z)
-  const scene=new T.Scene(),materials=new Map()
+  const scene=new T.Scene()
   world.updateMatrixWorld()
   for(const part of world.children){
-    // The sea shader clips its plane over the low village. Its uncut
-    // geometry would hide the first stretch of road from overhead.
     if(part.isInstancedMesh||part.material.transparent||part.material.isShaderMaterial)continue
     const cutout=part.material.alphaTest>0?part.material.map:null
     if(!materials.has(cutout))materials.set(cutout,new T.ShaderMaterial({
@@ -57,7 +58,7 @@ function survey(renderer,world,sky){
           ${cutout?'if(textureLod(leaves,st,2.).a<.36)discard;':''}
           // A low bank of broken cumulus. Neutral areas of the HDR sky
           // intercept more of the solar disc than the clear blue gaps.
-          vec2 at=p.xz-vec2(600.,-500.)+490.*sunSlope;
+          vec2 at=sin(p.xz/853.)*853.+490.*sunSlope;
           vec3 ray=normalize(vec3(at.x,490.,at.y));
           vec3 cloud=texture2D(sky,skyUv(ray)).rgb;
           float density=smoothstep(.48,.89,cloud.r/max(.001,cloud.b));
@@ -78,7 +79,6 @@ function survey(renderer,world,sky){
   renderer.render(scene,overhead)
   renderer.setRenderTarget(null)
   base.geometry.dispose()
-  for(const m of materials.values())m.dispose()
   lightField.value=map.texture
 }
 
@@ -125,9 +125,8 @@ const sunShadow=T.ShaderChunk.shadowmap_pars_fragment
 
 // Keep each material's normal maps, local shadows and reflection model.
 // The cloud attenuates the direct beam only. Sky visibility affects fill.
-export function lightCourse(renderer,scene,world,sky){
-  survey(renderer,world,sky)
-  const seen=new Set()
+const seen=new WeakSet()
+export function lightCourse(scene){
   scene.traverse(({material:m})=>{
     if(!(m?.isMeshStandardMaterial||m?.isMeshLambertMaterial)||seen.has(m))return
     seen.add(m)
@@ -178,11 +177,6 @@ export function lightCourse(renderer,scene,world,sky){
             float high=smoothstep(16.,32.,min(cameraPosition.y,surfacePos.y));
             opticalDepth-=.000442*high*min(127.,path);
             air+=vec3(.36,.243,.134)*pow(intoSun,4.)*(.34+.66*sunThrough);
-            // Across the sound the near cliffs stand clear of the
-            // water. The further shore fades into the blue horizon.
-            float offshore=smoothstep(145.,345.,-surfacePos.x);
-            air=mix(air,vec3(.283,.392,.525),offshore);
-            opticalDepth*=1.-.61*offshore*(1.-smoothstep(703.,1260.,path));
             }
 
             vec3 transmission=exp(-opticalDepth*vec3(.87,1.,1.26));

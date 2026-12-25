@@ -15,6 +15,19 @@ const colours={
   64:{paint:'#03cec0',accent:'#effcff',dark:'#102344',helmet:'#00e1d3'}
 }
 
+// The suspension solves wheel travel from the height of the frame above
+// the road. Use the same placement for the initial bake and every frame.
+function pose(root,machine,animate,b,other,race){
+  Object.assign(b,other,ridingStyle(other,race))
+  b.air=b.wheelLift
+  b.heave+=b.ripple
+  b.dive+=b.rock
+  root.position.set(...point(b.s,b.x,b.air))
+  root.rotation.set(b.pitch,-heading(b.s)-Math.atan2(b.vx,b.v)-slip(other),-b.lean,'YXZ')
+  machine.update(b)
+  machine.contacts.slider.copy(animate(b))
+}
+
 export async function motorcycles(scene,bike,maps,renderer,race){
   const ride=cockpit(bike,materials(maps),renderer)
   ride(race.player)
@@ -33,14 +46,14 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     const root=group(pack)
     const machine=superbike(root,m)
     const animate=racer(machine.frame,m)
-    machine.update(b)
-    animate(b)
+    const chassis={}
+    pose(root,machine,animate,chassis,b,race)
     if(b!==race.player){
       lightBike(root,riderLights[i])
       await bakeOcclusion(renderer,root)
     }
     shadowCasters(root,b===race.player)
-    models.push({root,machine,animate,chassis:{}})
+    models.push({root,machine,animate,chassis})
     contacts.push(machine.contacts)
   }
   return r=>{
@@ -52,19 +65,7 @@ export async function motorcycles(scene,bike,maps,renderer,race){
       // Hide it only after the lighting pass.
       root.visible=other.s<r.player.s+570&&other.s>r.player.s-6
       if(!root.visible)continue
-      const b=Object.assign(chassis,other)
-      // Place the model at the wheel plane. The fork and swingarm then
-      // solve the clearance of each tyre independently from the pitch.
-      b.air=b.wheelLift
-      b.heave+=b.ripple
-      b.dive+=b.rock
-      // The mass of the rider moves to the inside, so the machine can
-      // run a few degrees more upright than the combined centre of mass.
-      Object.assign(b,ridingStyle(other,r))
-      root.position.set(...point(b.s,b.x,b.air))
-      root.rotation.set(b.pitch,-heading(b.s)-Math.atan2(b.vx,b.v)-slip(other),-b.lean,'YXZ')
-      machine.update(b)
-      machine.contacts.slider.copy(animate(b))
+      pose(root,machine,animate,chassis,other,r)
     }
     return contacts
   }

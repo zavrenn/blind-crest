@@ -109,7 +109,7 @@ function gulls(scene){
   }
   flock.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
   return race=>{
-    flock.visible=race.player.s<perches[1][0]+160
+    flock.visible=race.player.s>perches[0][0]-530&&race.player.s<perches[1][0]+160
     if(flock.visible)for(const depart of departures)depart(race)
   }
 }
@@ -134,9 +134,9 @@ function pasture(scene){
   const dark=new T.MeshLambertMaterial({color:0x2c241d})
   const move=[]
   for(const [s,x,yaw,size,lead] of [
-    [1466.1,11.1,-1.21,.98,0],[1468.4,10.1,-1.03,.93,31],
-    [1466,17.8,1.79,.81,0],[1470,16.7,1.19,.92,0],
-    [1474,9.8,-2.67,.99,35],[1472,12.1,-1.49,.95,0]
+    [8566.1,11.1,-1.21,.98,0],[8568.4,10.1,-1.03,.93,31],
+    [8566,17.8,1.79,.81,0],[8570,16.7,1.19,.92,0],
+    [8574,9.8,-2.67,.99,35],[8572,12.1,-1.49,.95,0]
   ]){
     const sheep=new T.Group(),neck=new T.Group(),head=new T.Group()
     group.add(sheep);sheep.add(neck);neck.add(head)
@@ -182,6 +182,8 @@ function pasture(scene){
     })
   }
   return race=>{
+    group.visible=Math.abs(race.player.s-8570)<640
+    if(!group.visible)return
     const lead=Math.max(...race.riders.map(b=>b.s))
     for(const update of move)update(race.elapsed,lead)
   }

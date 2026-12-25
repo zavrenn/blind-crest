@@ -1,5 +1,6 @@
+import {racingLine,lineSlope,lineBend,pace} from './course/line.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
-  boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
+  urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
 import {rollTyres} from './tyres.js'
 
@@ -13,8 +14,8 @@ const vmax = [0, 30, 42, 52, 62, 71, 81]
 function bike(s, x,v=62) {
   // Begin with the suspension settled into the rolling start.
   const thrust=521/v, dive=thrust*.0043
-  return { number:0,position:4,s,x,v, vx:0, y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
-    lean:Math.atan(v*v*curvature(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
+  return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
+    lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
@@ -28,13 +29,13 @@ function bike(s, x,v=62) {
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
 function entrant(number,lead,x,v){
-  return {...bike(-30.445+lead,x,v),number,lungs:number,passSide:0,passTarget:-1,yieldTime:0}
+  return {...bike(-30.764+lead,x,v),number,lungs:number,passSide:0,passTarget:-1,yieldTime:0}
 }
 
 // The last second of the lights eases from a still into half a second
 // of riding. The approach is under power with the field on their lines.
 export function rollingStart() {
-  const player=bike(-30.445,-.34,60.409)
+  const player=bike(-30.764,-.34,60.409)
   const rivals=[entrant(27,3.374,-1.21,61.737),entrant(8,6.56,1.36,58.68),entrant(64,14.5,.44,60.7)]
   const race={time:-.5,elapsed:0,wakes:wakeState(),player,rival:rivals[0],rivals,riders:[player,...rivals],
     pressure:0, effort:0, offTime:0,
@@ -70,7 +71,7 @@ let checkpoint
 export function practiceStart(){
   if(!checkpoint){
     const r=newRace()
-    while(!r.result&&r.player.s<463)step(r,approach)
+    while(!r.result&&r.player.s<1570)step(r,approach)
     checkpoint={...r,time:-.5,practice:true}
   }
   return structuredClone(checkpoint)
@@ -163,40 +164,38 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   b.rearRoll-=b.rearSpeed*dt
 }
 
-// Aim along the road a roll response time ahead. The bars initiate
-// a bank, then steer back under the mass as the bike takes a set.
+// Start rolling in time to meet the next bend on the chosen line.
 function steer(b, sideSpeed, dt) {
-  const k=curvature(b.s), g=G*Math.cos(b.pitch)
-  const demand=b.v*b.v*k/(1-k*b.x)
-  const gravityAssist=-G*bank(b.s,b.x)
-  const ahead=curvature(b.s+.243*b.v)
-  const bend=b.v*b.v*ahead/(1-ahead*b.x)
-  const crossing=g*Math.tan(b.lean)+gravityAssist-demand
-  // Account for how much sideways speed the current bank will add
-  // while the rider stands the bike up. This damps the return stroke.
-  const error=sideSpeed-b.vx-.205*crossing
-  const correction=4.3*Math.tanh(3.22*error/4.3)
-  const capacity=17.8
-  const aim=clamp(bend+correction-gravityAssist,-capacity,capacity)
-  const target=Math.atan(aim/g)*smooth(0,9,b.v)
-  const rate=1.56-.12*smooth(33,77,b.v)
-  const request=rate*Math.tanh((target-b.lean)*5.14/rate)
-  // A rider can catch a falling bike faster than they can start a
-  // lean. Reserve that damping for torque opposing the existing roll.
-  const limit=6.2+2.6*Math.max(0,b.rollRate*(b.rollRate-request))
-  const torque=limit*Math.tanh(16*(request-b.rollRate)/limit)
-  // Preserve angular momentum in free flight. A steering input only
-  // produces a force while the contact patch carries load.
+  const {s,v,x,vx}=b
+  const k=curvature(s),g=G*Math.cos(b.pitch)
+  const across=clamp(vx/Math.max(.01,v),-.45,.45),forward=Math.sqrt(1-across*across)
+  const demand=v*v*forward*k/Math.max(.25,1-k*x)
+  const gravityAssist=-G*bank(s,x)
+  // Read the line ahead, allowing time for countersteer and roll. At
+  // the apex the inside bike needs more lean than the bike running wide.
+  const lead=.29
+  const ahead=s+lead*(v+.5*lead*b.accel)
+  const speed=Math.max(0,v+lead*b.accel)
+  const bend=lineBend(ahead),error=x-racingLine(s)
+  const target=v*lineSlope(s)+sideSpeed
+  const turn=v*v*lineBend(s)
+  const mismatch=g*Math.tan(b.lean)+gravityAssist-turn
+  const correction=clamp((target-vx-.21*mismatch)*3.1,-7,7)
+  const aim=clamp(speed*speed*bend/(1-bend*error)+correction-gravityAssist,-17.8,17.8)
+  const lean=Math.atan(aim/g)*smooth(0,7,v)
+  const rate=2.24-.72*smooth(33,69,v)
+  const request=rate*Math.tanh((lean-b.lean)*6.7/rate)
+  const limit=Math.min(20,9.8+2.6*Math.max(0,b.rollRate*(b.rollRate-request)))
+  const torque=limit*Math.tanh(18*(request-b.rollRate)/limit)
   if(!b.air)b.rollRate+=torque*smooth(0,.47,b.load)*dt
   else b.rollRate*=Math.exp(-2.78*dt)
   b.lean=clamp(b.lean+b.rollRate*dt,-1.096,1.096)
-  const steerAngle=1.41*g*Math.tan(b.lean)/Math.max(80,b.v*b.v)
-  b.bar=damp(b.bar,b.air?0:steerAngle-torque*1.21/Math.max(430,b.v*b.v),26,dt)
-  if(!b.air){
-    const lateral=clamp(g*Math.tan(b.lean),-b.cornerGrip,b.cornerGrip)+gravityAssist
-    b.vx+=(lateral-demand)*dt
-  }
-  b.vx=clamp(b.vx,-b.v*.22,b.v*.22)
+  const steerAngle=1.41*g*Math.tan(b.lean)/Math.max(80,v*v)
+  b.bar=damp(b.bar,b.air?0:steerAngle-torque*1.21/Math.max(430,v*v),26,dt)
+  // In free flight only the road turns. The bike keeps its heading.
+  const lateral=b.air?0:clamp(g*Math.tan(b.lean),-b.cornerGrip,b.cornerGrip)+gravityAssist
+  b.vx+=((lateral-demand)*forward+across*b.accel)*dt
+  b.vx=clamp(b.vx,-v*.37,v*.37)
   b.x+=b.vx*dt
 }
 
@@ -253,8 +252,11 @@ function suspension(height,speed){
 function travel(b,time,dt,rival=false) {
   const s=b.s
   const speed=Math.sqrt(Math.max(0,b.v*b.v-b.vx*b.vx))
-  const horizontal=b.flight>0?Math.sqrt(Math.max(0,speed*speed-b.vy*b.vy)):speed/Math.hypot(1,grade(s,b.x))
-  b.s+=horizontal*dt/(1-curvature(s)*b.x)
+  // Station already includes the climb. Only the vertical component
+  // of a free trajectory needs projecting back onto the road.
+  const rise=grade(s,b.x)
+  const horizontal=b.flight>0?Math.sqrt(Math.max(0,speed*speed-b.vy*b.vy)):speed/Math.hypot(1,rise)
+  b.s+=horizontal*Math.hypot(1,rise)*dt/Math.max(.25,1-curvature(s)*b.x)
   if(!b.finish && b.s>=FINISH) b.finish=time+dt*(FINISH-s)/(b.s-s)
   const road=surfaceY(b.s,b.x)
   const slope=grade(b.s,b.x,b.vx/Math.max(1,horizontal))
@@ -338,7 +340,7 @@ function travel(b,time,dt,rival=false) {
   const entry=lead?grade(b.s+lead*horizontal,b.x+lead*b.vx):slope
   const ahead=lead+.26
   const fall=horizontal*(entry-grade(b.s+ahead*horizontal,b.x+ahead*b.vx))/.26
-  const ready=(rival?.84:.68)*smooth(1.05*G,1.75*G,fall)
+  const ready=(rival?.84:.68)*smooth(.68*G,1.24*G,fall)
   // Rise quickly on the pegs, but let the knees bend progressively
   // as the wheels come back under load. Keep some travel for impact.
   const stand=rival&&b.air?1:Math.max(ready,smooth(0,.145,b.air))
@@ -346,7 +348,7 @@ function travel(b,time,dt,rival=false) {
   // Reach over the tank as the flight path turns down relative to the
   // frame. A change of road slope under free wheels cannot move the rider.
   const approach=b.pitch-Math.atan2(vy,horizontal)
-  const fold=rival?smooth(.043,.09,approach):smooth(.01,.085,approach)
+  const fold=smooth(.006,.048,approach)
   spring(b,'fold',b.brace*fold,rival?1.85:1.38,.935,dt)
   // The arms take up deceleration before the rider can sit up. Dipping
   // the clutch or unloading the gearbox briefly releases the pull.
@@ -368,7 +370,7 @@ function travel(b,time,dt,rival=false) {
   // up underneath the rider. Eyes look further through the corner.
   const shoulder=.69*b.hips+.31*Math.sin(b.lean)-.037*b.rollRate
   spring(b,'shoulders',shoulder,2.03,.92,dt)
-  const exit=heading(b.s+b.v*1.55)-heading(b.s)
+  const exit=clamp(heading(b.s+b.v*1.55)-heading(b.s),-1.04,1.04)
   spring(b,'gaze',exit+.071*expected+.032*b.rollRate,1.83,.9,dt)
   // Shoulders keep moving as the suspension takes the load. The
   // helmet follows through the neck, independently of wheel travel.
@@ -384,46 +386,41 @@ export function seatLift(b) {
   return .066*b.brace-.034*b.fold-.16*b.flex
 }
 
-export function racingLine(s) {
-  const line=-.983+.288*Math.sin(s*.016-1.2)+.26*Math.sin(s*.027)
-  // Run out from the cottage wall towards the crown and set up
-  // for the left kink beyond the terrace.
-  // Stand the bike up before the raised lip and leave room to land
-  // before moving back towards the crown.
-  const away=smooth(CREST+4,CREST+70,s)
-  const entry=line+.493*smooth(5,54,s)*smooth(119,54,s)-(line+.938+.068*away)*smooth(435,516,s)*smooth(760,630,s)
-    + .272*(away-smooth(CREST+73,766,s))
-    + 2.25*(smooth(732,861,s)-smooth(862,1016,s))
-  const coast=smooth(930,1020,s)
-  return entry*(1-coast)+coast*(-.584+.125*Math.cos(s*.012)-.098*Math.sin(s*.021+.23))
-}
-
 // Only the following rider gets the tow. It falls away as soon as
 // the rider pulls out of the narrow wake to pass.
 function tow(gap,dx){
   return smooth(26,2,gap)*smooth(0,2,gap)*smooth(.69,.16,Math.abs(dx))
 }
 
-// A different line through the village leads to a different take-off
-// point. The late braker squares off the bend, the wider line opens the exit.
 const styles={
-  27:{pull:77,prepare:.11,shift:1.61,brakeAt:836.9,apex:39.5,exit:951.13,release:.4,space:1.08,cover:.31},
-  8:{pull:56,prepare:.155,shift:1.46,brakeAt:820,apex:37.85,exit:945,release:.59,space:1.22,cover:.19},
-  64:{pull:66,prepare:.085,shift:1.78,brakeAt:834,apex:37.4,exit:957,release:.48,space:1.02,cover:.39}
+  27:{pull:77,prepare:.11,shift:1.61,pace:.94,bias:-.26,space:1.08,cover:.31},
+  8:{pull:56,prepare:.155,shift:1.46,pace:.937,bias:.37,space:1.22,cover:.19},
+  64:{pull:66,prepare:.085,shift:1.78,pace:.935,bias:.07,space:1.02,cover:.39}
 }
-function lineFor(number,s){
-  const line=racingLine(s)
-  if(number===27)return line
-  const outside=number===8
-  const village=outside?1.67+.21*Math.sin(.017*s+.8):.73-.11*Math.sin(.021*s)
-  const crest=outside?1.57:1.13
-  const onLip=village+(crest-village)*smooth(429,527,s)
-  const entry=outside?-1.87:1.95
-  const approach=onLip+(entry-onLip)*smooth(outside?644:621,outside?812:770,s)
-  const bend=outside?line-1.52:2.28
-  const exit=outside?-1.46+.23*Math.sin(.016*s):2.14+smooth(1050,1190,s)*(.31*Math.cos(.017*s)-1.31)
-  const arc=approach+(bend-approach)*smooth(outside?805:765,863,s)
-  return arc+(exit-arc)*smooth(927,1010,s)
+
+// Balance drive and braking around the speed profile. Ease off before
+// a crest rather than spinning up the unloaded rear tyre.
+function driveAt(b,ratio){
+  const s=b.s,v=b.v
+  const goal=pace(s)*ratio
+  const next=pace(s+.28*v)*ratio
+  const accel=(next-goal)/.28
+  const request=accel+(goal-v)*3.8+9.81*grade(s)
+  const coast=.001075*v*v+1.75
+  const power=Math.min(10.7,521/Math.max(1,v))*.93+1.5
+  const release=smooth(6,12,-v*(grade(s+v*.33)-grade(s+v*.08))*4)
+  const gas=clamp((request+coast)/power)*(1-.31*release)*(1-.65*smooth(.02,.1,b.flight))
+  const brake=clamp(-(request+coast)/(12.1-coast))
+  return {gas,brake}
+}
+
+function steeringEffort(b){
+  const k=lineBend(b.s+.3*b.v)
+  return Math.sign(k)*smooth(2.7,9.5,Math.abs(k)*b.v*b.v)*smooth(.0022,.009,Math.abs(k))
+}
+export function referenceInput(race,ratio=.905){
+  const p=race.player
+  return {...driveAt(p,ratio),steer:clamp(steeringEffort(p)+.45*(racingLine(p.s)-p.x),-1,1)}
 }
 
 // Only the strongest wake reaches a following bike. Never stack tows.
@@ -439,8 +436,8 @@ function draftFor(b,field){
 // Evaluate both sides of a pass against the verge and the rest of the
 // field at the point we expect to draw level. Lean moves the shoulders
 // into a gap well before the contact patches get there.
-function passRoom(b,lead,field,x,t,edge){
-  let space=edge-Math.abs(x)
+function passRoom(b,lead,field,x,t,outer,inner){
+  let space=Math.min(x-outer,inner-x)
   for(const o of field){
     if(o===b||o===lead)continue
     const gap=o.s-b.s+t*(o.v-b.v)
@@ -455,24 +452,23 @@ function passRoom(b,lead,field,x,t,edge){
 // selected side stays locked through overlap to prevent weaving.
 function plan(b,field,dt) {
   const style=styles[b.number],s=b.s
-  const corner=style.apex-.61*smooth(844,903,s)
-  const {brakeAt,exit}=style
-  const target=s<brakeAt?Math.sqrt(corner*corner+2*12.07*(brakeAt-s)):
-    s<exit?corner:Math.sqrt(corner*corner+2*8.53*(s-exit))
-  const drag=.001075*b.v*b.v+.25
-  const maintain=(drag+1.5+G*grade(s))/(Math.min(10.7,521/b.v)+1.5)
-  const decel=smooth(brakeAt-7,brakeAt-17,s)
-  let braking=clamp((b.v-target)*.67+.88*decel)
-  const prepare=style.prepare*b.v
-  const settle=style.release*smooth(CREST-20-prepare,CREST-6-prepare,s)*smooth(CREST+1,CREST-12,s)
-  const closing=b.flight>.1?b.v*grade(s,b.x)-b.vy:0
-  const pickup=closing>0?.48*smooth(.13,.018,b.air/closing):0
-  const drive=Math.max(pickup,(1-settle)*(1-smooth(.006,.084,b.flight))*(1-.52*smooth(.018,.135,b.landed)))
-  let throttle=s<675?drive:clamp(maintain+(target-b.v)*.51+1.1*smooth(exit-3,exit+3,s),0,1-.038*smooth(65,68,b.v))
-
-  const ahead=s+Math.min(25,b.v*.43)
-  const edge=Math.min(width(s),width(ahead))-.95
-  let offset=lineFor(b.number,ahead),defend=0
+  const {gas,brake}=driveAt(b,style.pace)
+  let braking=brake,throttle=gas
+  // Leave room for the lateral motion of the racing line while a rider
+  // is overtaking. A gap on entry can disappear as the road turns.
+  const centre=racingLine(s)
+  let inner=Infinity,outer=-Infinity
+  for(let j=0;j<=4;j++){
+    const u=s+j*.31*b.v
+    const landing=smooth(CREST-86,CREST-10,u)*smooth(CREST+130,CREST+41,u)
+    const edge=width(u)-1.25-1.1*landing
+    const shift=centre-racingLine(u)
+    inner=Math.min(inner,shift+edge)
+    outer=Math.max(outer,shift-edge)
+  }
+  const grid=b.number===27?-1.15:b.number===8?1.39:.42
+  const path=centre+style.bias
+  let offset=path+(grid-path)*smooth(197,31,s),defend=0
   for(const o of field){
     const behind=s-o.s
     if(behind>4&&behind<13&&o.v>b.v&&Math.abs(o.x-b.x)<1.12){
@@ -480,20 +476,21 @@ function plan(b,field,dt) {
     }
   }
   // Cover the inside on approach only while there is still room.
-  offset+=style.cover*defend*smooth(658,723,s)*smooth(810,753,s)
+  offset+=style.cover*defend*clamp(40*lineBend(s+b.v*1.35),-1,1)
   // Check over the shoulder before crossing back towards the crown.
   // Hold the current side for a closing rider on the exit straight.
-  if(s>exit){
-    for(const o of field){
-      const gap=s-o.s,dx=b.x-o.x
-      if(gap<0||gap>14||Math.abs(dx)<.21||o.v<=b.v)continue
-      const merge=smooth(4+1.6*(o.v-b.v),2,gap)*smooth(.145,.385,Math.abs(dx))
-      const side=Math.sign(dx),room=side*(offset-o.x)
-      if(room<style.space)offset+=side*(style.space-room)*merge*smooth(.54,.04,side*(b.vx-o.vx))
-    }
+  for(const o of field){
+    const gap=s-o.s,dx=b.x-o.x,closing=o.v-b.v
+    if(o===b||gap<0||gap>19||closing<=0&&gap>4)continue
+    const merge=smooth(5+2.2*Math.max(0,closing),2,gap)
+    if(!merge)continue
+    const path=centre+o.x-racingLine(o.s)
+    const side=Math.abs(dx)>.56||gap<2.6?Math.sign(dx):Math.sign(offset-path)||1
+    const room=side*(offset-path)
+    if(room<style.space+.14)offset+=side*(style.space+.14-room)*merge
   }
   b.yieldTime=Math.max(0,b.yieldTime-dt)
-  let left=-edge,right=edge,passSide=0,passTarget=-1,nearest=Infinity,overlapping=false
+  let left=outer,right=inner,passSide=0,passTarget=-1,nearest=Infinity,overlapping=false
   for(const o of field){
     const gap=o.s-s
     const holding=b.passTarget===o.number&&b.passSide
@@ -506,17 +503,26 @@ function plan(b,field,dt) {
     const urgency=smooth(3,12,closing)
     const converge=Math.max(0,closing)+Math.max(urgency,o.brake)*clamp(b.accel-o.accel,0,9)*.52
     const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency)
-    if(!attack&&!committed&&gap>=1.6)continue
-    const path=o.x+clamp(.29*o.vx,-.65,.65)
+    const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&s>185
+    if(!attack&&!committed&&gap>=1.6&&!follow)continue
+    const path=o.x+centre-racingLine(o.s)+clamp(.32*(o.vx-o.v*lineSlope(o.s)),-.65,.65)
     const t=clamp((gap-1)/Math.max(1,closing),.22,.8)
     const lean=Math.sin(o.lean)-Math.sin(b.lean)
     const reach=path+.61*lean
     const room=style.space+.23
-    const stay=gap<2.2||gap<7&&o.brake>.2&&Math.abs(dx)>.54
-    let side=committed?b.passSide:Math.sign(stay?dx:offset-path+.46*dx)||1
-    if(!overlap&&side*dx<room){
-      const preferred=passRoom(b,o,field,reach+side*room,t,edge)
-      const alternate=passRoom(b,o,field,reach-side*room,t,edge)
+    const stay=gap<3.25||gap<7&&o.brake>.2&&Math.abs(dx)>.54
+    let side=stay&&Math.abs(dx)>.18?Math.sign(dx):committed?b.passSide:Math.sign(offset-path+.46*dx)||1
+    // A small speed advantage in the tow cannot carry us past
+    // another bike before turn-in. Keep a gap for braking instead.
+    if(follow){
+      const check=clamp((closing+.91*(6-gap))*.26)
+      throttle*=1-check
+      braking=Math.max(braking,.53*check)
+      continue
+    }
+    if(gap>=2.05&&side*dx<room){
+      const preferred=passRoom(b,o,field,reach+side*room,t,outer,inner)
+      const alternate=passRoom(b,o,field,reach-side*room,t,outer,inner)
       if(!committed&&preferred<0&&alternate>preferred)side=-side
       if(preferred<0&&(committed||alternate<0))b.yieldTime=.32
       if(b.yieldTime){
@@ -535,15 +541,15 @@ function plan(b,field,dt) {
       overlapping=overlap
       nearest=committed?-1:Math.abs(gap)
     }
-    const space=clamp(style.space+.61*side*lean,.9,1.7)
-    const alongside=smooth(-5.8,-3.65,gap)*smooth(3.5,1.5,gap)
+    const space=clamp(style.space+.15+.68*side*lean,1.12,1.84)
+    const alongside=smooth(-5.8,-3.65,gap)*smooth(4.4,2.5,gap)
     const pass=smooth(6+converge*(1.27+.68*urgency),3+urgency*converge*.64,gap)*smooth(-.2,1.4,gap)
     const avoid=.36*Math.max(0,-side*(b.vx-o.vx)-.32)
     const move=Math.max(0,space+avoid+.34*pass*smooth(-.6,.4,closing)-side*(offset-path))*Math.max(alongside,pass)
     if(move&&side>0)left=Math.max(left,offset+move)
     else if(move)right=Math.min(right,offset-move)
     const lateral=side*(dx+.18*(b.vx-o.vx))
-    if(gap>0&&lateral<space&&closing>0){
+    if(gap>.78&&lateral<space&&closing>0){
       const risk=smooth(space,.48,lateral)*smooth(2.9+.77*closing,2.05+.22*closing,gap)
       throttle*=1-risk
       braking=Math.max(braking,risk*smooth(.45,4,closing))
@@ -557,11 +563,12 @@ function plan(b,field,dt) {
   }
   b.passSide=passSide
   b.passTarget=passTarget
-  if(left>right){throttle=0;offset=(left+right)*.5}
+  if(left>right){if(!overlapping)throttle=0;offset=(left+right)*.5}
   else offset=clamp(offset,left,right)
   b.drive=throttle
-  b.stop=braking
-  b.line=clamp((clamp(offset,-edge,edge)-b.x-.14*b.vx)*2.5,-2.6,2.6)
+  b.stop=b.wheelLift>0?0:braking
+  const reserve=overlapping?.46:0
+  b.line=clamp((clamp(offset,outer-reserve,inner+reserve)-b.x)*1.82,-3.4,3.4)
   b.draft=draftFor(b,field)
 }
 
@@ -610,7 +617,7 @@ function helmet(r,dt){
   }
   const clear=(1-traffic)*smooth(.89,.33,Math.abs(b.lean))
   const near=heading(s+v*31)
-  const exit=heading(s+v*69)-near
+  const exit=clamp(heading(s+v*69)-near,-.78,.78)
   const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
   const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive
@@ -660,23 +667,21 @@ export function step(race, input, dt=STEP) {
   const start=p.s, speed=p.v
   const field=race.riders
   for(const b of field)b.lastS=b.s
-  for(const b of race.rivals)plan(b,field,dt)
+  for(const b of race.rivals){
+    if(b.finish)coast(b,field)
+    else plan(b,field,dt)
+  }
   p.draft=draftFor(p,field)
   engine(p,input.gas,input.brake,p.draft,dt)
   // A light touch chooses a line on the straights. Sustained cornering
   // takes deliberate pressure, leaving the entry and exit to the rider.
-  const bend=curvature(p.s+.28*p.v),demand=bend*p.v*p.v
-  const effort=Math.sign(bend)*smooth(3.16,12,Math.abs(demand))*smooth(.0014,.004,Math.abs(bend))
+  const effort=steeringEffort(p)
   race.pressure=damp(race.pressure,input.steer,10,dt)
-  race.effort=damp(race.effort,effort,Math.abs(effort)>Math.abs(race.effort)?18:3.65,dt)
-  // On exit part of the pressure holds the existing arc as the bike
-  // stands up. Don't turn it all into a sudden dash for the inside wall.
-  const line=race.pressure-race.effort
-  const release=Math.abs(demand)-Math.abs(curvature(p.s+.45*p.v)*p.v*p.v)
-  const opening=smooth(.02,.52,line*Math.sign(bend))*smooth(.18,1.7,release)
-  steer(p,Math.min(3,p.v*.064)*line*(1-.62*opening),dt)
+  race.effort=damp(race.effort,effort,effort?12:6,dt)
+  const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))
+  steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
   travel(p,race.time,dt)
-  for(const b of race.rivals)if(b.s<FINISH+175)ride(b,race.time,dt)
+  for(const b of race.rivals)if(b.s<FINISH+740)ride(b,race.time,dt)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   interactions(race)
@@ -684,7 +689,7 @@ export function step(race, input, dt=STEP) {
   // A shallow brush with the verge costs less recovery time than
   // running both tyres fully off. Kerbs leave little room in town.
   race.offTime=outside>0?race.offTime+dt*p.verge:0
-  const margin=p.s<470?.17:.85
+  const margin=urban(p.s)?.17:.85
   if(outside>margin||race.offTime>.9||outside>-1.57&&hitsRoadside(race,outside))race.result='Off course'
   if(start>=CREST&&start<TURN_IN&&input.brake>.12)race.brakeAt??=start
   if(start<TURN_IN&&p.s>=TURN_IN)race.entrySpeed=speed+(p.v-speed)*(TURN_IN-start)/(p.s-start)
@@ -788,6 +793,22 @@ function contact(race,p,o,pair){
   }
 }
 
+function coast(b,field){
+  let pull=0,brake=0,space=0
+  for(const o of field){
+    if(b===o)continue
+    const dx=b.x-o.x,gap=Math.abs(b.s-o.s)
+    const room=Math.abs(dx+.33*(b.vx-o.vx))
+    if(b.s>o.s)pull=Math.max(pull,smooth(5.9,2.3,gap)*smooth(1.2,.53,room))
+    else brake=Math.max(brake,smooth(1.12,.46,room)*smooth(4.6,2.2,gap-.51*(b.v-o.v)))
+    space+=Math.sign(dx||1)*smooth(5,1.6,gap)*smooth(1.55,.74,room)
+  }
+  b.drive=pull
+  b.stop=brake
+  b.draft=0
+  b.line=space-Math.sign(b.x)*Math.max(0,Math.abs(b.x)-1.9)*1.63
+}
+
 // Ride on through the timing beam. The result and splits are locked
 // while the riders roll out of the throttle and straighten up.
 export function rollOut(race,dt=STEP){
@@ -798,19 +819,7 @@ export function rollOut(race,dt=STEP){
       plan(b,field,dt)
       continue
     }
-    let pull=0,brake=0,space=0
-    for(const o of field){
-      if(b===o)continue
-      const dx=b.x-o.x,gap=Math.abs(b.s-o.s)
-      const room=Math.abs(dx+.33*(b.vx-o.vx))
-      if(b.s>o.s)pull=Math.max(pull,smooth(5.9,2.3,gap)*smooth(1.2,.53,room))
-      else brake=Math.max(brake,smooth(1.12,.46,room)*smooth(4.6,2.2,gap-.51*(b.v-o.v)))
-      space+=Math.sign(dx||1)*smooth(5,1.6,gap)*smooth(1.55,.74,room)
-    }
-    b.drive=pull
-    b.stop=brake
-    b.draft=0
-    b.line=space-Math.sign(b.x)*Math.max(0,Math.abs(b.x)-1.9)*1.63
+    coast(b,field)
   }
   for(const b of field)ride(b,race.time,dt)
   race.time+=dt
@@ -863,12 +872,16 @@ function riderResponse(b,race,dt){
   // No. 27 takes the inside foot off the peg under heavy braking.
   // Check the space a boot will occupy before committing to the swing.
   if(b.number===27){
-    const bend=heading(b.s+2.6*b.v)-heading(b.s)
-    let open=smooth(.61,.92,braking)*smooth(.035,.19,bend)*smooth(.37,.209,turn)
-      *smooth(.12,.5,b.frontLoad)*smooth(.76,1.36,width(b.s)-b.x)*smooth(53,60,b.v)
+    const bend=heading(b.s+3.16*b.v)-heading(b.s)
+    const decel=-b.accel-G*grade(b.s)
+    let open=smooth(5.4,8.2,decel)*smooth(.25,.46,b.brake)*smooth(.048,.24,bend)*smooth(.46,.24,turn)
+      *smooth(.55,.77,b.frontLoad)*smooth(.76,1.36,width(b.s)-b.x)*smooth(30,42,b.v)
     if(open)for(const other of race.riders){
-      const side=other.x-b.x+.24*(other.vx-b.vx)
-      if(other!==b&&side>-.1&&side<1.41&&Math.abs(other.s-b.s+.24*(other.v-b.v))<2.8)open=0
+      if(other===b)continue
+      const dx=other.x-b.x,gap=other.s-b.s
+      const side=dx+.24*(other.vx-b.vx)
+      if(dx>-.1&&dx<1.45&&Math.abs(gap)<2.8||
+        side>-.1&&side<1.45&&Math.abs(gap+.24*(other.v-b.v))<2.8)open=0
     }
     spring(b,'legOut',open,open>b.legOut?1.81:2.76,1,dt)
     b.legSweep=b.legOut*clamp(-b.legOutV*.32)

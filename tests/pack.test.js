@@ -1,19 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace,rollOut,step,STEP} from '../src/race.js'
-import {grade,surfaceY,width} from '../src/track.js'
+import {grade,surfaceY,width,FINISH,BEND_EXIT} from '../src/track.js'
 import {feedback} from '../src/results.js'
 
 const open={gas:1,brake:0,steer:0}
-function race({marker=684,lift=Infinity,resume=Infinity}={},watch){
+function race(marker,watch){
   const r=newRace(),p=r.player
-  while(!r.result&&r.time<40){
-    step(r,{gas:p.s<marker||p.s>918&&(p.s<lift||p.s>resume),
-      brake:p.s>=marker&&p.v>45&&p.s<846,steer:p.s>814&&p.s<940?1:0})
+  while(!r.result&&p.s<BEND_EXIT&&r.time<42){
+    step(r,{gas:p.s<marker||p.s>2135,brake:p.s>=marker&&p.v>20&&p.s<2112,
+      steer:p.s>=2080&&p.s<2165?1:0})
     assert.equal(r.contacts,0,'unexpected contact at '+p.s)
     watch?.(r)
   }
-  assert.ok(p.finish)
+  assert.ok(p.s>=BEND_EXIT)
   return r
 }
 
@@ -23,7 +23,7 @@ test('the staggered field races for position, with independent takeoffs, braking
   assert.equal(grid.rival,grid.rivals[0])
   const passes=[],places=new Set()
   const stats=grid.rivals.map(()=>({peak:0,lean:0,landings:0}))
-  const r=race({},r=>{
+  const r=race(1840,r=>{
     places.add(r.player.position)
     for(const [i,b] of r.rivals.entries()){
       const a=stats[i]
@@ -44,18 +44,23 @@ test('the staggered field races for position, with independent takeoffs, braking
   })
   assert.deepEqual([...places],[4,3,2,1])
   assert.ok(passes.some(([a,b])=>a===27&&b===8))
-  assert.ok(passes.some(([a,b])=>a===27&&b===64))
-  assert.equal(r.result,'Victory')
+  assert.ok(passes.some(([a,b])=>a===0&&b===64))
+  assert.equal(r.player.position,1)
   for(const a of stats){
     assert.equal(a.landings,1)
-    assert.ok(a.peak>.3&&a.lean>.75)
+    assert.ok(a.peak>.09&&a.lean>.75)
   }
   for(const key of ['launch','brake','lean'])assert.equal(new Set(stats.map(a=>a[key])).size,3)
 })
 
 test('all four places agree with the live timing beam, including late replies',()=>{
-  for(const [index,lift] of [Infinity,1710,1650,1540].entries()){
-    const r=race({lift})
+  for(let index=0;index<4;index++){
+    const r=newRace(),at=FINISH-36
+    r.time=1034
+    r.elapsed=r.time+.5
+    place(r.player,at,-.2,67)
+    r.rivals.forEach((b,i)=>place(b,at+10*(index>i?i+1:i-3),[1,-2,2][i],67))
+    while(!r.result&&r.time<1037)step(r,open)
     assert.equal(r.player.position,index+1)
     assert.equal(r.result,['Victory','Second place','Third place','Fourth place'][index])
     assert.match(feedback(r),/No\. 27/)
@@ -69,19 +74,19 @@ test('all four places agree with the live timing beam, including late replies',(
   }
 })
 
-test('earlier braking lets No. 8 pass on the descent and the player respond on exit',()=>{
+test('earlier braking lets No. 27 pass and the player respond at Quarterbridge',()=>{
   let ahead=false,reply=false
-  const r=race({marker:650},({player:p,rivals:[,orange]})=>{
-    if(p.s>650&&p.s<810&&orange.s>p.s)ahead=true
-    if(p.s>1013&&ahead&&orange.s<p.s)reply=true
+  const r=race(1819,({player:p,rival:b})=>{
+    if(p.s>2050&&b.s>p.s)ahead=true
+    if(p.s>2100&&ahead&&b.s<p.s)reply=true
   })
   assert.ok(ahead&&reply)
-  assert.equal(r.player.position,3)
+  assert.equal(r.player.position,4)
 })
 
 test('a small lateral offset is enough to hold a lane for a closing player',()=>{
   let passed=false
-  race({marker:659},({player:p,rivals:[,,b]})=>{
+  race(1825,({player:p,rivals:[,,b]})=>{
     if(p.s>b.s&&p.lastS<=b.lastS){
       assert.ok(Math.abs(p.x-b.x)>.9)
       passed=true
@@ -90,24 +95,24 @@ test('a small lateral offset is enough to hold a lane for a closing player',()=>
   assert.ok(passed)
 })
 
-test('No. 64 abandons a closing lane against the verge during a full race',()=>{
-  let committed=false,yielded=false
-  const r=race({marker:670,lift:1450,resume:1495},({player:p,rivals:[,,b]})=>{
-    if(p.s<1495)return
-    if(b.passTarget===0&&b.passSide===1)committed=true
-    if(committed&&b.yieldTime>0){
-      assert.equal(b.drive,0)
-      assert.equal(b.passSide,0)
-      assert.ok(p.s-b.s>2)
-      yielded=true
-    }
-  })
-  assert.ok(yielded)
-  assert.equal(r.player.position,2)
+test('No. 64 stays off a slower bike’s rear wheel when the tow alone would close the gap',()=>{
+  const r=newRace(),[a,b,c]=r.rivals
+  place(a,500,0,54)
+  place(b,480,.6,57)
+  place(c,262,0,63)
+  place(r.player,267,0,62)
+  step(r,open)
+  assert.ok(c.drive<1&&c.stop>0)
+  assert.equal(c.passSide,0)
+  for(let i=0;i<1/STEP;i++){
+    step(r,open)
+    assert.ok(r.player.s-c.s>2.05)
+    assert.equal(r.contacts,0)
+  }
 })
 
 function place(b,s,x,v,vx=0){
-  Object.assign(b,{s,x,v,vx,y:surfaceY(s,x),vy:grade(s,x)*v})
+  Object.assign(b,{s,x,v,vx,y:surfaceY(s),vy:grade(s)*v,lean:0,pitch:grade(s),rollRate:0})
 }
 
 test('each competitor can cancel a pass when another rider converges into its path',()=>{
@@ -152,14 +157,14 @@ test('the strongest aligned tow applies once and moves with the leading bike',()
 test('a rider covers the inside only for a challenger closing before turn-in',()=>{
   function line(speed){
     const r=newRace(),[a,b,c]=r.rivals
-    place(a,730,-.85,60)
-    place(b,770,1,55)
-    place(c,785,-1,54)
-    place(r.player,722,-.82,speed)
+    place(a,2035,-1.9,38)
+    place(b,2067,1,32)
+    place(c,2089,-1,28)
+    place(r.player,2027,-1.88,speed)
     step(r,open)
     return a.line
   }
-  assert.ok(line(64)>line(58))
+  assert.ok(line(42)>line(35))
 })
 
 test('contact between competitors separates them without shaking the player',()=>{

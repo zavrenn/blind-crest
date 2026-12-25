@@ -52,8 +52,8 @@ test('the live gap follows all three rivals and switches to second place when le
   }
   const opponents=new Set(),positions=new Set()
   let i=0
-  while(!r.result&&r.time<35){
-    step(r,{gas:p.s<684||p.s>918,brake:p.s>=684&&p.v>45&&p.s<846,steer:p.s>814&&p.s<940?1:0})
+  while(!r.result&&p.s<1500&&r.time<24){
+    step(r,{gas:1,brake:0,steer:0})
     const info=read()
     if(++i%6)continue
     const display=at30Hz()
@@ -64,7 +64,8 @@ test('the live gap follows all three rivals and switches to second place when le
     opponents.add(display.number)
     positions.add(p.position)
   }
-  assert.deepEqual([...opponents],[27,8,64])
+  assert.deepEqual(opponents,new Set([27,8,64]))
   assert.deepEqual([...positions],[4,3,2,1])
-  assert.equal(r.result,'Victory')
+  assert.equal(r.result,'')
+  assert.equal(r.player.position,1)
 })

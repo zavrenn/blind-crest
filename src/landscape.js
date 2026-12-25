@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
-import {FINISH, CREST, END, smooth, point, width,sill,SUMMIT_WALL_END,fieldTrack,terraces,resurfaced,crossingAt,roadRelief,gates} from './track.js'
+import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,curvature,wooded,station} from './track.js'
+import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
-import {coast, pasture, moor, heatherBank, shoreline, grassColor, turfShader} from './coast.js'
+import {terrainHeight} from './terrain.js'
 
 function asphalt(maps) {
   const [[first,a],[second,b],[last,c]]=resurfaced
-  const nearestGate=side=>gates(side).map(([s])=>'abs(y-'+s.toFixed(2)+')').reduce((a,b)=>'min('+a+','+b+')')
   const mat=new T.MeshStandardMaterial({map:maps.road,normalMap:maps.roadN,
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
   const count=bikeDepth.lights.value.length
@@ -37,14 +37,14 @@ function asphalt(maps) {
   mat.onBeforeCompile=shader=>{
     shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
-    shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec2 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; varying vec3 service;\n`+shader.vertexShader.replace(
+    shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec2 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; attribute vec2 trajectory; varying vec2 pathWear; varying vec3 service;\n`+shader.vertexShader.replace(
       '#include <project_vertex>',`
         #include <project_vertex>
-        service=crossing;
+        service=crossing;pathWear=trajectory;
         vec4 world=modelMatrix*vec4(transformed,1.);
         for(int i=0;i<${count};i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i],.5);
       `)
-    shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
+    shader.fragmentShader=`uniform highp sampler2DShadow motorDepth; varying vec2 pathWear;
       uniform vec2 shadowDisk;
       varying vec3 rays[${count}]; uniform vec2 tiles[${count}];
       varying vec3 service;
@@ -158,7 +158,7 @@ function asphalt(maps) {
       float repair=1.-smoothstep(-.217,.348,sealEdge);
       fresh=max(fresh,repair*(.514+.429*taper));
 
-      // A separate band of broken stone comes through on the old coast
+      // A separate band of broken stone comes through on the older
       // lane, with a second narrower and much darker patch over the top.
       float lateral=y+.218*x+variation;
       float old=max(abs(x+1.473)-1.058,abs(lateral-1045.63)-16.05)+crack*1.325+.18*(wash-.48);
@@ -169,7 +169,7 @@ function asphalt(maps) {
       saw=max(saw,1.-smoothstep(.004,.046,abs(sealEdge)));
       saw=max(saw,repair*(1.-smoothstep(.003,.034,abs(seamX))));
       saw*=.43+1.07*smoothstep(.25,.721,wave+.5*(chip-.5));
-      float rural=smoothstep(435.,597.,y);
+      float rural=1.-vColor.b;
       float edgeBand=edgeDistance+.32*crack+.19*(laid-.5)-vColor.b*(.52+.51*wash);
       float curb=vColor.b*(1.-smoothstep(-.024,.127,edgeBand));
       fresh=max(fresh,.9*curb);
@@ -275,14 +275,14 @@ function asphalt(maps) {
       base=mix(base,vec3(.027,.024,.023)*(.67+laid),bead*.83);
       // Broad rubber picked up under braking, then a narrow dark drive
       // line from the apex. Keep the strips broken by repaired asphalt.
-      float bendPath=-.91+2.25*smoothstep(754.,871.,y)-1.99*smoothstep(877.,1022.,y);
+      float bendPath=pathWear.x;
       float lineX=x-bendPath+.036*sin(.099*y);
       float treadMark=texture2D(patches,vec2(lineX*2.7,y*.045)).g;
       float rubber=(1.-smoothstep(.045,.74,abs(lineX+.053*(wash-.5))))*
-        smoothstep(679.,787.,y)*(1.-smoothstep(958.,1042.,y))*(.53+.57*traffic-.38*fresh);
+        pathWear.y*(.53+.57*traffic-.38*fresh);
       // Short streaks where previous riders spun the tyres up on landing.
       // Unlike the moving wheel shadow these stay on the road.
-      float runout=smoothstep(617.,632.,y)*(1.-smoothstep(638.,658.,y));
+      float runout=smoothstep(1260.,1278.,y)*(1.-smoothstep(1313.,1332.,y));
       float skid=abs(x+.039*sin(.37*y)+.042*(wash-.5));
       float trails=smoothstep(.21,.72,noiseRoad(vec2(x*6.6,.21*y))+.17*(coarse-.5));
       rubber+=.56*runout*trails*(1.-smoothstep(.044,.37,min(abs(skid-.86),abs(skid-1.18))));
@@ -303,7 +303,7 @@ function asphalt(maps) {
       float border=.012*(1.-rural)+.007*(1.-smoothstep(762.,961.,y));
       float line=1.-smoothstep(.054-dx,.063+dx,lane+border+erosion+.012*(wave+chip-1.));
       // Widely spaced centre marks return after the bend.
-      float openRoad=step(989.99,y);
+      float openRoad=rural;
       float period=mix(6.,9.,openRoad);
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
@@ -312,15 +312,27 @@ function asphalt(maps) {
       float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
       float edgeDash=1.-smoothstep(.614,.66,abs(mod(y+.81,2.25)-1.125)+.115*wave);
       float shoulderPaint=mix(.914,edgeDash,smoothstep(838.,865.,y)*(1.-smoothstep(924.,964.,y))*step(0.,x));
-      float access=x<0.?${nearestGate(-1)}:${nearestGate(1)};
-      float scuff=smoothstep(.134,.791,wash+.306*chip+.237*variation);
-      shoulderPaint*=mix(1.,edgeDash,1.-smoothstep(4.43,4.59,access))*(.66+.39*scuff);
+      shoulderPaint*=.66+.39*smoothstep(.134,.791,wash+.306*chip+.237*variation);
       // Break the centre dash on both sides of the timing mat. Rough
       // aggregate nicks the paint along the edges of each chequer.
-      float toLine=y-${FINISH.toFixed(1)};
+      float toLine=y<100.?y:y-${FINISH.toFixed(1)};
       // A hand-painted timing stripe between two rows of chequers on
       // either side. Leave a narrow strip of bare asphalt at each edge.
-      float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*smoothstep(479.,527.,y));
+      float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*rural);
+      // Controlled crossings on Glencrutchery Road and Bray Hill.
+      float crossingD=min(abs(y-279.),min(abs(y-569.),abs(y-1151.)));
+      float zig=abs(2.*fract((crossingD+1.)*.125)-1.);
+      float zigLine=abs(edgeDistance-.37-.57*zig);
+      float approach=(1.-smoothstep(30.,31.,crossingD))*smoothstep(3.1,3.22,crossingD);
+      paint=max(paint,approach*(1.-smoothstep(.046-dx,.061+dx,zigLine+erosion)));
+      float stopLine=1.-smoothstep(.103,.124+fwidth(y),abs(crossingD-3.)+erosion);
+      paint=max(paint,stopLine*step(.257,edgeDistance));
+      // Direction arrows on the run down to the junction.
+      float arrowD=y-(y<1985.?1941.:2030.);
+      float shaft=abs(lane-1.87);
+      float stem=(1.-smoothstep(.105,.124+dx,shaft))*step(abs(arrowD),2.35);
+      float head=(1.-smoothstep(.082,.12+dx,abs(shaft-.51*abs(arrowD-2.35))))*step(1.26,arrowD)*step(arrowD,2.35);
+      paint=max(paint,max(stem,head));
       float finishStep=1.-smoothstep(.651,.663,abs(toLine)+erosion);
       float timing=1.-smoothstep(.089,.103,abs(toLine)+.61*erosion);
       vec2 tile=vec2(x+.25,toLine-.161*sign(toLine))+.004*vec2(chip-.5,wave-.5);
@@ -380,6 +392,7 @@ function asphalt(maps) {
       for(int i=0;i<${count};i++){
         vec4 rider=riders[i];
         vec2 dBike=p-rider.xy;
+        dBike.y-=round(dBike.y/${FINISH.toFixed(1)})*${FINISH.toFixed(1)};
         if(abs(dBike.y)>=6.2)continue;
         dBike.x-=angles[i]*dBike.y;
         if(abs(dBike.x)>=6.2)continue;
@@ -466,99 +479,77 @@ function asphalt(maps) {
   return {mat,track}
 }
 
+const turfShader=`
+  uniform sampler2D grass,detail;
+  vec3 turfAt(vec2 uv,sampler2D soilMap,sampler2D scree,out vec2 reliefN){
+      vec2 drift=texture2D(detail,uv*.133).rg;
+      vec2 tile=uv+.541*drift;
+      vec3 base=texture2D(soilMap,tile).rgb;
+      vec3 fine=texture2D(grass,uv*6.7).rgb;
+      vec3 leaf=texture2D(detail,uv*5.3).rgb;
+      vec3 second=texture2D(soilMap,mat2(.354,.579,-.579,.354)*tile).rgb;
+      float grassPatch=smoothstep(.018,.163,second.g-base.b*.46);
+      float moss=dot(base,vec3(.2,.706,.094));
+      vec3 clump=mix(base,vec3(moss)*vec3(.859,1.073,.405),.512+.209*grassPatch);
+      vec3 c=clump*vec3(.882,1.092,1.184)*(.48+fine.g*1.933+leaf.y*1.194+.116*grassPatch);
+      vec3 broken=texture2D(scree,uv*1.42).rgb;
+      float outcrop=smoothstep(.099,.185,second.r+leaf.b*.32-base.g*.18);
+      float soil=texture2D(soilMap,uv*.249+.643*drift).g;
+      float gorse=texture2D(grass,mat2(.92,.39,-.39,.92)*uv*1.81,-.341).g;
+      c=mix(c,broken*vec3(.83,.899,.932),outcrop*(.164+.261*smoothstep(.15,.257,soil)));
+      reliefN=clamp(vec2(gorse-base.g,fine.g-second.g),-.17,.17);
+      return c*clamp(.863+soil*.938+gorse*.733,.57,1.537);
+  }
+`
+
 export function ground(s,x){
-  const q=Math.abs(x)-width(s)
-  const h=.14*Math.sin(s*.24+x*.8)+.058*Math.sin(s*.54-x*1.4)
-  if(q<.12)return -.044
-  // Form a continuous level base beneath the graded paving and houses.
-  const village=smooth(488,448,s)
-  const pad=village*smooth(12,4,q)
-  const access=fieldTrack(s,Math.sign(x),q)
-  if(access)return (x<0?pasture(s,q):moor(s,q))*(1-access)+access*(q*(x<0?-.142:.157)-.055)
-  if(x<0){
-    const wall=smooth(455,476,s)*smooth(SUMMIT_WALL_END,SUMMIT_WALL_END-6,s)*(1-.786*sill(s))
-    const slope=(1-pad)*pasture(s,q)-.094*pad+wall*smooth(.4,.93,q)*(1-smooth(1.2,5,q))*1.19
-    // At the summit the gravel shoulder continues past the end of the wall.
-    const gravel=smooth(622,630,s)*smooth(655,637,s)*smooth(3.75,1.24,q)
-    return slope+gravel*(-.041-.029*q-slope)
+  const d=Math.max(0,Math.abs(x)-width(s))
+  const u=station(s)
+  const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
+  if(urban(s)){
+    if(x<0&&(u<243||u>60639))return -.065+smooth(12,19,d)*(.27+rough)
+    return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
   }
-  if(s>=1024)return moor(s,q)
-  const hills=3.2*Math.sin(.052*x+.023*s)+2.3*Math.cos(.047*s+.21*x)
-  const bend=smooth(772,791,s)*smooth(987,951,s)*smooth(.52,1.28,q)*smooth(3.8,1.6,q)
-  const lane=-.083+(1-pad)*(1.-.39*village*smooth(4,13,q))*(
-    bend*(.67-.323*smooth(851,868,s)*smooth(913,894,s))
-    +(h+.82+1.45*smooth(475,574,s))*smooth(.15,5.5,q)
-    +smooth(4,22,q)*(hills+.184*q)+smooth(10,115,q)*9*Math.cos(.017*s+.031*x))
-  if(s>973)return lane+(moor(s,q)-lane)*smooth(973,1024,s)
-  // A sunken lane cuts through the shoulder of the hill at the summit.
-  const crest=smooth(570,612,s)*smooth(708,662,s)
-  if(!crest)return lane
-  const bank=smooth(.18,3.68,q)*(2.64+.16*Math.sin(.31*s)+h+.094*Math.cos(q*2))
-    -smooth(3,26,q)*1.87+smooth(6,27,q)*.61*Math.sin(.077*s+.53*q)
-  return lane+crest*(bank-.068-lane)
-}
-// Keep world-space intervals across each headland. Connect rows with
-// different widths at the actual lip of the cliff instead of stretching
-// every cell of a field when the wall of an inlet turns towards the sea.
-function hillside(side,s0,n,rows){
-  const land=new Batch()
-  land.gravel=[]
-  const sample=(s,d)=>{
-    const x=side*(width(s)+d)
-    const p=point(s,x,ground(s,x))
-    // Preserve the density of pasture detail even where a bank
-    // turns towards the rider. Break up the turf at two scales.
-    const a=(.834+.149*Math.sin(s*21+x*19)*Math.cos(s*13-x*7))*
-      (1+.084*Math.sin(.093*s+x*.23)+.082*Math.sin(.184*s-x*.134+.69*Math.cos(s*.081)))
-    const hue=side<0?grassColor(s,d,a):[a*1.151,a*1.114,a*.912]
-    if(side>0&&s>1200&&d>3){
-      const bed=heatherBank(s,d)
-      const area=smooth(1200,1260,s)*smooth(3.,11.,d)
-      const scrub=area*smooth(.071,-.766,bed)
-      const dry=area*smooth(.163,.756,bed)
-      hue[0]*=1.-.359*scrub+.341*dry
-      hue[1]*=1.-.514*scrub+.113*dry
-      hue[2]*=1.-.291*scrub+.093*dry
-    }
-    const ramp=fieldTrack(s,side,d)
-    const apron=smooth(470,684,s)*smooth(.49,.017,d)*(.59+.183*Math.sin(.94*s+side)+.169*Math.cos(2.28*s))
-    const turnout=side<0?smooth(622,630,s)*smooth(655,637,s)*smooth(1.9,.54,d+.161*Math.cos(s)):0
-    land.gravel.push(Math.max(ramp,apron,turnout))
-    land.vertex(p,hue,(p[0]*.87-p[2]*.49+.29*p[1])/13.32,(-p[2]*.87-p[0]*.49-.182*p[1])/13.32)
-  }
-  // When the asphalt edge breaks away, the bank must still meet the
-  // underside of the road. The lip can recede up to 16.4 cm in a washout.
-  const strips=[-.237,.04,.23,.51,.77,1.,1.45,1.91,2.2,2.69,3.2,4,4.7,5.5,6.5,7.5,9,10,11,12,13,14,15]
-  let first=0,count=0
-  const tri=side<0?(a,b,c)=>land.index.push(a,c,b):(a,b,c)=>land.index.push(a,b,c)
-  for(let k=0;k<=n*2;k++){
-    // The village lies inland. Carry the gardens under the backs of the
-    // houses and the trees, then join the actual cliff edge at the brow.
-    const s=s0+k*.5,edge=side>0?114:Math.max(coast(s),42*smooth(512,436,s))
-    const row=land.vertices.length/3
-    for(const d of strips)if(d<edge-.117)sample(s,d)
-    for(let d=16;d<edge-.117;d+=d<47?1.1:d<180?1.78:2.56)sample(s,d)
-    sample(s,edge)
-    if(k%32===0)rows[k/32][side<0?0:1]=land.vertices.slice((row+1)*3)
-    const size=land.vertices.length/3-row
-    if(k){
-      const last=Math.min(count,size)-1
-      for(let i=0;i<last;i++){
-        tri(first+i,first+i+1,row+i)
-        tri(row+i,first+i+1,row+i+1)
-      }
-      for(let i=last;i<count-1;i++)tri(first+i,first+i+1,row+last)
-      for(let i=last;i<size-1;i++)tri(row+i,first+last,row+i+1)
-    }
-    first=row
-    count=size
-  }
-  return land
+  const side=Math.sign(x)
+  const rise=mountain(u)?side*.285*Math.cos(u*.00123):.074*Math.sin(s*.017+side)
+  return -.047+smooth(.25,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
 }
 
-export function landscape(scene,maps) {
+function roadside(section,turf,side,from,to){
+  const land=new Batch(),gravel=[]
+  const strips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
+  for(let s=from;s<=to;s+=.5){
+    const row=[],w=width(s)
+    const radius=.84/Math.max(.003,curvature(s)*side)
+    const country=!urban(s),trees=wooded(s,side)
+    for(let i=0;i<strips.length;i++){
+      const k=side<0?strips.length-1-i:i,d=strips[k]
+      // Compress the inner bank before its normals cross in a hairpin.
+      const limit=Math.max(1,radius-w-1)
+      const lateral=d<1?d:1+limit*Math.tanh((d-1)/limit)
+      const x=side*(lateral+w)
+      const p=point(s,x,ground(s,x)-(d<0?.14:0))
+      if(d>14){
+        const y=terrainHeight(p[0],p[2])
+        p[1]+=smooth(14,90,d)*(y-p[1])-smooth(90,119,d)*8
+      }
+      const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
+      const heather=mountain(s)
+      land.vertex(p,[shade*(heather?1.46:.95),shade*(heather?.84:1.06),shade*.96],p[0]/13.1,p[2]/13.1)
+      gravel.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0)
+      if(s%16===0)row.push(...p)
+      if(s===to||i===strips.length-1)continue
+      const a=land.vertices.length/3-1,b=a+strips.length
+      land.index.push(a,a+1,b+1,a,b+1,b)
+    }
+    if(row.length)section.userData.ridges.push(new Float32Array(row))
+  }
+  const mesh=land.add(section,turf,false,true)
+  mesh.geometry.setAttribute('gravel',new T.Float32BufferAttribute(gravel,1))
+}
+
+export function landscape(maps){
   const clock={value:0}
-  shoreline(scene,maps,clock)
   const {mat:road,track}=asphalt(maps)
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
   turf.onBeforeCompile=shader=>{
@@ -622,53 +613,26 @@ export function landscape(scene,maps) {
     `)
   }
 
-  const ridges=scene.userData.ridges=[]
-  const chunk=72
-  for(let s0=-72; s0<END-1; s0+=chunk){
-    const n=Math.min(END-s0,chunk)
-    const crossings=[]
-    const ribbon=grid(22,n*2,(b,u,v,j)=>{
-      const s=s0+v*n,w=width(s),k=j-11,side=Math.sign(k)
-      const outer=Math.abs(k)>10
-      // A crumbling skirt meets the turf below the asphalt, leaving the
-      // surveyed tyre surface and the position of the paint unchanged.
-      const washout=smooth(956,1120,s)*(.065*Math.cos(.83*s+side)+.112*Math.sin(.328*s+side*2.4))
-      const lip=.08+washout+.026*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
-      const x=outer?side*(w+lip+.297+.117*Math.cos(s*3.84+side)):k*.1*(w+lip)
+  function build(section,from,to){
+    const crossings=[],lines=[]
+    const ribbon=grid(26,2*(to-from),(b,u,v,j)=>{
+      const s=from+v*(to-from),w=width(s),k=j-13,side=Math.sign(k)
+      const outer=Math.abs(k)>12,town=urban(s)
+      const lip=town?.025:.076+.023*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
+      const x=outer?side*(w+lip+.32):k/12*(w+lip)
       const cut=crossingAt(s)
-      // Interpolate signed distance across the centre. A third coordinate
-      // keeps the reset between two cuts outside the visible repair.
       if(cut)crossings.push(x-cut[1],s-cut[0]+cut[2]*x,0)
       else crossings.push(0,0,20)
-      const f=.68+.32*smooth(0,.516,w+.11-Math.abs(x))
-      // Along a kerb the utility trench widens at dropped entrances.
-      let verge=0
-      if(s<470&&Math.abs(k)>=3)for(const [start,end] of terraces(side)){
-        const reach=Math.max(start-s,s-end)
-        verge=Math.max(verge,smooth(3.2,0,reach)*(.49+.51*smooth(-3.4,0,reach)))
-      }
-      b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[f,w,verge],x/3.4,s/3.4)
+      lines.push(racingLine(s),smooth(68,18,pace(s)))
+      const shade=.68+.32*smooth(0,.516,w+.11-Math.abs(x))
+      b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[shade,w,town?1:0],x/3.4,s/3.4)
     })
     ribbon.setAttribute('crossing',new T.Float32BufferAttribute(crossings,3))
+    ribbon.setAttribute('trajectory',new T.Float32BufferAttribute(lines,2))
     const top=new T.Mesh(ribbon,road)
     top.receiveShadow=true
-    scene.add(top)
-    const rows=Array.from({length:1+Math.floor(n/16)},()=>[])
-    for(const side of [-1,1]){
-      const land=hillside(side,s0,n,rows)
-      const mesh=land.add(scene,turf,false,true)
-      mesh.geometry.setAttribute('gravel',new T.Float32BufferAttribute(land.gravel,1))
-    }
-    for(const [i,[left,right]] of rows.entries()){
-      const row=[]
-      for(let j=left.length-3;j>=0;j-=3)row.push(left[j],left[j+1],left[j+2])
-      const vertices=ribbon.attributes.position
-      for(let j=1;j<22;j++){
-        const k=i*32*23+j
-        row.push(vertices.getX(k),vertices.getY(k),vertices.getZ(k))
-      }
-      ridges.push(new Float32Array([...row,...right]))
-    }
+    section.add(top)
+    for(const side of [-1,1])roadside(section,turf,side,from,to)
   }
-  return (race,contacts)=>{clock.value=race.elapsed;track(race,contacts)}
+  return {build,update(race,contacts){clock.value=race.elapsed;track(race,contacts)}}
 }

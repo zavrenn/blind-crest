@@ -106,7 +106,7 @@ test('short steering inputs adjust the line progressively with bounded roll acce
 
 test('a quick direction reversal settles without an extra weave',()=>{
   const r=newRace(),baseline=newRace()
-  for(let i=0;i<5/STEP;i++){
+  for(let i=0;i<6.5/STEP;i++){
     const t=i*STEP,steer=t<3?0:t<3.17?1:t<3.34?-1:0
     step(r,{gas:1,brake:0,steer})
     step(baseline,{gas:1,brake:0,steer:0})

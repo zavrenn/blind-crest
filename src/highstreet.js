@@ -1,14 +1,13 @@
 import * as T from 'three'
 import {canvasMap,color,TAU} from './geometry.js'
-import {heading,point,width,rng} from './track.js'
+import {heading,point,rng} from './track.js'
 
 const limestone=color(0xc9bca5), iron=color(0x252a28), cream=color(0xf5eace)
 const lead=color(0x565852),brass=color(0xb99b5d)
 const shops=[
-  ['THE HARBOUR INN','#75352c'],
-  ['KELLY & SONS','#264e48'],
-  ['POST OFFICE','#ad2920'],
-  ['ISLAND BAKERY','#294154']
+  ['THE QUARTERBRIDGE','#75352c'],
+  ['RAILWAY INN','#264e48'],
+  ['THE CROSBY','#294154']
 ]
 
 // The long fascia and the projecting sign share a coat of paint.
@@ -30,13 +29,8 @@ export function signPaint(){
       ctx.beginPath()
       ctx.arc(1408,y+128,99,0,TAU)
       ctx.stroke()
-      if(i===2){
-        ctx.font='bold 84px Arial'
-        ctx.fillText('PO',1408,y+130)
-      }else{
-        ctx.font='italic bold 146px Georgia, serif'
-        ctx.fillText(i===0?'H':name[0],1405,y+136)
-      }
+      ctx.font='italic bold 146px Georgia, serif'
+      ctx.fillText(name.replace(/^THE /,'')[0],1405,y+136)
       const random=rng(i+8)
       for(let j=0;j<4700;j++){
         ctx.fillStyle=j%2?'#fff1d919':'#0b0c102a'
@@ -73,8 +67,7 @@ export function signPaint(){
 }
 
 export function shopfront(batch,pt,box,s,side,length,eave){
-  const index=side<0?(s>30&&s<40?0:s>202&&s<218?2:-1):
-    s>112&&s<125?1:s>383&&s<399?3:-1
+  const index=[2133.6,4213.6,7862.7].indexOf(s)
   if(index<0)return
   const {trim,sign}=batch,paint=color(shops[index][1])
   const span=length*.44,y=Math.min(2.67,eave-.68)
@@ -93,7 +86,7 @@ export function shopfront(batch,pt,box,s,side,length,eave){
   box(t,h-1.054,-.84,.104,.86,.84,iron)
   const q=(i,j)=>pt(t-.053,h-.624+j*.392,-.84+side*i*.392)
   sign.quad(q(-1,-1),q(1,-1),q(1,1),q(-1,1),cream,.119,.24,.628,v+.005)
-  if(index===2||y<2.5)return
+  if(index===0||y<2.5)return
   const lo=-span+1.05,hi=span-.31
   for(const t of [lo,hi]){
     trim.line(pt(t,y-.68),pt(t,y-.415,-1.242),.022,iron)
@@ -112,9 +105,9 @@ export function shopfront(batch,pt,box,s,side,length,eave){
 // A square stone bell tower stands above the trees in the churchyard.
 // Model the projecting string courses, buttresses and recessed belfry
 // individually. The silhouette is visible from the foot of the climb.
-export function church(batch){
+export function church(batch,s,offset,angle){
   const {ashlar:stone,roof,trim,sign}=batch
-  const s=96.3,a=heading(s),[x,y,z]=point(s,10.69)
+  const a=heading(s)+angle,[x,y,z]=point(s,offset)
   const p=(u,h,v)=>[x+Math.cos(a)*u-Math.sin(a)*v,y+h,z+Math.sin(a)*u+Math.cos(a)*v]
   const ashlar=color(0xf2ebdc).multiplyScalar(1.27)
   const box=(b,u,h,v,w,l,d,c)=>b.box(p(u,h,v),w,l,d,a,c)
@@ -164,10 +157,10 @@ export function church(batch){
   stone.quad(p(-4.3,7,-18.3),p(4.3,7,-18.3),p(.01,11,-18.3),p(-.01,11,-18.3),ashlar,4,2)
 }
 
-// A single glazed kiosk on the wide paving by the post office. The
+// Red K6 telephone kiosks along the course. The
 // glazing shares the cottages' live reflections and recessed frames.
-export function kiosk({trim,window,sign}){
-  const s=206.21,a=heading(s),[x,y,z]=point(s,-width(s)-.946,.092)
+export function kiosk({trim,window,sign},s,offset){
+  const a=heading(s),[x,y,z]=point(s,offset,.092)
   const p=(u,h,v)=>[x+u*Math.cos(a)-v*Math.sin(a),y+h,z+u*Math.sin(a)+v*Math.cos(a)]
   const red=color(0xb61913),dark=color(0x6b1510)
   const box=(u,h,v,w,l,d,c)=>trim.box(p(u,h,v),w,l,d,a,c)
@@ -192,21 +185,5 @@ export function kiosk({trim,window,sign}){
   for(let j=0;j<8;j++){
     const w=1.04*Math.sqrt(1-(j/8)**2)
     box(0,2.329+j*.023,0,w,.025,w,red)
-  }
-}
-
-export function lanterns(at){
-  for(const [s,side] of [[-4.84,1],[27.93,-1],[74.97,1],[122,-1],[160.4,1],[201,-1],[242,1],[281,-1],[319,-1],[362,1],[413,-1],[449.3,1]]){
-    const batch=at(s).trim
-    const p=(h,d=0)=>point(s,side*(width(s)+.363-d),h)
-    const a=heading(s)
-    batch.line(p(-.26),p(6.69),.085,iron,.049,10)
-    batch.line(p(-.13),p(.826),.139,iron,.113,10)
-    for(const h of [.83,1.3,5.8,6.56])batch.line(p(h),p(h+.069),.107,lead,.077,10)
-    batch.line(p(6.61),p(6.86,1.21),.041,iron,.034,9)
-    batch.line(p(6.08),p(6.786,.88),.024,iron)
-    batch.box(p(6.794,1.491),.685,.125,.289,a,iron)
-    batch.box(p(6.745,1.5),.571,.053,.222,a,cream)
-    batch.line(p(6.922,1.178),p(6.922,1.78),.063,lead,.026,8)
   }
 }

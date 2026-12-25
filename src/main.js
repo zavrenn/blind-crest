@@ -4,17 +4,14 @@ import {lightCourse} from './daylight.js'
 import {shareStaticBuffers} from './geometry.js'
 import {newRace, rollingStart, practiceStart, rollIn, rollOut, step, STEP} from './race.js'
 import {personalBest,feedback,braking} from './results.js'
-import {landscape} from './landscape.js'
-import {village} from './village.js'
-import {vegetation} from './vegetation.js'
-import {landmarks} from './landmarks.js'
-import {headland} from './headland.js'
+import {mountainCourse} from './world.js'
 import {debris} from './debris.js'
 import {wildlife} from './wildlife.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
 import {keyMap,readControls,readPad,touchSteer} from './controls.js'
-import {createHUD} from './hud.js'
+import {TURN_IN,BRAKE_BOARD} from './track.js'
+import {clockText,createHUD} from './hud.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -69,7 +66,7 @@ hudToggle.onclick=()=>{
 }
 function coachBend(){
   const s=race.player.s
-  const tip=s<710?'Brake between 150 and 100':s<915?'Hold right at the first chevron':'Stand the bike up and accelerate'
+  const tip=s<BRAKE_BOARD?'Brake between 300 and 250':s<TURN_IN?'Slow to 75 km/h':s<2140?'Hold right through Quarterbridge':'Stand the bike up and accelerate'
   if(cue.textContent!==tip)cue.textContent=tip
 }
 let tester
@@ -95,7 +92,7 @@ function showStandings(order){
     const label=document.createElement('strong')
     label.textContent=number?'No. '+number:'You'
     const split=document.createElement('span')
-    split.textContent=time.toFixed(3)+' s'
+    split.textContent=clockText(time)
     row.append(label,split)
     list.append(row)
   }
@@ -119,7 +116,7 @@ function changeMode(state,time=performance.now()) {
   }
   if(mode==='paused'||mode==='end'){
     const paused=mode==='paused'
-    $('#event-name').textContent=race.practice?'BEND PRACTICE':'BLIND CREST'
+    $('#event-name').textContent=race.practice?'QUARTERBRIDGE':'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=paused?pauseHelp():feedback(race)
     showStandings(race.standings)
@@ -324,19 +321,15 @@ async function main(){
   await next(71)
   const world=new T.Group()
   scene.add(world)
-  const sea=landscape(world,maps)
-  const observe=village(world,maps,frontages)
+  const updateCourse=await mountainCourse(world,moving,maps,frontages)
   await next(82)
-  const plants=vegetation(world,maps)
-  const beacon=landmarks(world,maps,plants)
-  const wind=headland(world,maps,plants)
   const scatter=debris(world,moving)
   const animals=wildlife(moving)
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,race)
   await next(90)
   shareStaticBuffers(scene)
-  lightCourse(renderer,scene,world,maps.sky)
+  lightCourse(scene)
   await renderer.compileAsync(scene,camera)
   // Group opaque finishes that share one shader across each cube face.
   scene.traverse(obj=>{
@@ -346,12 +339,10 @@ async function main(){
   })
   function draw(frame){
     const contacts=machines(frame)
-    sea(frame,contacts)
-    observe(frame)
-    wind(frame)
+    updateCourse(frame,contacts)
     scatter(frame,camera)
     animals(frame)
-    render(frame,beacon)
+    render(frame)
   }
   // First use still uploads geometry and mip chains, and compiles the
   // shadow/reflective variants. Draw representative views under the
@@ -359,7 +350,7 @@ async function main(){
   const preview=newRace()
   const leads=preview.rivals.map(b=>b.s-preview.player.s)
   preview.time=-1 // reset the exposure history for the actual start
-  for(const s of [1230,570,196,17,0]){
+  for(const s of [548,321,156,17,0]){
     preview.player.s=s
     for(const [i,b] of preview.rivals.entries())b.s=s+leads[i]
     draw(preview)

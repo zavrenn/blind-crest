@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth,crowds,FINISH} from './track.js'
+import {rng,width,point,heading,mix,clamp,smooth,urban,FINISH} from './track.js'
 import {ground} from './landscape.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
@@ -141,7 +141,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
     if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||j===0&&[18.698,86,285,477,548,642,995,1105,1214,1568,1851].includes(start)
+    const marshal=starter||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,23014,39462,49848,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -428,11 +428,25 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
   return wave
 }
 
-export function spectators(scene,at){
+const crowds=[
+  [4,-1,10],[32,-1,14],[102,-1,17],[168,1,8],[239,1,7],[411,-1,9],[493,1,9],[525,-1,14],
+  [580,-1,6],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
+  [1855,1,7],[2084,-1,13],[2150,1,14],[2220,-1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
+  [4312,1,15],[6094,-1,10],[7684,1,14],[12390,-1,12],[15662,1,7],[20512,-1,8],[23014,1,19],
+  [27668,-1,12],[30770,1,14],[32340,1,9],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
+  [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
+]
+export function spectators(){
   const rider={value:0}
   const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),rider)
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
-  for(const crowd of crowds)group(scene,at(crowd.s),cloth,depth,crowd)
-  const wave=group(scene,at(FINISH),cloth,depth,{s:FINISH-1.55,side:1,n:1,area:'finish'})
-  return race=>{rider.value=race.player.s;wave(race)}
+  return {rider,build(scene,batch,from,to){
+    for(const [s,side,n] of crowds){
+      if(s<from||s>=to)continue
+      const area=s<150||s>2750&&s<2900?'fence':urban(s)?'paving':'bank'
+      const rails=area==='paving'&&![525,1107,1140,2084].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
+      group(scene,batch,cloth,depth,{s,side,n,area,rails})
+    }
+    if(to===FINISH)return group(scene,batch,cloth,depth,{s:FINISH-1.55,side:1,n:1,area:'finish'})
+  }}
 }

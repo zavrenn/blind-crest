@@ -202,18 +202,17 @@ export function shadeBikes(shader,light=riderLights[0]){
       'getSunLightInfo( sunLight, directLight );\n directLight.color *= closeShadow();'))
 }
 
-// Sunlight is fixed over this thirty-second run. Resolve the folds of
-// distant headlands once, before the moving shadow cascades take over.
+// Reuse the same terrain atlas as the camera advances around the island.
 const hills=new T.Matrix4()
 const relief=new T.DepthTexture(6144,3072,T.UnsignedIntType)
 relief.compareFunction=T.LessEqualCompare
 relief.minFilter=relief.magFilter=T.LinearFilter
-export function bakeTerrain(renderer,scene,land,direction){
-  const map=new T.WebGLRenderTarget(relief.image.width,relief.image.height,{depthTexture:relief,format:T.RedFormat})
+const terrainTarget=new T.WebGLRenderTarget(relief.image.width,relief.image.height,{depthTexture:relief,format:T.RedFormat})
+export function bakeTerrain(renderer,scene,land,direction,eye){
   const light=new T.OrthographicCamera()
   light.layers.set(6)
-  light.position.copy(direction).multiplyScalar(3100)
-  light.lookAt(0,0,0)
+  light.position.copy(direction).multiplyScalar(3100).add(eye)
+  light.lookAt(eye)
   light.updateMatrixWorld()
   const bounds=new T.Box3()
   for(const part of land.children){
@@ -231,7 +230,7 @@ export function bakeTerrain(renderer,scene,land,direction){
   hills.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
   scene.overrideMaterial=mask
   renderer.shadowMap.autoUpdate=false
-  renderer.setRenderTarget(map)
+  renderer.setRenderTarget(terrainTarget)
   renderer.render(scene,light)
   renderer.setRenderTarget(null)
   renderer.shadowMap.autoUpdate=true

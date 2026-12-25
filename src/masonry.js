@@ -91,7 +91,7 @@ export function wall(scene,mats,side,start,end,high){
       const red=r*(1.092-.178*slate-.19*damp),green=1+.061*damp,cool=blue*(.883+.222*slate-.327*damp)
       // Whitewash the ends of village walls and alternate dark and
       // light bands on the low inside stones at the apex.
-      const marked=side>0&&s>843&&s<941&&low<.387
+      const marked=side>0&&(s>1092&&s<1162||s>2090&&s<2167)&&low<.387
       const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46
       const paint=marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
       const endFace=next===end?1:prev===start?-1:0

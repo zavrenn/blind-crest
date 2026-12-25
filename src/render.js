@@ -7,7 +7,7 @@ import {slip,ridingPose} from './race.js'
 import {visibility} from './horizon.js'
 import {screenGlass,residue} from './cowling.js'
 import {bikeShadows,cockpitShadow,bakeTerrain,riderLights} from './contact.js'
-import {probeRange,sunFilter,cloudLight} from './daylight.js'
+import {probeRange,sunFilter,cloudLight,survey,lightCourse} from './daylight.js'
 import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath } from './model.js'
 
 
@@ -180,7 +180,8 @@ export function cameraRig(canvas,maps) {
   helmet.layers.set(3)
   helmet.layers.enable(5)
   scene.add(helmet)
-  let world,cull,pack
+  let world,cull,pack,revision=-1
+  const mapCentre=new T.Vector3(Infinity,0,0)
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   // The shield needs depth testing, but only its two colour outputs are sampled.
   const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2,resolveDepthBuffer:false})
@@ -597,7 +598,7 @@ export function cameraRig(canvas,maps) {
   const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
   const lastEye=new T.Vector3(),vibration=new T.Euler(0,0,0,'YXZ')
   renderer.initTexture(residue(11,true))
-  function render(race,beacon) {
+  function render(race) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
     const judder=race.bump*.03*Math.sin(s*1.22)
     const pitch=b.pitch+b.dive+b.rock
@@ -616,7 +617,6 @@ export function cameraRig(canvas,maps) {
       .0024*b.flutter-.021*b.shouldersV+.008*b.drivePulse)
     camera.quaternion.multiply(delta.setFromEuler(vibration))
     pane.material.uniforms.grime.value=residue(11,b.struck>=.5)
-    beacon(race.elapsed,camera.position)
     sky.position.copy(camera.position)
 
     ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
@@ -638,8 +638,6 @@ export function cameraRig(canvas,maps) {
     if(!cull){
       pack=scene.getObjectByName('opponents')
       world=scene.getObjectByName('terrain')
-      bakeTerrain(renderer,scene,world,skyDir)
-      cull=visibility(world)
       scene.matrixWorldAutoUpdate=false
       for(const i of fairings.keys()){
         const root=pack.children[i]
@@ -649,6 +647,20 @@ export function cameraRig(canvas,maps) {
         for(const part of glass.children)part.material.uniforms.roadDepth.value=target.depthTexture
         visor.add(glass)
       }
+    }
+    if(revision!==world.userData.revision){
+      revision=world.userData.revision
+      lightCourse(world)
+      cull=visibility(world)
+    }
+    if(mapCentre.distanceToSquared(camera.position)>235**2){
+      mapCentre.copy(camera.position)
+      for(const part of world.children){
+        part.visible=true
+        part.geometry.setDrawRange(0,Infinity)
+      }
+      survey(renderer,world,maps.sky,mapCentre)
+      bakeTerrain(renderer,scene,world,skyDir,mapCentre)
     }
     cull(camera.position)
     moving.visible=world.visible=true
