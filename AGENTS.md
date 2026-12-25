@@ -36,9 +36,8 @@ The visual benchmark is real helmet-camera racing footage.
 
 - Use the integrated browser to inspect and test the actual experience.
 - Evaluate visual quality both in motion and in individual frames.
-- Compare results against references and identify concrete discrepancies.
+- Validate realism against available real-world references. Identify and correct meaningful discrepancies.
 - Fix discrepancies, test again and repeat until the requested quality is achieved.
 - If an approach fails, investigate and try another within scope.
-- A successful build or working first implementation is insufficient.
 - Verify that changes introduce no regressions before declaring completion.
 - If genuinely blocked, report the specific blocker and remaining work.
