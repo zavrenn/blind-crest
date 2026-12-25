@@ -77,6 +77,11 @@ test('Ballaugh Bridge rises between a tight left and the village crossroads',()=
   assert.ok(elevation(27636)>elevation(27622)+.8)
   assert.ok(elevation(27636)>elevation(27650)+.7)
   assert.ok(pace(27636)>20&&pace(27636)<27)
+  for(const side of [-1,1]){
+    assert.ok(!boundaries(side).some(([a,b])=>a<27637&&b>27637))
+    assert.ok(vergeObstacles(side).some(([a,b,d])=>a<27637&&b>27637&&d<.5))
+    assert.ok(!paved(27637,side)&&setback(27637,side)<.51)
+  }
 })
 
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{

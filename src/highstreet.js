@@ -130,7 +130,11 @@ export function signPaint(){
     ctx.fillText('BALLAUGH BRIDGE',1222,827,556)
     ctx.font='bold 48px Arial'
     ctx.fillText('17 MILES',1222,900)
+    ctx.fillStyle='#18396b'
+    ctx.fillRect(1544,684,496,83)
+    ctx.font='italic 900 51px Arial'
     ctx.fillStyle='#fcf7e9'
+    ctx.fillText('MOUNTAIN COURSE',1792,727,465)
     ctx.fillRect(1544,783,496,87)
     ctx.font='italic 900 76px Arial'
     ctx.fillStyle='#9c2136'

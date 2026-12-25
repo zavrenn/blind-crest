@@ -147,14 +147,17 @@ export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.6
   [9770,1,6,.36],[10692,1,9,.47],[13978,-1,6,.3],[14408,1,5,.32],
   [15646,-1,5,.31],[15687,-1,4,.27],[21831,-1,8,.29],
   [22957,-1,47,.34],[24568,-1,5,.47],[24604,-1,1,.5],
-  [24718,1,2,.48],[24726,1,1,.43],[26583,-1,30,.45],[26657,-1,1,.63],[60701,-1,9,.32]]
+  [24718,1,2,.48],[24726,1,1,.43],[26583,-1,30,.45],[26657,-1,1,.63],
+  [27611,1,12,.35],[60701,-1,9,.32]]
 // Allow for the inflated packs and the projecting faces of the stones.
 const backing=[new Float32Array(LENGTH+1),new Float32Array(LENGTH+1)]
 for(const [s,side,count,distance] of airFences){
   const end=s+2.05*count
   const edge=backing[side>0?1:0]
   for(let i=Math.max(0,s-6);i<=Math.min(LENGTH,Math.ceil(end)+6);i++){
-    const ramp=smooth(s-6,s-1,i)*smooth(end+6,end+1,i)
+    // At Ballaugh the stone backing ends square against the ironwork.
+    const tail=s===27611?smooth(end+.41,end-.58,i):smooth(end+6,end+1,i)
+    const ramp=smooth(s-6,s-1,i)*tail
     edge[i]=Math.max(edge[i],(distance+.71)*ramp)
   }
 }
@@ -188,7 +191,8 @@ export function setback(s,side){
   const u=station(s),i=Math.floor(u)
   const extra=side<0?leftWidth:rightWidth
   const path=mix(extra[i],extra[i+1],u-i)
-  const bridge=smooth(2740,2792,u)*smooth(2930,2876,u)
+  const bridge=Math.max(smooth(2740,2792,u)*smooth(2930,2876,u),
+    smooth(27603,27617,u)*smooth(27653,27641,u))
   const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):
     Math.max(smooth(12650,12670,u)*smooth(12749,12727,u),
       smooth(21011,21023,u)*smooth(21094,21068,u))
@@ -207,6 +211,8 @@ function uninterrupted(side){
   const gaps=junctionsBySide[side>0?1:0].map(([a,b])=>[a,b])
   gaps.push([2806,2848],[41500,43020],[43143,46000],[46112,48500],[48650,49780],[49950,52110],
     [52372,54370],[54500,55340])
+  // The bridge plinths replace the pavement up to the two side roads.
+  gaps.push([side<0?27617:27635.6,27651])
   if(side<0)gaps.push([0,246],[4399,4436],[60620,LENGTH])
   gaps.sort((a,b)=>a[0]-b[0])
   let start=0
@@ -368,7 +374,8 @@ const verges=[
   [27383,0,2.22,0,1.19],[27393,0,1.28,0,1.89],
   [27423,0,2.42,0,1.23],[27433,0,2.12,0,0],[27463,0,2.48,0,1.99],
   [27481,0,1.19,.74,1.63],[27488,0,0,.74,1.63],[27501,0,0,0,0],
-  [27536,0,0,0,1.08],[27563,0,0,0,1.34],[27587,.82,0,0,1.74],[27600]
+  [27536,0,0,0,1.08],[27563,0,0,0,1.34],[27587,.82,0,0,1.74],
+  [27600,.92,0,0,1.13],[27611,.92,0,.83,0],[27650]
 ]
 
 function limits(side){
@@ -390,6 +397,7 @@ const leftWalls=limits(-1),rightWalls=limits(1)
 export const boundaries=side=>side<0?leftWalls:rightWalls
 
 export const boards=[1815,1865,1915,1965,2015,2065]
-const obstacles=side=>[[2806,2848,.71],...airFences.filter(a=>a[1]===side).map(([s,,n,d])=>[s,s+n*2.05,d-.035])]
+const obstacles=side=>[[2806,2848,.71],[side<0?27617:27635.6,27641,.32],
+  ...airFences.filter(a=>a[1]===side).map(([s,,n,d])=>[s,s+n*2.05,d-.035])]
 const leftObstacles=obstacles(-1),rightObstacles=obstacles(1)
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles

@@ -185,6 +185,13 @@ test('village plots meet the kerb near the road and the surveyed hills further o
   }
 })
 
+test('the stream passes below Ballaugh Bridge without cutting into the kerbs',()=>{
+  for(const [s,x] of [[27625,-8.4],[27634,-5.2],[27637,6.7],[27636,11.3]]){
+    assert.ok(landPoint(heights,s,x)[1]<32.94)
+    assert.ok(ground(s,Math.sign(x)*(width(s)+.32))>-.1)
+  }
+})
+
 test('the side roads follow their mapped skew through the grass banks',()=>{
   for(const side of [-1,1]){
     for(const [a,b,skew] of junctionsBySide[side>0?1:0]){

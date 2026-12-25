@@ -14,7 +14,8 @@ function airFence({pads,trim},start,side,n,distance){
   for(let j=0;j<n;j++){
     const s=start+2.05*j
     let panel=j%4<2?red:alternate
-    if(start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
+    if(start===27611)panel=color(0x153562)
+    else if(start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===22957||start===26583)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078

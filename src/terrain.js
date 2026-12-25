@@ -30,6 +30,14 @@ export function ground(distance,x,clearance){
 function bankHeight(s,x,d){
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
   if(urban(s)){
+    // The Ballaugh stream runs along the left gardens, then crosses
+    // obliquely below the deck and turns away from Ballaugh Glen Road.
+    if(s>27590&&s<27641&&d>.43){
+      const offset=x<0?x+11-.0096*Math.max(0,s-27608)**2:s-27637.5+.19*(x-5.1)
+      const bank=smooth(.43,1.45,d)*smooth(3.55,1.46,Math.abs(offset))
+      const channel=smooth(27590,27600,s)*smooth(22,14,d)*bank
+      if(channel>0)return mix(-.05,32.29+rough-point(s,x)[1],channel)
+    }
     if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))

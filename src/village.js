@@ -641,7 +641,7 @@ function pad(batch,s,x,height) {
   const foot=ground(s,x)
   const base=point(s,x,foot-.026)
   const top=point(s,x,foot+height)
-  const fabric=color(0xd5211a).multiplyScalar(.637+.14*Math.cos(s))
+  const fabric=color(s===27602?0x143a77:0xd5211a).multiplyScalar(.637+.14*Math.cos(s))
   const straps=[.181,.566,.951]
   const cinch=(u,v)=>v+.006*Math.cos(u*TAU+seed)+.002*Math.sin(u*TAU*3+v)
   const cross=(u,v,wrap=0)=>{
@@ -1031,10 +1031,10 @@ export function streets(section,batch,from,to,heights){
   if(to>24522&&from<24612)pavement(batch,1,Math.max(24522,from),Math.min(24612,to),24522,24612,true)
   if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
   for(const s of [23839,23883,27016])if(s>=from&&s<to)lamp(batch,s,-1)
-  for(const s of [22692,22736,22778,22826,22876,22922,23953])if(s>=from&&s<to)lamp(batch,s,1)
+  for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27600||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<27656||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

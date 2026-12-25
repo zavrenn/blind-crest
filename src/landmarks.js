@@ -283,6 +283,63 @@ function ballacurnFence(trim,from,to){
   }
 }
 
+// The ironwork follows the hump and sweeps away from the course into
+// Station Road and Ballaugh Glen Road at two different radii.
+function ballaughRails({trim,parget},side){
+  const left=side<0,start=left?27617:27635.6,turn=left?27639:27640.7
+  const radius=left?5.1:4.72,run=turn-start
+  const length=run+radius*Math.PI*.5
+  const spans=Math.round(length/.312)
+  const whitewash=scale(white,1.81)
+  const p=(i,h,offset=0)=>{
+    const t=i*length/spans,angle=Math.max(0,t-run)/radius
+    const s=start+Math.min(run,t)+Math.sin(angle)*(radius-offset)
+    const d=.37+radius-(radius-offset)*Math.cos(angle)
+    return point(s,side*(width(s)+d),h)
+  }
+  const base=left?.232:.331
+  const rail=(a,b,r,tint)=>trim.line(a,b,r,tint,r,5)
+  for(let i=0;i<spans;i++){
+    const colour=left&&Math.floor(i/2)%2===0?black:whitewash
+    const face=(j,h)=>p(j,h,-.211)
+    const toe=(j,h)=>p(j,h,-.238)
+    const back=(j,h)=>p(j,h,.19)
+    trim.quad(toe(i,-.44),toe(i+1,-.44),toe(i+1,base-.031),toe(i,base-.031),colour,.32,.73,0,0,iron)
+    trim.quad(toe(i,base-.031),toe(i+1,base-.031),face(i+1,base),face(i,base),colour)
+    trim.quad(face(i,base),face(i+1,base),back(i+1,base),back(i,base),colour)
+    parget.quad(back(i+1,-3.51),back(i,-3.51),back(i,base),back(i+1,base),whitewash,.31,3.46,i*.31,0,iron)
+    // Slender white uprights sit in pairs below the black half hoops.
+    for(const j of [i,i+.5])rail(p(j,base-.013),p(j,1.109),i%6===0&&j===i?.024:.014,whitewash)
+    rail(p(i,1.106),p(i+1,1.106),.018,black)
+    rail(p(i,1.259),p(i+1,1.259),.022,black)
+    let last=p(i,1.106)
+    for(let j=1;j<=6;j++){
+      const a=j*Math.PI/6
+      const end=p(i+.5-.5*Math.cos(a),1.106+.15*Math.sin(a))
+      rail(last,end,.012,black)
+      last=end
+    }
+  }
+  for(const j of [0,spans]){
+    const angle=j?heading(turn)+side*Math.PI*.5:heading(start)
+    parget.box(p(j,-.32),.516,1.53,.42,angle,whitewash,grey)
+    trim.box(p(j,1.21),.538,.074,.46,angle,whitewash)
+  }
+}
+
+// Four lengths of printed vinyl over the outside of the left-hander.
+// Keep each strip close to the curved face of the inflated packs.
+function ballaughCovers({sign}){
+  for(let i=0;i<4;i++){
+    const p=(j,h)=>{
+      const s=27611.05+i*6.15+j*.605
+      return point(s,width(s)+.291,h+.009*Math.sin(j*2.1+i))
+    }
+    for(let j=0;j<10;j++)sign.quad(p(j+1,.157),p(j,.157),p(j,.929),p(j+1,.929),white,
+      49.4/2048,81/2048,(1545+(9-j)*49.4)/2048,258/2048)
+  }
+}
+
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -406,6 +463,21 @@ export function landmarks(batch,from,to){
     for(let j=0;j<156;j++){
       const t=j*.212,s=27554+t,x=-width(s)-Math.min(8,2.27+.55*(27587-s))
       if(s>=from&&s<to)plank(s,x,heading(s)+(s>27576.6?.5:0),scale(cream,.66+.115*Math.sin(j*19.8)))
+    }
+  }
+
+  if(here(27611))ballaughCovers(batch)
+  if(here(27634)){
+    for(const side of [-1,1])ballaughRails(batch,side)
+    // The water stays nearly level underneath the rising deck.
+    const surface=(s,x)=>{
+      const [u,,v]=point(s,x)
+      return [u,32.94+.012*x+.006*Math.cos(u+v*3),v]
+    }
+    const water=color(0x31494a)
+    for(let s=27590;s<27641;s++){
+      const x=s>27628?25:0
+      batch.window.quad(surface(s,-15),surface(s+1,-15),surface(s+1,x),surface(s,x),water,.78,(15+x)*.61,s*.78)
     }
   }
 
