@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [the local game](http://127.0.0.1:5188/). The game loads its assets locally and synthesizes the audio in your browser.
+Open [the local game](http://127.0.0.1:5188/). All game assets are served locally.
 
 ## Controls
 
@@ -46,7 +46,7 @@ Press **B** from the start screen to practice just this section. You start at sp
 - The simulation runs at 180 Hz and interpolates the bikes between physics steps for display. Each rival chooses a line, braking point and passing side. A light brush can cost speed, while a hard impact can end the race.
 - The motorcycle model combines automatic shifting, drag, tyre grip, suspension travel and a ballistic jump. Steering assistance follows shallow curves and fades as lateral acceleration rises. The rider and helmet camera respond to lean, acceleration, braking and landing.
 - Three.js r188 renders the course with WebGL 2, two shadow cascades, HDR lighting and custom road, water and wheel shaders. The camera pass meters exposure and separates the bikes from the scenery’s motion blur.
-- Web Audio synthesizes four engine sounds, wind and mechanical noise.
+- Web Audio mixes four synthesized engines, wind and mechanical noise with intake and breathing samples.
 
 ## Development
 

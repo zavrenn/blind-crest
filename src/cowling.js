@@ -16,9 +16,13 @@ function arc(u,v){
   return [.262*t,y+(crown-y)*v,z+(-.56+.053*t*t-z)*v-depth]
 }
 
-function residue(){
-  const random=rng(716)
-  return canvasMap(1536,640,(c,w,h)=>{
+// Keep the glass scratches fixed when a fresh strike lands on the screen.
+const glassMaps=new Map()
+export function residue(number,struck=false){
+  const key=struck?'11+':number
+  if(glassMaps.has(key))return glassMaps.get(key)
+  const random=rng(705+number)
+  const map=canvasMap(1536,640,(c,w,h)=>{
     function speck(x,y,r,tint){
       c.fillStyle=tint
       c.beginPath()
@@ -32,8 +36,10 @@ function residue(){
     }
     // Small radiating marks, bits of trapped grit and longer streaks
     // drawn out by air flowing up and around the bubble.
-    for(const [u,v,size] of [[.102,.418,19],[.277,.36,7.8],[.237,.532,4.3],[.81,.25,13],
-      [.909,.385,6],[.532,.801,4.5],[.382,.527,3.1],[.548,.232,6.1],[.872,.405,3.2],[.132,.427,5]]){
+    const strikes=number===11?[[.102,.418,19],[.277,.36,7.8],[.237,.532,4.3],[.81,.25,13],
+      [.909,.385,6],[.532,.801,4.5],[.382,.527,3.1],[.548,.232,6.1],[.872,.405,3.2],[.132,.427,5]]:
+      [[.76,.47,17],[.337,.236,9],[.18,.536,5],[.53,.726,4],[.802,.39,7],[.611,.517,4],[.285,.34,6]]
+    function strike(u,v,size){
       const x=w*u,y=h*v,dir=(u-.5)*1.56
       c.save()
       c.translate(x,y)
@@ -54,6 +60,7 @@ function residue(){
       speck(r*.22,r*.27,.42*r,'#452612b7')
       c.restore()
     }
+    for(const hit of strikes)strike(...hit)
     for(let j=0;j<414;j++){
       const x=random()*w,y=random()*h
       c.strokeStyle=j%2?'#fffde837':'#1415121d';c.lineWidth=random()*.87+.26
@@ -66,7 +73,11 @@ function residue(){
       c.lineWidth=.411+random()*.866
       c.strokeStyle=j%4?'#fafffd2d':'#fffeca65';c.stroke()
     }
+    // Draw last so every scratch and existing speck remains fixed.
+    if(struck)strike(.331,.205,27)
   })
+  glassMaps.set(key,map)
+  return map
 }
 
 // This glass moves with the bike. Composite it after integrating motion in
@@ -85,7 +96,7 @@ export function screenGlass(depth,direction){
     b.vertex(p,[1,1,1],u,t-reach/Math.max(.036,.206-.205*r*r))
   }),new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue()},surroundings,controls,overStem,shutterPath,toSun:{value:direction}},
+    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue(11)},surroundings,controls,overStem,shutterPath,toSun:{value:direction}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){

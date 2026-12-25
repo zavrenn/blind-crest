@@ -7,6 +7,10 @@ import {personalBest,feedback,braking} from './results.js'
 import {landscape} from './landscape.js'
 import {village} from './village.js'
 import {vegetation} from './vegetation.js'
+import {landmarks} from './landmarks.js'
+import {headland} from './headland.js'
+import {debris} from './debris.js'
+import {wildlife} from './wildlife.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
 import {keyMap,readControls,readPad,touchSteer} from './controls.js'
@@ -23,12 +27,13 @@ let race=rollingStart(),mode='loading',dirty=true,then=0,bank=0,coasting=false
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
-const poseKeys=['head','buffet','reach','lift','following','look','bump','time','sight','horizon','tilt','sway']
+const poseKeys=['elapsed','head','buffet','reach','lift','following','look','bump','time','sight','horizon','tilt','sway']
 function remember(){
   for(const [i,b] of race.riders.entries())Object.assign(previous.riders[i],b)
   for(const k of poseKeys)previous[k]=race[k]
 }
 function interpolate(){
+  pose.wakes=race.wakes
   const t=bank/STEP
   for(const k of poseKeys)pose[k]=previous[k]+t*(race[k]-previous[k])
   for(const [i,b] of race.riders.entries()){
@@ -314,7 +319,7 @@ for(const b of arrows){
 T.DefaultLoadingManager.onProgress=(_,done,total)=>progress.value=67*done/total
 async function main(){
   const maps=await textures()
-  const {scene,renderer,render,bike,camera}=cameraRig($('#game'),maps)
+  const {scene,renderer,render,bike,camera,moving}=cameraRig($('#game'),maps)
   const next=async value=>{progress.value=value;await new Promise(requestAnimationFrame)}
   await next(71)
   const world=new T.Group()
@@ -322,7 +327,11 @@ async function main(){
   const sea=landscape(world,maps)
   const observe=village(world,maps,frontages)
   await next(82)
-  vegetation(world,maps)
+  const plants=vegetation(world,maps)
+  const beacon=landmarks(world,maps,plants)
+  const wind=headland(world,maps,plants)
+  const scatter=debris(world,moving)
+  const animals=wildlife(moving)
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,race)
   await next(90)
@@ -339,7 +348,10 @@ async function main(){
     const contacts=machines(frame)
     sea(frame,contacts)
     observe(frame)
-    render(frame)
+    wind(frame)
+    scatter(frame,camera)
+    animals(frame)
+    render(frame,beacon)
   }
   // First use still uploads geometry and mip chains, and compiles the
   // shadow/reflective variants. Draw representative views under the

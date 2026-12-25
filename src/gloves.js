@@ -64,13 +64,13 @@ export function gloveMaterials(m,blue) {
   grain.repeat.set(blue?.559:1.437,blue?.491:1.624);grain.needsUpdate=true
   const grainScale=new T.Vector2().setScalar(blue?1.38:.89)
   const options={normalMap:grain,normalScale:grainScale,clearcoatNormalMap:grain,
-    clearcoatNormalScale:grainScale,clearcoat:blue?.153:.362,clearcoatRoughness:blue?.221:.201}
+    clearcoatNormalScale:grainScale,clearcoat:blue?.153:.192,clearcoatRoughness:blue?.221:.321}
   const shellGrain=grain.clone()
   shellGrain.repeat.set(blue?.21:.172,blue?.089:.239)
   shellGrain.needsUpdate=true
   return {
     skin:finish(blue?0xe6e2de:0xf3efe8,blue?.392:.347,.059,{map,...options}),
-    trim:finish(blue?0x18181d:0x18171b,blue?.556:.39,.04,options),
+    trim:finish(blue?0x18181d:0x18171b,blue?.556:.486,.04,options),
     stitch:finish(blue?0x806959:0xb79e68,.483,.093),
     shell:finish(blue?0x252428:0x1f1d1d,blue?.333:.382,.027,{specularIntensity:.635,clearcoat:.157,clearcoatRoughness:.244,
       normalMap:shellGrain,normalScale:new T.Vector2(1.47,1.43),
@@ -178,6 +178,14 @@ export function glove(owner,m,cloth,i,center,player=false){
     const z=-.006+i*x*.212
     const finger=group(o,[x,.004,z])
     finger.rotation.y=-i*.17
+    if(!player){
+      // The middle knuckle projects furthest. Tuck the little finger
+      // down around the grip and keep the padded edges touching.
+      const length=[.82,.967,1.055,.99][j]
+      finger.scale.set(1.03,length,length)
+      finger.position.x*=.923
+      finger.rotation.x=.13-.059*j
+    }
     const end=j===0?.89:1
     const grip=loft(finger,cloth.trim,[[0,.006,.017,.012,.025],[0,.016,-.006,.015,.026],
       [0,.016,-.023,.014,.022],[0,.01,-.035,.014,.016],[0,.001,-.039,.011,.013]],.85)
@@ -188,8 +196,7 @@ export function glove(owner,m,cloth,i,center,player=false){
     for(let k=0;k<3;k++){
       tube(finger,m.rubber,[[-.011,.028-k*.003,-.024-k*.003],[0,.037-k*.003,-.024-k*.003],[.01,.029-k*.003,-.024-k*.003]],.00141)
     }
-    // These fingers stay wrapped around the grip. Only the two brake
-    // fingers below need separate joints and draws.
+    // The curled fingers move together with the palm.
     finger.updateMatrix()
     for(const part of [...finger.children]){
       part.applyMatrix4(finger.matrix)
@@ -201,8 +208,9 @@ export function glove(owner,m,cloth,i,center,player=false){
   // Bind the outer edge where the two folded pieces meet.
   const thumb=loft(o,cloth.trim,[[-i*.018,.004,.094,.024,.021],[-i*.028,.004,.074,.028,.028],
     [-i*.038,-.002,.056,.026,.03],[-i*.044,-.01,.034,.023,.026],
-    [-i*.049,-.023,.013,.016,.021],[-i*.05,-.032,-.005,.014,.014],
-    [-i*.046,-.033,-.022,.012,.011],[-i*.044,-.028,-.036,.003,.004]],.974,'z',48,8)
+    [-i*.049,-.023,.013,.017,.021],[-i*.05,-.032,-.005,.016,.016],
+    [-i*.046,-.033,-.026,.014,.014],[-i*.044,-.031,-.035,.007,.007],
+    [-i*.044,-.03,-.037,.001,.001]],.974,'z',48,8)
   const thumbLine=(start,end,r,material,offset)=>{
     const {position,normal}=thumb.geometry.attributes
     const edge=[]

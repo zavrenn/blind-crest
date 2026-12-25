@@ -5,8 +5,8 @@ import { smooth, point, heading } from './track.js'
 
 import {slip,ridingPose} from './race.js'
 import {visibility} from './horizon.js'
-import {screenGlass} from './cowling.js'
-import {bikeShadows,bakeTerrain,riderLights} from './contact.js'
+import {screenGlass,residue} from './cowling.js'
+import {bikeShadows,cockpitShadow,bakeTerrain,riderLights} from './contact.js'
 import {probeRange,sunFilter,cloudLight} from './daylight.js'
 import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath } from './model.js'
 
@@ -76,7 +76,7 @@ export function cameraRig(canvas,maps) {
   // of that probe so the glass only reflects the view behind the rider.
   camera.layers.enable(4)
   scene.environment=maps.environment
-  scene.environmentIntensity=.338
+  scene.environmentIntensity=.305
   // Align the bright bank around the sun in the original panorama.
   scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
@@ -93,6 +93,8 @@ export function cameraRig(canvas,maps) {
       void main(){
         vec3 d=normalize(ray);
         vec2 uv=skyUv(d);
+        // Centre the bright part of the original panorama on the light.
+        uv.y-=.046*smoothstep(.72,.96,dot(d,lightPos))*smoothstep(.08,.44,d.y);
         vec3 raw=texture2D(sky,uv).rgb;
         vec2 pixel=1./vec2(textureSize(sky,0));
         vec2 q=pixel*vec2(1.,-1.);
@@ -123,13 +125,19 @@ export function cameraRig(canvas,maps) {
         vec3 halo=vec3(1.,.928,.791)*(.28*pow(nearSun,9.)+.707*pow(nearSun,72.)+3.48*pow(nearSun,644.));
         vec3 blue=vec3(.024,.047,.086)*smoothstep(-.09,.19,d.y)*(1.-white);
         gl_FragColor=vec4(mix(vec3(.711,.841,1.161),skyColor+blue+halo,smoothstep(-.006,.027,d.y)),1.);
+        float glare=pow(nearSun,10.);
+        // Keep the shape of the cloud bank in the light behind the jump.
+        // The bright solar core is small enough to disappear behind the rider.
+        float rolloff=mix(.59,.932,smoothstep(0.,.16,d.y));
+        gl_FragColor.rgb*=vec3(1.06,1.,.9)*(1.-rolloff*smoothstep(.645,.997,nearSun));
+        gl_FragColor.rgb+=vec3(1.,.61,.245)*(.034*glare+.38*pow(nearSun,199.)+23.*pow(nearSun,28000.));
       }`
   }))
   // Let the opaque scenery reject covered sky pixels in the helmet
   // and all six reflection views before running the sky shader.
   sky.renderOrder=100
   scene.add(sky)
-  const sun=new SunLight(0xfff4e3,sunlight)
+  const sun=new SunLight(0xffdfb1,sunlight)
   sun.castShadow=true
   sun.shadow.mapSize.set(4096,4096)
   sun.position.copy(skyDir)
@@ -137,7 +145,7 @@ export function cameraRig(canvas,maps) {
   sun.shadow.bias=-.000032
   sun.shadow.normalBias=.00361
   sun.shadow.radius=.894
-  const diffuse=new T.HemisphereLight(0xb6d5ff,0xe5c29a,.618)
+  const diffuse=new T.HemisphereLight(0xb6d5ff,0xe5c29a,.874)
   sun.layers.enable(3)
   sun.layers.enable(7)
   const drivingLayers=camera.layers.mask
@@ -156,7 +164,7 @@ export function cameraRig(canvas,maps) {
     type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const field=new T.Frustum(),view=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.62)
-  const fairings=riderLights.map(light=>{
+  const fairings=riderLights.slice(0,-1).map(light=>{
     const map=new T.WebGLCubeRenderTarget(384,{
       type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
     })
@@ -250,13 +258,14 @@ export function cameraRig(canvas,maps) {
   // the shutter so stone seams, leaf edges and the verge smear with the road.
   const lens={value:new T.Vector2()},invSize={value:new T.Vector2()}
   const darken=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms:{planes,lens,invSize,zMap:{value:target.depthTexture},source:{value:target.texture},
+    uniforms:{planes,lens,invSize,vehicle:{value:false},zMap:{value:target.depthTexture},source:{value:target.texture},
       ...sunFilter,eye:{value:camera.matrixWorld},sunAtlas:{value:null},
       nearLight:{value:sun.shadow.getMatrix(0)},farLight:{value:sun.shadow.getMatrix(1)}},
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform highp sampler2D zMap,source;
     ${cloudLight}
     uniform highp sampler2DShadow sunAtlas;
+    uniform bool vehicle;
     uniform mat4 eye,nearLight,farLight;
     uniform vec2 lens,invSize,planes;
     varying vec2 v;
@@ -290,6 +299,8 @@ export function cameraRig(canvas,maps) {
       // The longest rays into the sky leave the low haze above
       // the road. Only the segment in the marine layer scatters.
       float depth=.00106*(length(ray)-3.)*exp(-.052*max(0.,ray.y));
+      // The exposed summit sits above most of the sea mist.
+      depth*=exp(-.046*max(0.,eye[3].y+.5*min(ray.y,0.)-6.));
       vec3 beam=vec3(1.,.898,.763)*through*(lit/12.)*phase;
       return mix(rgb,beam,1.-exp(-depth));
     }
@@ -304,18 +315,24 @@ export function cameraRig(canvas,maps) {
       vec3 b=pos-unproject(uv-dy,depthAt(uv-dy)),t=unproject(uv+dy,depthAt(uv+dy))-pos;
       vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t));
       float radius=clamp(z*.112,.045,1.06);
-      vec2 stepSize=lens*radius/z;
+      // A separate, shorter radius resolves space between small moving
+      // parts. The baked visibility already covers deep engine cavities.
+      float closeRadius=clamp(.013*z,.019,.073);
+      if(vehicle)radius=min(radius,.29);
+      vec2 stepSize=lens/z;
       vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
       float sum=0.;
-      for(int i=0;i<28;i++){
-        float t=(float(i)+.7)/28.;
-        vec2 q=uv+floor(dir*stepSize*(.035+t*t)/invSize+.5)*invSize;
+      int taps=vehicle?42:28;
+      for(int i=0;i<taps;i++){
+        float span=vehicle&&i%2==1?closeRadius:radius;
+        float t=(float(i)+.7)/float(taps);
+        vec2 q=uv+floor(dir*stepSize*span*(.035+t*t)/invSize+.5)*invSize;
         vec3 d=unproject(q,depthAt(q))-pos;
         float lengthD=length(d);
-        sum+=max(0.,dot(normal,d)/max(lengthD,.0001)-.065)*(1.-smoothstep(.12,1.,lengthD/radius));
+        sum+=max(0.,dot(normal,d)/max(lengthD,.0001)-.065)*(1.-smoothstep(.12,1.,lengthD/span));
         dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
       }
-      return max(.28,1.-sum*.104);
+      return vehicle?max(.38,1.-sum*.061):max(.28,1.-sum*.104);
     }
 
     void main(){
@@ -324,6 +341,9 @@ export function cameraRig(canvas,maps) {
       float z=depthAt(v);
       float seed=hash(floor(gl_FragCoord.xy));
       float ao=occlusion(v,z,seed);
+      // Do not multiply a reflection of the open sky by the same
+      // visibility as ambient diffuse light in the adjacent recess.
+      if(vehicle)ao=mix(ao,1.,.69*smoothstep(.24,1.2,max(c.r,max(c.g,c.b))));
       gl_FragColor=vec4(scatterAir(c.rgb*ao,z,seed),c.a);
     }`
   }))
@@ -332,7 +352,7 @@ export function cameraRig(canvas,maps) {
     uniforms:{
       ...layers,metering:{value:null},zMap:{value:target.depthTexture},
       windshield:{value:shield.texture},warp:{value:shield.textures[1]},glare:{value:glareMap.texture},velocity:{value:new T.Vector3()},
-      rotation:{value:new T.Vector3()},invSize,lens,planes,frame:{value:0}
+      rotation:{value:new T.Vector3()},sunView:{value:new T.Vector3()},invSize,lens,planes,frame:{value:0}
     },
     vertexShader:`varying vec2 v;
     void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`,
@@ -342,7 +362,7 @@ export function cameraRig(canvas,maps) {
       return .25*(textureLod(glare,uv-d,lod).rgb+textureLod(glare,uv+d,lod).rgb
         +textureLod(glare,uv-vec2(d.x,-d.y),lod).rgb+textureLod(glare,uv+vec2(d.x,-d.y),lod).rgb);
     }
-    uniform vec3 velocity,rotation;
+    uniform vec3 velocity,rotation,sunView;
     uniform vec2 invSize, lens, planes;
     uniform float frame;
     varying vec2 v;
@@ -404,8 +424,9 @@ export function cameraRig(canvas,maps) {
       if(pane.a>0. || edge>0. || textureLod(windshield,uv+vec2(pixel.x,-pixel.y),0.).a>0. ||
          textureLod(windshield,uv-vec2(pixel.x,-pixel.y),0.).a>0.){
         float remote=max(distortion.z,max(textureLod(warp,uv+pixel,0.).z,textureLod(warp,uv-pixel,0.).z));
-        float coc=mix(.00241,.00055,smoothstep(.01,.26,remote));
-        vec2 d=vec2(.851,.526)*coc*lens;
+        // Limit distant glints to the width of a pixel.
+        vec2 coc=mix(.00241*lens,min(.00055*lens,1.15*invSize),smoothstep(.01,.26,remote));
+        vec2 d=vec2(.851,.526)*coc;
         for(int i=0;i<29;i++){
           vec2 p=uv+d*sqrt((float(i)+.4)/samples);
           pane+=textureLod(windshield,p,0.);
@@ -419,8 +440,7 @@ export function cameraRig(canvas,maps) {
       float z=textureLod(zMap,uv,0.).x;
       float inv=mix(1./planes.x,1./planes.y,z);
       vec4 bike=texture2D(riderMap,uv);
-      // Integrate the near cockpit over the aperture. Filter premultiplied
-      // light and coverage together, including just outside the silhouette.
+      // Filter the near cockpit and its coverage together.
       float focusZ=z;
       if(bike.a<1.){
         vec2 d=lens*.00121,q=vec2(-d.x,d.y);
@@ -442,12 +462,15 @@ export function cameraRig(canvas,maps) {
       vec3 spin=cross(ray,rotation);
       vec2 translation=(velocity.xy+ray.xy*velocity.z)*lens;
       vec2 angular=(spin.xy+ray.xy*spin.z)*lens;
-      vec3 c=bike.rgb;
+      vec3 roadLight=vec3(0.);
+
       float seed=hash(gl_FragCoord.xy+frame);
       if(bike.a<1.) {
-        // Mixed pixels can contain the depth of the bike. Use the
-        // neighbouring scenery for their shutter speed instead.
+        // Prefer neighbouring terrain at the outline. Inside a spinning
+        // wheel all the neighbours can be partly covered by spokes.
+        // Their depth still belongs to the road behind them.
         float rate=crossing(uv,translation,bike.a>0.?0.:min(1./.32,inv));
+        if(bike.a>0.&&rate==0.)rate=min(.93,inv);
         vec2 smear=translation*rate+angular;
         smear/=max(1.,length(smear)*9.48);
         // Blur the road along the exposure, keeping the moving shadow
@@ -467,12 +490,28 @@ export function cameraRig(canvas,maps) {
           road+=min(b.rgb,vec3(96.))*w;
           count+=w;
         }
-        c+=(1.-bike.a)*road/count;
+        roadLight=road/count;
       }
-      vec3 bloom=.036*scatter(uv,0.)+.035*scatter(uv,1.)+.034*scatter(uv,2.)
-        +.029*scatter(uv,3.)+.024*scatter(uv,4.)+.015*scatter(uv,5.);
-      c=((c+bloom)*(1.-pane.a)+pane.rgb)*(1.294-.425*r2)*texture2D(metering,vec2(.5)).r;
-      c=filmic(c);
+      vec3 bloom=.033*scatter(uv,0.)+.034*scatter(uv,1.)+.032*scatter(uv,2.)
+        +.027*scatter(uv,3.)+.021*scatter(uv,4.)+.014*scatter(uv,5.);
+      // Scatter only the exposed highlight energy. The soft outer lobe
+      // reaches past a spoke or helmet when silhouetted against the sky.
+      bloom+=vec3(1.,.894,.787)*(.008*scatter(uv,6.)+.004*scatter(uv,7.));
+      // Veiling glare fades as the rider masks the solar disc.
+      if(sunView.z<-.65){
+        vec2 sun=.5-lens*sunView.xy/sunView.z;
+        vec2 edge=.5-abs(sun-.5);
+        float visible=smoothstep(-.012,.022,min(edge.x,edge.y))*smoothstep(1.05,5.85,textureLod(glare,sun,4.).r);
+        vec2 d=(uv-sun)/lens;
+        float r=dot(d,d);
+        bloom+=visible*vec3(1.,.667,.36)*(.014/(1.+r*55.)+.249/(1.+r*591.));
+      }
+      // Tone map the sky and spokes separately so bright sky doesn't
+      // wash out the spinning wheel.
+      float light=(1.294-.425*r2)*texture2D(metering,vec2(.5)).r;
+      vec3 scatterLight=(bloom*(1.-pane.a)+pane.rgb)*light;
+      vec3 c=bike.a>=1.?vec3(0.):filmic(roadLight*(1.-pane.a)*light+scatterLight);
+      if(bike.a>0.)c=mix(c,filmic(bike.rgb*(1.-pane.a)*light/bike.a+scatterLight),bike.a);
       // Low-end toe and a small black level retain shape in the fairing.
       // Ease back the chroma before bringing up the deepest shadows.
       c=pow(c*vec3(1.014,1.,.992),vec3(.49));
@@ -528,7 +567,7 @@ export function cameraRig(canvas,maps) {
       vec2 pos=gl_FragCoord.xy+frame;
       float n=noise(pos)+noise(pos.yx*1.754)-1.;
       float detail=smoothstep(.002,.023,abs(fine)+abs(medium));
-      c+=mix(.006,.021,detail)*n;
+      c+=mix(.009,.018,detail)*n*(1.-.67*smoothstep(.74,1.,l));
       gl_FragColor=vec4(c,1.);
     }`
   }))
@@ -553,22 +592,31 @@ export function cameraRig(canvas,maps) {
   }
   resize()
   addEventListener('resize',resize)
-  const bike=new T.Group()
-  scene.add(bike)
+  const bike=new T.Group(),moving=new T.Group()
+  scene.add(bike,moving)
   const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
-  const lastEye=new T.Vector3()
-  function render(race) {
+  const lastEye=new T.Vector3(),vibration=new T.Euler(0,0,0,'YXZ')
+  renderer.initTexture(residue(11,true))
+  function render(race,beacon) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
     const judder=race.bump*.03*Math.sin(s*1.22)
     const pitch=b.pitch+b.dive+b.rock
     bike.position.set(...point(s,b.x,b.air+b.heave+b.ripple))
     const {roll,x,y,z}=ridingPose(race)
     bike.rotation.set(pitch,-a-slip(b),-roll,'YXZ')
-    camera.position.set(x,y,z)
+    camera.position.set(x+.004*b.flutter,y+.28*b.weight-.016*b.bend+.003*b.breath,z+.048*b.bend)
     camera.position.applyQuaternion(bike.quaternion).add(bike.position)
     camera.rotation.set(race.horizon+.21*b.rock+judder,
       race.sight-heading(s)-.47*race.buffet,
       race.tilt-judder+.674*race.buffet,'YXZ')
+    // The fork transmits a different impulse from the seat. Resolve
+    // this small rotation in helmet axes, including at full lean.
+    const kick=.017*(b.forkPulse-b.drivePulse)+.29*b.rock
+    vibration.set(kick-.112*b.chin+.0027*b.flutter,.0046*b.flutter-.016*(b.shoulders-b.hips),
+      .0024*b.flutter-.021*b.shouldersV+.008*b.drivePulse)
+    camera.quaternion.multiply(delta.setFromEuler(vibration))
+    pane.material.uniforms.grime.value=residue(11,b.struck>=.5)
+    beacon(race.elapsed,camera.position)
     sky.position.copy(camera.position)
 
     ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
@@ -585,6 +633,7 @@ export function cameraRig(canvas,maps) {
     lastEye.copy(camera.position)
     lastOrientation.copy(camera.quaternion)
     pass.uniforms.velocity.value.copy(shutterPath.value).negate().applyQuaternion(turn.copy(camera.quaternion).invert())
+    pass.uniforms.sunView.value.copy(skyDir).applyQuaternion(turn)
     pass.uniforms.frame.value=(race.time*61)%120
     if(!cull){
       pack=scene.getObjectByName('opponents')
@@ -592,7 +641,8 @@ export function cameraRig(canvas,maps) {
       bakeTerrain(renderer,scene,world,skyDir)
       cull=visibility(world)
       scene.matrixWorldAutoUpdate=false
-      for(const [i,root] of pack.children.entries()){
+      for(const i of fairings.keys()){
+        const root=pack.children[i]
         const glass=root.getObjectByName('rivalScreen')
         Object.assign(fairings[i],{root,glass,mount:glass.parent})
         glass.matrixAutoUpdate=false
@@ -601,7 +651,7 @@ export function cameraRig(canvas,maps) {
       }
     }
     cull(camera.position)
-    world.visible=true
+    moving.visible=world.visible=true
     helmet.position.copy(camera.position)
     helmet.quaternion.copy(camera.quaternion)
     helmet.translateZ(.119)
@@ -610,6 +660,7 @@ export function cameraRig(canvas,maps) {
 
     // Resolve the sun at the current helmet position before taking
     // reflections. All views share the same moving casters for this frame.
+    bike.visible=helmet.visible=false
     renderer.shadowMap.autoUpdate=false
     renderer.shadowMap.needsUpdate=true
     camera.layers.set(7)
@@ -618,10 +669,12 @@ export function cameraRig(canvas,maps) {
     camera.layers.mask=drivingLayers
     // The asphalt samples the bikes' depth atlas even in the environment
     // probe. Populate it before the first road draw and keep it in sync.
-    world.visible=false
+    moving.visible=world.visible=false
     bikeShadows(renderer,scene,bike,pack.children,skyDir,race,shutter)
-    world.visible=true
-    bike.visible=pack.visible=false
+    moving.visible=world.visible=true
+    pack.children[fairings.length].visible=false
+    helmet.visible=true
+    pack.visible=false
     probe.position.copy(camera.position)
     probeRange.value=true
     probe.update(renderer,scene)
@@ -629,10 +682,12 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.setRenderTarget(exposed)
+    darken.material.uniforms.vehicle.value=false
     darken.material.uniforms.sunAtlas.value=sun.shadow.map.depthTexture
     renderer.render(darken,screen)
-    world.visible=false
+    moving.visible=world.visible=false
     bike.visible=true
+    cockpitShadow(renderer,scene,bike,skyDir)
     bodywork.value=controls.value=reflections.texture
     overTank.value.set(10000,10000,10000)
     overStem.value.set(10000,10000,10000)
@@ -694,8 +749,9 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.autoClearDepth=true
-    world.visible=sky.visible=true
+    moving.visible=world.visible=sky.visible=true
     renderer.setRenderTarget(riders)
+    darken.material.uniforms.vehicle.value=true
     renderer.render(darken,screen)
     renderer.setRenderTarget(shield)
     for(const {root,glass,mount} of fairings){
@@ -724,6 +780,5 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(null)
     renderer.render(develop,screen)
   }
-  return {renderer,scene,camera,bike,render}
+  return {renderer,scene,camera,bike,render,moving}
 }
-

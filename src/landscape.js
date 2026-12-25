@@ -10,18 +10,20 @@ function asphalt(maps) {
   const nearestGate=side=>gates(side).map(([s])=>'abs(y-'+s.toFixed(2)+')').reduce((a,b)=>'min('+a+','+b+')')
   const mat=new T.MeshStandardMaterial({map:maps.road,normalMap:maps.roadN,
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
-  const array=type=>({value:Array.from({length:3},()=>new type())})
+  const count=bikeDepth.lights.value.length
+  const array=type=>({value:Array.from({length:count},()=>new type())})
   const riders=array(T.Vector4),treads=array(T.Vector4),bases=array(T.Vector2),loads=array(T.Vector2)
-  const knees=array(T.Vector3),pipes=array(T.Vector3),cans=array(T.Vector3),angles={value:new Float32Array(3)}
+  const knees=array(T.Vector3),pipes=array(T.Vector3),cans=array(T.Vector3),angles={value:new Float32Array(count)}
   const twin={value:-1},leftPipe={value:new T.Vector3()},leftCan={value:new T.Vector3()}
   function track(race,contacts){
-    for(const [i,b] of race.rivals.entries()){
+    for(let i=0;i<count;i++){
+      const b=race.rivals[i]??race.player
       const {rear,front,slider,pipe,can}=contacts[i]
       riders.value[i].set(b.x,b.s,b.wheelLift,Math.sin(b.lean))
       angles.value[i]=b.vx/Math.max(1,b.v)+slip(b)
       treads.value[i].set(rear.x,rear.y,front.x,front.y)
       bases.value[i].set(-rear.z,-front.z)
-      loads.value[i].set(b.load-b.frontLoad,b.frontLoad)
+      loads.value[i].set(b.patchRear,b.patchFront)
       knees.value[i].copy(slider)
       pipes.value[i].copy(pipe)
       cans.value[i].copy(can)
@@ -35,22 +37,22 @@ function asphalt(maps) {
   mat.onBeforeCompile=shader=>{
     shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
-    shader.vertexShader='uniform mat4 lights[3]; uniform vec2 tiles[3]; varying vec3 rays[3]; attribute vec3 crossing; varying vec3 service;\n'+shader.vertexShader.replace(
+    shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec2 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; varying vec3 service;\n`+shader.vertexShader.replace(
       '#include <project_vertex>',`
         #include <project_vertex>
         service=crossing;
         vec4 world=modelMatrix*vec4(transformed,1.);
-        for(int i=0;i<3;i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i],.5);
+        for(int i=0;i<${count};i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i],.5);
       `)
     shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
       uniform vec2 shadowDisk;
-      varying vec3 rays[3]; uniform vec2 tiles[3];
+      varying vec3 rays[${count}]; uniform vec2 tiles[${count}];
       varying vec3 service;
       uniform sampler2D broad, patches;
-      uniform vec4 riders[3],treads[3];
-      uniform vec2 bases[3],loads[3];
-      uniform vec3 knees[3],pipes[3],cans[3];
-      uniform float angles[3];
+      uniform vec4 riders[${count}],treads[${count}];
+      uniform vec2 bases[${count}],loads[${count}];
+      uniform vec3 knees[${count}],pipes[${count}],cans[${count}];
+      uniform float angles[${count}];
       uniform int twin;
       uniform vec3 leftPipe,leftCan;
       // Fraction of the diffuse sky obscured by the exhaust. Evaluate
@@ -278,7 +280,17 @@ function asphalt(maps) {
       float treadMark=texture2D(patches,vec2(lineX*2.7,y*.045)).g;
       float rubber=(1.-smoothstep(.045,.74,abs(lineX+.053*(wash-.5))))*
         smoothstep(679.,787.,y)*(1.-smoothstep(958.,1042.,y))*(.53+.57*traffic-.38*fresh);
+      // Short streaks where previous riders spun the tyres up on landing.
+      // Unlike the moving wheel shadow these stay on the road.
+      float runout=smoothstep(617.,632.,y)*(1.-smoothstep(638.,658.,y));
+      float skid=abs(x+.039*sin(.37*y)+.042*(wash-.5));
+      float trails=smoothstep(.21,.72,noiseRoad(vec2(x*6.6,.21*y))+.17*(coarse-.5));
+      rubber+=.56*runout*trails*(1.-smoothstep(.044,.37,min(abs(skid-.86),abs(skid-1.18))));
       base*=1.-rubber*(.326+.87*(.09-treadMark));
+      // Coarse exposed faces and dark cavities break up the specular
+      // streak at a grazing angle. Band-limit by projected chip area.
+      float pebble=(noiseRoad(p*57.+warp*3.)-.5)*(1.-smoothstep(.59,3.15,scale));
+      base*=1.+(.68*pebble+.28*(salt-.5)*(1.-smoothstep(.61,2.3,scale)))*(1.-.72*fresh);
       float chipBed=clamp(.154+grit*3.93+.492*chip+gritLight+.475*wave,.047,3.13);
       float soil=smoothstep(-.11,.094,-edgeDistance+variation+.068*(chip-.38));
       vec3 shoulder=mix(vec3(.164,.141,.115),vec3(.146,.106,.063),soil);
@@ -303,9 +315,20 @@ function asphalt(maps) {
       float access=x<0.?${nearestGate(-1)}:${nearestGate(1)};
       float scuff=smoothstep(.134,.791,wash+.306*chip+.237*variation);
       shoulderPaint*=mix(1.,edgeDash,1.-smoothstep(4.43,4.59,access))*(.66+.39*scuff);
-      float paint=max(line*dash,stripe*shoulderPaint*smoothstep(479.,527.,y));
-      float finishStep=step(abs(y-${FINISH.toFixed(1)}),.48);
-      paint=max(paint,finishStep*mod(floor(x*4.)+floor((y-${FINISH.toFixed(1)})*4.),2.));
+      // Break the centre dash on both sides of the timing mat. Rough
+      // aggregate nicks the paint along the edges of each chequer.
+      float toLine=y-${FINISH.toFixed(1)};
+      // A hand-painted timing stripe between two rows of chequers on
+      // either side. Leave a narrow strip of bare asphalt at each edge.
+      float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*smoothstep(479.,527.,y));
+      float finishStep=1.-smoothstep(.651,.663,abs(toLine)+erosion);
+      float timing=1.-smoothstep(.089,.103,abs(toLine)+.61*erosion);
+      vec2 tile=vec2(x+.25,toLine-.161*sign(toLine))+.004*vec2(chip-.5,wave-.5);
+      vec2 cell=abs(fract(tile*2.+.25)-.5)-.25;
+      vec2 tileAA=clamp(fwidth(tile),.002,.24);
+      vec2 signs=smoothstep(-tileAA,tileAA,cell);
+      float chequer=abs(signs.x-signs.y);
+      paint=max(paint,max(timing,finishStep*chequer*smoothstep(.154,.167,abs(toLine)+.6*erosion)));
       float eroded=smoothstep(.125,.229,wear*.57+grit*.61+a.g*.44+chip*.055+coarse*.048);
       float flake=smoothstep(.037,.071,rough+.034*small);
       // Paint wears through to the exposed stones, starting at the lip
@@ -316,7 +339,10 @@ function asphalt(maps) {
       float scoured=smoothstep(.564,.746,peeling-.169*coastPaint);
       float agePaint=mix(.73,.995,coastPaint)*(1.-(.31-.182*coastPaint)*fresh)*(1.-.706*scoured);
       float ink=paint*mix(eroded,1.,.847*coastPaint)*mix(flake,1.,.764*coastPaint)*agePaint*(1.-.86*crossing);
+      ink*=1.-finishStep*(.034+.19*track+.133*(1.-eroded));
       base=mix(base,vec3(.687,.671,.626)*(.534+small*1.197+wear*.977),ink);
+      // The finish stripe has a fresh coat over the older chequers.
+      base=mix(base,vec3(.832,.824,.79)*(.82+.58*small+.57*wear),timing*(.78+.17*eroded));
       // The set-back of the pavement follows the actual cottage runs.
       // Two faded yellow lines end at each gap in the kerb.
       float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
@@ -338,7 +364,7 @@ function asphalt(maps) {
       `).replace('#include <color_fragment>','diffuseColor.rgb*=vColor.r;').replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(.711+.201*course-.26*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
-      roughnessFactor=mix(roughnessFactor,.365+.13*chip,metal);
+      roughnessFactor=mix(max(.31,roughnessFactor-.22*pebble),.365+.13*chip,metal);
       `).replace('#include <normal_fragment_maps>',`
       vec2 nRoad=texture2D(normalMap,grainUv,-.61).xy*2.-1.;
       vec2 nFine=texture2D(normalMap,rockUv,-.52).xy*2.-1.;
@@ -351,14 +377,14 @@ function asphalt(maps) {
       // All three projections share the sun direction and texel scale.
       vec2 pixelRadius=.5*max(fwidth(rays[0].xy),max(fwidth(rays[1].xy),fwidth(rays[2].xy)));
       float shadow=1.,occlusion=1.;
-      for(int i=0;i<3;i++){
+      for(int i=0;i<${count};i++){
         vec4 rider=riders[i];
         vec2 dBike=p-rider.xy;
         if(abs(dBike.y)>=6.2)continue;
         dBike.x-=angles[i]*dBike.y;
         if(abs(dBike.x)>=6.2)continue;
         // ANGLE on Direct3D needs literal indices for interpolated inputs.
-        vec3 rayToBike=i==0?rays[0]:i==1?rays[1]:rays[2];
+        vec3 rayToBike=i==0?rays[0]:i==1?rays[1]:${count===4?'i==2?rays[2]:rays[3]':'rays[2]'};
         vec3 slider=knees[i],pipe=pipes[i],silencer=cans[i];
         vec4 tread=treads[i];
         vec2 axles=bases[i],axleLoad=loads[i];
@@ -371,10 +397,10 @@ function asphalt(maps) {
         vec2 footprint=(dBike-vec2(.39*rider.w,.046))*vec2(3.41,1.397);
         // The contact is sharp at the flattened tread and opens into a
         // soft penumbra towards the leading and trailing edges.
-        float gap=1.-smoothstep(.003,.117,wheel.y);
+        float gap=1.-smoothstep(.001,.068,wheel.y);
         float underside=dot(footprint,footprint);
         float contact=(1.-.996*exp(-touch*min(1.731,touch*.947))*gap)
-          *(1.-.435*exp(-touch*.286)*(1.-smoothstep(.003,.283,wheel.y)))
+          *(1.-.487*exp(-touch*.316)*(1.-smoothstep(.003,.221,wheel.y)))
           *(1.-.618*exp(-underside*(.755+.197*underside))*(1.-smoothstep(.02,.69,rider.z)));
         vec2 knee=dBike-vec2(slider.x,-slider.z);
         float height=max(0.,slider.y);
@@ -537,12 +563,13 @@ export function landscape(scene,maps) {
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
   turf.onBeforeCompile=shader=>{
     terrainLight(shader)
+    shader.uniforms.breezeClock=clock
     shader.uniforms.grass={value:maps.grass}
     shader.uniforms.detail={value:maps.lawn}
     shader.uniforms.scree={value:maps.cliff}
     shader.uniforms.boulder={value:maps.lichen}
     shader.vertexShader='attribute float gravel; varying float apron;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n apron=gravel;')
-    shader.fragmentShader='varying float apron; uniform sampler2D scree,boulder;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying float apron; uniform float breezeClock; uniform sampler2D scree,boulder;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 detailN;
       vec3 turf=turfAt(vMapUv,map,scree,detailN);
       // On the steepest facets the soil gives way to fractured slate.
@@ -565,6 +592,23 @@ export function landscape(scene,maps) {
       vec3 soil=mix(turf,rock,face*(.87+.125*steep));
       float apronEdge=smoothstep(.27,.83,apron+detailN.x*1.74);
       soil=mix(soil,vec3(.157,.129,.101)*(.31+split*2.94+seam.g*2.411),apronEdge);
+      // Wind lines on the moor, with rust-coloured dry patches over the exposed rock.
+      vec2 field=vMapUv*mat2(.33,.19,-.13,.71);
+      vec3 weather=texture2D(map,field+.21*detailN).rgb;
+      vec3 turfNoise=texture2D(map,vMapUv*1.71+weather.bg,-.51).rgb;
+      float patchy=smoothstep(.071,.243,weather.g+.33*turfNoise.r);
+      float grain=clamp(1.+2.05*(turfNoise.g-.173)+.92*(split-.15),.52,1.52);
+      // The same gust which bends the tall grasses turns the pale
+      // undersides of the shorter blades into the sun.
+      vec2 pos=(cameraPosition-vViewPosition*mat3(viewMatrix)).xz;
+      float front=dot(pos,vec2(.83,.52))-breezeClock*3.7;
+      float gust=.93*front+1.53*sin(.43*pos.y+.114*front);
+      float streak=texture2D(grass,field*vec2(1.13,4.)+weather.gb*.44).g;
+      float seed=smoothstep(.079,.241,streak+.34*weather.g);
+      float beam=.3*sin(gust)+.21*sin(front*2.08+.35*gust);
+      soil*=mix(vec3(1.),mix(vec3(.693,.782,.759),vec3(1.18,1.113,.93),seed)
+        +vec3(.188,.174,.114)*beam*seed,(1.-face)*(1.-apronEdge)*.73);
+      soil*=mix(vec3(1.),mix(vec3(.62,.817,.85),vec3(1.12,1.,.837),patchy)*grain,(1.-face)*(1.-apronEdge)*.87);
       diffuseColor.rgb*=soil;
     `).replace('#include <opaque_fragment>',`
       // Diffuse transmission through the tips of grass above shaded slopes.
@@ -574,7 +618,7 @@ export function landscape(scene,maps) {
       #include <normal_fragment_begin>
       vec3 u=mat3(viewMatrix)*vec3(1.,0.,0.);
       vec3 w=mat3(viewMatrix)*vec3(0.,0.,1.);
-      normal=normalize(mix(normal,planeN,.67*face)+u*detailN.x+w*detailN.y);
+      normal=normalize(mix(normal,planeN,.22*face)+u*detailN.x+w*detailN.y);
     `)
   }
 
@@ -626,6 +670,5 @@ export function landscape(scene,maps) {
       ridges.push(new Float32Array([...row,...right]))
     }
   }
-  return (race,contacts)=>{clock.value=race.time;track(race,contacts)}
+  return (race,contacts)=>{clock.value=race.elapsed;track(race,contacts)}
 }
-

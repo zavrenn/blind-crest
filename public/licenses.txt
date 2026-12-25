@@ -34,3 +34,8 @@ https://polyhaven.com/license
 
 The textures and HDR maps in /textures are available under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
+
+Sound effects
+
+The samples in intake.wav and breath.wav were adapted from sound effects
+generated with OpenAI Sound.

@@ -5,6 +5,29 @@ export function audio(frontages){
   let ctx, limiter, output, wind, tires, impact, motor, opponents, slap
   let lastLanding=-1, lastGear=0, lastTime=-1, lastBump=0
   let noise,offset=0
+  let inductionSample,breathSample,breathing,cycle
+  async function sample(name){
+    try{
+      const response=await fetch('./'+name+'.wav')
+      if(!response.ok)throw Error(response.statusText)
+      return await ctx.decodeAudioData(await response.arrayBuffer())
+    }catch(error){
+      // The synthesized engine and wind can play independently.
+      console.warn('Could not load '+name,error)
+    }
+  }
+  function breathe(b){
+    const next=Math.floor((b.lungs+Math.PI/2)/(2*Math.PI))
+    if(next===cycle)return
+    cycle=next
+    if(!breathSample||b.tension<.3)return
+    const source=ctx.createBufferSource()
+    source.buffer=breathSample
+    source.playbackRate.value=.94+.21*b.tension
+    source.connect(breathing)
+    source.start()
+    source.onended=()=>source.disconnect()
+  }
   function gain(destination,value=0){
     const node=ctx.createGain()
     node.gain.value=value
@@ -89,6 +112,17 @@ export function audio(frontages){
     const exhaust=filter(master,'lowpass',2700,.54)
     const body=filter(exhaust,'peaking',228*resonance,.83)
     const intake=filter(exhaust,'bandpass',840,1.04)
+    // The airbox recording loops across a 148 ms crossfade. Feed it
+    // through the same load, direction and roadside echoes as the pipes.
+    const airbox=gain(filter(exhaust,'highpass',76))
+    const take=ctx.createBufferSource()
+    take.loop=true
+    take.connect(airbox)
+    inductionSample.then(buffer=>{
+      if(!buffer)return
+      take.buffer=buffer
+      take.start(0,buffer.duration*(seed%17)/17)
+    })
     const overrun=gain(body)
     const outlets=[gain(body,.87),gain(intake,.54),overrun]
     // A bank of successive combustion cycles. Pressure, timing and the
@@ -152,6 +186,8 @@ export function audio(frontages){
       const blip=smooth(.125,.021,ctx.currentTime-lastBlip)
       const pitch=b.rpm/120*doppler*(1+.033*blip)
       const power=Math.max(b.power,blip*.84)
+      vary(take.playbackRate,pitch*(seed===881?2.24:3.76)/244,.011)
+      vary(airbox.gain,(.24+.42*power)*resonance,.022)
       const load=.47+.51*power-.17*smooth(.001,.05,b.cut)*(1-blip)
       vary(master.gain,volume*load,b.cut>0?.009:.038)
       vary(pan.pan,stereo)
@@ -178,6 +214,9 @@ export function audio(frontages){
     limiter.release.value=.134
     limiter.connect(gain(ctx.destination,.78))
     output=gain(limiter)
+    inductionSample=sample('intake')
+    breathing=gain(output)
+    sample('breath').then(buffer=>breathSample=buffer)
     outside=ctx.createGain()
     paths=[echoes(-1,true),echoes(1,true),echoes(-1,false),echoes(1,false)]
     buffet=airflow(output,33,166)
@@ -251,6 +290,8 @@ export function audio(frontages){
       const exposed=.24*b.posture+.23*Math.abs(r.look)+.28*Math.abs(b.hips)+.14*b.brace
       vary(buffet.node.gain,(1.85+2.66*exposed+.95*draft+2.58*pulse+45*r.buffet)*speed**2,.026)
       motor(b,.806,0,1)
+      breathe(b)
+      vary(breathing.gain,.72*b.tension+.19*b.posture,.12)
       vary(passing.pan,rush?pan/rush:0)
       vary(wake.node.gain,Math.min(1,rush)*speed**2)
       vary(wind.node.gain,(.76-.252*draft+1.47*exposed+pulse)*speed**2)

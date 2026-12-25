@@ -362,4 +362,5 @@ export function vegetation(scene,maps) {
     bloom.add(scene,gorse)
     grass.add(scene,tufts)
   }
+  return {gorse,tufts,bark,oak,hedge}
 }

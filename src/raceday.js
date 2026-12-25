@@ -151,16 +151,17 @@ function airFence(at,start,side,n,distance){
 // Course colours on telescopic poles. The leading edge is hoisted
 // against the pole. Wind lifts the free edge and curves the hem.
 function flags(at,scene,cloth,depth){
+  const graphite=color(0x383b3f)
   for(const [start,side,count,setback] of [[19,-1,2,2.14],[95,1,1,2.12],[276,-1,2,2.01],
     [374,1,2,2.87],[482,1,1,4.6],[638,1,3,4.4],[832,1,2,2.16],[998,-1,2,2.66],
     [1212,-1,2,2.67],[1282,1,2,4.37],[1692,-1,2,2.69],[1827,-1,5,2.83],[1852,1,3,2.31],[1882,-1,3,2.55]]){
     const sails=new Batch()
     for(let i=0;i<count;i++){
-      const s=start+i*4.3,x=side*(width(s)+setback)
+      const s=start+i*(side<0&&start>900?7.8:4.3),x=side*(width(s)+setback)
       const p=vec(point(s,x,ground(s,x)))
-      const height=4.85+.31*Math.cos(s)
+      const height=4.88+.24*Math.cos(s)-.39*(i%2)
       const pole=at(s).trim
-      pole.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.043,steel,.027)
+      pole.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.051,graphite,.038)
       const tint=[red,navy,cream][i%3]
       const atUV=(u,v)=>[p.x+1.39*u,p.y+height-1.014*v-.21*u*u,p.z+.876*u]
       // Three lines of chequers by the hoist. Keep the outer panel plain

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth,crowds} from './track.js'
+import {rng,width,point,heading,mix,clamp,smooth,crowds,FINISH} from './track.js'
 import {ground} from './landscape.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
@@ -67,7 +67,41 @@ function turn(material,rider){
   return material
 }
 
+// The marshal rolls the staff in the outstretched hand. The bottom
+// hem trails each reversal of the hoist and billows away from the road.
+function chequeredFlag(scene,grip,s){
+  const cloth=new Batch(),white=color(0xc4c1b6),black=color(0x14151b)
+  cloth.line([-.12,0,0],[1.51,0,0],.019,color(0x533828))
+  const fabric=cloth.vertices.length/3
+  const pt=(i,j)=>[.26+.205*i,.205*j,0]
+  for(let j=0;j<4;j++)for(let i=0;i<6;i++){
+    cloth.quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),(i+j)%2?white:black)
+  }
+  const g=cloth.add(scene,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})).geometry
+  const pos=g.attributes.position.setUsage(T.DynamicDrawUsage)
+  g.boundingSphere=new T.Sphere(new T.Vector3(...grip),2.6)
+  g.boundingBox=g.boundingSphere.getBoundingBox(new T.Box3())
+  const c=Math.cos(heading(s)),a=Math.sin(heading(s))
+  return race=>{
+    const lead=Math.max(...race.riders.map(b=>b.s))-FINISH
+    const swing=smooth(-106,-71,lead)
+    const t=race.time*6.34-.31
+    for(let k=0;k<pos.count;k++){
+      const u=cloth.vertices[k*3],v=cloth.vertices[k*3+1]
+      const angle=.64+.53*swing*Math.cos(t-.32*v)
+      const ripple=k<fabric?0:v*(.125*Math.sin(7*u+3*v-t*2)+.31*Math.sin(t-v))
+      const x=-u*Math.cos(angle)-v*Math.sin(angle),y=u*Math.sin(angle)-v*Math.cos(angle)
+      const z=cloth.vertices[k*3+2]+ripple-.33*u
+      pos.setXYZ(k,grip[0]+x*c-z*a,grip[1]+y,grip[2]+x*a+z*c)
+    }
+    pos.needsUpdate=true
+    g.computeVertexNormals()
+  }
+}
+
 function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
+  const starter=area==='finish'
+  let wave
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
@@ -97,6 +131,8 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
       (rails?rand(.834,paved?1.056:1.176):rand(1.131,1.549))+(back?.927+layout()*.491:0)
     const height=rand(1.566,1.947),scale=height/1.8
     let stanceYaw=rand(.238,1.64)
+    // Stand facing uphill to follow the bikes over the jump.
+    if(area==='crest')stanceYaw=1.789+.245*pair
     const w=rand(.886,1.187),slim=random()<.368
     let slack=rand(-.054,.151)+(!back&&rails?.094*extra():0)
     const pose=rand(-.139,.136)
@@ -105,7 +141,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
     if(area==='bank')top.set(j?0x929a9d:0x19222e)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=j===0&&[18.698,86,285,477,548,642,995,1105,1214,1568,1851].includes(start)
+    const marshal=starter||j===0&&[18.698,86,285,477,548,642,995,1105,1214,1568,1851].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(0xff5b0f).multiplyScalar(1.19)
@@ -136,7 +172,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
     }
     const yaw=heading(s)+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
-    const x=side*(width(s)+(rest?.354+.57*scale:verge))
+    const x=side*(width(s)+(starter?1.28:rest?.354+.57*scale:verge))
     const base=paved?.085:ground(s,x)-(area==='bank'?.102:.023)
     const [cx,cy,cz]=point(s,x,base)
     const stance=extra()*.16-.08
@@ -229,10 +265,14 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
     const stripe=style()<(jacket?.47:.318)||marshal
     for(const i of [-1,1]){
       const shoulder=[pose+i*bulk*.86,1.418,slack]
-      const elbow=[pose+i*(bulk+rand(.012,.082)),filming?1.238:1.129,slack+(filming?.195:fold?.076:rand(.006,.062))]
+      let elbow=[pose+i*(bulk+rand(.012,.082)),filming?1.238:1.129,slack+(filming?.195:fold?.076:rand(.006,.062))]
       let hand=phone?[pose+i*.074,aim-.019,slack+.363]:camera?[pose+i*.072,1.649,slack+.249]:
         fold?[pose-i*.111,1.168+i*.044,slack+.184]:[pose+i*(bulk+.012),.821,slack+.102]
-      if(rest){
+      if(starter&&i<0){
+        elbow=[pose-.427,1.434,slack+.147]
+        hand=[pose-.638,1.602,slack+.315]
+        wave=chequeredFlag(scene,p(...hand),s)
+      }else if(rest){
         // The hand grips the rail while the head turns. Solve in
         // shoulder axes so each spectator keeps both feet on grade.
         const u=pose+i*(bulk+.048)+stance
@@ -358,7 +398,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
       oval(pose,1.716,z+.126,.092,.009,.071,hat,14)
       box([pose,1.738,z+.097],.041,.017,.005,white)
     }
-    const follow=rand(.752,1.019),lead=s+(filming?rand(-2.11,3.4):rand(-1.078,6.242))
+    const follow=rand(.752,1.019),lead=s+(area==='crest'?rand(6,12):filming?rand(-2.11,3.4):rand(-1.078,6.242))
     const pivot=p(pose,1.451,slack)
     const aimBias=(style()-.48)*(filming?.125:.34)
     // Keep the eye behind the lens, or tip the head down to see over
@@ -374,7 +414,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
         head.toArray(bodies.vertices,k*3)
       }
       const h=(bodies.vertices[3*k+1]-cy)/scale
-      const shoulders=rest?0:camera?1:phone?.836:.29
+      const shoulders=rest||starter?0:camera?1:phone?.836:.29
       const weight=k>=armStart&&k<neckStart?shoulders:
         shoulders*smooth(.63,1.42,h)+(1-shoulders)*smooth(1.512,1.622,h)
       joints.push(pivot[0],pivot[2],lead,side*weight*follow)
@@ -385,6 +425,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
   observers.geometry.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
   observers.geometry.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
   observers.customDepthMaterial=depth
+  return wave
 }
 
 export function spectators(scene,at){
@@ -392,6 +433,6 @@ export function spectators(scene,at){
   const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),rider)
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
   for(const crowd of crowds)group(scene,at(crowd.s),cloth,depth,crowd)
-  return race=>rider.value=race.player.s
+  const wave=group(scene,at(FINISH),cloth,depth,{s:FINISH-1.55,side:1,n:1,area:'finish'})
+  return race=>{rider.value=race.player.s;wave(race)}
 }
-

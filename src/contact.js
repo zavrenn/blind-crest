@@ -5,7 +5,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // The sun sees a rigid assembly as one silhouette, regardless of how
 // many different finishes it has. Keep both sidedness and every triangle.
 // Each hinge still moves independently, as do the arms and legs of the suit.
-export function shadowCasters(root){
+export function shadowCasters(root,shadowOnly=false){
+  root.updateWorldMatrix(true,true)
   const groups=[]
   root.traverse(o=>{
     o.layers.enable(3)
@@ -17,8 +18,22 @@ export function shadowCasters(root){
   })
   for(const group of groups){
     const buckets=new Map()
-    for(const part of group.children){
+    for(const part of [...group.children]){
       if(!part.isMesh||!part.castShadow||part.geometry.attributes.position.usage!==T.StaticDrawUsage)continue
+      if(part.customDepthMaterial){
+        // The loaded slick must retain its vertex displacement in the
+        // near atlas as well as the sun cascades. Share the same buffers.
+        const rubber=new T.Mesh(part.geometry,part.customDepthMaterial)
+        rubber.customDepthMaterial=part.customDepthMaterial
+        rubber.matrixAutoUpdate=false
+        rubber.matrix.copy(part.matrix)
+        rubber.layers.set(5)
+        rubber.castShadow=true
+        part.castShadow=false
+        part.layers.disable(5)
+        group.add(rubber)
+        continue
+      }
       const side=part.material.shadowSide??[T.BackSide,T.FrontSide,T.DoubleSide][part.material.side]
       if(!buckets.has(side))buckets.set(side,[])
       buckets.get(side).push(part)
@@ -36,7 +51,11 @@ export function shadowCasters(root){
       const shell=new T.Mesh(mergeGeometries(shapes),new T.MeshDepthMaterial({shadowSide}))
       shell.castShadow=true
       shell.layers.set(5)
+      shell.intersectsFrustum=clipRange(shell,f=>f.intersectsObject(shell))
       group.add(shell)
+    }
+    if(shadowOnly)for(const o of [...group.children]){
+      if(o.isMesh&&!o.castShadow&&!o.children.length)group.remove(o)
     }
   }
 }
@@ -44,10 +63,12 @@ export function shadowCasters(root){
 // The cascades cover trees and buildings. Here the nearest texels are
 // smaller than a millimetre, so a brake hose can shade the clamp below it.
 const chaser=new T.Matrix4()
-export const riderLights=Array.from({length:3},(_,i)=>({
+const count=4
+export const riderLights=Array.from({length:count},(_,i)=>({
   riderLight:{value:new T.Matrix4()},
+  roadGap:{value:0},
   riderTravel:{value:new T.Vector3()},
-  riderTile:{value:new T.Vector2(i===1?.25:.75,i===0?.25:.75)},
+  riderTile:{value:new T.Vector2(i%2?.25:.75,(i===0||i===3)?.25:.75)},
   overTank:{value:new T.Vector3()},bodywork:{value:null}
 }))
 const depth=new T.DepthTexture(4096,4096,T.FloatType)
@@ -61,32 +82,44 @@ sun.layers.set(5)
 const mask=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false})
 const target=new T.Vector3()
 const handTravel={value:new T.Vector3()}
+function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index,clear=false){
+  target.set(0,y,z).applyQuaternion(object.quaternion).add(object.position)
+  sun.position.copy(target).addScaledVector(direction,lightDistance)
+  sun.zoom=1/radius
+  sun.lookAt(target)
+  sun.updateProjectionMatrix()
+  sun.updateMatrixWorld()
+  matrix.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
+  atlas.viewport.set((index%2)*2048,(index>>1)*2048,2048,2048)
+  atlas.scissor.copy(atlas.viewport)
+  atlas.scissorTest=clear
+  renderer.setRenderTarget(atlas)
+  renderer.render(scene,sun)
+  atlas.scissorTest=false
+}
 export function bikeShadows(renderer,scene,bike,field,direction,race,shutter){
   handTravel.value.set(0,0,-race.player.v*shutter).applyQuaternion(bike.quaternion)
-  const draw=(object,matrix,x,y,z,radius,index)=>{
-    target.set(x,y,z).applyQuaternion(object.quaternion).add(object.position)
-    sun.position.copy(target).addScaledVector(direction,lightDistance)
-    sun.zoom=1/radius
-    sun.lookAt(target)
-    sun.updateProjectionMatrix()
-    sun.updateMatrixWorld()
-    matrix.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
-    atlas.viewport.set((index%2)*2048,(index>>1)*2048,2048,2048)
-    renderer.setRenderTarget(atlas)
-    renderer.render(scene,sun)
-  }
   scene.overrideMaterial=mask
   renderer.autoClear=false
   renderer.setRenderTarget(atlas)
   renderer.clear(false,true,false)
-  draw(bike,chaser,0,.961,-.361,.724,0)
   for(const [i,rival] of field.entries()){
-    const {riderLight,riderTravel}=riderLights[i]
-    riderTravel.value.set(0,0,-race.rivals[i].v*shutter).applyQuaternion(rival.quaternion)
-    if(rival.visible)draw(rival,riderLight.value,0,.683,0,riderRadius,i+1)
+    const {riderLight,riderTravel,roadGap}=riderLights[i]
+    const b=race.rivals[i]??race.player
+    roadGap.value=b.wheelLift
+    riderTravel.value.set(0,0,-b.v*shutter).applyQuaternion(rival.quaternion)
+    if(rival.visible)drawTile(renderer,scene,direction,rival,riderLight.value,.683,0,riderRadius,(i+1)%count)
     else riderLight.value.makeScale(0,0,0).setPosition(10,0,0)
   }
   renderer.autoClear=true
+  scene.overrideMaterial=null
+}
+
+// Once the road is exposed, reuse the player's tile for the tighter
+// cockpit view. Keep the full 2048 pixels across the controls.
+export function cockpitShadow(renderer,scene,bike,direction){
+  scene.overrideMaterial=mask
+  drawTile(renderer,scene,direction,bike,chaser,.961,-.361,.724,0,true)
   scene.overrideMaterial=null
 }
 
@@ -184,7 +217,7 @@ export function bakeTerrain(renderer,scene,land,direction){
   light.updateMatrixWorld()
   const bounds=new T.Box3()
   for(const part of land.children){
-    if(part.material.transparent||part.material.isShaderMaterial||part.material.alphaTest>0)continue
+    if(part.isInstancedMesh||part.material.transparent||part.material.isShaderMaterial||part.material.alphaTest>0)continue
     part.layers.enable(6)
     bounds.union(new T.Box3().setFromObject(part).applyMatrix4(light.matrixWorldInverse))
   }

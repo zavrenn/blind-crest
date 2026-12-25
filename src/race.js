@@ -1,5 +1,7 @@
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
   boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
+import {disturb,wakeState} from './wake.js'
+import {rollTyres} from './tyres.js'
 
 export const STEP = 1/180
 const G = 9.81
@@ -17,12 +19,16 @@ function bike(s, x,v=62) {
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
-    ripple:0, rippleV:0, rock:0, rockV:0,
+    ripple:0, rippleV:0, rock:0, rockV:0, draft:0, check:0, checkV:0,
+    tension:0, breath:0, lungs:0, weight:0, weightV:0, bend:0, bendV:0, reachOut:0, reachOutV:0,
+    flutter:0, flutterV:0, chin:0, chinV:0, legOut:0, legOutV:0, legSweep:0,
+    forkPulse:0, forkPulseV:0, drivePulse:0, drivePulseV:0, struck:0, nextSite:0,
+    patchFront:.515-dive*9.6, patchRear:.485+dive*9.6, frontRatio:1, rearRatio:1, frontArc:0, rearArc:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
 }
 function entrant(number,lead,x,v){
-  return {...bike(-30.445+lead,x,v),number,check:0,checkV:0,passSide:0,passTarget:-1,yieldTime:0}
+  return {...bike(-30.445+lead,x,v),number,lungs:number,passSide:0,passTarget:-1,yieldTime:0}
 }
 
 // The last second of the lights eases from a still into half a second
@@ -30,7 +36,7 @@ function entrant(number,lead,x,v){
 export function rollingStart() {
   const player=bike(-30.445,-.34,60.409)
   const rivals=[entrant(27,3.374,-1.21,61.737),entrant(8,6.56,1.36,58.68),entrant(64,14.5,.44,60.7)]
-  const race={time:-.5,player,rival:rivals[0],rivals,riders:[player,...rivals],
+  const race={time:-.5,elapsed:0,wakes:wakeState(),player,rival:rivals[0],rivals,riders:[player,...rivals],
     pressure:0, effort:0, offTime:0,
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
     result:'', gap:0, contacts:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
@@ -655,8 +661,8 @@ export function step(race, input, dt=STEP) {
   const field=race.riders
   for(const b of field)b.lastS=b.s
   for(const b of race.rivals)plan(b,field,dt)
-  const draft=draftFor(p,field)
-  engine(p,input.gas,input.brake,draft,dt)
+  p.draft=draftFor(p,field)
+  engine(p,input.gas,input.brake,p.draft,dt)
   // A light touch chooses a line on the straights. Sustained cornering
   // takes deliberate pressure, leaving the entry and exit to the rider.
   const bend=curvature(p.s+.28*p.v),demand=bend*p.v*p.v
@@ -813,8 +819,75 @@ export function rollOut(race,dt=STEP){
   follow(race,dt)
 }
 
+// Bias the rider's pose without changing the combined centre of mass
+// used by steering, grip, opponent planning or the collision envelope.
+const posture={
+  0:{back:-.072,elbow:-.033},
+  27:{lead:-.054,shift:.91,hung:.89,back:.041,elbow:.024},
+  8:{lead:.036,shift:.95,hung:1.02,back:.014,elbow:-.014},
+  64:{lead:-.017,shift:1.02,hung:.97,back:-.028,elbow:.017}
+}
+export function ridingStyle(b,race){
+  if(b===race.player)return {lean:ridingPose(race).roll,check:race.look/.399}
+  const {lead,shift,hung}=posture[b.number]
+  const entering=Math.sign(b.rollRate)*smooth(.19,.66,Math.abs(b.rollRate))
+  const hips=clamp(shift*(b.hips+clamp(lead*b.hipsV,-.138,.138)),-.88,.88)
+  const shoulders=clamp(hung*b.shoulders+.45*(hips-b.hips)+.32*lead*entering,-.91,.91)
+  const gaze=b.gaze*(1+.77*lead)+.28*lead*b.gazeV
+  return {hips,shoulders,gaze,lean:b.lean-.059*hips-.098*shoulders}
+}
+
+function riderResponse(b,race,dt){
+  const {back,elbow}=posture[b.number]
+  const braking=b.brake*smooth(16,38,b.v),turn=Math.abs(b.lean)
+  const righting=b.rollRate*b.lean<0?smooth(0,.56,Math.abs(b.rollRate)*turn):0
+  const transfer=clamp(Math.abs(b.hipsV)*.71),impact=clamp(b.load-1,-1,2)
+  // Grip tightens quickly, then eases over a longer exhalation.
+  const load=clamp(.79*braking+.28*Math.abs(b.shoulders)+.46*b.brace+
+    .7*Math.max(0,impact-.07)+.17*Math.abs(b.rollRate)+.048*Math.abs(b.accel))
+  b.tension=damp(b.tension,load,load>b.tension?13:4,dt)
+  b.lungs+=dt*(2.72+.98*b.tension+.22*Math.sin(b.lungs*.42))
+  b.breath=(.46*Math.sin(b.lungs)-.068*Math.sin(2*b.lungs))*(1-.49*b.tension)
+  spring(b,'weight',.013*transfer+.007*braking-.004*impact,4.1,.81,dt)
+  spring(b,'bend',back*(.38+.69*braking+.37*turn)+.031*righting
+    -.045*transfer-.033*impact+.36*b.surge+.019*b.cut/.067,3.45,.74,dt)
+  spring(b,'reachOut',elbow*(.73+turn)+.027*braking-.018*b.tuck+.03*b.brace,3.78,.81,dt)
+
+  // Wind pressure at the edge of the screen and in another bike's wake.
+  const wind=(b.v/72)**2*(.57+.42*b.posture+.33*b.brace+.81*b.draft)
+  const s=b.s+2.39*b.x
+  const gust=Math.sin(.667*s+.43*Math.sin(.31*s))+.46*Math.cos(1.19*s+b.x)
+  spring(b,'flutter',wind*gust,6.6,.69,dt)
+  spring(b,'chin',.48*b.bend-.012*b.bendV-.44*b.rock+.0065*wind*gust,3.93,.62,dt)
+
+  // No. 27 takes the inside foot off the peg under heavy braking.
+  // Check the space a boot will occupy before committing to the swing.
+  if(b.number===27){
+    const bend=heading(b.s+2.6*b.v)-heading(b.s)
+    let open=smooth(.61,.92,braking)*smooth(.035,.19,bend)*smooth(.37,.209,turn)
+      *smooth(.12,.5,b.frontLoad)*smooth(.76,1.36,width(b.s)-b.x)*smooth(53,60,b.v)
+    if(open)for(const other of race.riders){
+      const side=other.x-b.x+.24*(other.vx-b.vx)
+      if(other!==b&&side>-.1&&side<1.41&&Math.abs(other.s-b.s+.24*(other.v-b.v))<2.8)open=0
+    }
+    spring(b,'legOut',open,open>b.legOut?1.81:2.76,1,dt)
+    b.legSweep=b.legOut*clamp(-b.legOutV*.32)
+  }
+
+  // The load pulse felt at each axle is faster than the sprung frame.
+  spring(b,'forkPulse',clamp((b.frontStep-b.ripple-.706*b.rock)*29,-.22,.22),12,.62,dt)
+  spring(b,'drivePulse',clamp((b.rearStep-b.ripple+.706*b.rock)*25,-.18,.18),11,.65,dt)
+  rollTyres(b,ridingStyle(b,race).lean,dt)
+}
+
 function follow(race,dt){
   const p=race.player
+  race.elapsed+=dt
+  for(const b of race.riders)riderResponse(b,race,dt)
+  disturb(race,dt)
+  // A pocket of insects in the lee of the village trees. The strike
+  // stays on the bubble for the rest of this run.
+  if(p.lastS<271&&p.s>=271&&p.v>38&&Math.abs(p.x+.46)<1.18)p.struck=1
   let o=race.rival
   for(const b of race.rivals){
     // Pick up another rider beside the shoulder, even in an AI-only pass.
@@ -865,4 +938,3 @@ function follow(race,dt){
   spring(race,'head',p.air?0:.0039*p.accel,2.37,.91,dt)
   helmet(race,dt)
 }
-

@@ -468,6 +468,30 @@ function cottage(batch,s,x,length,stories,profile) {
         box(t+.012*direction,y,d*.5-.036,.063,h-.018,d,shade)
       }
     }
+    if(side>0&&t===right&&s>98&&s<159){
+      // Exposed gables facing the oncoming camera. Recessed glazing,
+      // old rainwater goods and a cable drop.
+      const pipe=color(0x292d28),putty=color(0xe7dbc1)
+      const x=t+.063
+      const z=depth*.45,y=1.15
+      box(x,y,z,.116,1.36,1.073,grey)
+      box(x+.061,y+.064,z,.044,1.221,.937,color(0x20272c))
+      for(const i of [-1,0,1]){
+        box(x+.089,y,z+i*.476,.058,1.36,i?.074:.037,putty)
+        box(x+.093,y+.64+i*.633,z,.067,.061,1.045,putty)
+      }
+      box(x+.12,y-.127,z,.34,.137,1.256,stone,grey)
+      box(x+.06,y+1.35,z,.19,.168,1.245,stone,grey)
+      const a=pt(x+.029,.18,.275),b=pt(x+.029,eave-.18,.275)
+      batch.trim.line(a,b,.054,pipe,.054,9)
+      batch.trim.line(b,pt(x,eave-.136,-.178),.057,pipe)
+      for(let h=.25;h<eave-.34;h+=1.48)box(x,h,.275,.19,.063,.18,grey)
+      box(x+.049,.25,depth*.71,.182,.484,.394,color(0x747568))
+      for(let n=0;n<8;n++){
+        const cable=u=>pt(x+.053,eave-.285-.17*Math.sin(Math.PI*u),.31+u*depth*.92)
+        batch.trim.line(cable(n/8),cable((n+1)/8),.011,pipe)
+      }
+    }
     // Keep the same courses and tangent direction across the entire gable.
     const base=face.vertices.length/3
     face.quad(pt(t,-1),pt(t,-1,depth),pt(t,eave,depth),pt(t,eave),tint,depth/2,(eave+1)/2,0,0,low)
@@ -709,6 +733,14 @@ function weather(material,maps,key){
       float seep=smoothstep(.103,.212,vertical+.61*wet+.15*fleck);
       float capillary=1.-smoothstep(.062,.658,wallCoord.y+1.18*wet+.674*fleck-.37*seep-.22*drip-.06*dirt);
       float paintChip=smoothstep(.021,.119,.185-chalk-.61*fleck+.025*drip);
+
+      // Windblown salt and the long vertical marks left by leaking gutters.
+      float wash=texture2D(film,uvWall*vec2(.123,.154)+.46).g;
+      float trail=texture2D(salt,uvWall*vec2(1.42,.043)+.41).r;
+      float mildew=smoothstep(.059,.206,wash+.37*wet+.36*trail-.21*chalk);
+      float stain=(.54+.46*drip)*(.5+.5*paintChip)*mildew;
+      diffuseColor.rgb*=vec3(1.041,1.025,1.)-vec3(.474,.442,.512)*stain;
+
       float flood=1.-smoothstep(.027,.083,wallCoord.y+.19*chalk);
       diffuseColor.rgb*=vec3(.931+.195*wet)-vec3(.372,.425,.504)*(drip+.49*seep)*paintChip;
       diffuseColor.rgb*=1.-vec3(.703,.758,.864)*capillary*(.264+.674*paintChip+.18*(1.-dirt))-.098*flood;
@@ -729,12 +761,52 @@ function farmstead(group,s,d,angle,barn=false){
   const peak=h+(barn?1.67:2.45)
   const walls=color(s%3===0?0xf5eeda:s%3===1?0xccc6b8:0xe4e5df)
   const slate=color(barn?(s%2?0x634234:0x4e5650):0x3e444b)
-  const masonry=barn?ashlar:batch
-  const wall=barn?stone:walls
+  const masonry=barn?ashlar:group.parget
+  const wall=barn?stone.clone().multiplyScalar(1.56):walls
   masonry.box(p(0,-.42,0),2*w,h+.42,2*l,a,wall,wall.clone().multiplyScalar(.65))
   ashlar.box(p(0,-4.82,0),2*w+.091,5.04,2*l+.091,a,stone,grey)
   for(const i of [-1,1]){
     const v=i*l
+    // Copings cast a narrow shadow on the limewash. Along the eaves
+    // the copper gutter sits proud of a receding black timber fascia.
+    const tar=color(0x262620),lead=color(0x65635a)
+    box(i*w,h-.34,0,.22,.21,2*l+.2,tar)
+    for(let j=-6;j<=6;j++)box(i*(w+.15),h-.41,j*l/6,.245,.244,.092,lead)
+    for(const end of [-1,1]){
+      const top=p(end*(w+.181),h-.128,v)
+      batch.line(p(end*(w+.133),-.17,v),top,.055,tar,.055,8)
+      for(let j=0;j<4;j++)box(end*(w+.135),.22+j*.84,v,.16,.079,.192,lead)
+    }
+    if(barn){
+      for(let j=-9;j<=9;j++)box(-.76+j*.213,.03,v*1.023,.022,2.88,.041,tar)
+      for(let j=-2;j<=2;j++)box(0,3.43+j*.132,v*1.013,1.31,.081,.123,tar)
+      for(const end of [-1,1])for(const y of [.47,2.43]){
+        box(-.76+end*1.71,y,v*1.03,1.04,.077,.062,tar)
+        box(-.76+end*2.17,y-.08,v*1.03,.122,.21,.08,tar)
+      }
+    }else{
+      for(const u of [-1.63,1.63])for(const y of [.73,3.29]){
+        for(const k of [-1,1])box(u+k*.499,y,v*1.013,.073,1.42,.079,white)
+        box(u,y+1.381,v*1.014,1.26,.151,.17,stone,grey)
+      }
+      box(0,h+.19,v*1.017,.84,.115,.21,stone,grey)
+      box(0,h+.29,v*1.017,.055,.917,.065,white)
+    }
+    for(const end of [-1,1]){
+      batch.line(p(0,peak+.04,v*1.024),p(end*(w+.21),h-.11,v*1.024),.089,grey,.083,6)
+      for(let j=0;j<Math.floor(h/.38);j++){
+        const x=end*(w-(j%2?.13:.21))
+        ashlar.box(p(x,j*.38,v*.998),j%2?.344:.487,.364,.25,a,white.clone().multiplyScalar(1.51))
+      }
+    }
+    if(barn){
+      for(const j of [-2,0,2]){
+        box(i*w,1.62,j*2.36,.223,.989,1.07,black)
+        box(i*w,1.51,j*2.36,.396,.116,1.259,stone)
+        box(i*w,2.64,j*2.36,.343,.169,1.32,grey)
+        box(i*w,1.62,j*2.36,.238,.989,.081,iron)
+      }
+    }
     masonry.quad(p(-w,h,v),p(w,h,v),p(.01,peak,v),p(-.01,peak,v),barn?stone:walls,2*w,peak-h)
     roof.quad(p(0,peak,-l-.19),p(i*(w+.21),h-.109,-l-.19),
       p(i*(w+.21),h-.109,l+.19),p(0,peak,l+.19),slate.clone().multiplyScalar(5.37),1.77,l*.81)
@@ -779,38 +851,6 @@ function farmstead(group,s,d,angle,barn=false){
         }
       }
     }
-  }
-}
-
-// The light and the keeper's cottage stand on the same headland.
-// Its stepped gallery stays legible across the water on the climb.
-function lighthouse(batch){
-  const s=1618,x=-139
-  const [cx,cy,cz]=point(s,x,ground(s,x))
-  const red=color(0xa82d1b),glass=color(0x394555)
-  const p=(y,r=0,a=0)=>[cx+Math.cos(a)*r,cy+y,cz+Math.sin(a)*r]
-  const ring=(h,r,to,top,tint)=>batch.line(p(h),p(to),r,tint,top,32)
-  ring(-2.7,4.88,1.6,4.5,grey)
-  ring(1.6,4.55,2,4.37,stone)
-  ring(2,4.27,12.5,3.4,white)
-  ring(12.5,3.4,17,3.05,red)
-  ring(17,3.05,21.4,2.7,white)
-  ring(21.4,2.7,22.4,3.61,stone)
-  ring(22.4,3.61,22.75,3.61,black)
-  ring(22.75,2.28,23.9,2.19,red)
-  ring(23.9,2.18,26.52,2.18,glass)
-  ring(26.52,2.53,27.8,1.32,red)
-  ring(27.8,1.33,28.16,.01,red)
-  ring(28,.094,29.7,.06,black)
-  for(let i=0;i<16;i++){
-    const a=TAU*i/16
-    batch.line(p(22.72,3.54,a),p(23.9,3.54,a),.048,black)
-    batch.line(p(23.9,3.54,a),p(23.9,3.54,a+TAU/16),.064,black)
-    batch.line(p(23.86,2.18,a),p(26.61,2.18,a),.078,stone)
-  }
-  for(const y of [4,8.2,13.9,18.4])for(const a of [0,Math.PI/2]){
-    batch.box(p(y,4.42-.082*y,a),.46,1.49,.93,a,black)
-    batch.box(p(y,4.42-.082*y,a),.73,.157,1.17,a,stone)
   }
 }
 
@@ -966,12 +1006,27 @@ export function village(scene,maps,frontages) {
   mats.trim=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.589})
   mats.sign=signPaint()
   mats.ashlar=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.stone,normalMap:maps.stoneN,roughness:.87})
+  mats.parget=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.lime,normalMap:maps.limeN,roughness:.82})
+  mats.parget.onBeforeCompile=shader=>{
+    shader.uniforms.ash={value:maps.moss}
+    shader.fragmentShader='uniform sampler2D ash;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec2 st=vMapUv*.19;
+        float patina=texture2D(ash,st*vec2(2.1,.41)).r;
+        vec3 lime=texture2D(map,st).rgb;
+        float runoff=texture2D(ash,st*vec2(8.1,.74)+.61).g;
+        float brine=texture2D(ash,st*vec2(.88,1.16)+.28).r;
+        float streak=smoothstep(.035,.17,patina*.46+runoff*.31+brine*.51);
+        vec3 stain=vec3(.73,.69,.57)+vec3(.47,.48,.54)*streak;
+        diffuseColor.rgb*=1.54*lime*(.67+.47*smoothstep(.02,.29,patina))*stain;
+      `)
+  }
   const sections=new Map()
   function at(s) {
     const k=Math.floor(s/64)
     if(!sections.has(k)){
       const part={}
-      for(const key of ['pads','paving','window','stone','moss','milk','roof','lime','trim','bark','sign','ashlar'])part[key]=new Batch()
+      for(const key of ['pads','paving','window','stone','moss','milk','roof','lime','trim','bark','sign','ashlar','parget'])part[key]=new Batch()
       part.roof.ridges=scene.userData.ridges
       sections.set(k,part)
     }
@@ -1006,12 +1061,12 @@ export function village(scene,maps,frontages) {
   church(at(96))
   kiosk(at(206))
   lanterns(at)
-  lighthouse(at(1618).trim)
   for(const [s,d,a,barn] of [[1134,26,.69,true],[1199,11.4,-.21],[1221,13,.15,true],[1339,-14,.37],
-    [1421,12.41,.028],[1443,12.32,.58,true],[1478,56,.38,true],[1581,-22,.19,true],[1597,-21,.186],
+    [1421,12.41,.028],[1443,12.32,.58,true],[1478,56,.38,true],
+    [1581,-22,.19,true],[1597,-29.8,1.735],
     [1630,-93,.12],[1619,-104,1.69,true],[1642,-108,.15,true],[1720,11.47,-.174],[1739,12.6,-.281,true],
     [1899,16.1,.3],[1919,18.4,.56,true],
-    [2058,-97,-.28],[2044,-93,1.31,true],[2362,-208,.91],[2351,-193,-.66,true],[2446,-150,-.23]]){
+    [2058,-97,-.28],[2044,-93,1.31,true],[2362,-208,.91],[2351,-167,-.66,true],[2446,-150,-.23]]){
     farmstead(at(s),s,d,a,barn)
   }
   // A whitewashed pier caps the return into the first driveway.
@@ -1087,5 +1142,5 @@ export function village(scene,maps,frontages) {
     if(part&&key==='window')part.layers.set(4)
     if(part&&b.heights)part.geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
   }
-  return race=>{observe(race);wind(race.time)}
+  return race=>{observe(race);wind(race.elapsed)}
 }

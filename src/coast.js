@@ -27,6 +27,9 @@ const points=[
   [1718,223],[1736,135],[1741,164],[1751,116],[1768,51],[1780,64],
   [1793,66],[1807,32],[1825,17.88]
 ]
+// The road skirts an inlet beyond the last pasture. Leave the farm
+// on the opposite point, with a short fall to the water on either side.
+const lastBay=s=>smooth(2154,2218,s)*smooth(2363,2297,s)
 export function coast(s){
   if(s>=1100&&s<=1825){
     let i=1
@@ -41,7 +44,7 @@ export function coast(s){
     +76*cap(2051,55)+48*cap(2027,20)+63*cap(2086,19)+483*cap(2260,134)+298*cap(2390,105)+616*cap(2671,101)
     +126*cap(2239,24)+65*cap(2161,23)-55*cap(2188,21)+9*cap(2105,18)-21*cap(2069,6)+18*cap(2041,8)-24*cap(2017,5)
   return 8.6+1.7*Math.sin(.113*s)+.88*Math.sin(.43*s)+.35*Math.cos(.811*s)+
-    swell*(.949+.061*Math.sin(s*.054)+.023*Math.cos(.161*s))
+    mix(swell,5.5+9*cap(2264,11)+11*cap(2219,8),lastBay(s))*(.949+.061*Math.sin(s*.054)+.023*Math.cos(.161*s))
 }
 
 function hash(x,y){
@@ -89,7 +92,7 @@ function erosion(s,q){
   if(s<1180||q<11)return 0
   const face=.69*bluff(s,1247+.128*q,44)+.844*bluff(s,1358+.113*q,49)
     +bluff(s,1551+.082*q,47)+.58*bluff(s,1621-.092*q,42)+.776*bluff(s,1744+.117*q,71)
-    +bluff(s,2007+.18*q,49)+bluff(s,2172+.061*q,47)
+    +bluff(s,2007+.18*q,49)+bluff(s,2172+.061*q,47)+(bluff(s,2313+.073*q,41))
   if(face<.022)return 0
   const cutBack=coast(s)-q
   const depth=smooth(.022,.946,face)*smooth(11,41,q)*smooth(1180,1217,s)*smooth(36,0,cutBack)
@@ -140,6 +143,8 @@ export function pasture(s,q){
     +smooth(1.3,9,q)*bluff(s,901,43)*(.183-.051*Math.min(q,23)+.18*stone(s*.094,q*.12))
     +smooth(32,165,q)*(rise-8.26*inlet-1.64*bluff(s,1399,81))
     -smooth(117,313,q)*10.2*bluff(s,1687,74)
+    -(5.41*bluff(s,2212-.19*q,19)*smooth(10,52,q)
+      +24*bluff(s,2307+.081*q,17)*smooth(46,156,q))
     -smooth(89,218,q)*(13.63*bluff(s,2158+.073*(q-372),28)+12.16*bluff(s,2192-.02*(q-493),52)*smooth(385,516,q))
 }
 
@@ -241,7 +246,8 @@ const foot=[]
 function toe(s){
   const i=2*s
   if(foot[i]===undefined){
-    const run=19.91+4.89*Math.sin(s*.055)+3.97*stone(s*.023,54)+9.3*bluff(s,1242,64)+11.52*bluff(s,1646,157)+smooth(1910,2150,s)*(19.51+10.81*stone(s*.029,611))
+    const reach=19.91+4.89*Math.sin(s*.055)+3.97*stone(s*.023,54)+9.3*bluff(s,1242,64)+11.52*bluff(s,1646,157)+smooth(1910,2150,s)*(19.51+10.81*stone(s*.029,611))
+    const run=reach*(1-.74*lastBay(s)*smooth(2310,2267,s))
     let line=0
     for(let j=-24;j<=24;j++){
       const d=j*run/24
@@ -252,7 +258,7 @@ function toe(s){
   return foot[i]
 }
 
-function crag(s,r){
+export function crag(s,r){
   const head=coast(s), spread=toe(s)-head
   const wave=Math.sin(r*Math.PI)
   const drift=stone(.091*s,r*5)*1.65+stone(s*.37-r,9*r)*1.19
@@ -299,11 +305,13 @@ function crag(s,r){
   const bay=smooth(1489,1513,s)*smooth(1593,1567,s)*smooth(19,38,q)*smooth(273,229,q)
   const cove=smooth(1961,1983,s)*smooth(2045,2014,s)*smooth(17,37,q)*smooth(164,132,q)
   const spur=smooth(1214,1238,s)*smooth(1309,1283,s)*smooth(19,38,q)*smooth(132,114,q)
-  const wall=bay+cove+spur
+  const headland=smooth(2267,2291,s)*smooth(2368,2331,s)*smooth(24,49,q)*smooth(294,265,q)
+  const wall=bay+cove+spur+headland
   let grass=0
   if(wall){
-    const strike=spur?q+1.39*(s-1252):q-(bay?1.68:2.24)*(s-(bay?1520:1990))
-    const plane=spur?1225+.408*q+Math.max(0,10-.77*Math.abs(q-59))
+    const strike=headland?q-.91*(s-2296):spur?q+1.39*(s-1252):q-(bay?1.68:2.24)*(s-(bay?1520:1990))
+    const plane=headland?2291+.095*q-7*bluff(q,84,13)+7*bluff(q,135,16)-11*bluff(q,175,17)
+      :spur?1225+.408*q+Math.max(0,10-.77*Math.abs(q-59))
       -Math.max(0,5-.714*Math.abs(q-84))+Math.max(0,4.5-.689*Math.abs(q-97))
       :bay?Math.min(1529+.065*q,1496+.48*q)
       -Math.max(0,11-.63*Math.abs(q-57))+Math.max(0,12-.77*Math.abs(q-87))
@@ -339,6 +347,7 @@ function crag(s,r){
   const moss=1-smooth(.051,.544,r-.053*bank+.34*fault+.043*wall+.104*heave+.18*split-.067*slab-.094*terrace-.066*stone(strata,s)-.238*ravine)
   const light=(.829-.125*heave+.079*slab+.108*joint+.081*stone(.92*strata,q))
     *(1-.082*wave-.61*crack-.461*smooth(.016,.177,ledge)-.317*smooth(.18,.93,ravine))
+    *(1-headland*(.19+.46*smooth(17,0,y-seaY)))
   return {pos:[X,y,Z],light,moss:moss-.44*smooth(.1,4,Math.abs(cut)),turf:Math.max(turf,grass)}
 }
 
@@ -391,8 +400,8 @@ function ocean(clock,sky){
       vec2 rel=f-center*.618;
       rel.x+=.129*rel.y;
       rel.y+=sin(clock*3.93+strength*29.)*.082;
-      float d=length(rel*vec2(1.,1.71));
-      float radius=.026+.143*strength*strength*strength;
+      float d=length(rel*vec2(1.,2.09));
+      float radius=.018+.089*strength*strength*strength;
       vec2 fw=fwidth(p);
       float size=.327*min(1.,length(fw));
       float lit=1.-smoothstep(.011,radius+size,d);
@@ -414,6 +423,11 @@ function ocean(clock,sky){
       vec2 path=wave*vec2(.0135,.052);
       float cloud=value(p*.0056+clock*.004);
       float spray=value(path+.012*clock+cloud*.61);
+
+      // Intersect the long swells with shorter waves driven across the
+      // channel. Break up the reflections where the two crests meet.
+      float crossSea=swell(vec2(.78*wave.x+.63*wave.y,.78*wave.y-.63*wave.x)*vec2(.092,.225));
+      wave.y+=3.2*(spray-.5)+1.28*(crossSea-.9);
       float chop=swell(wave*vec2(.041,.195)+spray*.32);
       float n=swell(wave*vec2(.284,.858)+chop*.37);
       float t=value(p*.027+clock*.012);
@@ -445,6 +459,10 @@ function ocean(clock,sky){
       float band=smoothstep(.864,1.243,n+.29*wind-.226*cloud+.221*shafts);
       glare*=.024+band*(.047+2.736*shoreWind)*(.29+.923*smoothstep(.073,.84,spray));
       float shimmer=smoothstep(1.241,1.55,chop*.71+.31*n);
+
+      float crest=smoothstep(1.04,1.38,.58*chop+.42*crossSea);
+      glare=glare*(.18+.48*crest+.37*smoothstep(.85,1.3,n))+.007*band*chop;
+
       vec3 blue=vec3(.061,.156,.237);
       vec3 base=mix(vec3(.033,.205,.217),blue,smoothstep(41.,216.,dist+t*64.));
       base*=.378+.29*t+n*.283+.238*chop+.193*wind;
@@ -458,6 +476,10 @@ function ocean(clock,sky){
       base+=sunTrail*vec3(.043,.052,.055)*(.31+.75*roughness)+pow(axis,18.)*vec3(.135,.122,.114)*smoothstep(300.,1706.,dist);
       base+=vec3(.086,.104,.132)*cumulus*(.42+.58*fresnel)*(1.-smoothstep(140.,936.,dist));
       base+=vec3(.024,.034,.036)*wind*spread;
+
+      float white=crest*smoothstep(.94,1.41,n+.18*wind)*(1.-smoothstep(1.7,6.5,footprint));
+      base*=.791+.189*crossSea;
+      base+=vec3(.627,.793,.874)*white;
       base*=mix(vec3(.612,.688,.777),vec3(1.),sun);
       base+=vec3(1.,1.04,1.13)*mix(.083,1.,sun)*gleam*(1.-smoothstep(337.,1126.,dist));
       base=mix(base,vec3(.415,.567,.771),.51*smoothstep(345.,1724.,dist)+.49*smoothstep(1448.,4842.,dist));
@@ -574,6 +596,16 @@ function slate(maps){
       dry=mix(dry,dry*1.024+vec3(.034,.031,.027),chalk*spray);
       dry*=mix(vec3(.815,.911,1.01),vec3(1.067,1.01,.934),smoothstep(-1.,1.,fold));
       dry*=.342+.413*smoothstep(.068,.226,seam)+.264*cut+.568*strata;
+
+      // Salt-darkened breaks along the same strata as the outcrops.
+      float fracture=texture2D(map,vec2(strike*.22-.05*layer,layer*.153)+.28*beds,-.65).r;
+      float ledge=smoothstep(.093,.254,fracture+.25*seam+.21*chips);
+      // Broad beds of darker slate break up the pale quartz seams.
+      float slate=texture2D(map,vec2(.026*strike,.058*layer)+.012*chips).g;
+      dry*=mix(vec3(.39,.452,.516),vec3(1.09,1.05,1.03),ledge)
+        *mix(.52,1.04,smoothstep(.084,.245,slate));
+      g*=mix(vec3(.68,.78,.81),vec3(1.17,1.09,.924),smoothstep(.093,.28,seam+.34*fracture));
+
       vec3 fresh=mix(max(vec3(.007),dry*1.17/(.916+.641*dry)-.016),g*vec3(.922,1.,.974),moss*spray);
       diffuseColor.rgb*=mix(fresh*max(.118,vColor.r),g*vec3(.757,.781,.706),vColor.b*smoothstep(.281,.794,abs(cliffN.y)));`)
       .replace('#include <color_fragment>', '')
@@ -581,7 +613,11 @@ function slate(maps){
         #include <normal_fragment_begin>
         vec3 planeN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
         vec3 grassN=mat3(viewMatrix)*vec3(reliefN.x,0.,reliefN.y);
-        normal=normalize(mix(normal,planeN,.923-.668*moss)+grassN*max(moss,vColor.b));
+        normal=normalize(mix(normal,planeN,.59-.376*moss)+grassN*max(moss,vColor.b));
+        vec2 ridge=vec2(.024*strike+.051*crossDip,layer*.58+.172*chips);
+        vec2 relief=texture2D(map,ridge*.73,-.6).rg-texture2D(map,ridge*.73+vec2(.03,.06),-.6).rg;
+        normal=normalize(normal+(1.-moss)*1.72*(mat3(viewMatrix)*vec3(relief.x,relief.y,relief.y*.54-relief.x*.62)));
+
       `)
   }
   return material
@@ -695,20 +731,76 @@ function cliffFace(scene,material,start,n){
   rock.add(scene,material,false,false)
 }
 
+// Two low shelves split the swell
+// into fans of white water. Faster droplets clear the rock, then fall
+// through the windblown mist back into the breaker.
+function sprayAtReefs(scene,clock){
+  const random=rng(5261),points=[],launch=[],speed=[]
+  for(const [x,z,start,energy] of [[440.7,-1488.7,-1.94,1],[445.4,-1432.6,-.99,.91]]){
+    for(let i=0;i<23;i++){
+      const side=random()*2-1,hit=start+.31*random()+.139*side
+      const lift=energy*(3.9+4.93*random())*(1-.46*side*side)
+      for(let j=0;j<65;j++){
+        const fine=random()
+        points.push(x+side*1.89+.33*random(),seaY+.17,z+.52*random())
+        launch.push(hit+.224*random(),.06+.45*fine**3)
+        speed.push(.59+1.57*side+1.34*random(),lift*(.37+.74*random()-.13*fine),1.53*random()-.55)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('launch',new T.Float32BufferAttribute(launch,2))
+  geo.setAttribute('velocity',new T.Float32BufferAttribute(speed,3))
+  geo.computeBoundingBox();geo.boundingBox.expandByScalar(8)
+  geo.computeBoundingSphere();geo.boundingSphere.radius+=8
+  const height={value:0}
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{clock,height},
+    vertexShader:`uniform float clock,height;
+      attribute vec2 launch;
+      attribute vec3 velocity;
+      varying float opacity;
+      void main(){
+        float t=mod(clock-launch.x,2.909);
+        float y=t*(velocity.y-4.905*t);
+        if(t<0.||y<0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+        vec3 p=position+vec3(velocity.x*t,y,velocity.z*t);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        float spread=launch.y*(1.+.91*t);
+        gl_PointSize=max(1.,spread*height*projectionMatrix[1][1]/gl_Position.w);
+        opacity=.53/(1.+3.*launch.y+2.*t);
+      }`,
+    fragmentShader:`varying float opacity;
+      void main(){
+        float r=length(gl_PointCoord-.5);
+        gl_FragColor=vec4(1.25,1.39,1.49,opacity*(1.-smoothstep(.04,.5,r)));
+      }`
+  })
+  const spray=new T.Points(geo,material)
+  spray.onBeforeRender=renderer=>{
+    height.value=.5*(renderer.getRenderTarget()?.height??renderer.domElement.height)
+  }
+  scene.add(spray)
+}
+
 export function shoreline(scene,maps,clock){
   const rock=slate(maps),surf=breaker(clock)
   scene.add(ocean(clock,maps.sky),headland(rock))
   stacks(scene,rock,surf)
+  sprayAtReefs(scene,clock)
   const random=rng(70813)
-  const wet=new T.MeshStandardMaterial({map:maps.cliff,color:0x84878a,roughness:.594})
+  const wet=new T.MeshStandardMaterial({map:maps.cliff,color:0xb1b0ac,roughness:.594,
+    normalMap:maps.lichenN,normalScale:new T.Vector2(1.25,1.25)})
   const forms=[]
   for(let i=0;i<4;i++){
-    const g=new T.IcosahedronGeometry(1,2)
+    const g=new T.IcosahedronGeometry(1,6)
     const pos=g.attributes.position
     for(let j=0;j<pos.count;j++){
       const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j)
       const k=.8+.19*Math.sin(8.7*x+3*y+3*i+z)*Math.sin(5.1*z-3.7*y+i)
-      pos.setXYZ(j,x*k+.46*y,Math.min(.67+.11*i,y*k+.53*x),z*k)
+      const cleft=.105*stone(5.6*x+1.61*y,5.2*z-y)+.039*Math.sin(22*y+8*x+4*z)
+      pos.setXYZ(j,x*(k+cleft)+.46*y,Math.min(.67+.11*i,y*k+.53*x)+cleft,z*(k+cleft))
     }
     g.computeVertexNormals()
     forms.push(g)
@@ -747,4 +839,3 @@ export function shoreline(scene,maps,clock){
     wash.add(scene,surf,false,false)
   }
 }
-

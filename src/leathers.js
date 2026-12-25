@@ -24,7 +24,8 @@ function suitMap(kind,{number,kit}) {
     const apex=number===27,orange=number===8
     const red=apex?'#a10b1a':orange?kit.paint:kit.dark
     const scarlet=apex?'#b90318':orange?'#ed4d07':kit.paint
-    const white=apex?'#d4d0c5':kit.accent,black=number===64?'#0a1727':'#0d0e10'
+    // Dyed leather reflects less light than the enamel on the fairing.
+    const white=apex?'#d4d0c5':number===11?'#b9c3ca':kit.accent,black=number===64?'#0a1727':'#0d0e10'
     const panel=(path,tint,weight=1)=>{
       const p=new Path2D(path)
       c.fillStyle=tint;c.fill(p)
@@ -38,7 +39,7 @@ function suitMap(kind,{number,kit}) {
       for(let i=0;i<count;i++){
         const yy=y+interval*i
         c.beginPath();c.moveTo(x,yy);c.bezierCurveTo(x+span*.25,yy+shift-26,x+span*.77,yy-20,x+span,yy+shift)
-        for(const [w,tint] of [[interval*.77,'#08050a84'],[interval*.55,'#ac363736'],[2.3,'#ffdddc73']]) {
+        for(const [w,tint] of [[interval*.8,'#06060d8c'],[interval*.46,'#030a1428'],[2.6,'#e1ecf835']]) {
           c.strokeStyle=tint;c.lineWidth=w;c.stroke()
         }
       }
@@ -54,16 +55,31 @@ function suitMap(kind,{number,kit}) {
       if(apex)emblem(c,490,365,102,41)
       else{
         panel(orange?'M220 361L760 273L746 385L264 462Z':'M270 231L745 310L688 432L322 364Z',orange?black:kit.paint,.73)
-        c.textAlign='center'
-        c.font='italic 900 81px Arial';c.fillStyle=orange?white:black
-        c.fillText(number,510,381)
+        // The wrap runs from back to front across the outside of each arm.
+        c.save();c.translate(514,337);c.scale(-1,1)
+        c.textAlign='center';c.textBaseline='middle'
+        c.font='italic 900 96px Arial';c.fillStyle=white
+        c.strokeStyle=black;c.lineWidth=8;c.lineJoin='round'
+        c.strokeText(number,0,0);c.fillText(number,0,0)
+        c.restore()
       }
+      // A hard cap sits above the stretch panel on each shoulder.
+      panel('M354 130Q487 68 647 109L665 176Q648 225 543 254L388 222Q334 190 354 130Z',black,.64)
+      panel('M397 134Q509 91 610 132L620 160L546 207L424 193Z','#959ba2',.45)
+      panel('M433 151L592 139L546 178L443 173Z',red,.34)
       panel('M503 435Q524 497 503 576L479 697L440 822L444 1243L550 1234L594 889L579 734L601 577Q626 495 633 448Z',white,.75)
       panel('M291 410L404 663L318 800L274 695Z','#321b20',.55)
       panel('M563 931L628 803L714 922L656 1251L577 1228Z',scarlet,.72)
       panel('M606 719Q661 661 707 699L749 856L710 944Q637 1014 571 943L610 854Z',apex?'#610814':red,.79)
       pleats(227,477,178,13,13,7)
       pleats(657,391,104,9,8,13)
+      if(apex||number===11){
+        // Carry the outer sleeve colour around the inside of the elbow.
+        panel('M729 191L961 355L899 691L745 899L706 802L777 662Z',scarlet,.78)
+        panel('M746 301L947 421L935 486L751 373Z',white,.53)
+        panel('M17 350L242 232L211 498L283 748L202 838L73 635Z',scarlet,.78)
+        panel('M37 418L223 315L219 382L55 486Z',white,.53)
+      }
       panel('M23 1204L617 1236L1010 1158V1540H23Z',black)
     } else if(kind==='leg'){
       panel('M-8 -8H284L358 709L307 1302H-8Z',black)
@@ -74,7 +90,7 @@ function suitMap(kind,{number,kit}) {
       panel('M626 2L861 69L778 540L666 498Z',red)
       panel('M672 164L839 150L728 419L682 348Z',white,.58)
       // Stretch gusset around the seat, stitched into the thigh panel.
-      panel('M-6 -5H1034V262L857 283Q607 199 487 256L314 357L229 417L-6 342Z','#30191d')
+      panel('M-6 -5H1034V262L857 283Q607 199 487 256L314 357L229 417L-6 342Z',apex||orange?'#29181c':'#101628')
       panel('M334 324Q521 182 696 220L777 277Q593 218 442 313Z',apex?'#770710':red,.75)
       pleats(279,68,397,11,15,-18)
       panel('M284 539Q540 457 748 561L729 707Q517 583 295 724Z',apex?'#88101b':red)
@@ -84,6 +100,14 @@ function suitMap(kind,{number,kit}) {
       panel('M-7 1012L293 929Q505 1028 711 943L1030 1009V1540H-7Z',black)
       panel('M374 969L694 951L730 1152Q565 1210 474 1128L368 1073Z',apex?'#990714':red)
       panel('M312 957Q413 957 512 963L488 1148L260 1132Z','#1b161a',.59)
+      // Wrap the reinforced front of the knee around the slider
+      // mount. The binding continues down to the shin guard.
+      if(apex||number===11){
+        panel('M257 526L354 613L414 799L316 947L197 1042L123 962L157 755Z',scarlet,.77)
+        panel('M239 643L309 700L314 821L374 838L266 959L159 995L185 905L230 871Z',white,.71)
+        panel('M249 724L282 757L273 838L307 849L223 910L261 851Z',red,.47)
+        pleats(149,744,78,12,9,17)
+      }
       // A padded cuff and articulated shin guard sit over the leathers.
       panel('M-8 1135H1032V1545H-8Z','#101114')
       panel('M205 1145Q476 1188 845 1143L821 1193Q540 1304 395 1247L225 1219Z','#bbb7b1',.62)
@@ -105,6 +129,23 @@ function suitMap(kind,{number,kit}) {
         pleats(212,907,98,9,15,-14)
         panel('M40 560L230 524L264 883L175 919Z','#151518')
         pleats(219,658,64,14,12,-29)
+        // The zip closes at the UV seam on the breastbone. Both halves
+        // share the same piping and the teeth interleave at the seam.
+        panel('M9 516L91 559L139 1026Q105 1163 61 1227L10 1192Z','#27252a',.71)
+        panel('M17 1006L126 942L112 1001L17 1066Z',scarlet,.54)
+        panel('M17 1081L109 1018L103 1038L17 1101Z',white,.48)
+        panel('M-4 341H9L14 1176L-4 1204Z','#161517',.53)
+        for(let j=0;j<100;j++){
+          const y=352+8*j+4*i
+          c.fillStyle='#706c62';c.fillRect(0,y,5,3.1)
+          c.fillStyle='#bdafa0';c.fillRect(0,y,4,1)
+        }
+        panel('M-3 1140L22 1143Q33 1150 32 1173L31 1242H-3Z',black,.61)
+        if(apex||number===11){
+          panel('M16 704L121 765L204 893L166 1067L113 922L21 878Z',scarlet,.72)
+          panel('M17 706L127 767L173 846L119 803L17 753Z',white,.49)
+        }
+        pleats(113,852,62,13,8,21)
         c.restore()
       }
       panel('M302 201Q489 145 706 198L706 414Q512 324 319 416Z',apex?'#760816':red)
@@ -115,6 +156,15 @@ function suitMap(kind,{number,kit}) {
       panel('M358 1393Q374 1083 510 941Q652 1081 688 1393Z',red)
       panel('M282 838Q471 990 733 854L807 1356L687 1489Q516 1294 337 1498L214 1377Z',white,.79)
       panel('M405 889Q515 924 618 886C572 974 561 1096 582 1449Q515 1417 437 1451C451 1125 448 994 405 889Z',apex?'#a6111c':red,.58)
+      // Reinforced shoulder yokes taper towards the neck seal.
+      if(number===11||apex)for(const side of [1,-1]){
+        c.save()
+        if(side<0){c.translate(w,0);c.scale(-1,1)}
+        panel('M288 1046Q326 1102 366 1113L433 1395L341 1427Q302 1317 288 1046Z',apex?'#c3b8a8':'#a2b1c1',.55)
+        panel('M276 1017Q291 1173 411 1363L379 1418Q293 1310 276 1017Z',scarlet,.64)
+        panel('M315 1217L395 1389L380 1400Q333 1304 315 1217Z',black,.34)
+        c.restore()
+      }
       panel('M229 712Q333 812 389 943L279 1168L209 1127Z',apex?'#870212':red,.76)
       panel('M795 712Q691 812 635 943L745 1168L815 1127Z',apex?'#870212':red,.76)
       // Bellows open out behind the shoulders, where the armholes
@@ -137,18 +187,57 @@ function suitMap(kind,{number,kit}) {
           panel('M792 845L698 746L606 935L745 1074Z',kit.paint)
         }
         c.save();c.translate(512,735);c.scale(.85,-1)
-        c.textAlign='center';c.textBaseline='middle';c.font='italic 1000 199px Arial'
-        c.strokeStyle=black;c.lineWidth=18;c.lineJoin='round'
-        c.strokeText(number,-4,0,226);c.fillStyle=white;c.fillText(number,-4,0,226)
+        c.strokeStyle=black;c.lineWidth=18;c.lineJoin='round';c.fillStyle=white
+        if(number===11){
+          // Keep both stems on the centre of the pad. The feet distinguish
+          // a one from a seven when the rider rolls away from the camera.
+          const one=new Path2D('M-30 -50L-2 -94H34L15 54H30L25 90H-40L-35 54H-22L-8 -42L-35 -16Z')
+          c.translate(-41,0)
+          c.stroke(one);c.fill(one)
+          c.translate(81,0)
+          c.stroke(one);c.fill(one)
+        }else{
+          c.textAlign='center';c.textBaseline='middle';c.font='italic 1000 199px Arial'
+          c.strokeText(number,-4,0,226);c.fillText(number,-4,0,226)
+        }
         c.restore()
       }
       c.save();c.translate(514,552);c.scale(1,-1)
-      c.font='900 italic 43px Arial';c.fillStyle='#f8f2e6';c.textAlign='center';c.fillText(apex?'APEX':orange?'FORGE':'TIDE',0,0)
+      c.font='900 italic 43px Arial';c.fillStyle='#f8f2e6';c.textAlign='center';c.fillText(apex?'APEX':orange?'FORGE':number===11?'CREST':'TIDE',0,0)
       c.restore()
+      if(apex||number===11){
+        // The upper chest wraps around the zipper at the texture seam.
+        // The team patch and the number tab sit on opposite sides of it.
+        c.save()
+        c.translate(77,838);c.scale(.88,-2.1)
+        panel('M-54 -23H48L54 -16V18L49 23H-54Z',apex?'#8e081a':'#052888',.35)
+        c.textAlign='center';c.fillStyle='#f1e9d8'
+        c.font='italic 1000 29px Arial';c.fillText(apex?'APEX':'CREST',0,10,94)
+        c.fillRect(-46,14,87,1.9)
+        c.restore()
+        c.save()
+        c.translate(944,836);c.scale(1,-2.1)
+        panel('M-39 -25H37L31 22H-45Z','#c5bfb1',.4)
+        c.fillStyle=apex?'#83101a':'#092388'
+        c.fillRect(-38,-19,7,35)
+        c.textAlign='center';c.font='italic 1000 39px Arial';c.fillText(number,1,13,51)
+        c.restore()
+      }
     }
     for(let j=0;j<128;j++)for(let i=0;i<86;i++){
       if(i>32&&i<55)continue
       c.fillStyle='#0f000457';c.beginPath();c.arc(i*12+(j%2)*6,j*12,2.2,0,TAU);c.fill()
+    }
+    // Localised abrasion along the outer panels. The crease edges pick
+    // up light, while dirt remains in the valleys and stitch holes.
+    const edges=kind==='back'?[[374,926],[628,505]]:kind==='arm'?[[678,886],[421,209]]:[[352,471],[714,796]]
+    for(const [x,y] of edges){
+      for(let j=0;j<176;j++){
+        const dx=(random()+random()-1)*98,dy=(random()+random()-1)*116
+        c.strokeStyle=random()<.36?'#ceb9924a':'#1f140c39'
+        c.lineWidth=random()*2.8
+        c.beginPath();c.moveTo(x+dx,y+dy);c.lineTo(x+dx+random()*23,y+dy+6+random()*9);c.stroke()
+      }
     }
     for(let j=0;j<64000;j++){
       c.fillStyle=random()<.5?'#12080318':'#f4e8c71a'
@@ -214,7 +303,7 @@ function embossed(hide,panel,kind) {
 export function leather(m,kind){
   const map=suitMap(kind,m)
   const grain=embossed(m.hide.normalMap,map,kind)
-  const relief=kind==='leg'?1.035:1.147
+  const relief=kind==='leg'?.88:.92
   const suit=finish(m.number===27?0xaaa5a0:0xc7c7c4,kind==='leg'?.896:kind==='back'?.94:.822,0,{map,normalMap:grain,
     normalScale:new T.Vector2(relief,relief),specularIntensity:kind==='leg'?.59:kind==='back'?.64:.681})
   const compile=suit.onBeforeCompile
@@ -309,7 +398,8 @@ function wrinkles(t,a,leg){
     -.0031*bell(t-1.202+.031*Math.sin(5*a),.056))*smooth(.613,-.21,Math.sin(a))
   const pull=leg?0:.00274*Math.cos(49*b+1.05*Math.sin(15*t-2*a))*bell(t-.544,.169)
     +.00236*Math.sin(57*b-5*a)*bell(t-1.438,.211)
-  return fold*slack+pull-crease+ribs+seam+.00044*Math.sin(18*a+3*t)*Math.sin(31*t-11*a)
+  const cap=leg?0:.012*bell(t+.009,.114)*bell(a,.76)
+  return cap+fold*slack+pull-crease+ribs+seam+.00044*Math.sin(18*a+3*t)*Math.sin(31*t-11*a)
 }
 
 // Each garment is one continuous skin. Section frames turn gradually
@@ -415,11 +505,17 @@ export function creaseBack(g){
     const shoulderFold=bell(Math.abs(angle)-1.21,.39)*bell(v-.587,.096)
     const ribsAtArm=.0034*Math.sin(176*v-4.6*Math.cos(2*angle))*shoulderFold
     const ripple=.0029*bell(v-.517,.139)*Math.sin(74*pull+3*angle)*bell(angle,1.96)
-    const depth=waist+ribsAtArm+ripple
+    // Tension lines spread out from the front closure to the armpit.
+    // The centre binding stays proud of the tucked leather on each side.
+    const chest=Math.PI-Math.abs(angle)
+    const binding=.0037*bell(chest,.119)*bell(v-.576,.229)
+    const tension=.0032*bell(chest-.49,.384)*bell(v-.587,.127)
+      *Math.sin(95*v+11*chest+1.8*Math.cos(5*angle+21*v))
+    const depth=waist+ribsAtArm+ripple+binding+tension
     const ribs=.00287*Math.sin(284*v+3*Math.cos(angle))*bell(v-.288,.065)*bell(angle,.941)
     a.fromBufferAttribute(p,j).addScaledVector(d.fromBufferAttribute(normal,j),depth+ribs)
-    // Foam aero hump under the leather, running up to the nape.
-    const pad=bell(angle,.541)*bell(v-.672,.134)
+    // Taper the foam along the spine and round it off behind the helmet.
+    const pad=1.05*bell(angle,.552)*bell(v-.756,v<.756?.18:.122)
     const shoulder=bell(Math.abs(angle)-.889,.436)*bell(v-.678,.137)
     // The jacket curves back into the hip panel. Ease the lower waist
     // around the upper thigh where the rider folds forwards.
@@ -431,4 +527,3 @@ export function creaseBack(g){
   }
   updateNormals(g,88)
 }
-

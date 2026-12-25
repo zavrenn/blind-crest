@@ -68,10 +68,10 @@ function dash(bike,m,renderer) {
   }
   const colors=[0x82ee57,0xd1ff27,0xffc60d,0xffac13,0xff2912,0xff0d03]
   const lamps=colors.map((c,j)=>{
-    const x=.0084*(j-2.5),y=.0361-x*x*2
+    const x=.0105*(j-2.5),y=.0361-x*x*2
     bar(o,m.gun,[x,y,.024],[x,y,.026],.0039)
     const mat=finish(0x342e27,.235,.16,{emissive:c})
-    ball(o,mat,[x,y,.0261],[.0016,.0016,.00145])
+    ball(o,mat,[x,y,.0261],[.00219,.00219,.00145])
     return mat
   })
   // WebGL reads back the painted canvas each time a digit changes.
@@ -80,7 +80,7 @@ function dash(bike,m,renderer) {
   // The cover is bonded to the LCD. Its outer surface reflects the
   // passing sky, independently of the contrast of the digits beneath.
   const display=finish(0x394242,.177,.012,{map:lcd,emissive:0xd6e3db,emissiveMap:lcd,
-    emissiveIntensity:.205,specularIntensity:.846,ior:1.49,clearcoat:.724,clearcoatRoughness:.175})
+    emissiveIntensity:.339,specularIntensity:.846,ior:1.49,clearcoat:.724,clearcoatRoughness:.175})
   const face=new T.ShapeGeometry(gaugeShape(65,30,3),32)
   const uv=face.attributes.uv
   // A shallow crown on the moulded lens catches a band of reflected sky.
@@ -108,24 +108,23 @@ function dash(bike,m,renderer) {
     if(id===last)return
     last=id
     const back=ctx.createLinearGradient(0,0,0,300)
-    back.addColorStop(0,'#596867');back.addColorStop(.56,'#869390');back.addColorStop(1,'#909e90')
+    back.addColorStop(0,'#607473');back.addColorStop(.57,'#a8b2a1');back.addColorStop(1,'#939e8b')
     ctx.fillStyle=back;ctx.fillRect(0,0,720,300)
-    ctx.fillStyle='#3b4844'
-    ctx.font='bold 18px monospace'
+    ctx.fillStyle='#192825'
+    ctx.font='bold 21px monospace'
     for(let j=0;j<38;j++){
-      const x=96+j*14,y=50+31*(1-j/38)**4
+      const x=80+j*15,y=48+28*(1-j/38)**4
       if(j%6===0)ctx.fillText(2+j/3,x-4,y-4)
-      ctx.globalAlpha=j>=ticks?.17:.89
-      ctx.fillRect(x,y,10,99-y)
+      ctx.globalAlpha=j>=ticks?.13:.93
+      ctx.fillRect(x,y,12,96-y)
       ctx.globalAlpha=1
     }
-    ctx.fillRect(84,105,554,3)
-    ctx.font='bold 55px Arial';ctx.fillText('P'+b.position,398,176)
-    ctx.font='bold 26px Arial';ctx.fillText('km/h',396,234)
-    ctx.font='italic bold 166px Arial';ctx.fillText(String(kmh).padStart(3,' '),108,235)
-    ctx.fillRect(504,113,109,129)
-    ctx.font='bold 127px Arial';ctx.fillStyle='#96a798';ctx.fillText(b.gear,522,225)
-    ctx.fillStyle='#283131';ctx.font='bold 21px monospace';ctx.fillText('GEAR',529,265)
+    ctx.fillRect(70,101,580,4)
+    ctx.font='italic bold 188px Arial';ctx.fillText(kmh,66,250)
+    ctx.font='bold 84px Arial';ctx.fillText('P'+b.position,391,192)
+    ctx.font='bold 35px Arial';ctx.fillText('km/h',404,246)
+    ctx.fillRect(520,116,128,142)
+    ctx.font='bold 158px Arial';ctx.fillStyle='#adbea8';ctx.fillText(b.gear,541,241)
     lcd.needsUpdate=true
     // Upload before the scene draws so a changed digit can't stall the
     // first reflection face that samples the LCD.

@@ -4,7 +4,7 @@ import {rng,point,smooth,wallEdge,wallTop} from './track.js'
 
 export function masonry(maps){
   const stone=new T.MeshStandardMaterial({map:maps.lichen,normalMap:maps.lichenN,
-    normalScale:new T.Vector2(1.19,1.19),roughness:.83,vertexColors:true,side:T.DoubleSide})
+    normalScale:new T.Vector2(.87,.87),roughness:.94,vertexColors:true,side:T.DoubleSide})
   stone.onBeforeCompile=shader=>{
     shader.uniforms.slate={value:maps.cliff}
     shader.fragmentShader='uniform sampler2D slate;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -93,7 +93,8 @@ export function wall(scene,mats,side,start,end,high){
       // light bands on the low inside stones at the apex.
       const marked=side>0&&s>843&&s<941&&low<.387
       const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46
-      const paint=marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?3.17:1
+      const paint=marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
+      const endFace=next===end?1:prev===start?-1:0
       const u0=random(),v0=random(),scale=rand(.43,1.09)
       const slope=(top(next)-top(prev))/(next-prev)
       const startIndex=b.vertices.length/3
@@ -103,8 +104,14 @@ export function wall(scene,mats,side,start,end,high){
         const x=side*(edge(along)+d+height*(.036+.026*Math.cos(.34*s)))
         const coat=1+(paint-1)*smooth(.18,-.04,d)*smooth(.28,.79,ao)
         const shade=bedTint*coat*ao*(.43+.57*smooth(-.14,.367,height))
+        // Unfold the shoulders away from the centre on both sides.
+        // At a gateway carry the grain around the exposed end as well.
+        const wrap=.714*(d+reach)
+        const face=Math.max(0,endFace*f)
+        const u=along-s+f*(wrap+face*(d-wrap))
+        const v=height-y+h*wrap*(1-face)
         b.vertex(point(along,x,height),[red*shade,green*shade,cool*shade],
-          u0+scale*(ds*f+.37*d),v0+scale*(dh*h+.69*d))
+          u0+scale*u,v0+scale*v)
       }
       corner(rand(-.36,.36),rand(-.32,.32),-reach,1)
       const arc=[]

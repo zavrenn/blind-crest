@@ -1,11 +1,57 @@
 import * as T from 'three'
 import { TAU, grid, canvasMap } from './geometry.js'
-import { smooth, rng, bank, grade, curvature } from './track.js'
+import { smooth, rng, bank, grade, curvature, roadRelief } from './track.js'
 import { seatLift } from './race.js'
 import { mesh, group, finish, ball, bar, box, loft, tube, weld } from './model.js'
 
 import {glove,gloveMaterials} from './gloves.js'
 import {leather,limb,creaseBack} from './leathers.js'
+
+// Removable film sits proud of the smoked shield. Dried spray gathers
+// near its edge. Keep the sight line clear for the reflected pass.
+function tearOff(glass,number){
+  const rand=rng(731*number)
+  const film=canvasMap(2048,768,(c,w,h)=>{
+    c.fillStyle='#00cf00';c.fillRect(0,0,w,h)
+    c.lineJoin='round'
+    const edge=new Path2D('M160 81Q989 91 1866 81L1822 434Q1811 501 1711 525Q1237 636 1040 641Q798 650 341 542Q238 522 223 432Z')
+    c.lineWidth=4;c.strokeStyle='#17ff291f';c.stroke(edge)
+    c.translate(0,3);c.lineWidth=1.8;c.strokeStyle='#31f32996';c.stroke(edge)
+    c.translate(0,-3)
+    for(let j=0;j<1560;j++){
+      const x=rand()*w,y=rand()*h
+      const size=.44+rand()**6*(j<32?8.6:2.9)
+      c.save();c.translate(x,y);c.rotate((x-w/2)*.00021+rand()*.52)
+      c.globalAlpha=(.19+.66*rand())*(.52+.52*Math.abs(x/1024-1))
+      c.fillStyle='#96f70b';c.strokeStyle='#f5ff8f';c.lineWidth=.57
+      c.beginPath();c.ellipse(0,0,size,size*(.84+.51*rand()),0,0,TAU);c.fill();c.stroke()
+      if(size>3){
+        c.fillStyle='#c6ff44'
+        for(let i=0;i<15;i++)c.fillRect((rand()-.5)*size*6,(rand()-.5)*size*5,.74+rand()*1.89,2*rand())
+      }
+      c.restore()
+    }
+    for(let i=0;i<72;i++){
+      const x=rand()*w,y=rand()*h
+      c.strokeStyle='#64ff7e31';c.lineWidth=.74
+      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+21,y-3,x+34+rand()*52,y-8*rand());c.stroke()
+    }
+  })
+  film.colorSpace=T.NoColorSpace
+  glass.roughnessMap=film
+  const coat=glass.onBeforeCompile
+  glass.onBeforeCompile=shader=>{
+    coat(shader)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 debris=texture2D(roughnessMap,vRoughnessMapUv).rgb;
+      float deposit=clamp(1.48*debris.r,0.,.76);
+      vec3 reflected=outgoingLight;
+      outgoingLight=mix(reflected,vec3(.136,.111,.069)+.26*reflected,deposit)
+        +debris.b*vec3(.46,.441,.41);
+      #include <opaque_fragment>
+    `)
+  }
+}
 
 function helmet(o,m) {
   const head=group(o,[0,1.319,-.271])
@@ -59,7 +105,38 @@ function helmet(o,m) {
         }
       }
     }
-    const rnd=rng(827)
+    const primary=m.number===27?'#181921':m.kit.dark
+    // Painted crown stripes taper into the rear spoiler. The small
+    // inspection mark follows the curved brow of the shell.
+    c.save()
+    for(const side of [-1,1]){
+      c.save();c.translate(768,0);c.scale(side,1)
+      c.fillStyle=primary
+      if(m.number===8){
+        c.fill(new Path2D('M-1 0H167L102 261L120 359H-1Z M138 314L394 125L322 245Z'))
+        c.fillStyle=m.kit.paint
+        c.fill(new Path2D('M-1 0H113L74 247H-1Z M161 353L359 247L237 347Z'))
+      }else if(m.number===64){
+        c.fill(new Path2D('M105 0H492L397 224Q164 198 25 291Q104 190 225 154Z'))
+        c.fillStyle=m.kit.accent
+        c.fill(new Path2D('M25 305Q197 201 456 227L447 266Q202 247 25 305Z M97 320Q216 275 348 279L330 296Z'))
+      }else{
+        c.fill(new Path2D(m.number===11?'M62 45L91 0L198 252L148 219L202 297L114 211Z M162 374L213 341L369 265L315 316Z':'M52 0H122L228 301L197 312L125 202Z M176 375L220 317L391 284L358 305Z'))
+        c.fillStyle=m.number===27?'#eeeacc':m.kit.paint
+        c.fill(new Path2D('M133 49L203 176L219 250Z M243 327L407 285L359 319Z'))
+      }
+      c.fillStyle=primary
+      c.fill(new Path2D(m.number===11?'M-1 645L160 614L208 644L261 724L169 670L-1 673Z':'M-1 663L142 587L205 612L221 662L269 672L278 684L170 670L134 635L-1 701Z'))
+      c.restore()
+    }
+    c.translate(768,319);c.textAlign='center';c.textBaseline='middle'
+    for(const [a,col] of [[1,primary],[.935,'#f4f0df'],[.852,primary]]){
+      c.fillStyle=col;c.beginPath();c.ellipse(0,0,87*a,30*a,0,0,TAU);c.fill()
+    }
+    c.font='italic 900 35px Arial';c.fillStyle='#faf6e8'
+    c.fillText(m.number===27?'APEX':m.number===11?'CREST':m.number===8?'FORGE':'TIDE',0,1,125)
+    c.restore()
+    const rnd=rng(827+m.number)
     for(let j=0;j<1500;j++){
       c.fillStyle=j%2?'#1d130886':'#ffffff42'
       c.fillRect(rnd()*w,rnd()*h,rnd()**6*5,rnd()**4*3)
@@ -70,7 +147,9 @@ function helmet(o,m) {
       c.beginPath();c.ellipse(x,y,2+rnd(),rnd()*2.1,rnd()*4,0,TAU);c.fill()
     }
   })
-  const paint=finish(m.number===27?0xadbd46:0xcacccc,.212,.029,{map:shellMap,specularIntensity:.36,clearcoat:.66,clearcoatRoughness:.104})
+  // The colour belongs to the shell art. White decals and the
+  // clear coat stay neutral on the yellow helmet too.
+  const paint=finish(0xcacccc,.212,.029,{map:shellMap,specularIntensity:.36,clearcoat:.66,clearcoatRoughness:.104})
   const sections=[
     [-.108,.113,.153,-.025],[-.089,.13,.168,-.015],[-.06,.14,.171,-.009],
     [-.015,.149,.17,-.004],[.035,.15,.166,.002],[.078,.14,.154,.004],
@@ -129,7 +208,38 @@ function helmet(o,m) {
     return p
   }
   const shield=grid(78,22,(b,u,v)=>b.vertex(visorPoint(u,v),[1,1,1],u,v))
-  mesh(head,shield,m.visor)
+  tearOff(m.visor,m.number)
+  mesh(head,shield,m.visor).name='shield-'+m.number
+  const brow=canvasMap(2048,64,(c,w,h)=>{
+    c.fillStyle='#111117';c.fillRect(0,0,w,h)
+    c.fillStyle=m.kit.paint;c.fillRect(0,h-5,w,5)
+    c.textAlign='center';c.font='italic 900 39px Arial'
+    for(const x of [468,1580]){
+      c.fillStyle='#dddace';c.fillText('ROAD  RACING',x,46)
+    }
+    c.fillStyle=m.kit.accent;c.font='italic 900 53px Arial'
+    c.fillText('Nº '+m.number,1024,51)
+    for(const x of [761,1228]){
+      c.fillStyle=m.kit.paint
+      for(let j=0;j<3;j++)c.fillRect(x+18*j,11,11,39)
+    }
+  })
+  mesh(head,grid(78,3,(b,u,v)=>b.vertex(visorPoint(u,.935+v*.063,.00036),[1,1,1],u,v)),
+    finish(0xeee9df,.289,.027,{map:brow,side:T.DoubleSide,clearcoat:.47,clearcoatRoughness:.158}))
+  const latch=visorPoint(.5,0,.003)
+  box(head,m.black,latch,[.032,.011,.009],.002)
+  box(head,m.ti,[0,latch[1]-.001,latch[2]-.005],[.025,.006,.002],.001)
+  for(const s of [-1,1]){
+    const lip=grid(18,4,(b,u,v)=>{
+      const a=s*(.035+.202*u),t=.051+.052*v+.023*u
+      b.vertex(shape(a,t,.0018),[1,1,1],u,v)
+    })
+    mesh(head,lip,finish(0x101115,.41,.063,{side:T.DoubleSide}))
+    for(let k=1;k<=5;k++){
+      const a=s*(.035+.033*k),t=.051+.0038*k
+      bar(head,m.gun,shape(a,t,.003),shape(a,t+.052,.003),.00089)
+    }
+  }
   for(const v of [0,1]){
     mesh(head,grid(78,1,(b,u,t)=>b.vertex(visorPoint(v?u:1-u,v,0,t),[1,1,1],u,t)),m.black)
     tube(head,m.black,arc(0,1,u=>visorPoint(u,v)),.0031)
@@ -139,11 +249,25 @@ function helmet(o,m) {
     // The shield terminates on a recessed pivot behind the temple.
     const pt=(a,t,d)=>shape(a*i,t,d)
     const hinge=pt(1.47,.379,.006)
+    bar(head,m.rubber,pt(1.47,.379,-.006),hinge,.022,.0189,32)
     const pin=(r,x,mat,k)=>bar(head,mat,hinge,[hinge[0]+i*x,hinge[1],hinge[2]],r,r,k)
     pin(.018,.004,m.gun,32);pin(.011,.006,m.steel,24);pin(.007,.007,m.ti,16);pin(.003,.008,m.gun,6)
     const stud=d=>visorPoint(.5-.35*i,.347,d)
     bar(head,m.black,stud(-.001),stud(.003),.005,.004,16)
     bar(head,m.steel,stud(.003),stud(.004),.003,.003,16)
+    bar(head,m.alloy,stud(.004),stud(.0055),.0021,.0021,8)
+    if(i===-1){
+      const pull=canvasMap(220,104,c=>{
+        c.fillStyle=m.number===27?'#d63c1d':m.kit.paint;c.fillRect(0,0,220,104)
+        c.fillStyle='#fff5dd';c.font='italic 900 84px Arial';c.fillText(m.number,60,82,128)
+      })
+      const tag=grid(16,4,(b,u,v)=>{
+        const pt=visorPoint(.85+.105*u,.35,.001+.012*u*u)
+        pt[1]+=(v-.5)*(.018-.004*u)+.002*u
+        b.vertex(pt,[1,1,1],u,v)
+      })
+      mesh(head,tag,finish(0xe7e4e2,.297,.061,{map:pull,side:T.DoubleSide}))
+    }
     tube(head,m.black,[pt(.87,.236,.007),pt(1.18,.272,.01),pt(1.49,.311,.005),pt(1.56,.393,.003),pt(1.31,.457,.005)],.0028)
     // Intake channels and exhaust vanes are moulded into the shell.
     tube(head,m.yellow,[pt(.86,.526,.002),pt(1.39,.536,.001),pt(1.89,.607,.002),pt(2.5,.664,.003)],.0029)
@@ -152,12 +276,23 @@ function helmet(o,m) {
     mesh(head,grid(21,4,(b,u,v)=>b.vertex(port(i<0?1-u:u,v,.001),[1,1,1],u,v)),m.black)
     for(const v of [0,1])tube(head,m.gun,arc(0,1,u=>port(u,v,.002),12),.0022)
     for(let j=1;j<=4;j++)bar(head,m.steel,port(j/5,0,.002),port(j/5,1,.002),.00094,.0014,6)
-    const intake=[pt(.716,.52,.001),pt(.864,.56,.001),pt(1.14,.61,.001),pt(1.584,.651,.002)]
-    tube(head,m.gun,intake,.0021)
-    tube(head,m.yellow,[pt(.69,.529,.004),pt(.868,.577,.004),pt(1.14,.624,.003),pt(1.62,.652,.002)],.0038)
+    // Painted air scoops follow the shell spline, including the stripes.
+    // Taper the lips down into the shell on both sides of each opening.
+    for(const [a0,da,t0,dt] of [[.32,.31,.528,.207],[.76,.84,.52,.139]]){
+      const vent=(u,v,pad=0)=>{
+        const a=a0+da*v+(.5-u)*i*(.185-.056*v)
+        const t=t0+dt*v
+        const lip=Math.sin(Math.PI*u)**.55*smooth(0,.16,v)*(1-smooth(.22,1,v))
+        return {p:pt(a,t,.007*lip+pad-.0005),s:.5-i*a/TAU,t}
+      }
+      mesh(head,grid(14,24,(b,u,v)=>{
+        const {p,s,t}=vent(u,v)
+        b.vertex(p,[1,1,1],s,t)
+      }),paint)
+      mesh(head,grid(12,4,(b,u,v)=>b.vertex(vent(.092+.816*u,.034+.104*v,.00064).p,[1,1,1],u,v)),m.rubber)
+      for(const u of [.34,.66])bar(head,m.gun,vent(u,.035,.0008).p,vent(u,.14,.0008).p,.00067,.00084,6)
+    }
     tube(head,m.gun,[pt(1.32,.222,.001),pt(1.15,.202,.002),pt(.94,.157,.002),pt(.84,.078,.001)],.0019)
-    tube(head,m.yellow,[pt(.268,.509,.001),pt(.43,.615,.002),pt(.63,.729,.001)],.004)
-    tube(head,m.black,[pt(.304,.535,.001),pt(.431,.623,.002),pt(.497,.66,.002)],.0018)
     for(const [a,t] of [[1.26,.141],[1.55,.254],[2.24,.087]]){
       const p=pt(a,t,.001)
       ball(head,m.black,p,[.006,.007,.006])
@@ -171,8 +306,9 @@ function helmet(o,m) {
   })
   mesh(head,spoiler,finish(0x161719,.22,.024,{clearcoat:1,side:T.DoubleSide}))
   tube(head,m.black,arc(-.7,.7,a=>shape(Math.PI+a,.517,.005)),.0052)
-  box(head,m.gun,[0,.166,.018],[.054,.018,.063],.007).rotation.x=.31
-  box(head,m.black,[0,.17,.05],[.035,.007,.026],.003).rotation.x=.38
+  loft(head,m.gun,[[0,.15,.079,.016,.004],[0,.161,.061,.024,.009],
+    [0,.166,.028,.025,.01],[0,.166,-.004,.021,.009],[0,.159,-.039,.014,.005]],.58,'z',32,5)
+  for(let j=0;j<3;j++)box(head,m.rubber,[0,.1756+.00036*j,.012+j*.006],[.026,.0028,.003],.001)
   weld(head)
   return head
 }
@@ -248,8 +384,10 @@ export function racer(frame,m) {
   head.scale.set(.897,.926,.917)
   const worn={side:T.DoubleSide,normalMap:m.suede.normalMap,normalScale:new T.Vector2(.204,.143)}
   const backing=finish(0x24181b,.51,.09,{...worn,normalScale:new T.Vector2(.93,.71)})
-  const puck=finish(0x161719,.438,.051,worn)
-  const scrape=finish(0x998c78,.436,.24,{...worn,normalScale:new T.Vector2(.33,.59)})
+  // A pale slider on a black mount. The contact face darkens as
+  // the road wears through the surface and embeds bits of rubber.
+  const puck=finish(0xafa893,.51,.016,worn)
+  const scrape=finish(0x494239,.586,.021,{...worn,normalScale:new T.Vector2(.33,.59)})
   const bootThread=finish(0x492926,.53,.11)
   const limbs=[],cloth=gloveMaterials(m,false)
   for(const i of [-1,1]){
@@ -274,9 +412,8 @@ export function racer(frame,m) {
       mesh(pad,body,mat)
     }
     shell([[-.079,.986],[-.053,1.147],[-.036,1.178],[-.028,1.177],[-.019,1.162],[-.012,1.096],[-.01,.89]],backing)
-    shell([[-.021,.97],[-.008,1.03],[.002,1],[.014,.966],[.021,.852],[.024,.74],
-      [.025,.69],[.0255,.618],[.027,.554],[.0277,.424],[.028,.002]],puck)
-    shell([[.0242,.782],[.0252,.721],[.0257,.623],[.0262,.601]],scrape)
+    shell([[-.021,.97],[-.008,1.03],[.002,1],[.014,.966],[.021,.852]],puck)
+    shell([[.021,.852],[.024,.74],[.025,.69],[.0255,.618],[.027,.554],[.0277,.424],[.028,.002]],scrape)
     const edging=Array.from({length:58},(_,j)=>boundary(j/58,-.012,1.106))
     tube(pad,bootThread,edging,.0019,6,true)
     for(const angle of [.192,.276,.358]){
@@ -346,6 +483,10 @@ export function racer(frame,m) {
     const release=smooth(.051,.51,Math.abs(b.lean)-Math.abs(Math.atan(demand)))
     const k=b.hips
     const upper=b.shoulders
+    const breath=b.breath,tone=b.tension
+    // Expand the upper leathers about the belt, leaving the pelvis seated.
+    torso.scale.set(1+.013*breath,1+.016*breath,1+.01*breath)
+    torso.position.y=-.013*breath
     // Rise off the saddle as the load drops. Reach forward to check
     // pitch, then flex at the knees and elbows under the landing load.
     const free=b.brace,crest=b.fold
@@ -355,13 +496,16 @@ export function racer(frame,m) {
     // to the bumps transmitted through the bars and the chin stays low.
     const extension=(1-free)*(1-b.posture)*(1-k*k)
     const giveAtBars=free*flex
+    // Standing on the pegs opens the hips, but the chest stays low over
+    // the tank. Let the knees absorb the shock after the suspension loads.
+    const stand=.041*free-.012*crest-.63*free*compression+b.weight
     // Keep the chest low behind the screen. Let the bike pitch beneath
     // the rider and leave room for the elbows to open on impact.
     const rise=(m.number===8?-.13:m.number===64?-.205:-.17)+.387*b.posture+.112*free-.16*crest-.51*b.dive+.17*k*k-.87*flex-.41*nod-2.06*giveAtBars
-      +extension*(.038-.083*b.tuck+.913*b.dive)-.82*b.surge
+      +extension*(.038-.104*b.tuck+.913*b.dive)-.82*b.surge+.016*breath-.009*tone-2.38*stand+b.bend
     hips.position.x=k*.197+(upper-k)*.068
     hips.position.z=.325-.036*b.posture+.008*free-.062*crest-.024*k*k-.005*extension-.18*compression-.45*b.surge
-    hips.position.y=.839+.032*b.posture+seatLift(b)
+    hips.position.y=.839+.032*b.posture+seatLift(b)+stand
     // Read the exit before the bike starts to stand up. The head
     // turns furthest, with a smaller rotation through the shoulders.
     hips.rotation.set(rise+.051*Math.abs(b.check),-upper*.164-b.gaze*.15-.096*b.check,-upper*.461,'ZXY')
@@ -376,15 +520,15 @@ export function racer(frame,m) {
     // As the shoulders fold forward, the helmet lags behind until the
     // neck takes up the difference between the two displacements.
     const give=nod*extension
-    head.position.set(-.052*k+.096*exit-.101*balance+.032*b.check,
-      1.298-.001*tuck+.024*release+.016*upper*upper-.012*free+.37*flex-.52*nod+.91*giveAtBars
+    head.position.set(-.052*k+.096*exit-.101*balance+.032*b.check+.004*b.flutter,
+      1.298+.004*breath-.003*tone-.001*tuck+.024*release+.016*upper*upper-.012*free+.37*flex-.52*nod+.91*giveAtBars
         +extension*(.027-.561*b.dive-.047*gaze),
       -.227-.096*upper*upper-.034*Math.abs(exit)+.012*release-extension*.076+.054*tuck+.38*give+.15*(flex-nod))
     // Look along the chord to the exit in road coordinates. Yawing in
     // the shoulder frame would turn the chin down as the bike banks.
     head.rotation.set(-.54+.028*tuck+.346*k*k+.095*rise+.498*gaze+.236*b.dive
-        +extension*.083+.059*crest-.025*free-.87*nod-.706*give,
-      -.712*exit-.023*b.rollRate-.324*b.check,
+        +extension*.083+.059*crest-.025*free-.87*nod-.706*give-.021*tone-.013*breath+.077*Math.abs(b.check)-b.chin,
+      -.712*exit-.023*b.rollRate-.399*b.check+.009*b.flutter,
       -.39*b.lean+.061*b.rollRate-.054*b.check,'YXZ')
     toNeck.setFromAxisAngle(vertical,-b.lean).multiply(frame.quaternion).multiply(hips.quaternion).invert()
     head.quaternion.premultiply(toNeck)
@@ -410,33 +554,44 @@ export function racer(frame,m) {
     const planeY=up*Math.cos(b.dive),planeZ=-up*Math.sin(b.dive)
     for(const {i,legSkin,armSkin,knee,pad,ankle,foot,hand,off,gauntlet,lever} of limbs) {
       const inside=Math.max(0,k*i),outside=Math.max(0,-k*i)
-      const leg=inside*(1-.771*release)
+      const open=i>0?b.legOut:0
+      const leg=inside*(1-.771*release)*(1-.93*b.reachOut)+.34*open
       // Roll the inside boot around the peg. Keep the ball of the
       // foot loaded and bring the heel up as the knee opens.
       const pivot=.144*smooth(.15,.87,leg)+.143*free-.095*crest
-      ankle[1]=.4+.124*Math.cos(pivot)+.104*Math.sin(pivot)
-      ankle[2]=.288+.104*Math.cos(pivot)-.124*Math.sin(pivot)
-      foot.rotation.x=-.176-pivot
+      // Swing the boot back in the air before bringing it in over the peg.
+      const sweep=i>0?b.legSweep:0
+      const drop=smooth(.22,1,open)
+      ankle[0]=i*(.219+.314*open)
+      ankle[1]=.4+.124*Math.cos(pivot)+.104*Math.sin(pivot)+.123*open*(1-open)-.292*drop
+      ankle[2]=.288+.104*Math.cos(pivot)-.124*Math.sin(pivot)-(.18+.069*open)*drop+.173*sweep
+      foot.rotation.set(-.176-pivot-.136*drop-.129*sweep,-.396*open+.266*sweep,-.078*open)
       foot.position.set(...ankle)
       const tuck=1-smooth(.01,.517,leg)
       const hip=[i*(.107-.012*tuck)+hips.position.x,.025+hips.position.y-.006*tuck,hips.position.z+.014*tuck]
-      const kn=[i*(.232+.484*leg-.018*free),.592+.038*tuck-.049*leg+.038*free-.38*flex,-.064+.078*leg+.127*tuck]
+      // No. 11 turns the knee out as he releases the front brake.
+      const flare=m.number===11?.181*smooth(.43,.85,leg)*(1-b.brake):0
+      const kn=[i*(.232+.484*leg-.018*free),.592+.038*tuck-.049*leg+.038*free-.38*flex,-.064+.078*leg+.127*tuck+flare]
       limbsIK.bend(hip,kn,ankle,.407,.424)
       // Rotate the wear face towards the tarmac and fold the knee in
       // under the shoulder once the slider is carrying load. Express
       // the local road plane in the sprung frame (including fork dive).
       pad.position.set(i*(.071+.003*leg-.005*tuck),-.056+.021*leg+.044*tuck,-.019-.001*tuck)
+      // The knee meets the road well inside the tyre line. Follow the
+      // crown and surface irregularities at the slider, just as the tyres do.
+      const across=up*(kn[0]+pad.position.x)-planeX*(kn[1]+pad.position.y+frame.position.y)
+      const road=inside>.23?roadRelief(b.s-kn[2],b.x+across)-.004*across*across:0
+      const height=.0224+road-up*frame.position.y-b.air
       const reach=planeX*(kn[0]+pad.position.x)+planeY*(kn[1]+pad.position.y)
-        +planeZ*(kn[2]+pad.position.z)+up*frame.position.y+b.air-.02142
+        +planeZ*(kn[2]+pad.position.z)-height
       const contact=smooth(.055,0,reach)*smooth(.29,.44,inside)
       const outward=.485+.52*leg-.212*tuck
       const roll=outward+contact*(Math.atan2(planeY,-i*planeX)-outward)
       const yaw=(.055+.413*tuck)*(1-contact)+contact*Math.asin(planeZ)
       pad.rotation.set(-.284-.56*tuck,i*yaw,-i*roll,'ZYX')
-      if(reach<.002&&inside>.23){
+      if(reach<0&&inside>.23){
         ground.set(planeX,planeY,planeZ)
-        const height=.0232-up*frame.position.y-b.air-pad.position.dot(ground)
-        limbsIK.contact(kn,ground,height)
+        limbsIK.contact(kn,ground,height-pad.position.dot(ground))
       }
       knee.position.set(...kn)
       if(i===(b.lean<0?-1:1)){
@@ -445,7 +600,7 @@ export function racer(frame,m) {
         slider.set(i*.02142,0,0).applyQuaternion(pad.quaternion).add(pad.position)
           .add(knee.position).applyQuaternion(frame.quaternion).add(frame.position)
           .applyAxisAngle(vertical,-angle)
-        slider.y+=b.air
+        slider.y+=b.air-road
       }
       // The road still needs the slider position when the rival is
       // hidden. The suit has no history and can resume on any pose.
@@ -453,19 +608,23 @@ export function racer(frame,m) {
       legSkin(hip,kn,ankle)
       const shoulder=local.copy(off.position).applyMatrix4(jacket).toArray()
       // The outside shoulder reaches around the rib cage as the rider leans.
-      shoulder[0]+=i*.104*outside
+      shoulder[0]+=i*(.104*outside+.003*breath+.003*tone)
+      shoulder[1]+=.006*breath+.007*tone
+      shoulder[2]-=.007*tone+.003*breath
       shoulder[1]+=(.007-.021*release)*outside-(.019+.414*compression)*extension
       shoulder[2]-=.072*outside-.031*extension
       // The outside sleeve must clear the crown of the fuel tank as
       // the rider moves across it. Tuck the inside arm by the ribs.
-      const el=[i*(.339+.035*free+.07*crest+.72*flex+1.76*giveAtBars+.220*outside+extension*.116)+k*.239,
-        .782-.08*inside*(1-.87*release)+.23*rise+.067*free-.046*crest-.61*flex+(.127+.229*release)*outside-extension*.064,
+      const el=[i*(.339+.024*tone+.006*breath+.043*free+.07*crest+.72*flex+1.76*giveAtBars+.220*outside+extension*.091)+k*.239,
+        .782+.016*tone+.007*breath-.08*inside*(1-.87*release)+.23*rise+.067*free-.046*crest-.61*flex+(.127+.229*release)*outside-extension*.064,
         -.018-.034*inside+.006*free-.061*crest-.046*outside]
+      el[0]+=i*b.reachOut*(.61+outside)
+      el[1]+=b.reachOut*(.86+inside)-.016*(i>0?b.brake:0)*tone
       limbsIK.bend(shoulder,el,hand,.324,.37)
       limbsIK.clearKnee(el,knee.position)
       armSkin(shoulder,el,hand,jacket)
-      gauntlet.rotation.set(Math.atan2(hand[1]-el[1],el[2]-hand[2]),
-        Math.atan2(el[0]-hand[0],el[2]-hand[2]),-i*.224,'YXZ')
+      const dz=el[2]-hand[2],dx=el[0]-hand[0]
+      gauntlet.rotation.set(Math.atan2(hand[1]-el[1],dz),Math.atan2(dx,dz),-i*.224,'YXZ')
       if(i>0)lever.rotation.y=-.159*b.brake
     }
     return slider

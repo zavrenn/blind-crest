@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {smooth} from './track.js'
+import {smooth,rng} from './track.js'
 import {canvasMap,grid,vec} from './geometry.js'
 import {cloudLight,sunFilter} from './daylight.js'
+import {residue} from './cowling.js'
 import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld,shutterPath,exteriorReflection,probeReflection} from './model.js'
 
 // Interpolating a net of section curves lets neighbouring laminates share a
@@ -15,7 +16,7 @@ function skin(frame,mat,side,sections,project,form) {
   }
   const geo=grid(n,h,(b,u,v,j)=>{
     const {x,y,z}=columns[side>0?j:n-j].getPoint(v)
-    const uv=project?project(y,z):[u,v]
+    const uv=project?project(y,z,x*side):[u,v]
     b.vertex([(form?form(y,z):x)*side,y,z],[1,1,1],...uv)
   })
   // Faces can run from the sill up or the brow down. Orient the
@@ -31,7 +32,66 @@ function skin(frame,mat,side,sections,project,form) {
   mesh(frame,geo,mat)
 }
 
-function flankLivery(m) {
+// Embedded grit chips the leading edge of the paint. Specks are fixed
+// in panel coordinates so a glint or a pan cannot make them swim.
+function roadWear(c,w,h,seed,density){
+  const rand=rng(seed)
+  for(let j=0;j<density;j++){
+    const x=w*rand(),y=h*rand(),size=.42+rand()**9*4.6
+    c.fillStyle='#271e18a6'
+    c.fillRect(x,y,size*(.44+rand()),size)
+    if(size>2){
+      c.fillStyle='#f4debd6a'
+      c.fillRect(x,y+size,.72*size,.81)
+      for(let n=0;n<4;n++){
+        c.fillStyle='#69513a78'
+        c.fillRect(x+(rand()-.5)*16,y+(rand()-.5)*10,1.4,.96)
+      }
+    }
+  }
+}
+// A panel carries the marks of its last cleaning even where the paint
+// is unbroken. Keep the broad wiping arcs in the gloss, and confine
+// the much finer orange peel to the clear coat's reflection.
+let varnish
+function makeVarnish(){
+  const rand=rng(25683)
+  const gloss=canvasMap(1024,512,(c,w,h)=>{
+    c.fillStyle='#737373';c.fillRect(0,0,w,h)
+    for(let j=0;j<54;j++){
+      const x=rand()*w,y=rand()*h,r=44+rand()*312,a=rand()*6.28
+      const angle=.24+rand()*1.42
+      for(let i=0;i<22;i++){
+        c.lineWidth=i?.41+rand()**3*3:27
+        c.strokeStyle=i?'#f4f4f425':j%3?'#c9c9c91e':'#24242428'
+        c.beginPath();c.arc(x,y,r+(rand()-.5)*27,a,a+angle*rand());c.stroke()
+      }
+    }
+    for(let j=0;j<4900;j++){
+      const x=rand()*w,y=rand()*h
+      c.fillStyle='#efefef88'
+      c.fillRect(x,y,.43+rand()**6*3,.37+rand()**4*1.7)
+    }
+  })
+  const peel=canvasMap(1024,512,(c,w,h)=>{
+    const pixels=c.createImageData(w,h),p=pixels.data
+    const bumps=Float32Array.from({length:w*h},()=>rand()-.5)
+    const height=(x,y)=>bumps[(y&(h-1))*w+(x&(w-1))]
+    for(let y=0,n=0;y<h;y++)for(let x=0;x<w;x++){
+      p[n++]=128+96*(height(x-1,y)-height(x+1,y))
+      p[n++]=128+96*(height(x,y+1)-height(x,y-1))
+      p[n++]=255;p[n++]=255
+    }
+    c.putImageData(pixels,0,0)
+  })
+  for(const t of [gloss,peel]){
+    t.colorSpace=T.NoColorSpace
+    t.wrapS=t.wrapT=T.RepeatWrapping
+  }
+  return {roughnessMap:gloss,clearcoatRoughnessMap:gloss,clearcoatNormalMap:peel,
+    clearcoatNormalScale:new T.Vector2(.033,.029)}
+}
+function flankLivery(m,left=false) {
   const map=canvasMap(2048,1280,(c,w,h)=>{
     c.fillStyle='#97000d'
     c.fillRect(0,0,w,h)
@@ -51,21 +111,36 @@ function flankLivery(m) {
       stripe('M534 890L681 422L1347 391L1181 855Z',dark)
       c.fillStyle=dark;c.fillRect(1540,887,417,189)
       c.fillStyle=accent;c.font='italic 900 111px Arial'
-      c.fillText(m.number===8?'FORGE':'TIDE',1561,1023,374)
+      if(left){c.save();c.translate(3496,0);c.scale(-1,1)}
+      c.fillText(m.number===8?'FORGE':m.number===11?'CREST':'TIDE',1561,1023,374)
+      if(left)c.restore()
     }
     c.translate(905,817)
     c.transform(.909,-.04,-.182,1.,0,0)
     c.fillStyle=m.number===27?'#c7c9d2':m.kit.accent
     c.font='900 463px Arial';c.textAlign='center'
+    if(left)c.scale(-1,1)
     c.fillText(m.number,0,0)
     c.resetTransform()
     c.save()
-    c.translate(950,1010);c.rotate(-.225)
+    c.translate(950,1010);c.rotate(-.225);if(left)c.scale(-1,1)
     c.fillStyle='#f5f2df';c.fillRect(-92,-32,184,64)
     c.font='italic 1000 47px Arial';c.fillStyle='#080b0c';c.fillText(m.number===8?'V / 4':m.number===64?'R / 3':'R / 4',0,18)
     c.restore()
+    // Throw from the front slick strikes the return of the belly pan.
+    const rand=rng(m.number+(left?458:208))
+    const dirt=c.createLinearGradient(0,h*.63,0,h)
+    dirt.addColorStop(0,'#362b1d00');dirt.addColorStop(1,'#46392e57')
+    c.fillStyle=dirt;c.fillRect(0,h*.63,w,h*.37)
+    for(let j=0;j<3800;j++){
+      const x=w*(1-rand()**1.64),y=h*(1-.48*rand()**2)
+      const size=.52+rand()**7*3.3
+      c.fillStyle=j%4?'#19140ebb':'#d1b98c77'
+      c.beginPath();c.ellipse(x,y,size*(1+rand()*1.93),size,-.35+rand()*.63,0,6.284);c.fill()
+    }
   })
-  return finish(0x94a0a2,.168,.213,{map,side:T.DoubleSide,clearcoat:.964,clearcoatRoughness:.061})
+  roadWear(map.image.getContext('2d'),2048,1280,m.number+(left?5:0),1871)
+  return finish(0xa0a8aa,.453,.173,{map,side:T.DoubleSide,clearcoat:.918,clearcoatRoughness:.196,...varnish})
 }
 function tail(chassis,m,trim){
   loft(chassis,m.suede,[[0,.8,.498,.117,.025],[0,.779,.408,.158,.047],[0,.752,.227,.151,.051],[0,.775,.083,.111,.04],[0,.79,.052,.082,.019]],.63)
@@ -89,8 +164,16 @@ function tail(chassis,m,trim){
     c.fillText(m.number,1571,468,305)
     c.fillText(m.number,418,468,305)
     c.fillStyle=m.number===27?'#5f0012':m.kit.dark;c.fill(new Path2D('M0 635 L1024 536L2048 635Z'))
+    for(const x of [418,1571]){
+      c.fillStyle='#110f17';c.fillRect(x-117,491,242,40)
+      c.fillStyle=m.kit.accent;c.font='italic 900 31px Arial'
+      c.fillText('ROAD  RACING',x,522,216)
+    }
+    c.fillStyle=m.kit.accent
+    c.fill(new Path2D('M0 470L210 522L194 536L0 501Z M2048 470L1838 522L1854 536L2048 501Z'))
+    roadWear(c,w,h,m.number+38,878)
   })
-  const paint=finish(0xb6b9b7,.244,.127,{map,clearcoat:.641,clearcoatRoughness:.152})
+  const paint=finish(0xb6b9b7,.503,.127,{map,clearcoat:.641,clearcoatRoughness:.297,...varnish})
   // Broad seat cowl. The flanks roll inwards into the undertray, leaving
   // the race numbers on the angled faces and a narrower lower edge.
   const hump=loft(frame,paint,[
@@ -145,23 +228,61 @@ function nose(frame,m,trim,inside){
   // return flange connects the painted brow and the bubble screen.
   const enamel=finish(m.number===27?0x790212:m.kit.paint,.127,.267,{side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.067})
   const metal=finish(0x171719,.165,.597,{side:T.DoubleSide})
+  // Wrap one number plate across both moulded halves of the intake.
+  const plate=canvasMap(1024,640,(c,w,h)=>{
+    c.fillStyle=m.number===27?'#790212':m.kit.paint;c.fillRect(0,0,w,h)
+    for(const side of [1,-1]){
+      c.save();c.translate(512,0);c.scale(side,1)
+      const stripe=(paint,path)=>{c.fillStyle=paint;c.fill(new Path2D(path))}
+      if(m.number===11){
+        // The paired sweeps follow the blue rider's helmet.
+        stripe('#091c56','M0 600L184 477L360 12L394 0L224 474L0 624Z')
+        stripe(m.kit.accent,'M190 484L407 -20H480L291 296L436 128L282 389Z')
+        stripe('#8acaed','M81 560L284 411L195 508Z')
+      }else if(m.number===27){
+        stripe('#231722','M0 581L490 173V284L90 607H0Z')
+        stripe(m.kit.accent,'M200 418L487 153V195Z')
+        if(side===-1){
+          stripe(m.kit.accent,'M201 390L280 -16H366L248 332Z')
+          stripe('#e9ac40','M263 321L380 -16H397L278 306Z')
+        }
+      }else{
+        stripe(m.kit.dark,m.number===8?'M0 546L205 425L286 201L481 -22V520L0 607Z':'M33 597L454 -13V151L243 383L401 238L189 493Z')
+        stripe(m.kit.accent,'M185 418L473 28V73Z')
+      }
+      c.restore()
+    }
+    c.font='italic 1000 288px Arial'
+    const reverse=m.number===64||m.number===8
+    c.textAlign='center';c.strokeStyle=reverse?m.kit.accent:'#0e1118';c.lineWidth=reverse?26:19
+    c.strokeText(m.number,505,505,347)
+    c.fillStyle=reverse?m.kit.dark:m.kit.accent;c.fillText(m.number,505,505,347)
+    c.fillStyle='#101016';c.fillRect(337,202,350,56)
+    c.fillStyle=m.kit.accent;c.font='italic 900 42px Arial'
+    c.fillText(m.number===27?'APEX  /  RACING':m.number===11?'CREST  /  RACING':m.number===8?'FORGE':'TIDE',511,246,332)
+    roadWear(c,1024,640,m.number+12,746)
+  })
+  const bib=finish(0xe1e3e1,.392,.182,{map:plate,side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.166,...varnish})
   const glassPoint=(u,v)=>{
     const t=(u-.5)*Math.PI
     const a=Math.cos(t),s=Math.sin(t)
     const curve=Math.sin(Math.PI*v)
     const rake=(1-a)**1.78
     const x=(.187-.023*v+.008*curve+.028*rake)*s
-    const y=1.013-.184*a+v*(.044+.328*a)+.042*curve*a-.006*rake
-    const z=-.52-.413*a+v*(.036+.281*a)-.045*curve*a-.007*rake
+    // Bow the shoulders of the bubble away from the rider. The bottom
+    // flange and mounting holes retain their original positions.
+    const arch=a*(1-a)*smooth(.32,1,v)
+    const y=1.013-.184*a+v*(.044+.328*a)+.042*curve*a-.006*rake+.072*arch
+    const z=-.52-.413*a+v*(.036+.281*a)-.045*curve*a-.007*rake+.077*arch
     return [x,y,z]
   }
   const rimPoint=(u,v)=>glassPoint(.5+.5*(1-u),v)
   const leftRight=[0,.17,.33,.5,.67,.835,1]
   const top=leftRight.map(u=>rimPoint(u,.213-.001*u))
   const underside=[[.234,.987,-.507],[.24,.988,-.556],[.229,.958,-.676],[.19,.907,-.798],
-    [.129,.835,-.896],[.076,.797,-.936],[.0001,.782,-.955]]
+    [.129,.835,-.896],[.076,.797,-.936],[0,.782,-.955]]
   const lip=[[.225,.962,-.498],[.234,.961,-.559],[.218,.917,-.684],[.185,.847,-.807],
-    [.127,.774,-.913],[.058,.729,-.941],[.0001,.708,-.947]]
+    [.127,.774,-.913],[.058,.729,-.941],[0,.708,-.947]]
   const cheek=[[.255,.751,-.402],[.247,.764,-.554],[.227,.777,-.659],[.212,.774,-.743],
     [.182,.764,-.813],[.132,.729,-.893],[.047,.709,-.917]]
   const skirt=[[.242,.698,-.407],[.236,.706,-.557],[.202,.703,-.68],[.179,.702,-.763],
@@ -173,9 +294,11 @@ function nose(frame,m,trim,inside){
   for(const i of [-1,1]){
     const path=points=>points.map(([x,y,z])=>[i*x,y,z])
     const insideLip=lip.map(([x,y,z])=>[x*.914,y+.002,z+.02])
-    const rolled=lip.map(([x,y,z])=>[x+.0012,y+.003,z-.001])
-    const tips=top.map(([x,y,z])=>[x+.006,y-.003,z-.004])
-    skin(frame,enamel,i,[insideLip,lip,rolled,underside,tips,top])
+    // The two skins must share their centreline all the way from the
+    // intake lip to the windscreen, including the rolled edges.
+    const rolled=lip.map(([x,y,z])=>[x?x+.0012:0,y+.003,z-.001])
+    const tips=top.map(([x,y,z])=>[x?x+.006:0,y-.003,z-.004])
+    skin(frame,bib,i,[insideLip,lip,rolled,underside,tips,top],(y,z,x)=>[.5-x/.51,(y-.689)/.302])
     skin(frame,metal,i,[top,top.map(([x,y,z])=>[x*.948,y-.011,z+.011])])
     const duct=insideLip.map(([x,y,z],j)=>[x*.657,y+.002-.01*j,z+.056])
     skin(frame,inside,i,[insideLip,duct])
@@ -201,7 +324,7 @@ function nose(frame,m,trim,inside){
     // painted return. The outside of the acrylic laps over the gasket.
     const edge=Array.from({length:41},(_,j)=>rimPoint(j/40,.239))
     const band=Array.from({length:41},(_,j)=>rimPoint(j/40,.324-.039*j/40))
-    skin(frame,enamel,i,[top.map(([x,y,z])=>[x+.0008,y-.008,z-.003]),edge,band])
+    skin(frame,enamel,i,[top.map(([x,y,z])=>[x?x+.0008:0,y-.008,z-.003]),edge,band])
     tube(frame,trim,path(band),.0041,10)
     // The small fasteners pierce both the clear blade and the return.
     for(const t of [.022,.114,.24,.387]){
@@ -225,7 +348,8 @@ function nose(frame,m,trim,inside){
   clear.name='rivalScreen'
   const optical=(rim=false)=>new T.ShaderMaterial({
     transparent:true,blending:T.NoBlending,side:T.DoubleSide,forceSinglePass:true,
-    uniforms:{...sunFilter,surroundings,tankProbe,overTank,shutterPath,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim}},
+    uniforms:{...sunFilter,surroundings,tankProbe,overTank,shutterPath,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim},
+      grime:{value:residue(m.number)}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){
@@ -240,16 +364,19 @@ function nose(frame,m,trim,inside){
       uniform highp samplerCube surroundings,tankProbe;
       ${exteriorReflection}
       ${probeReflection}
-      uniform highp sampler2D roadDepth;
+      uniform highp sampler2D roadDepth,grime;
+      uniform mat4 projectionMatrix;
       uniform vec3 toSun,overTank;
       uniform bool bead;
       layout(location=1) out highp vec4 deflection;
       void main(){
         ivec2 px=ivec2(gl_FragCoord.xy);
-        if(gl_FragCoord.z>texelFetch(roadDepth,px,0).r+.000003)discard;
+        float depth=texelFetch(roadDepth,px,0).r;
+        if(gl_FragCoord.z>depth+.000003)discard;
         vec3 v=normalize(eye);
         vec3 n=faceforward(normalize(face),v,normalize(face));
-        float f=.081+.752*pow(1.-max(0.,dot(n,-v)),4.);
+        float grazing=1.-max(0.,dot(n,-v));
+        float f=.077+.84*pow(grazing,4.);
         vec3 reflected=reflect(v,n);
         vec3 env=exterior(reflected,1.4);
         vec3 rel=cameraPosition-overTank+eye;
@@ -267,28 +394,48 @@ function nose(frame,m,trim,inside){
           vec3 through=mat3(viewMatrix)*refract(inner,outer,1.58);
           if(through.z<-.15){
             vec2 delta=through.xy/-through.z-from.xy/-from.z;
-            bend+=delta*min(.69,.008/max(.001,length(delta)));
+            // Refraction shifts the distant scenery more than a helmet
+            // just behind the screen.
+            float gap=clamp(2.*from.z*(depth-gl_FragCoord.z)/projectionMatrix[3][2],0.,1.);
+            bend=mix(bend,delta,min(gap,.008/max(.001,length(delta))));
           }
         }
-        deflection=vec4(bend,1.,1.);
         float cone=1.+66.*dot(fwidth(reflected),fwidth(reflected));
         float sun=sunshine(cameraPosition+eye)*pow(max(0.,dot(reflected,toSun)),768./cone)/cone;
-        float a=f+.216;
-        float lip=smoothstep(.961,1.,st.y);
-        vec3 hue=mix(c,env,.186)*f+vec3(.005,.008,.013)+vec3(3.9,3.64,3.2)*sun;
+        // At a shallow angle light travels farther in the tinted screen.
+        // The rolled edge reflects a thin strip of the ground and sky.
+        float a=f+(1.-f)*(.251+.414*grazing*grazing);
+        float lip=smoothstep(.947,1.,st.y);
+        vec3 hue=mix(c,env,.31)*f+vec3(.003,.006,.01)+vec3(3.9,3.64,3.2)*sun;
         if(bead){
           vec3 through=exterior(normalize(inner*2.-v),2.32);
-          hue=.137*through+.284*c+.113*env+vec3(.023,.029,.037)+sun*11.8;
-          a=.887;
+          hue=.058*through+.139*c+.081*env+vec3(.008,.01,.014)+sun*11.8;
+          a=.972;
         }else{
-          hue+=lip*(vec3(.129,.144,.158)+.339*c);
-          a+=lip*.132;
+          hue+=lip*(vec3(.068,.077,.087)+.225*c);
+          a=mix(a,.88,lip);
+          float base=.285+.039*abs(st.x*2.-1.);
+          float seat=1.-smoothstep(.018,.083,st.y-base);
+          hue=mix(hue,vec3(.008,.01,.013)+.052*c,.73*seat);
+          a=mix(a,.89,seat);
+          vec4 dirt=texture2D(grime,vec2(st.x,(st.y-base)/(1.-base)));
+          float mark=min(1.,dirt.a*(.87+.51*grazing));
+          hue=mix(hue,dirt.rgb*(.19+.28*sunshine(cameraPosition+eye)),mark);
+          a=mix(a,1.,mark);
         }
+        // Mark the rim so the camera pass can limit the width of its glints.
+        float edge=smoothstep(.36,.79,a);
+        deflection=vec4(bend,.31+.69*edge,-1./from.z);
         gl_FragColor=vec4(hue,a);
       }`
   })
-  mesh(clear,grid(108,52,(b,u,v)=>b.vertex(glassPoint(u,v),[1,1,1],u,v)),optical())
-  tube(clear,optical(true),Array.from({length:90},(_,j)=>glassPoint(j/89,1)),.00254,18)
+  // Stop at the rubber welt so the flange stays hidden behind the number plate.
+  mesh(clear,grid(108,52,(b,u,v)=>{
+    const base=.285+.039*Math.abs(2*u-1)
+    const t=base+(1-base)*v
+    b.vertex(glassPoint(u,t),[1,1,1],u,t)
+  }),optical())
+  tube(clear,optical(true),Array.from({length:90},(_,j)=>glassPoint(j/89,1)),.00326,18)
   for(const u of [0,1]){
     const side=2*u-1
     // A rubber welt covers the cut end of the screen. The lower half
@@ -328,7 +475,8 @@ function nose(frame,m,trim,inside){
   bar(frame,m.gun,[-.127,.91,-.476],[.127,.91,-.476],.03)
 }
 export function bodywork(frame,m,trim){
-  const paint=flankLivery(m)
+  varnish??=makeVarnish()
+  const paint=flankLivery(m),port=flankLivery(m,true)
   const inside=finish(0x09090b,.55,.1,{side:T.DoubleSide})
   const lacquer=finish(m.number===27?0x790618:m.kit.dark,.201,.281,{side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.08})
   const rail0=[[.22,.456,.071],[.22,.425,.004],[.22,.393,-.081],[.22,.357,-.196],[.22,.338,-.26],[.21,.352,-.327]]
@@ -351,7 +499,7 @@ export function bodywork(frame,m,trim){
   const inlet=rail1.map(([x,y,z])=>[x-.054,y-.012,z+.01])
   for(const i of [-1,1]){
     const path=points=>points.map(([x,y,z])=>[x*i,y,z])
-    skin(frame,paint,i,[rail0,rail1,rail2,rail3,rail4,rail5],(y,z)=>[(.16-z)/.884,(y-.268)/.512],flank)
+    skin(frame,i<0?port:paint,i,[rail0,rail1,rail2,rail3,rail4,rail5],(y,z)=>[(.16-z)/.884,(y-.268)/.512],flank)
     skin(frame,lacquer,i,[rail5,inner])
     skin(frame,trim,i,[rail0.map(([x,y,z])=>[x-.03,y-.01,z]),rail0])
     skin(frame,trim,i,[rail0.map(([x,y,z])=>[x-.046,y-.09,z-.034]),inlet,inner])
@@ -362,9 +510,9 @@ export function bodywork(frame,m,trim){
     // Return the cut edge behind the front wheel, down to the oil tray.
     const leading=[rail0[5],rail1[5],rail2[5],rail3[5],rail4[5]]
     skin(frame,inside,i,[leading,leading.map(([x,y,z])=>[x-.06,y,z+.04])])
-    const skirt=[[.118,.146,.322],[.128,.133,.153],[.122,.131,-.03],[.128,.14,-.244],[.124,.156,-.336],[.129,.195,-.357]]
-    const splitter=[[.139,.181,.308],[.154,.175,.15],[.156,.172,-.059],[.155,.174,-.254],[.165,.225,-.362],[.143,.349,-.398]]
-    const duct=[[.143,.188,.301],[.155,.187,.146],[.16,.195,-.07],[.157,.181,-.242],[.168,.231,-.351],[.137,.34,-.378]]
+    const skirt=[[.091,.181,.246],[.128,.133,.153],[.122,.131,-.03],[.128,.14,-.244],[.124,.156,-.336],[.129,.195,-.357]]
+    const splitter=[[.124,.219,.284],[.154,.175,.15],[.156,.172,-.059],[.155,.174,-.254],[.165,.225,-.362],[.143,.349,-.398]]
+    const duct=[[.129,.229,.291],[.155,.187,.146],[.16,.195,-.07],[.157,.181,-.242],[.168,.231,-.351],[.137,.34,-.378]]
     // The catch tray turns up behind the sump, inside the link pipe.
     // Only the outside of the lower fairing carries the gloss finish.
     const fold=skirt.map(([x,y,z])=>[x-.021,y-.003,z])
@@ -374,8 +522,8 @@ export function bodywork(frame,m,trim){
     // The heat liner faces the crankcase across the inside of the tray.
     skin(frame,inside,i,[fold,duct.map(([x,y,z])=>[x-.027,y+.021,z]),duct])
     const edge=[keel[0],fold[0],skirt[0],splitter[0],duct[0]]
-    skin(frame,trim,i,[edge,edge.map(([x,y,z])=>[x*.895,y+.029,z+.004]),
-      [[0,.287,.308],[.074,.292,.308],[.105,.297,.304],[.113,.318,.297],[.124,.341,.284]]])
+    skin(frame,trim,i,[edge,edge.map(([x,y,z])=>[x*.943,y+.037,z+.022]),
+      [[0,.294,.306],[.057,.297,.31],[.09,.299,.311],[.114,.31,.306],[.124,.337,.293]]])
     skin(frame,inside,i,[duct,duct.map(([x,y,z])=>[x-.06,y+.044,z]),inlet])
     // The undertray kicks back into the black radiator duct and ends in
     // a narrow lip, leaving room for the header and the oil cooler.
@@ -400,7 +548,7 @@ export function bodywork(frame,m,trim){
     }
   }
   // The top of the fuel cell has indents for the rider's elbows.
-  const lacquerTank=finish(m.number===27?0x500009:m.kit.dark,.141,.271,{specularIntensity:.281,clearcoat:.504,clearcoatRoughness:.051})
+  const lacquerTank=finish(m.number===27?0x500009:m.kit.dark,.308,.271,{specularIntensity:.281,clearcoat:.504,clearcoatRoughness:.133,...varnish})
   const tank=loft(frame,lacquerTank,[[0,.788,.157,.05,.048],[0,.812,.104,.135,.093],[0,.839,.021,.175,.139],
     [0,.821,-.084,.189,.142],[0,.811,-.203,.187,.145],[0,.817,-.262,.171,.138],
     [0,.812,-.348,.142,.121],[0,.82,-.413,.111,.068],[0,.796,-.425,.083,.032]],.897,'z',128,11)
@@ -423,4 +571,3 @@ export function bodywork(frame,m,trim){
   nose(bonnet,m,trim,inside)
   weld(bonnet)
 }
-

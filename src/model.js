@@ -12,7 +12,7 @@ export const group=(parent,p=[0,0,0])=>{
 
 // The sea and the sky share one projection. Cloud fields compress
 // towards the far horizon where they catch light on the wave faces.
-export const skyDir=new T.Vector3(1.39,1,.61).normalize()
+export const skyDir=new T.Vector3(-1.78,1,-.93).normalize()
 const skySpan=3.054
 const alignSun=Math.atan2(skyDir.x,-skyDir.z)-2*Math.atan(Math.tan(Math.PI*(1.0412-.59497))/skySpan)
 export const skyProjection=`
@@ -30,7 +30,7 @@ export const skyProjection=`
   }`
 export const shutter=1/408
 export const shutterPath={value:new T.Vector3()}
-export const sunlight=5.96/skyDir.y
+export const sunlight=4.52/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
 export const bodywork={value:null}
@@ -92,11 +92,12 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
   if(!Object.keys(extra).length)solid.add(mat)
   if(!extra.transparent)mat.onBeforeCompile=shader=>{
     shadeBikes(shader,mat.userData.lighting)
-    Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank,shutterPath},mat.userData.lighting)
+    Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank,shutterPath,roadGap:{value:0}},mat.userData.lighting)
     shader.vertexShader='attribute float skyAccess; centroid varying float visibility;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n visibility=skyAccess;')
     shader.fragmentShader=`uniform highp samplerCube surroundings,controls,bodywork;
       uniform vec3 overStem,overTank;
+      uniform float roadGap;
       centroid varying float visibility;
       ${exteriorReflection}
       ${probeReflection}
@@ -146,16 +147,26 @@ export function finish(color,roughness=.4,metalness=.06,extra={}) {
         // Use the low-frequency road reflection to fill it as the rider
         // rises out of the shadow of the bike and returns to the road.
         float down=1.-smoothstep(-.72,.36,nw.y);
-        vec3 ground=textureLod(surroundings,vec3(.28*nw.x,-1.,.28*nw.z),6.5).rgb;
-        vec3 roadBounce=min(bounce,vec3(.75))*vec3(.517,.535,.57)+min(ground,vec3(.415))*(.239+.916*down);
+        // Integrate both sides of the contact, so that a sunlit strip
+        // beside a shaded tyre can return light into the undertray.
+        vec3 below=vec3(.42*nw.x,-1.,.42*nw.z);
+        vec3 roadOffset=vec3(.63,0.,-.36);
+        vec3 ground=.5*textureLod(surroundings,below,6.4).rgb+
+          .25*(textureLod(surroundings,below+roadOffset,6.).rgb+
+               textureLod(surroundings,below-roadOffset,6.).rgb);
+        vec3 roadBounce=min(bounce,vec3(.87))*vec3(.54,.589,.641)
+          +min(ground,vec3(.59))*vec3(1.073,1.,.913)*(.301+1.07*down);
+        // As the bike clears its shadow, the fairing sees more sunlit road.
+        float openRoad=smoothstep(.018,.69,roadGap)*(1.-smoothstep(.03,.88,nw.y));
+        roadBounce+=min(ground,vec3(.32))*vec3(1.72,1.49,1.28)*openRoad;
         reflectedLight.indirectDiffuse+=roadBounce*diffuseColor.rgb*(1.-metalnessFactor);
-        float access=.139+.861*pow(saturate(visibility),1.317);
+        float access=.153+.847*pow(saturate(visibility),1.208);
         reflectedLight.indirectDiffuse *= access;
         // Tight specular lobes are already occluded along the reflected
         // ray by the two local probes. Only broad lobes see the full
         // hemisphere sampled by the diffuse visibility bake.
         float broad=smoothstep(.089,.476,material.roughness);
-        reflectedLight.indirectSpecular *= mix(sqrt(access),access,broad);
+        reflectedLight.indirectSpecular *= mix(pow(access,.416),access,broad);
         #ifdef USE_CLEARCOAT
           clearcoatSpecularIndirect *= mix(1.,access,.246+.754*smoothstep(.089,.476,material.clearcoatRoughness));
         #endif

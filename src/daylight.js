@@ -37,7 +37,7 @@ function survey(renderer,world,sky){
   for(const part of world.children){
     // The sea shader clips its plane over the low village. Its uncut
     // geometry would hide the first stretch of road from overhead.
-    if(part.material.transparent||part.material.isShaderMaterial)continue
+    if(part.isInstancedMesh||part.material.transparent||part.material.isShaderMaterial)continue
     const cutout=part.material.alphaTest>0?part.material.map:null
     if(!materials.has(cutout))materials.set(cutout,new T.ShaderMaterial({
       side:T.DoubleSide,
@@ -163,6 +163,28 @@ export function lightCourse(renderer,scene,world,sky){
             float marine=exp(-.037*max(0.,surfacePos.y))*smoothstep(78.,586.,path);
             float opticalDepth=fogDensity*path+.213*marine;
             vec3 air=mix(vec3(.222,.336,.526),fogColor,smoothstep(108.,826.,path));
+
+            // Sea spray sits in hollows. Forward scattering is warmer in
+            // the direction of the sun and fades away above the ridge.
+            {
+            vec3 dir=-normalize(vViewPosition*mat3(viewMatrix));
+            float intoSun=max(0.,dot(dir,normalize(vec3(sunSlope.x,1.,sunSlope.y))));
+            float reach=smoothstep(24.,332.,path);
+            float low=exp(-.053*max(0.,.68*surfacePos.y+.32*cameraPosition.y-6.));
+            float bank=.72+.15*sin(dot(surfacePos.xz,vec2(.027,-.011)))+.13*sin(surfacePos.z*.065);
+            opticalDepth+=reach*(.052+.164*low*bank);
+            // The short line of sight across the dry crown is clearer
+            // than the same distance down through the trees.
+            float high=smoothstep(16.,32.,min(cameraPosition.y,surfacePos.y));
+            opticalDepth-=.000442*high*min(127.,path);
+            air+=vec3(.36,.243,.134)*pow(intoSun,4.)*(.34+.66*sunThrough);
+            // Across the sound the near cliffs stand clear of the
+            // water. The further shore fades into the blue horizon.
+            float offshore=smoothstep(145.,345.,-surfacePos.x);
+            air=mix(air,vec3(.283,.392,.525),offshore);
+            opticalDepth*=1.-.61*offshore*(1.-smoothstep(703.,1260.,path));
+            }
+
             vec3 transmission=exp(-opticalDepth*vec3(.87,1.,1.26));
             gl_FragColor.rgb=mix(air,gl_FragColor.rgb,transmission);
           #endif
