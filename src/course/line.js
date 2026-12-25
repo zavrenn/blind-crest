@@ -47,7 +47,17 @@ for(const h of [32,16,8,4,2,1]){
   for(let pass=0;pass<12;pass++){
     measureBends(h)
     for(let i=0;i<n;i++){
-      const delta=arc[i]-.5*(arc[(i-h+n)%n]+arc[(i+h)%n])
+      const a=arc[(i-h+n)%n],b=arc[i],c=arc[(i+h)%n]
+      let delta=b-.5*(a+c)
+      // Weight tighter radii through the long left at Quarry Bends so
+      // the rider uses the width on entry and carries lean past the apex.
+      const s=i*stride
+      if(s>29744&&s<30046){
+        const blend=smooth(29744,29864,s)*smooth(30046,29960,s)
+        const peak=Math.max(.002**2,a*a,b*b,c*c)
+        const weighted=(b**3-.5*(a**3+c**3))/(3*peak)
+        delta+=blend*(weighted-delta)
+      }
       const step=.18*(h*stride)**2*delta
       offset[i]=clamp(offset[i]+step,-limit[i],limit[i])
     }

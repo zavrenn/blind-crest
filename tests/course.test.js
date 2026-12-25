@@ -97,6 +97,15 @@ test('the line straightens over Ballacrye before the descent to Quarry Bends',()
   near(elevation(29727),18,.4)
 })
 
+test('riders open up the long left at Quarry Bends before changing sides',()=>{
+  assert.ok(racingLine(29844)>1.6)
+  assert.ok(racingLine(29960)<-1.65)
+  assert.ok(racingLine(30080)>1.65)
+  near(pace(29960)*3.6,195,6)
+  for(let s=29900;s<=30020;s+=2)assert.ok(lineBend(s)<0)
+  for(let s=30040;s<=30112;s+=2)assert.ok(lineBend(s)>0)
+})
+
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
   for(const [s,east,south] of [[555,-436,342],[2115,-1569,1408],[12411,-9910,-3836],
     [38268,5888,-17131],[39462,6005,-16104],[59956,606,-387]]){
