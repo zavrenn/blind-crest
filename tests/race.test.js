@@ -43,9 +43,11 @@ test('the moving countdown hands over at the same line and speed at every cadenc
 
 test('a full lap clears every bend, resolves late finishes and preserves the split on roll-out',()=>{
   const r=newRace(),p=r.player
-  let metres=0
+  let metres=0,compression=0,rebound=1
   while(!r.result&&r.time<2400){
     step(r,referenceInput(r,.962))
+    if(p.s>21015&&p.s<21064)compression=Math.max(compression,p.load)
+    if(p.s>21064&&p.s<21124)rebound=Math.min(rebound,p.load)
     assert.equal(r.contacts,0)
     if(p.s>=metres){
       for(const b of r.riders){
@@ -56,6 +58,7 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
     }
   }
   assert.equal(r.result,'Victory')
+  assert.ok(compression>1.5&&rebound<.85&&rebound>0,'suspension loads and releases at Barregarrow')
   assert.ok(metres>=FINISH&&p.finish>990&&p.finish<1100)
   assert.ok(Math.abs(p.finish-r.time)<STEP)
   const {gap,result,standings}=r
