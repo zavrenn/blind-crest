@@ -455,7 +455,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
-    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8].includes(s)
+    24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -1001,9 +1001,9 @@ export function streets(section,batch,from,to,heights){
       bishopscourt(batch,site,a)
     }else if(s===23128.6){
       courthouse(batch,site,a,length,depth)
-    }else if(kind===4&&(s===16314||s===20496.8||s===23277.6||s===23923.3)){
+    }else if(kind===4&&(s===16314||s===20496.8||s===23277.6||s===23923.3||s===27663.2)){
       chapel(batch,site,a,length,depth,s===23923.3)
-    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4){
+    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(rhencullenRow(s)){
       cottage(batch,s,x,length+.045,rise,depth,a,true,site)
@@ -1026,7 +1026,8 @@ export function streets(section,batch,from,to,heights){
     }
   }
   if(to>24522&&from<24612)pavement(batch,1,Math.max(24522,from),Math.min(24612,to),24522,24612,true)
-  for(const s of [23839,23883])if(s>=from&&s<to)lamp(batch,s,-1)
+  if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
+  for(const s of [23839,23883,27016])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1

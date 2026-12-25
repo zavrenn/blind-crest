@@ -108,6 +108,28 @@ export function signPaint(){
     ctx.fillStyle='#1a2026'
     ctx.font='bold 76px Georgia, serif'
     ctx.fillText('TELEPHONE',1792,620,459)
+    // Ballaugh's red approach board and the low place sign on the field side.
+    ctx.fillStyle='#bd241e'
+    ctx.fillRect(800,772,113,248)
+    ctx.fillStyle='#162d49'
+    ctx.fillRect(800,772,113,60)
+    ctx.fillStyle='#f8f7ec'
+    ctx.fillRect(800,832,113,17)
+    ctx.font='italic 900 46px Arial'
+    ctx.fillText('TT',855,806)
+    ctx.strokeStyle='#fbede5'
+    ctx.lineWidth=11
+    ctx.beginPath()
+    ctx.moveTo(860,1020)
+    ctx.bezierCurveTo(861,944,831,943,852,906)
+    ctx.lineTo(857,849)
+    ctx.stroke()
+    ctx.fillRect(932,778,580,159)
+    ctx.fillStyle='#161815'
+    ctx.font='bold 64px Arial'
+    ctx.fillText('BALLAUGH BRIDGE',1222,827,556)
+    ctx.font='bold 48px Arial'
+    ctx.fillText('17 MILES',1222,900)
     ctx.translate(1792,256)
     ctx.fillStyle='#1a2026'
     ctx.beginPath()
@@ -317,6 +339,18 @@ export function roadsideGables({lime,ashlar,trim,window,roof},site,a,s,length,de
     }
     roof.ridges.push(new Float32Array([...pt(t,peak,d),...pt(t,peak,depth)]))
     trim.line(pt(t,peak,d-.19),pt(t,peak,depth+.16),.105,lead)
+  }
+  if(s===26823){
+    wing(-1.14,7.52,0,5.38,2.56)
+    wing(3.76,2.28,.21,3.05,1.1)
+    casement(-1.02,3.55,0,1.06,1.41,2)
+    casement(3.73,1.45,.21,.87,1.17,2)
+    box(-1.03,.15,-.034,1.09,2.18,.112,iron)
+    for(const t of [-1.62,-.44])box(t,.11,-.04,.077,2.3,.17,cream)
+    box(-1.03,2.33,-.064,1.29,.14,.16,lead)
+    box(-1.14,7.41,1.73,1.23,1.58,.78,plaster)
+    for(const t of [-1.43,-.85])trim.line(pt(t,8.93,1.73),pt(t,9.32,1.73),.164,lead)
+    return
   }
   if(s===26048.4){
     // Dub Cottage has a blank white gable and a recessed stone wing.

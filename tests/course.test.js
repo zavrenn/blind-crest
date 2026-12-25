@@ -193,6 +193,13 @@ test('the footway follows Dub Cottage and the outside of Alpine',()=>{
   assert.ok(vergeObstacles(-1).some(([a,b])=>a<26590&&b>26632))
 })
 
+test('the left footway crosses the farm entrance and continues past Ballacurn Road',()=>{
+  assert.ok(paved(26995,-1)&&!paved(27011,-1)&&paved(27019,-1))
+  assert.ok(junctionsBySide[1].some(([a,b])=>a<27125&&b>27125))
+  assert.ok(paved(27298,-1)&&!paved(27298,1))
+  assert.ok(paved(27433,-1)&&paved(27433,1))
+})
+
 test('the pads close the outside junction at Douglas Road Corner',()=>{
   const s=23002
   assert.ok(junctionsBySide[0].some(([a,b])=>a<s&&s<b))

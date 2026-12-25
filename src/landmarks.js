@@ -153,7 +153,7 @@ function noEntry(trim,s,offset,height){
   trim.box(at(-.081,height-.055),.493,.11,.01,angle,white)
 }
 
-function rhencullenSign({sign,trim},s,side,warning=false){
+function villageSign({sign,trim},s,side,warning=false){
   const a=heading(s),x=side*(width(s)+(side<0?1.99:.85))
   const [px,y,pz]=point(s,x)
   const p=(u,h,d=0)=>[px+u*Math.cos(a)-d*Math.sin(a),y+h,pz+u*Math.sin(a)+d*Math.cos(a)]
@@ -264,6 +264,25 @@ function alpineShelter({trim,window}){
   trim.box(p(-3.3,3.59,.64),.11,.98,.23,a,red)
 }
 
+function bridgeApproach({trim,sign},s,side){
+  const a=heading(s),x=side*(width(s)+.98)
+  const p=(d,h)=>point(s-.055,x+d,h)
+  trim.line(point(s,x,-.3),point(s,x,2.14),.042,zinc)
+  trim.box(point(s,x,.36),.91,1.99,.074,a,grey)
+  sign.quad(p(-.45,.37),p(.45,.37),p(.45,2.34),p(-.45,2.34),white,
+    111/2048,246/2048,801/2048,5/2048)
+}
+
+// Posts and wire continue beside the footway as the fields open up.
+function ballacurnFence(trim,from,to){
+  const p=(s,h)=>point(s,-wallEdge(s,-1)+.22,h)
+  const wood=color(0x827565)
+  for(let s=Math.max(27136,from);s<Math.min(27344,to);s+=4){
+    trim.box(p(s,-.26),.099,1.36,.097,heading(s),wood,iron)
+    for(const h of [.33,.64,.98])trim.line(p(s,h),p(s+4,h),.012,zinc,.012,4)
+  }
+}
+
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -327,8 +346,8 @@ export function landmarks(batch,from,to){
   if(here(22955))douglasCorner(batch)
   for(const s of [23099,23698])if(here(s))for(const side of [-1,1])beacon(batch,s+side*1.72,side)
 
-  if(here(24241))rhencullenSign(batch,24241,-1,true)
-  if(here(24371))for(const side of [-1,1])rhencullenSign(batch,24371,side)
+  if(here(24241))villageSign(batch,24241,-1,true)
+  if(here(24371))for(const side of [-1,1])villageSign(batch,24371,side)
   if(to>24524&&from<24570)overhead(batch,from,to,24524,24570,1,[24563])
   if(to>24620&&from<=24700)rhencullenFence(batch.trim,from,to)
   if(to>24742.5&&from<25052)overhead(batch,from,to,24742.5,25052,1,[24742.5],-7.5)
@@ -340,6 +359,31 @@ export function landmarks(batch,from,to){
   if(here(26045))noEntry(batch.trim,26045,1.55,.91)
   if(to>26040&&from<26080)overhead(batch,from,to,26040,26080,1,[26040],-5.7)
   if(here(26532))alpineShelter(batch)
+
+  if(to>26790&&from<26842){
+    const p=(s,h)=>point(s,-wallEdge(s,-1),h)
+    const whitewash=scale(white,1.65)
+    for(let s=Math.max(26790,from);s<Math.min(to,26815);s++){
+      batch.parget.box(p(s+.5,-.13),.32,1.96,1.02,heading(s),whitewash,zinc)
+      batch.trim.line(p(s,1.83),p(s+1,1.83),.19,iron,.19,4)
+    }
+    for(const s of [26815,26832,26841])if(here(s)){
+      batch.trim.box(p(s,-.1),.54,1.61,.54,heading(s),whitewash,grey)
+      batch.trim.box(p(s,1.51),.62,.086,.62,heading(s),cream)
+    }
+    if(here(26836))for(const h of [.38,.74,1.12])batch.trim.line(p(26832,h),p(26841,h),.057,white)
+  }
+  if(here(27125))noEntry(batch.trim,27125,2.21,1.48)
+  if(to>27136&&from<27344)ballacurnFence(batch.trim,from,to)
+  if(here(27351)){
+    const x=-width(27351)-1.67
+    const p=(d,h)=>point(27350.93,x+d,h)
+    for(const d of [-.72,.72])batch.trim.line(point(27351,x+d,-.21),point(27351,x+d,1.41),.046,zinc)
+    batch.sign.quad(p(-.97,1.06),p(.97,1.06),p(.97,1.59),p(-.97,1.59),white,
+      578/2048,157/2048,933/2048,88/2048)
+  }
+  if(here(27379))bridgeApproach(batch,27379,-1)
+  if(here(27403))villageSign(batch,27403,-1,true)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

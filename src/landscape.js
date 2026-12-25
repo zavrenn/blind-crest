@@ -323,7 +323,7 @@ function asphalt(maps) {
       // either side. Leave a narrow strip of bare asphalt at each edge.
       float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;
       if(y>=8350.&&y<12535.)whiteEdge=(x>0.&&y>12372.&&y<12446.)?1.:0.;
-      if(y>=21714.&&y<23027.||y>=23786.&&y<26790.)whiteEdge=0.;
+      if(y>=21714.&&y<23027.||y>=23786.&&y<27423.)whiteEdge=0.;
       if(x<0.&&(y>25962.&&y<26036.||y>26093.&&y<26298.||y>26673.&&y<26790.))whiteEdge=1.;
       if(x>0.&&(y>26072.&&y<26212.||y>26497.&&y<26565.))whiteEdge=1.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
@@ -396,7 +396,7 @@ function asphalt(maps) {
       float restriction=smoothstep(.448,.488,vColor.b);
       if(y>=23786.&&y<24132.)restriction=(x<0.||y>23902.&&y<23989.)?1.:0.;
       float yellow=noParking*restriction*(.31+.63*agePaint)*(.59+.41*flake);
-      if(y>519.&&y<697.||y>3020.&&y<12535.)yellow=0.;
+      if(y>519.&&y<697.||y>3020.&&y<12535.||y>=27423.&&y<27850.)yellow=0.;
       if(y>=23027.&&y<23786.){
         bool restricted=x<0.?(y<23146.||y>23440.&&y<23535.||y>23739.):(y>23181.&&y<23239.);
         if(!restricted||crossingD<31.)yellow=0.;
