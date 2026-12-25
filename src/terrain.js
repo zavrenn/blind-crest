@@ -90,6 +90,14 @@ function bankHeight(s,x,d){
     const turf=smooth(1.79,2.34,d)*(.69+.17*rough-.015*Math.min(d,17))
     return -.047+mix(natural,turf,lawn)
   }
+  if(s>33620&&s<34182){
+    // Fields rise to the right while the left pasture falls away beyond the footpath.
+    const run=smooth(33620,33641,s)*smooth(34182,34161,s)
+    const riseFromEdge=x<0?smooth(2.02,3.91,d):smooth(.56,2.6,d)
+    const bank=smooth(33974,33997,s)*smooth(34073,34053,s)
+    const turf=x<0?.345+.59*bank-.021*Math.min(d,17):.44+.063*Math.min(d,16)
+    return -.047+mix(natural,riseFromEdge*(turf+.56*rough+.066*Math.cos(.19*s)),run)
+  }
   if(x<0&&s>31961&&s<32189){
     const field=smooth(31961,31979,s)*smooth(32189,32169,s)
     return -.047+mix(natural,smooth(1.65,3.71,d)*(.26+.57*rough+.012*Math.min(d,17)),field)

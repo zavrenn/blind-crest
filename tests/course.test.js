@@ -439,6 +439,15 @@ test('the Kerrowmoar footway follows the left cottages past the apex and the dri
   }
 })
 
+test('the left footway passes the open pasture on the run to Glen Duff',()=>{
+  for(const s of [33632,33718,33874,34025,34121])assert.ok(paved(s,-1)&&!paved(s,1))
+  assert.ok(!boundaries(-1).some(([a,b])=>a<34025&&34025<b))
+  for(const s of [33693,33746]){
+    assert.ok(junctionClearance(s,1,2)<0)
+    assert.ok(vergeObstacles(1).some(([a,b,d])=>a<s&&s<b&&d>2))
+  }
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

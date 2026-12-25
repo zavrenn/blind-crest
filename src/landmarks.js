@@ -1018,6 +1018,25 @@ export function landmarks(batch,from,to){
       for(const h of [1.13,1.22])batch.trim.box(p(h,-.122),.016,.013,.297,a,cream)
     }
   }
+  if(here(33618)){
+    const cap=color(0x514e47)
+    for(const s of [33615.86,33621.15]){
+      const p=point(s,-wallEdge(s,-1)-.23,-.12)
+      batch.ashlar.box(p,.611,1.56,.591,heading(s),cap,iron)
+      batch.trim.box([p[0],p[1]+1.55,p[2]],.68,.097,.674,heading(s),grey)
+    }
+  }
+  for(const [s,d] of [[33693.5,2.42],[33746,3.02]]){
+    if(!here(s))continue
+    const gate=(t,h)=>point(s+t,width(s+t)+d,h)
+    const steel=s===33746?zinc:scale(iron,.69)
+    for(const t of [-2.36,2.36])batch.trim.box(gate(t,-.17),.179,1.52,.181,heading(s),grey)
+    for(let j=0;j<6;j++)batch.trim.line(gate(-2.31,.22+j*.192),gate(2.31,.22+j*.192),.025,steel)
+    for(const t of [-2.19,0,2.19]){
+      batch.trim.line(gate(t,.2),gate(t,1.2),.031,steel)
+      if(t)batch.trim.line(gate(t,1.18),gate(0,.23),.021,steel)
+    }
+  }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)
