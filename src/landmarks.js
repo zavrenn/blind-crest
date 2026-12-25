@@ -160,7 +160,7 @@ function forecourt({asphalt},start,end,side,span){
 
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
-  for(const s of [274,284,527,575,1112,1156,7655,7684]){
+  for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
     if(here(s))for(const side of [-1,1])signals(batch,s,side)
   }
   if(here(2099))boards(batch,2099,2139,-1,3,1.37)
@@ -210,7 +210,7 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(22955))douglasCorner(batch)
-  if(here(23099))for(const side of [-1,1])beacon(batch,23099+side*1.72,side)
+  for(const s of [23099,23698])if(here(s))for(const side of [-1,1])beacon(batch,s+side*1.72,side)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

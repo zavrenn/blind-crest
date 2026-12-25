@@ -184,7 +184,7 @@ const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 function flags(trim,section,from,to){
   const graphite=color(0x383b3f)
   for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
-    [22758,1,2,4.7]]){
+    [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74]]){
     if(start<from||start>=to)continue
     const sails=new Batch()
     for(let i=0;i<count;i++){

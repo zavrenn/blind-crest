@@ -333,7 +333,8 @@ function asphalt(maps) {
       }
       // Controlled crossings at the village junctions.
       float crossingD=min(min(abs(y-279.),abs(y-7669.)),min(abs(y-569.),abs(y-1151.)));
-      float school=abs(y-23099.);
+      crossingD=min(crossingD,abs(y-23361.));
+      float school=min(abs(y-23099.),abs(y-23698.));
       crossingD=min(crossingD,school);
       float zig=abs(2.*fract((crossingD+1.)*.125)-1.);
       float zigLine=abs(edgeDistance-.37-.57*zig);
@@ -379,7 +380,11 @@ function asphalt(maps) {
       float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
-      if(y>3020.&&y<12535.||y>=23027.&&y<23786.&&!(x<0.&&y<23069.))yellow=0.;
+      if(y>3020.&&y<12535.)yellow=0.;
+      if(y>=23027.&&y<23786.){
+        bool restricted=x<0.?(y<23146.||y>23440.&&y<23535.||y>23739.):(y>23181.&&y<23239.);
+        if(!restricted||crossingD<31.)yellow=0.;
+      }
       base=mix(base,vec3(.64,.381,.044)*(.61+small*2.31),yellow);
       // Raised chequers catch the light on iron covers. Filter the
       // pattern into its mean reflectance beyond the near foreground.

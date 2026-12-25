@@ -7,13 +7,17 @@ const lead=color(0x565852),brass=color(0xb99b5d)
 const shops=[
   ['THE QUARTERBRIDGE','#75352c'],
   ['RAILWAY INN','#264e48'],
-  ['THE CROSBY','#294154']
+  ['THE CROSBY','#294154'],
+  ['THE MITRE','#313635'],
+  ['QUAYLE’S FOODSTORE','#364660'],
+  ['VILLAGE PHARMACY','#255140'],
+  ['MOTORS & MOWERS','#254778']
 ]
 
 // The long fascia and the projecting sign share a coat of paint.
 // Leave a gutter between them so the lettering survives the mip chain.
 export function signPaint(){
-  const map=canvasMap(2048,1024,ctx=>{
+  const map=canvasMap(2048,2048,ctx=>{
     ctx.textAlign='center'
     ctx.textBaseline='middle'
     for(const [i,[name,paint]] of shops.entries()){
@@ -26,6 +30,10 @@ export function signPaint(){
       ctx.fillStyle='#fff3cf'
       ctx.font='bold 130px Georgia, serif'
       ctx.fillText(name,630,y+133,1160)
+      if(name==='THE MITRE'){
+        ctx.fillRect(1280,y,256,256)
+        ctx.fillStyle=paint
+      }
       ctx.beginPath()
       ctx.arc(1408,y+128,99,0,TAU)
       ctx.stroke()
@@ -37,6 +45,7 @@ export function signPaint(){
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
       }
     }
+    ctx.translate(0,1024)
     ctx.fillStyle='#bd241e'
     ctx.fillRect(0,768,424,256)
     ctx.fillStyle='#fff9e8'
@@ -79,7 +88,7 @@ export function signPaint(){
 }
 
 export function shopfront(batch,pt,box,s,side,length,eave){
-  const index=[2133.6,4213.6,7862.7].indexOf(s)
+  const index=[2133.6,4213.6,7862.7,23159,23383.5,23437.4,23228.5].indexOf(s)
   if(index<0)return
   const {trim,sign}=batch,paint=color(shops[index][1])
   const span=length*.44,y=Math.min(2.67,eave-.68)
@@ -87,9 +96,21 @@ export function shopfront(batch,pt,box,s,side,length,eave){
   box(0,y,-.162,span*2,.492,.301,paint)
   box(0,y+.481,-.188,span*2+.14,.064,.407,lead)
   box(0,y-.018,-.158,span*2+.075,.057,.372,paint)
-  const v=.75-index*.25
+  const v=.875-index*.125
   const face=(i,h)=>pt(-side*span*i,y+h,-.314)
-  sign.quad(face(-1,.036),face(1,.036),face(1,.48),face(-1,.48),cream,.609,.242,.003,v+.004)
+  sign.quad(face(-1,.036),face(1,.036),face(1,.48),face(-1,.48),cream,.609,.121,.003,v+.002)
+  if(s===23159){
+    // The Mitre stands across an open yard, with its sign at the kerb.
+    const at=(x,h,d=0)=>point(23150-d,x,h)
+    trim.line(at(7.17,-.32),at(7.17,4.24),.104,iron,.076)
+    trim.line(at(7.33,4.03),at(5.69,4.03),.045,iron)
+    trim.line(at(7.17,3.43),at(6.64,4.03),.032,iron)
+    for(const x of [5.91,6.56])trim.line(at(x,4.03),at(x,3.8),.014,iron)
+    trim.box(at(6.24,2.59),1.04,1.22,.11,heading(23150),iron)
+    const front=(x,h)=>at(x,h,.058)
+    sign.quad(front(5.76,2.64),front(6.72,2.64),front(6.72,3.76),front(5.76,3.76),cream,.119,.12,.628,v+.0025)
+    return
+  }
   const t=-span+.29,h=y+.376
   const p=(d,r)=>pt(t,r,-d)
   trim.line(p(.11,h),p(1.386,h),.036,iron)
@@ -97,8 +118,8 @@ export function shopfront(batch,pt,box,s,side,length,eave){
   for(const d of [.547,1.134])trim.line(p(d,h),p(d,h-.244),.012,iron)
   box(t,h-1.054,-.84,.104,.86,.84,iron)
   const q=(i,j)=>pt(t-.053,h-.624+j*.392,-.84+side*i*.392)
-  sign.quad(q(-1,-1),q(1,-1),q(1,1),q(-1,1),cream,.119,.24,.628,v+.005)
-  if(index===0||y<2.5)return
+  sign.quad(q(-1,-1),q(1,-1),q(1,1),q(-1,1),cream,.119,.12,.628,v+.0025)
+  if(index===0||index>=3||y<2.5)return
   const lo=-span+1.05,hi=span-.31
   for(const t of [lo,hi]){
     trim.line(pt(t,y-.68),pt(t,y-.415,-1.242),.022,iron)
@@ -112,6 +133,74 @@ export function shopfront(batch,pt,box,s,side,length,eave){
     trim.quad(pt(a,y,-.264),pt(b,y,-.264),edge(b),edge(a),c)
     trim.quad(edge(a),edge(b),edge(b,.113),edge(a,.113),c)
   }
+}
+
+function lancet(trim,face,centre,h,frame=lead){
+  const at=(d,y,z)=>face(centre+d,y+.91,z)
+  const radius=.61
+  const arch=(d,y)=>at(d,y,.12)
+  const glass=color(0x26333e)
+  // The sill, glazing bars and arch stand clear of the rendered wall.
+  trim.quad(arch(-radius,0),arch(radius,0),arch(radius,h),arch(-radius,h),glass)
+  for(const side of [-1,1]){
+    trim.line(at(side*radius,-.06,.13),at(side*radius,h,.13),.09,frame)
+    for(let j=0;j<8;j++){
+      const x=i=>side*radius*(1-(i/8)**1.83),y=i=>h+i*.112
+      trim.quad(arch(0,y(j)),arch(x(j),y(j)),arch(x(j+1),y(j+1)),arch(0,y(j+1)),glass)
+      trim.line(at(x(j),y(j),.13),at(x(j+1),y(j+1),.13),.089,frame)
+    }
+  }
+  for(let i=1;i<4;i++)
+    trim.line(at(-.62,i*h/4,.158),at(.62,i*h/4,.158),i===2?.052:.024,limestone)
+  trim.line(at(0,0,.15),at(0,h+.85,.15),.035,limestone)
+  if(frame===cream)for(const side of [-1,1]){
+    trim.line(at(side*.31,0,.15),at(side*.31,h,.15),.019,frame)
+    trim.line(at(side*.31,h,.15),at(0,h+.42,.15),.026,frame)
+    trim.line(at(0,h,.15),at(side*.43,h+.42,.15),.024,frame)
+  }
+  trim.line(at(-.77,-.03,.13),at(.77,-.03,.13),.104,cream,.104,4)
+}
+
+// The lower entrance wings step out from the long courtroom by the school.
+export function courthouse({stone,trim},site,a,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const pt=(t,h,d)=>[x+d*c+t*sn,y+h,z+d*sn-t*c]
+  const start=stone.vertices.length
+  const rock=color(0xd2e1f4).multiplyScalar(2.57)
+  const low=rock.clone().multiplyScalar(.72)
+  const block=(t,b,d,w,h,l)=>stone.box(pt(t,b,d),w,h,l,a,rock,low)
+  const coping=color(0xb9b9b2),base=site.bottom
+  const wing=4.36,hall=length-2*wing
+  function battlements(t,span,w,h){
+    block(t,base,0,w,h-base,span)
+    trim.box(pt(t,h-.14,0),w+.22,.18,span+.22,a,coping,lead)
+    trim.box(pt(t,h,0),w-.25,.064,span-.25,a,lead)
+    for(const side of [-1,1]){
+      const count=Math.round(span/1.32)
+      for(let i=0;i<=count;i++){
+        const u=t+(span-.56)*(i/count-.5)
+        block(u,h,side*(w*.5-.23),.5,.61,.61)
+        trim.box(pt(u,h+.61,side*(w*.5-.23)),.57,.066,.66,a,coping)
+      }
+      const n=Math.round(w/1.32)
+      for(let j=1;j<n;j++)block(t+side*(span*.5-.25),h,(j/n-.5)*(w-.56),.64,.61,.52)
+    }
+  }
+  battlements(0,hall,depth,6.49)
+  const front=(u,h,r)=>pt(u,h,-depth*.5-r)
+  for(const side of [-1,1]){
+    const t=side*(hall+wing)*.5
+    battlements(t,wing,depth+.54,3.63)
+    trim.box(front(t,-.34,.284),.14,3.08,1.34,a,iron)
+    trim.box(front(t,.16,.368),.054,2.49,1.15,a,color(0x293843))
+    trim.box(front(t,2.74,.32),.28,.16,1.59,a,coping)
+    trim.line(front(side*(hall*.5-.23),-.31,.11),front(side*(hall*.5-.23),6.41,.11),.067,lead)
+  }
+  for(const t of [-4,0,4])lancet(trim,front,t,2.63,cream)
+  // Coarse blocks with weathering measured from street level.
+  stone.heights??=[]
+  for(let j=start+1;j<stone.vertices.length;j+=3)stone.heights.push(stone.vertices[j]-y)
+  for(let j=start/3*2;j<stone.uv.length;j++)stone.uv[j]*=.38
 }
 
 // Small roadside chapels with lancets on the long walls. At Barregarrow
@@ -130,26 +219,6 @@ export function chapel(batch,site,angle,length,depth){
   const slate=color(0x73777d)
   const base=Math.min(-1.95,site.bottom)
   lime.box(pt(0,base,0),2*w,eaves-base,2*l,a,tint,limestone)
-  function lancet(face,centre,h){
-    const at=(d,y,z)=>face(centre+d,y+.91,z)
-    const radius=.61
-    const arch=(d,y)=>at(d,y,.12)
-    const glass=color(0x26333e)
-    // The sill, glazing bars and arch stand clear of the rendered wall.
-    trim.quad(arch(-radius,0),arch(radius,0),arch(radius,h),arch(-radius,h),glass)
-    for(const side of [-1,1]){
-      trim.line(at(side*radius,-.06,.13),at(side*radius,h,.13),.09,lead)
-      for(let j=0;j<8;j++){
-        const x=i=>side*radius*(1-(i/8)**1.83),y=i=>h+i*.112
-        trim.quad(arch(0,y(j)),arch(x(j),y(j)),arch(x(j+1),y(j+1)),arch(0,y(j+1)),glass)
-        trim.line(at(x(j),y(j),.13),at(x(j+1),y(j+1),.13),.089,lead)
-      }
-    }
-    for(let i=1;i<4;i++)
-      trim.line(at(-.62,i*h/4,.158),at(.62,i*h/4,.158),i===2?.052:.024,limestone)
-    trim.line(at(0,0,.15),at(0,h+.85,.15),.035,limestone)
-    trim.line(at(-.77,-.03,.13),at(.77,-.03,.13),.104,cream,.104,4)
-  }
   for(const side of [-1,1]){
     const edge=side*(w+.19),end=side*l
     lime.quad(pt(-w,eaves,end),pt(w,eaves,end),pt(0,eaves+pitch,end),pt(0,eaves+pitch,end),tint,w,pitch)
@@ -163,14 +232,14 @@ export function chapel(batch,site,angle,length,depth){
     }
     const wall=(d,h,r)=>pt(side*(w+r),h,d)
     const n=Math.round(l*.56)
-    for(let j=0;j<n;j++)lancet(wall,2*l*((j+.5)/n-.5),2.36)
+    for(let j=0;j<n;j++)lancet(trim,wall,2*l*((j+.5)/n-.5),2.36)
     trim.line(wall(.91*l,.11,.12),wall(.91*l,eaves,.12),.068,iron)
   }
   lime.heights??=[]
   for(let j=start+1;j<lime.vertices.length;j+=3)lime.heights.push(lime.vertices[j]-y)
   if(!across){
     const back=(d,h,r)=>pt(d,h,-l-r)
-    for(const i of [-1,1])lancet(back,i*w*.52,2.44)
+    for(const i of [-1,1])lancet(trim,back,i*w*.52,2.44)
     trim.box(back(0,-.29,.09),1.88,3.05,.25,a,limestone)
     trim.box(back(0,-.26,.23),1.55,2.77,.11,a,iron)
     trim.box(back(0,2.48,.24),1.85,.17,.44,a,cream)
@@ -178,7 +247,7 @@ export function chapel(batch,site,angle,length,depth){
     trim.line(back(0,eaves+.52,.18),back(0,eaves+.52,.21),.32,lead,.32,20)
   }
   const face=(d,h,r)=>pt(d,h,l+r)
-  for(const i of [-1,0,1])lancet(face,i*w*.46,i?3.04:3.69)
+  for(const i of [-1,0,1])lancet(trim,face,i*w*.46,i?3.04:3.69)
   trim.box(face(0,eaves+1.24,.08),1.34,.78,.145,a,lead)
   trim.box(face(0,eaves+1.24,.145),1.17,.61,.12,a,cream)
   trim.line(pt(0,eaves+pitch,-l-.25),pt(0,eaves+pitch,l+.25),.136,lead)
@@ -224,7 +293,7 @@ export function church(batch,s,offset,angle){
     if(n>0&&n<3)continue
     trim.line(side(0,10.18,0),side(0,10.18,.122),1.582,brass,1.53,32)
     const dial=(u,h)=>side(u*1.496,10.18+h*1.496,.13)
-    sign.quad(dial(-1,-1),dial(1,-1),dial(1,1),dial(-1,1),cream,.248,.496,.751,.502)
+    sign.quad(dial(-1,-1),dial(1,-1),dial(1,1),dial(-1,1),cream,.248,.248,.751,.251)
     for(const j of [-1,1])louvre(side,j*.63,2.24,.91,2.862)
   }
   box(stone,0,-2,-10.6,8.6,9.2,15.4,ashlar)
@@ -237,6 +306,28 @@ export function church(batch,s,offset,angle){
     }
   }
   stone.quad(p(-4.3,7,-18.3),p(4.3,7,-18.3),p(.01,11,-18.3),p(-.01,11,-18.3),ashlar,4,2)
+}
+
+export function busShelter({trim,window},s,offset){
+  const a=heading(s),[x,y,z]=point(s,offset)
+  const p=(u,h,d=0)=>[x+d*Math.cos(a)+u*Math.sin(a),y+h,z+d*Math.sin(a)-u*Math.cos(a)]
+  const green=color(0x124433),glass=color(0x618283)
+  const beam=(u,h,d,w,b,l,c=green)=>trim.box(p(u,h,d),w,b,l,a,c)
+  beam(0,-.41,0,1.62,.55,4.34,limestone)
+  for(const i of [-1,1]){
+    beam(i*2,.09,.63,.092,2.29,.092)
+    window.quad(p(i*2,.39,-.64),p(i*2,.39,.63),p(i*2,2.22,.63),p(i*2,2.22,-.64),glass)
+  }
+  for(const u of [-2,-1,0,1,2])beam(u,.09,-.64,.086,2.29,.092)
+  window.quad(p(-2,.39,-.64),p(2,.39,-.64),p(2,2.22,-.64),p(-2,2.22,-.64),glass)
+  for(const h of [.16,1.18,2.23]){
+    beam(0,h,-.64,.103,h===.16?.27:.094,4.09)
+    for(const i of [-1,1])beam(i*2,h,0,1.34,h===.16?.27:.094,.105)
+  }
+  beam(0,2.29,0,1.66,.22,4.31)
+  beam(0,2.5,0,1.58,.07,4.22,lead)
+  for(const u of [-1.32,1.32])beam(u,.13,-.31,.38,.47,.106)
+  beam(0,.58,-.31,.46,.094,3.58,color(0x916549))
 }
 
 // Red K6 telephone kiosks along the course. The
@@ -254,13 +345,13 @@ export function kiosk({trim,window,sign},s,offset){
     const c=Math.cos(i*TAU/4),k=Math.sin(i*TAU/4)
     const pane=(u,h,d)=>p(u*c-d*k,h,u*k+d*c)
     const rail=(u,h,d,w,l,t,col)=>trim.box(pane(u,h,d),w,l,t,a+i*TAU/4,col)
-    const face=(batch,h,t,d,tint,v=0)=>batch.quad(pane(-.392,h,d),pane(.392,h,d),pane(.392,h+t,d),pane(-.392,h+t,d),tint,.244,.102,.753,v)
+    const face=(batch,h,t,d,tint,v=0)=>batch.quad(pane(-.392,h,d),pane(.392,h,d),pane(.392,h+t,d),pane(-.392,h+t,d),tint,.244,batch===sign?.051:.102,.753,v)
     face(window,.347,1.685,.471,color(0x51738b))
     rail(0,.16,.469,.823,.207,.053,red)
     for(const j of [-1,1])rail(j*.206,.334,.486,.024,1.705,.035,red)
     for(let j=0;j<=8;j++)rail(0,.34+j*.207,.486,.823,.031,.036,red)
     rail(0,2.006,.467,.847,.26,.076,red)
-    face(sign,2.045,.168,.507,cream,.349)
+    face(sign,2.045,.168,.507,cream,.1745)
     if(i===3)rail(.321,.96,.534,.037,.204,.066,brass)
   }
   box(0,2.26,0,1.066,.069,1.066,dark)
@@ -322,6 +413,6 @@ export function fillingStation({asphalt,trim,sign,parget}){
   box(4430,5.3,0,1.66,4.79,.39,lead)
   box(4430,5.3,3.93,1.87,1.23,.45,red)
   const face=(x,y)=>p(4429.76,x,y)
-  sign.quad(face(6.1,1.49),face(4.5,1.49),face(4.5,3.89),face(6.1,3.89),white,.165,.246,.216,.002)
-  sign.quad(face(6.18,4),face(4.42,4),face(4.42,5.11),face(6.18,5.11),white,.199,.238,.002,.006)
+  sign.quad(face(6.1,1.49),face(4.5,1.49),face(4.5,3.89),face(6.1,3.89),white,.165,.123,.216,.001)
+  sign.quad(face(6.18,4),face(4.42,4),face(4.42,5.11),face(6.18,5.11),white,.199,.119,.002,.003)
 }

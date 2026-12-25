@@ -73,6 +73,21 @@ test('a transferred race section retains its road, spectators and visibility bou
   }
 })
 
+test('Kirk Michael frontages retain their weathering and painted signs on transfer',()=>{
+  for(const s of [23129,23228,23383,23437]){
+    const {meshes}=transfer(Math.floor(s/sectionLength)*sectionLength)
+    for(const {name,attributes} of meshes){
+      if(!['stone','lime','milk'].includes(name))continue
+      const {position,wallHeight}=Object.fromEntries(attributes)
+      assert.equal(wallHeight.length,position.length/3)
+      assert.ok(wallHeight.every(Number.isFinite))
+    }
+    const sign=meshes.find(m=>m.name==='sign')
+    const {uv}=Object.fromEntries(sign.attributes)
+    assert.ok(uv.every(t=>t>=0&&t<=1))
+  }
+})
+
 test('adjoining road sections share their edge vertices after transfer',()=>{
   const road=from=>transfer(from).meshes.find(m=>m.name==='road').attributes.find(([key])=>key==='position')[1]
   const before=road(0),after=road(sectionLength),finish=road(FINISH-sectionLength)

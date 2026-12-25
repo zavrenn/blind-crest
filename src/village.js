@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,chapel,kiosk,fillingStation} from './highstreet.js'
+import {signPaint,shopfront,church,courthouse,chapel,kiosk,busShelter,fillingStation} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -407,7 +407,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
   const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9,
-    22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3].includes(s)
+    22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
+    23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -415,6 +416,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const windowPaint=random()<.53?white:paint
   if(limewashed)tint.set(0xe3edff).multiplyScalar(1.69)
+  if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
+  if(s===23638.2)tint.set(0xefe1b2).multiplyScalar(1.5)
   if(terrace)tint.set(s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   const low=tint.clone().multiplyScalar(.61)
   for (const d of [0,depth]) {
@@ -489,7 +492,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=color(s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=color(s===23170.5||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
   for(const d of [-.21,depth+.21]){
     if(d<0&&Math.abs(x)-depth*.5<width(s)+1.8){
       // The eye passes close enough to see the lapped edges of these slates.
@@ -708,7 +711,7 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
     return
   }
   if(kind===9){
-    const fascia=color(s>38000?0x24425a:0x9b3429)
+    const fascia=color(s===23723?0x262928:s>38000?0x24425a:0x9b3429)
     box(0,2.77,length+.26,.73,.63,fascia,.14)
     box(0,3.51,length+.37,.094,.77,shell,.19)
     const bays=Math.max(3,Math.round(length/2.32))
@@ -879,6 +882,7 @@ export function village(maps,frontages){
 
 export function streets(section,batch,from,to,heights){
   batch.roof.ridges=section.ridges
+  if(from<=23714&&23714<to)busShelter(batch,23714,-8.24)
   if(from<=4418&&4418<to)fillingStation(batch)
   for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
     if(s>=from&&s<to)kiosk(batch,s,x)
@@ -888,6 +892,10 @@ export function streets(section,batch,from,to,heights){
     const angle=deg*Math.PI/180
     if(s===4416.2)continue // shop beneath the filling station canopy
     if(kind===8)continue // the Grandstand has its own pits and seating
+    if(s===23468.4){
+      church(batch,23461,-49,55*Math.PI/180)
+      continue
+    }
     if(kind===4&&(s===538.2||s===2952.5)){
       church(batch,s-6,x+3,angle)
       continue
@@ -909,7 +917,9 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(kind===4&&(s===16314||s===20496.8)){
+    if(s===23128.6){
+      courthouse(batch,site,a,length,depth)
+    }else if(kind===4&&(s===16314||s===20496.8||s===23277.6)){
       chapel(batch,site,a,length,depth)
     }else if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
       cottage(batch,s,x,length-.08,rise,depth,a,kind===6,site)
@@ -932,7 +942,7 @@ export function streets(section,batch,from,to,heights){
   for(const s of [22692,22736,22778,22826,22876,22922])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>23027&&s<23110||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>23027&&s<23176||s>23342&&s<23372||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }
