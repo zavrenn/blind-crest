@@ -64,7 +64,7 @@ export async function terrain(scene,maps,clock){
     const i=Math.floor((x-west)/step),j=Math.floor((z-north)/step)
     for(let k=j-1;k<=j+2;k++)for(let l=i-1;l<=i+2;l++){
       const a=k*columns+l
-      bed[a]=Math.min(bed[a],Math.floor((y-1.7)*10))
+      bed[a]=Math.min(bed[a],heights[a]-18,Math.floor((y-1.7)*10))
     }
   }
   const mat=new T.MeshLambertMaterial({map:maps.field,vertexColors:true})

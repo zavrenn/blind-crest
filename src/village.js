@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
 import {width,point,rng,heading,mix,boundaries,kerbs,buildings,urban,junctionsBySide} from './track.js'
+import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './landscape.js'
@@ -97,7 +98,7 @@ function entrance(b,pt,box,t,y,h,paint,cap,rand){
 }
 
 // The sashes overlap on separate planes at the back of the reveal.
-function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavement) {
+function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavement,bottom) {
   const garden=rng(Math.floor(s*6563))
   const planted=garden()<.315
   const left=-length/2,right=length/2
@@ -129,9 +130,9 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   let last=left
   for(const {t,w,isDoor} of bays){
     const lo=t-w*.5,hi=t+w*.5
-    wall(last,lo,-1.18,eave)
+    wall(last,lo,bottom,eave)
     last=hi
-    let floor=-1.18
+    let floor=bottom
     for(let f=0;f<stories;f++){
       const entry=isDoor&&f===0
       const step=threshold(t)
@@ -213,7 +214,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
     }
     wall(lo,hi,floor,eave)
   }
-  wall(last,right,-1.18,eave)
+  wall(last,right,bottom,eave)
 }
 
 
@@ -373,7 +374,28 @@ function dormer(batch,pt,box,t,eave,roof,depth,frame){
   box(t,y-.028,front-.029,1.253,.051,.283,shell)
 }
 
-function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
+// A plot can run across the slope at an angle to the road. Set the
+// entrance on the front of the plot and sink the foundations below the
+// lowest corner, including the back wall of houses on the downhill side.
+export function houseSite(heights,s,x,length,depth,angle,offset=0){
+  const centre=point(s,x),a=heading(s)+angle,cs=Math.cos(a),sn=Math.sin(a)
+  centre[0]+=sn*offset
+  centre[2]-=cs*offset
+  const half=length*.5,front=-Math.sign(x)*depth*.5
+  const level=(t,d)=>{
+    const [u,v]=roadCoordinates(s,centre[0]+d*cs+t*sn,centre[2]+d*sn-t*cs)
+    if(Math.abs(v)<width(u)+2.2)return point(u,Math.sign(x)*width(u))[1]
+    return landPoint(heights,u,v)[1]
+  }
+  const entrance=level(0,front),left=level(-half,front),right=level(half,front)
+  const y=Math.max(entrance,left-.54,right-.54)
+  centre[1]=y
+  const low=Math.min(left,right,entrance,level(-half,-front),level(half,-front),level(0,-front))
+  const slope=t=>mix(entrance,t<0?left:right,Math.abs(t)/half)-y
+  return {centre,bottom:Math.min(-1.18,low-y-.61),slope}
+}
+
+function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope}) {
   random=rng(7729+Math.round(s*10))
   const extra=rng(8713+Math.floor(s*1e4))
   const side=Math.sign(x),left=-length/2,right=length/2
@@ -395,7 +417,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
   if(terrace)tint.set(s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   const low=tint.clone().multiplyScalar(.61)
   for (const d of [0,depth]) {
-    if(d)face.quad(pt(left,-1,d),pt(right,-1,d),pt(right,eave,d),pt(left,eave,d),tint,length/2,(eave+1)/2,0,0,low)
+    if(d)face.quad(pt(left,bottom,d),pt(right,bottom,d),pt(right,eave,d),pt(left,eave,d),tint,length/2,(eave-bottom)/2,0,0,low)
     box(0,eave-.178,d,length,.175,.143,stone)
     box(0,eave-.09,d,length,.115,.23,grey)
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
@@ -442,9 +464,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
     }
     // Keep the same courses and tangent direction across the entire gable.
     const base=face.vertices.length/3
-    face.quad(pt(t,-1),pt(t,-1,depth),pt(t,eave,depth),pt(t,eave),tint,depth/2,(eave+1)/2,0,0,low)
+    face.quad(pt(t,bottom),pt(t,bottom,depth),pt(t,eave,depth),pt(t,eave),tint,depth/2,(eave-bottom)/2,0,0,low)
     const middle=depth*.5
-    face.vertex(pt(t,eave+roof,middle),tint,middle*.5,(eave+roof+1)*.5)
+    face.vertex(pt(t,eave+roof,middle),tint,middle*.5,(eave+roof-bottom)*.5)
     face.index.push(base+3,base+2,base+4)
     for(const d of [0,depth]) {
       const over=t+Math.sign(t)*.17
@@ -509,10 +531,9 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
   }
   // Keep the flagstones on grade, even as the adjacent houses step up the hill.
   if(Math.abs(x)-depth*.5<width(s)+2.2)for(let t=left;t<right;t+=.15+extra()*.69){
-    const y=point(s+t,side*width(s+t))[1]-cy+.036
+    const y=slope(t)+.036
     sprig(batch.trim,pt,t,y,-.066,.028+extra()*.053,extra)
   }
-  const slope=t=>point(s+t,side*width(s+t))[1]-cy
   const curb=.095
   for(let t=left;t<right;t+=.932){
     const end=Math.min(t+.932,right)
@@ -531,7 +552,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,centre) {
       box(t,y,-.043,.165,.037,.069,grey)
     }
   }
-  frontage(batch,pt,box,face,tint,paint,windowPaint,s,length,eave,stories,t=>curb+slope(t))
+  frontage(batch,pt,box,face,tint,paint,windowPaint,s,length,eave,stories,t=>curb+slope(t),bottom)
   shopfront(batch,pt,box,s,side,length,eave)
   face.heights??=[]
   for(let j=start;j<face.vertices.length;j+=3){
@@ -631,7 +652,7 @@ function weather(material,maps,key){
 }
 
 
-function distantHouse(batch,s,x,length,depth,a,levels,kind,[px,y,pz]){
+function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bottom}){
   const c=Math.cos(a),sn=Math.sin(a)
   const pt=(d,h,u)=>[px+d*c+u*sn,y+h,pz+d*sn-u*c]
   const w=depth*.5,l=length*.5
@@ -656,7 +677,8 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,[px,y,pz]){
   const tint=mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
   const slate=mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
   const dark=color(0x293438)
-  parget.box(pt(0,-3,0),depth,eave+3,length,a,tint,grey)
+  const base=Math.min(-3,bottom)
+  parget.box(pt(0,base,0),depth,eave-base,length,a,tint,grey)
   for(const side of [-1,1]){
     const d=side*(w+.19)
     batch.roof.quad(pt(d,eave-.1,-l-.24),pt(d,eave-.1,l+.24),pt(0,eave+roof,l+.24),pt(0,eave+roof,-l-.24),
@@ -878,7 +900,7 @@ export function streets(section,batch,from,to,heights){
     const rise=floors||(kind===3||kind===6&&s>38000&&s<38200?3:2)
     const distance=Math.abs(x)-.5*(depth*Math.cos(angle)+length*Math.abs(Math.sin(angle)))
     if(distance<width(s)+.74||Math.abs(x)>95)continue
-    const centre=landPoint(heights,s,x),a=heading(s)+angle
+    const a=heading(s)+angle
     if(distance<24&&kind===6&&length>11&&depth>=4){
       // Long terraces are mapped as one outline. Step the individual
       // houses up the slope without bending the row around the road.
@@ -886,13 +908,15 @@ export function streets(section,batch,from,to,heights){
       for(let i=0;i<n;i++){
         const offset=(i+.5)*span-length*.5
         const u=s+offset*Math.cos(angle),v=x+offset*Math.sin(angle)
-        const y=landPoint(heights,u,v)[1]
-        const plot=[centre[0]+Math.sin(a)*offset,y,centre[2]-Math.cos(a)*offset]
+        const plot=houseSite(heights,s,x,span,depth,angle,offset)
         cottage(batch,u,v,span-.023,rise,depth,a,true,plot)
       }
-    }else if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
-      cottage(batch,s,x,length-.08,rise,depth,a,kind===6,centre)
-    }else distantHouse(batch,s,x,length,depth,a,rise,kind,centre)
+      continue
+    }
+    const site=houseSite(heights,s,x,length,depth,angle)
+    if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
+      cottage(batch,s,x,length-.08,rise,depth,a,kind===6,site)
+    }else distantHouse(batch,s,x,length,depth,a,rise,kind,site)
   }
   for(const side of [-1,1]){
     for(const [a,b,h] of boundaries(side)){

@@ -1,7 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {roadCoordinates} from '../src/course/survey.js'
 import {point,width,FINISH} from '../src/track.js'
+import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover} from '../src/terrain.js'
 import {roadSurface,ground,landPoint} from '../src/landscape.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
@@ -78,6 +80,32 @@ test('village plots meet the kerb near the road and the surveyed hills further o
       const [x,y,z]=landPoint(heights,s,side*95)
       assert.ok(Math.abs(y-terrainHeight(heights,x,z))<1e-6)
     }
+  }
+})
+
+test('the valley rises to the left of Laurel Bank and falls towards the river',()=>{
+  const s=13800,road=point(s)[1]
+  assert.ok(landPoint(heights,s,-40)[1]>road+8)
+  assert.ok(landPoint(heights,s,40)[1]<road-8)
+})
+
+test('road coordinates follow a plot around a hairpin and across the start line',()=>{
+  for(const [s,x] of [[39439.5,88],[59952.8,-73.4],[.33,-12],[60719.8,13]]){
+    const [east,,south]=point(s,x)
+    const [u,v]=roadCoordinates(s-4,east,south)
+    assert.ok(Math.abs(u-s)<.02)
+    assert.ok(Math.abs(v-x)<.02)
+  }
+})
+
+test('a sloping plot has a level entrance and foundations below its downhill corners',()=>{
+  const {centre,bottom,slope}=houseSite(heights,19233.6,15.2,10.3,9.8,0)
+  assert.ok(Math.abs(centre[1]+slope(0)-landPoint(heights,19233.6,10.3)[1])<.01)
+  for(const t of [-5.15,5.15]){
+    const front=landPoint(heights,19233.6+t,10.3)[1]
+    const rear=landPoint(heights,19233.6+t,20.1)[1]
+    assert.ok(Math.abs(centre[1]+slope(t)-front)<.08)
+    assert.ok(centre[1]+bottom<Math.min(front,rear))
   }
 })
 

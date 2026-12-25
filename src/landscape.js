@@ -525,7 +525,7 @@ export function ground(distance,x){
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
   }
   const side=Math.sign(x)
-  const rise=mountain(s)?side*.285*Math.cos(s*.00123):.074*Math.sin(s*.017+side)
+  const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
   return -.047+smooth(.25,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
 }
 
@@ -533,8 +533,16 @@ export function ground(distance,x){
 // Nearby doorsteps follow the road. Hillside plots follow the height map.
 export function landPoint(heights,s,x){
   const p=point(s,x,ground(s,x))
-  const d=Math.abs(x)-width(s)
-  if(d>14)p[1]+=smooth(14,90,d)*(terrainHeight(heights,p[0],p[2])-p[1])
+  const w=width(s),d=Math.abs(x)-w
+  // Measure relief relative to the road edge. This keeps the crest of
+  // a cutting even when the elevation grid also picked up tree crowns.
+  const start=mountain(s)?1.35:urban(s)?10:6
+  if(d>start){
+    const target=terrainHeight(heights,p[0],p[2])
+    const [east,,south]=point(s,Math.sign(x)*(w+start))
+    const rise=(target-terrainHeight(heights,east,south))*smooth(start,start+6,d)
+    p[1]+=rise+smooth(start,90,d)*(target-p[1]-rise)
+  }
   return p
 }
 

@@ -52,6 +52,26 @@ export function position(s,x=0,y=elevation(s)){
   return [at(east,s)+x*Math.cos(a),y,at(south,s)+x*Math.sin(a)]
 }
 
+// Project a point on a rigid building back onto the curved road. Around
+// a hairpin, one metre along a facade can cover much less of the centreline.
+export function roadCoordinates(near,x,z){
+  let closest=Infinity,best=0
+  const start=Math.round(2*near)
+  for(let i=start-240;i<=start+240;i++){
+    const j=(i+count)%count
+    const d=(east[j]-x)**2+(south[j]-z)**2
+    if(d<closest){closest=d;best=i}
+  }
+  const j=(best+count)%count
+  const a=angle[j],c=Math.cos(a),r=Math.sin(a)
+  const dx=x-east[j],dz=z-south[j]
+  const offset=dx*c+dz*r
+  const arc=(dx*r-dz*c)/Math.max(.01,1-bend[j]*offset)
+  const u=station(best*.5+Math.max(-.25,Math.min(.25,arc)))
+  const normal=at(angle,u)
+  return [u,(x-at(east,u))*Math.cos(normal)+(z-at(south,u))*Math.sin(normal)]
+}
+
 export const grade=s=>(elevation(s+.705)-elevation(s-.705))/1.41
 
 // Estimated half-width in metres between kerbs, narrowing at bridges and
