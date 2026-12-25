@@ -5,11 +5,11 @@ import {ground} from './landscape.js'
 import {landmarks} from './landmarks.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
-function airFence(at,start,side,n,distance){
+function airFence({pads,trim},start,side,n,distance){
   const rnd=rng(start*113)
   const web=color(0x282727)
   for(let j=0;j<n;j++){
-    const s=start+2.05*j, {pads,trim}=at(s)
+    const s=start+2.05*j
     const fabric=(j%4<2?red:cream).clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
     const setback=distance+.057*rnd()
@@ -176,7 +176,7 @@ function pits(batch,from,to){
 }
 const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
-function flags(at,scene,cloth,depth,from,to){
+function flags(trim,section,from,to){
   const graphite=color(0x383b3f)
   for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55]]){
     if(start<from||start>=to)continue
@@ -185,8 +185,7 @@ function flags(at,scene,cloth,depth,from,to){
       const s=start+i*(side<0&&start>900?7.8:4.3),x=side*(width(s)+setback)
       const p=vec(point(s,x,ground(s,x)))
       const height=4.88+.24*Math.cos(s)-.39*(i%2)
-      const pole=at(s).trim
-      pole.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.051,graphite,.038)
+      trim.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.051,graphite,.038)
       const tint=[red,navy,cream][i%3]
       const atUV=(u,v)=>[p.x+1.39*u,p.y+height-1.014*v-.21*u*u,p.z+.876*u]
       // Three lines of chequers by the hoist. Keep the outer panel plain
@@ -198,12 +197,7 @@ function flags(at,scene,cloth,depth,from,to){
           check?(tint===cream?navy:cream):tint,1/12,.125,u,v)
       }
     }
-    const part=sails.add(scene,cloth)
-    part.customDepthMaterial=depth
-    part.geometry.computeBoundingBox()
-    part.geometry.boundingBox.expandByScalar(.61)
-    part.geometry.computeBoundingSphere()
-    part.geometry.boundingSphere.radius+=.61
+    section.add('flag',sails.geometry())
   }
 }
 
@@ -236,23 +230,24 @@ export function raceDay(){
   const cloth=flutter(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true}))
   const depth=flutter(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}))
   const print=lettering()
-  return {time,build(scene,batch,from,to){
-    batch.print=new Batch()
-    landmarks(batch,from,to)
-    const at=()=>batch
-    flags(at,scene,cloth,depth,from,to)
-    for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(at,s,side,n,d)
-    if(from<250||from>=60640)pits(batch,from,to)
-    if(from<=531&&to>531)bridge(batch,531)
-    for(const [i,s] of boards.entries())if(s>=from&&s<to){
-      for(const side of [-1,1]){
-        const x=side*(width(s)+.84)
-        const p=(d,y)=>point(s,x+d,y)
-        batch.trim.line(p(0,0),p(0,1.65),.043,steel)
-        sign(batch.print,6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
-      }
+  return {time,flag:cloth,flagDepth:depth,print}
+}
+
+export function raceFurniture(section,batch,from,to){
+  batch.print=new Batch()
+  landmarks(batch,from,to)
+  flags(batch.trim,section,from,to)
+  for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)
+  if(from<250||from>=60640)pits(batch,from,to)
+  if(from<=531&&to>531)bridge(batch,531)
+  for(const [i,s] of boards.entries())if(s>=from&&s<to){
+    for(const side of [-1,1]){
+      const x=side*(width(s)+.84)
+      const p=(d,y)=>point(s,x+d,y)
+      batch.trim.line(p(0,0),p(0,1.65),.043,steel)
+      sign(batch.print,6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
     }
-    batch.print.add(scene,print)
-    delete batch.print
-  }}
+  }
+  section.add('print',batch.print.geometry())
+  delete batch.print
 }

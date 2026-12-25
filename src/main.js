@@ -337,9 +337,9 @@ async function main(){
     const program=renderer.properties.get(obj.material).currentProgram
     if(program)obj.renderOrder=program.id
   })
-  function draw(frame){
+  function draw(frame,warmup=false){
     const contacts=machines(frame)
-    updateCourse(frame,contacts)
+    updateCourse(frame,contacts,warmup)
     scatter(frame,camera)
     animals(frame)
     render(frame)
@@ -353,7 +353,7 @@ async function main(){
   for(const s of [548,321,156,17,0]){
     preview.player.s=s
     for(const [i,b] of preview.rivals.entries())b.s=s+leads[i]
-    draw(preview)
+    draw(preview,true)
     await next(progress.value+1.8)
   }
   changeMode('ready')

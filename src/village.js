@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,color,TAU} from './geometry.js'
+import {color,TAU} from './geometry.js'
 import {width,point,rng,heading,mix,boundaries,buildings,urban,junctionsBySide} from './track.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
@@ -762,51 +762,44 @@ export function village(maps,frontages){
   mats.asphalt=new T.MeshStandardMaterial({vertexColors:true,map:maps.road,normalMap:maps.roadN,side:T.DoubleSide})
   for(const [s,x,w,d] of buildings)if(Math.abs(x)-d*.5<16)
     frontages.push([s-w*.5,s+w*.5,x-Math.sign(x)*d*.5])
-  return (section,from,to)=>{
-    const batch={}
-    for(const key of Object.keys(mats))batch[key]=new Batch()
-    batch.roof.ridges=section.userData.ridges
-    for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
-      if(s>=from&&s<to)kiosk(batch,s,x)
+  return mats
+}
+
+export function streets(section,batch,from,to){
+  batch.roof.ridges=section.ridges
+  for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
+    if(s>=from&&s<to)kiosk(batch,s,x)
+  }
+  for(const [s,x,length,depth,deg,kind,floors] of buildings){
+    if(s<from||s>=to)continue
+    const angle=deg*Math.PI/180
+    if(kind===8)continue // the Grandstand has its own pits and seating
+    if(kind===4&&(s===538.2||s===2952.5)){
+      church(batch,s-6,x+3,angle)
+      continue
     }
-    for(const [s,x,length,depth,deg,kind,floors] of buildings){
-      if(s<from||s>=to)continue
-      const angle=deg*Math.PI/180
-      if(kind===8)continue // the Grandstand has its own pits and seating
-      if(kind===4&&(s===538.2||s===2952.5)){
-        church(batch,s-6,x+3,angle)
-        continue
-      }
-      const rise=floors||((kind===3||kind===6)?3:2)
-      const distance=Math.abs(x)-.5*(depth*Math.cos(angle)+length*Math.abs(Math.sin(angle)))
-      if(distance<width(s)+.74||Math.abs(x)>95)continue
-      if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
-        cottage(batch,s,x,length-.08,rise,depth,angle,kind===6)
-      }else distantHouse(batch,s,x,length,depth,angle,rise,kind)
+    const rise=floors||((kind===3||kind===6)?3:2)
+    const distance=Math.abs(x)-.5*(depth*Math.cos(angle)+length*Math.abs(Math.sin(angle)))
+    if(distance<width(s)+.74||Math.abs(x)>95)continue
+    if(distance<24&&length>4.8&&length<26&&depth>=4&&[0,3,5,6].includes(kind)){
+      cottage(batch,s,x,length-.08,rise,depth,angle,kind===6)
+    }else distantHouse(batch,s,x,length,depth,angle,rise,kind)
+  }
+  for(const side of [-1,1]){
+    for(const [a,b,h] of boundaries(side)){
+      const lo=Math.max(a,from),hi=Math.min(b,to)
+      if(hi-lo<.2)continue
+      wall(section,side,lo,hi,h)
+      if(urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
     }
-    for(const side of [-1,1]){
-      for(const [a,b,h] of boundaries(side)){
-        const lo=Math.max(a,from),hi=Math.min(b,to)
-        if(hi-lo<.2)continue
-        wall(section,mats,side,lo,hi,h)
-        if(urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
-      }
-      for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
-        const mid=(a+b)/2
-        if(mid>=from&&mid<to)street(batch,side,a,b,tan)
-      }
+    for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
+      const mid=(a+b)/2
+      if(mid>=from&&mid<to)street(batch,side,a,b,tan)
     }
-    for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
-      const s=12+34*j,side=j%2||s<247?1:-1
-      if(!urban(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
-      lamp(batch,s,side)
-    }
-    return {batch,finish(){
-      for(const [key,b] of Object.entries(batch)){
-        const part=b.add(section,mats[key],key!=='window')
-        if(part&&key==='window')part.layers.set(4)
-        if(part&&b.heights)part.geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
-      }
-    }}
+  }
+  for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
+    const s=12+34*j,side=j%2||s<247?1:-1
+    if(!urban(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    lamp(batch,s,side)
   }
 }

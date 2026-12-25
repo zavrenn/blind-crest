@@ -515,7 +515,7 @@ export function ground(s,x){
   return -.047+smooth(.25,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
 }
 
-function roadside(section,turf,side,from,to){
+function roadside(section,heights,side,from,to){
   const land=new Batch(),gravel=[]
   const strips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
   for(let s=from;s<=to;s+=.5){
@@ -530,7 +530,7 @@ function roadside(section,turf,side,from,to){
       const x=side*(lateral+w)
       const p=point(s,x,ground(s,x)-(d<0?.14:0))
       if(d>14){
-        const y=terrainHeight(p[0],p[2])
+        const y=terrainHeight(heights,p[0],p[2])
         p[1]+=smooth(14,90,d)*(y-p[1])-smooth(90,119,d)*8
       }
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
@@ -542,10 +542,11 @@ function roadside(section,turf,side,from,to){
       const a=land.vertices.length/3-1,b=a+strips.length
       land.index.push(a,a+1,b+1,a,b+1,b)
     }
-    if(row.length)section.userData.ridges.push(new Float32Array(row))
+    if(row.length)section.ridges.push(new Float32Array(row))
   }
-  const mesh=land.add(section,turf,false,true)
-  mesh.geometry.setAttribute('gravel',new T.Float32BufferAttribute(gravel,1))
+  const bank=land.geometry()
+  bank.setAttribute('gravel',new T.Float32BufferAttribute(gravel,1))
+  section.add('turf',bank)
 }
 
 export function landscape(maps){
@@ -612,27 +613,25 @@ export function landscape(maps){
       normal=normalize(mix(normal,planeN,.22*face)+u*detailN.x+w*detailN.y);
     `)
   }
+  return {road,turf,update(race,contacts){clock.value=race.elapsed;track(race,contacts)}}
+}
 
-  function build(section,from,to){
-    const crossings=[],lines=[]
-    const ribbon=grid(26,2*(to-from),(b,u,v,j)=>{
-      const s=from+v*(to-from),w=width(s),k=j-13,side=Math.sign(k)
-      const outer=Math.abs(k)>12,town=urban(s)
-      const lip=town?.025:.076+.023*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
-      const x=outer?side*(w+lip+.32):k/12*(w+lip)
-      const cut=crossingAt(s)
-      if(cut)crossings.push(x-cut[1],s-cut[0]+cut[2]*x,0)
-      else crossings.push(0,0,20)
-      lines.push(racingLine(s),smooth(68,18,pace(s)))
-      const shade=.68+.32*smooth(0,.516,w+.11-Math.abs(x))
-      b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[shade,w,town?1:0],x/3.4,s/3.4)
-    })
-    ribbon.setAttribute('crossing',new T.Float32BufferAttribute(crossings,3))
-    ribbon.setAttribute('trajectory',new T.Float32BufferAttribute(lines,2))
-    const top=new T.Mesh(ribbon,road)
-    top.receiveShadow=true
-    section.add(top)
-    for(const side of [-1,1])roadside(section,turf,side,from,to)
-  }
-  return {build,update(race,contacts){clock.value=race.elapsed;track(race,contacts)}}
+export function roadSurface(section,heights,from,to){
+  const crossings=[],lines=[]
+  const ribbon=grid(26,2*(to-from),(b,u,v,j)=>{
+    const s=from+v*(to-from),w=width(s),k=j-13,side=Math.sign(k)
+    const outer=Math.abs(k)>12,town=urban(s)
+    const lip=town?.025:.076+.023*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
+    const x=outer?side*(w+lip+.32):k/12*(w+lip)
+    const cut=crossingAt(s)
+    if(cut)crossings.push(x-cut[1],s-cut[0]+cut[2]*x,0)
+    else crossings.push(0,0,20)
+    lines.push(racingLine(s),smooth(68,18,pace(s)))
+    const shade=.68+.32*smooth(0,.516,w+.11-Math.abs(x))
+    b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[shade,w,town?1:0],x/3.4,s/3.4)
+  })
+  ribbon.setAttribute('crossing',new T.Float32BufferAttribute(crossings,3))
+  ribbon.setAttribute('trajectory',new T.Float32BufferAttribute(lines,2))
+  section.add('road',ribbon)
+  for(const side of [-1,1])roadside(section,heights,side,from,to)
 }

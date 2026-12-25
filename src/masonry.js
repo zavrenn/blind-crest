@@ -32,7 +32,7 @@ export function masonry(maps){
 
 // Uneven courses of split fieldstone. Each stone has a broken face, a
 // rounded shoulder and an inset edge darkened where it beds on its neighbours.
-export function wall(scene,mats,side,start,end,high){
+export function wall(section,side,start,end,high){
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
@@ -44,15 +44,13 @@ export function wall(scene,mats,side,start,end,high){
     const h=[-.26,.45,.96,.98,.97,-.4][k]
     b.vertex(point(s,side*(edge(s)+inset),h*top(s)),[.245,.258,.256],s/2,h*.6)
   })
-  const fill=new T.Mesh(bed,mats.moss)
-  fill.castShadow=fill.receiveShadow=true
-  scene.add(fill)
+  section.add('moss',bed)
   // The continuous core blocks the fields behind the individual stones.
   // Use the actual upper edge so gaps and lowered walls stay open.
   const ridge=[],positions=bed.getAttribute('position')
   for(let j=side>0?2:3;j<positions.count;j+=6)
     ridge.push(positions.getX(j),positions.getY(j),positions.getZ(j))
-  scene.userData.ridges.push(new Float32Array(ridge))
+  section.ridges.push(new Float32Array(ridge))
   const b=new Batch()
   // Store consecutive stones together across all courses. This lets a
   // reflection face skip the parts of a long wall outside its frustum.
@@ -139,5 +137,5 @@ export function wall(scene,mats,side,start,end,high){
     }
   }
   b.index=[].concat(...strips)
-  b.add(scene,mats.lichen)
+  section.add('lichen',b.geometry())
 }

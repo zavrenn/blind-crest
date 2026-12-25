@@ -1,0 +1,43 @@
+import * as T from 'three'
+import {Batch} from './geometry.js'
+import {roadSurface} from './landscape.js'
+import {streets} from './village.js'
+import {raceFurniture} from './raceday.js'
+import {audience} from './spectators.js'
+
+export const sectionLength=80
+
+// Keep textures, materials and moving objects on the renderer. The
+// builder produces only the static buffers and bounds of a stretch of road.
+export function buildSection(from,{heights,finishes}){
+  const to=from+sectionLength
+  const meshes=[],ridges=[]
+  const section={ridges,add(name,geometry){
+    if(!geometry)return
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+    const attributes=Object.entries(geometry.attributes).map(([key,a])=>[key,a.array,a.itemSize])
+    meshes.push({name,attributes,index:geometry.index.array,box:geometry.boundingBox,sphere:geometry.boundingSphere})
+  }}
+  const batch={}
+  for(const key of finishes)batch[key]=new Batch()
+  roadSurface(section,heights,from,to)
+  streets(section,batch,from,to)
+  raceFurniture(section,batch,from,to)
+  audience(section,batch,from,to)
+  for(const [name,b] of Object.entries(batch)){
+    const geometry=b.geometry()
+    if(b.heights&&geometry)geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
+    section.add(name,geometry)
+  }
+  return {from,meshes,ridges,marshal:section.marshal}
+}
+
+export function buffers({meshes,ridges}){
+  const transfer=ridges.map(a=>a.buffer)
+  for(const mesh of meshes){
+    transfer.push(mesh.index.buffer)
+    for(const [,array] of mesh.attributes)transfer.push(array.buffer)
+  }
+  return transfer
+}

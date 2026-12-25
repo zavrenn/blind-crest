@@ -5,33 +5,96 @@ import {landscape} from './landscape.js'
 import {village} from './village.js'
 import {vegetation} from './vegetation.js'
 import {raceDay} from './raceday.js'
-import {spectators} from './spectators.js'
+import {spectators,chequeredFlag} from './spectators.js'
+import {buildSection,sectionLength as size} from './section.js'
 
-const size=80
+// Only one job in flight. A restart or a jump into practice supersedes
+// the old route immediately, without building a queue of obsolete meshes.
+function lookAhead(survey){
+  const ready=new Map()
+  let worker,wanted=[],busy=false
+  function request(){
+    if(busy||!worker)return
+    const next=wanted.find(id=>!ready.has(id))
+    if(next===undefined)return
+    busy=true
+    worker.postMessage(next)
+  }
+  if(typeof Worker!=='undefined'){
+    try{
+      worker=new Worker(new URL('./scenery.worker.js',import.meta.url),{type:'module'})
+      worker.onmessage=({data})=>{
+        busy=false
+        if(wanted.includes(data.from))ready.set(data.from,data)
+        request()
+      }
+      worker.onerror=()=>{
+        worker.terminate()
+        worker=null
+      }
+      worker.postMessage(survey)
+    }catch{
+      worker?.terminate()
+      worker=null
+    }
+  }
+  return {
+    prepare(ids){
+      wanted=ids
+      for(const id of ready.keys())if(!wanted.includes(id))ready.delete(id)
+      request()
+    },
+    take(id){
+      const data=ready.get(id)
+      ready.delete(id)
+      return data??buildSection(id,survey)
+    }
+  }
+}
+
+function assemble(part,materials){
+  const {name,attributes,index,box,sphere}=part
+  const g=new T.BufferGeometry()
+  for(const [key,array,n] of attributes)g.setAttribute(key,new T.BufferAttribute(array,n))
+  g.setIndex(new T.BufferAttribute(index,1))
+  g.boundingBox=new T.Box3().copy(box)
+  g.boundingSphere=new T.Sphere().copy(sphere)
+  const mesh=new T.Mesh(g,materials[name])
+  mesh.receiveShadow=true
+  mesh.castShadow=name!=='road'&&name!=='turf'&&name!=='window'
+  if(name==='window')mesh.layers.set(4)
+  if(name==='crowd')mesh.customDepthMaterial=materials.crowdDepth
+  if(name==='flag'){
+    mesh.customDepthMaterial=materials.flagDepth
+    g.boundingBox.expandByScalar(.61)
+    g.boundingSphere.radius+=.61
+  }
+  return mesh
+}
+
 export async function mountainCourse(world,moving,maps,frontages){
   const meeting=raceDay()
   const hills=await terrain(moving,maps,meeting.time)
-  const road=landscape(maps),town=village(maps,frontages),trees=vegetation(maps)
-  const crowd=spectators()
+  const road=landscape(maps),town=village(maps,frontages),crowd=spectators()
+  const materials={...town,...crowd,...meeting,...road}
+  const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
+  const trees=vegetation(maps)
   const sections=new Map()
   const eye=new T.Vector3()
   world.userData.revision=0
   function build(from){
-    const to=from+size,section=new T.Group()
-    const ridges=section.userData.ridges=[]
-    road.build(section,from,to)
-    const {batch,finish}=town(section,from,to)
-    meeting.build(section,batch,from,to)
-    const wave=crowd.build(section,batch,from,to)
-    finish()
-    trees.build(section,from,to)
+    const section=new T.Group()
+    const {meshes:parts,ridges,marshal}=stream.take(from)
+    for(const part of parts)section.add(assemble(part,materials))
+    const wave=marshal&&chequeredFlag(section,marshal.grip,marshal.s)
+    trees.build(section,from,from+size)
     const meshes=section.children.slice()
     for(const obj of meshes)world.add(obj)
     sections.set(from,{meshes,ridges,wave})
   }
   let centre=-Infinity
   function load(s){
-    hills(eye.fromArray(point(s)))
+    hills.update(eye.fromArray(point(s)))
     const next=Math.floor(s/size)*size
     if(next===centre)return
     centre=next
@@ -46,13 +109,14 @@ export async function mountainCourse(world,moving,maps,frontages){
       sections.delete(id)
     }
     for(const id of keep)if(!sections.has(id))build(id)
+    stream.prepare([station(centre+14*size),station(centre+15*size)])
     world.userData.ridges=Array.from(sections.values()).flatMap(part=>part.ridges)
     world.userData.revision++
   }
   load(0)
-  return (race,contacts)=>{
+  return (race,contacts,warmup)=>{
     const s=race.player.s
-    load(s)
+    if(!warmup)load(s)
     road.update(race,contacts)
     trees.update(race)
     meeting.time.value=race.elapsed

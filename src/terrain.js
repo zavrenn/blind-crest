@@ -6,8 +6,7 @@ import {mix,smooth} from './math.js'
 
 // Copernicus heights in decimetres on a 32 m east/south grid.
 const west=-15360,north=-22528,columns=849,rows=913,step=32
-let heights
-export function terrainHeight(x,z){
+export function terrainHeight(heights,x,z){
   const u=(x-west)/step,v=(z-north)/step,i=Math.floor(u),j=Math.floor(v)
   if(i<0||j<0||i>=columns-1||j>=rows-1)return 0
   const a=j*columns+i,b=a+columns
@@ -17,7 +16,7 @@ export function terrainHeight(x,z){
 export async function terrain(scene,maps,clock){
   const response=await fetch('/terrain.bin')
   if(!response.ok)throw Error('Could not load the Mountain Course terrain')
-  heights=new Int16Array(await response.arrayBuffer())
+  const heights=new Int16Array(await response.arrayBuffer())
   if(heights.length!==columns*rows)throw Error('Incomplete terrain data')
 
   // Tuck the low-frequency mesh underneath the graded verges. A grid
@@ -49,7 +48,7 @@ export async function terrain(scene,maps,clock){
   }
   scene.add(ocean(clock,maps.sky))
   let last=-1
-  return eye=>{
+  function update(eye){
     const x=Math.floor((eye.x-west)/wavelength),z=Math.floor((eye.z-north)/wavelength)
     if(x+z*columns===last)return
     last=x+z*columns
@@ -66,4 +65,5 @@ export async function terrain(scene,maps,clock){
       tiles.delete(key)
     }
   }
+  return {heights,update}
 }

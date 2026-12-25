@@ -69,7 +69,7 @@ function turn(material,rider){
 
 // The marshal rolls the staff in the outstretched hand. The bottom
 // hem trails each reversal of the hoist and billows away from the road.
-function chequeredFlag(scene,grip,s){
+export function chequeredFlag(scene,grip,s){
   const cloth=new Batch(),white=color(0xc4c1b6),black=color(0x14151b)
   cloth.line([-.12,0,0],[1.51,0,0],.019,color(0x533828))
   const fabric=cloth.vertices.length/3
@@ -99,9 +99,8 @@ function chequeredFlag(scene,grip,s){
   }
 }
 
-function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
+function group(section,batch,{s:start,side,n,area,rails}){
   const starter=area==='finish'
-  let wave
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
@@ -271,7 +270,7 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
       if(starter&&i<0){
         elbow=[pose-.427,1.434,slack+.147]
         hand=[pose-.638,1.602,slack+.315]
-        wave=chequeredFlag(scene,p(...hand),s)
+        section.marshal={grip:p(...hand),s}
       }else if(rest){
         // The hand grips the rail while the head turns. Solve in
         // shoulder axes so each spectator keeps both feet on grade.
@@ -421,11 +420,10 @@ function group(scene,batch,cloth,depth,{s:start,side,n,area,rails}){
       sight.push(stanceYaw+aimBias,Math.abs(x))
     }
   }
-  const observers=bodies.add(scene,cloth)
-  observers.geometry.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
-  observers.geometry.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
-  observers.customDepthMaterial=depth
-  return wave
+  const observers=bodies.geometry()
+  observers.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
+  observers.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
+  section.add('crowd',observers)
 }
 
 const crowds=[
@@ -440,13 +438,15 @@ export function spectators(){
   const rider={value:0}
   const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),rider)
   const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
-  return {rider,build(scene,batch,from,to){
-    for(const [s,side,n] of crowds){
-      if(s<from||s>=to)continue
-      const area=s<150||s>2750&&s<2900?'fence':urban(s)?'paving':'bank'
-      const rails=area==='paving'&&![525,1107,1140,2084].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
-      group(scene,batch,cloth,depth,{s,side,n,area,rails})
-    }
-    if(to===FINISH)return group(scene,batch,cloth,depth,{s:FINISH-1.55,side:1,n:1,area:'finish'})
-  }}
+  return {rider,crowd:cloth,crowdDepth:depth}
+}
+
+export function audience(section,batch,from,to){
+  for(const [s,side,n] of crowds){
+    if(s<from||s>=to)continue
+    const area=s<150||s>2750&&s<2900?'fence':urban(s)?'paving':'bank'
+    const rails=area==='paving'&&![525,1107,1140,2084].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
+    group(section,batch,{s,side,n,area,rails})
+  }
+  if(to===FINISH)group(section,batch,{s:FINISH-1.55,side:1,n:1,area:'finish'})
 }

@@ -94,9 +94,13 @@ export class Batch {
       pa=p;pb=q
     }
   }
+  geometry(){
+    if(this.index.length)return surface(this.colors,this.uv,this.vertices,this.index,this.normals)
+  }
   add(group,material,cast=true,receive=true) {
-    if(!this.index.length)return
-    const mesh=new T.Mesh(surface(this.colors,this.uv,this.vertices,this.index,this.normals),material)
+    const geometry=this.geometry()
+    if(!geometry)return
+    const mesh=new T.Mesh(geometry,material)
     mesh.castShadow=cast
     mesh.receiveShadow=receive
     group.add(mesh)
