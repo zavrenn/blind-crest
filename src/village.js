@@ -458,7 +458,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
     27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
-    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125].includes(s)
+    27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125,28328,28699.9].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -476,6 +476,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   if(s>=27494&&s<=27508)tint.set(0xe4bd8f).multiplyScalar(1.71)
   if(s===27714.9)tint.set(0xe5aea0)
   if(s===27726.5)tint.set(0xc8a485)
+  if(s===28699.9)tint.set(0xc1a383).multiplyScalar(1.26)
   if(s===27744.7||s===27837.1)tint.set(0x8d9193)
   if(s===27737.1||s===27744.3||s===27752.4)tint.set(0xf9e2b7).multiplyScalar(1.6)
   if(row){
@@ -600,8 +601,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const ridge=[]
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
-  const hasDormer=s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  if(row?s===24731.7:hasDormer&&!ballaugh&&(s<27700||s>27845)){
+  const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
+  if(row?s===24731.7:hasDormer&&s!==28699.9&&!ballaugh&&(s<27700||s>27845)){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
   }
@@ -761,22 +762,36 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
   const shed=kind===1||kind===0&&depth*length<26
   const mill=kind===2||s>3060&&s<3340&&x>0
   const seed=rng(311+Math.round(s*10))
-  const roof=shed?Math.min(.92,w*.54):mill?Math.min(2.21,w*.216):Math.min(3.6,w*(.43+.24*seed()))
-  const eave=s===24166.3?4.32:shed?2.33:mill?5.26:levels*2.88+.22
-  const tint=mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
+  const barn=s===28680.6
+  const roof=barn?1.58:shed?Math.min(.92,w*.54):mill?Math.min(2.21,w*.216):Math.min(3.6,w*(.43+.24*seed()))
+  const eave=barn?3.26:s===24166.3?4.32:shed?2.33:mill?5.26:levels*2.88+.22
+  const tint=barn?color(0xcedfff).multiplyScalar(1.94):mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
   const slate=mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
   const dark=color(0x293438)
   const base=Math.min(-3,bottom)
-  parget.box(pt(0,base,0),depth,eave-base,length,a,tint,grey)
+  const wall=barn?batch.stone:parget
+  const first=wall.vertices.length/3
+  wall.box(pt(0,base,0),depth,eave-base,length,a,tint,grey)
   for(const side of [-1,1]){
     const d=side*(w+.19)
     batch.roof.quad(pt(d,eave-.1,-l-.24),pt(d,eave-.1,l+.24),pt(0,eave+roof,l+.24),pt(0,eave+roof,-l-.24),
       slate,length/3,depth/4)
-    parget.quad(pt(-w,eave-.1,side*l),pt(w,eave-.1,side*l),pt(0,eave+roof,side*l),pt(0,eave+roof,side*l),tint,depth,roof)
+    wall.quad(pt(-w,eave-.1,side*l),pt(w,eave-.1,side*l),pt(0,eave+roof,side*l),pt(0,eave+roof,side*l),tint,depth,roof)
     trim.box(pt(d,eave-.21,0),.104,.129,length+.53,a,grey)
     trim.line(pt(d,eave-.13,side*(l+.24)),pt(0,eave+roof,side*(l+.24)),.074,shell)
   }
-  const face=-Math.sign(x)
+  if(barn){
+    wall.heights??=[]
+    for(let j=first;j<wall.vertices.length/3;j++){
+      wall.heights.push(wall.vertices[j*3+1]-y)
+      wall.uv[j*2]*=.54
+      wall.uv[j*2+1]*=.54
+    }
+    // The stone barn presents a blank wall to the apex. Its doors face the yard.
+    trim.line(pt(w+.19,eave-.15,-l-.28),pt(w+.19,eave-.15,l+.28),.095,iron)
+    for(const t of [l-.13,-l+.13])trim.line(pt(w+.126,-.21,t),pt(w+.126,eave-.16,t),.052,grey)
+  }
+  const face=barn?-1:-Math.sign(x)
   const box=(t,h,width,height,thickness,paint,offset=0)=>
     trim.box(pt(face*(w+offset),h,t),thickness,height,width,a,paint)
   if(shed||mill){

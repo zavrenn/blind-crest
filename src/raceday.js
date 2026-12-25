@@ -438,6 +438,10 @@ export function raceFurniture(section,batch,from,to,heights){
     }
   }
   if(from<=27811&&to>27811)displayCar(batch,27811,-8.98,1.731,0xf9f9f5,1)
+  if(from<=28264&&to>28264){
+    displayCar(batch,28260.65,-11.79,-.87,0xe8e9e3,1)
+    displayCar(batch,28256.65,-10.36,-.42,0x29373c)
+  }
   if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
   flags(batch.trim,section,from,to,heights)
   for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)

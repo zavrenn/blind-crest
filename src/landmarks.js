@@ -100,20 +100,23 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
       prev=v
     }
   }
-  let last
+  let last,lastSide
   const spacing=s=>start===27678?(s<27846?42:38):39
   for(let s=start;s<end;s+=spacing(s)){
-    if(s<from-2*spacing(s)||junctionsBySide[bank>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    // The line crosses to the pavement and back before Ballacrye Farm.
+    const side=s>=28264&&s<28568?-1:bank
+    if(s<from-2*spacing(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
-      pole(s,bank)
-      if(last)for(const d of [-.35,.35])wire(tap(last,bank,7.77,d),tap(s,bank,7.77,d))
+      pole(s,side)
+      if(last)for(const d of [-.35,.35])wire(tap(last,lastSide,7.77,d),tap(s,side,7.77,d))
       if(taps.includes(s)){
         pole(s+offset,-bank)
         wire(tap(s,bank,7.88),tap(s+offset,-bank,7.88))
       }
     }
     last=s
+    lastSide=side
   }
 }
 
@@ -514,7 +517,8 @@ export function landmarks(batch,from,to){
     }
   }
 
-  if(to>27678&&from<28230)overhead(batch,from,to,27678,28230,1,[27678,27762],19)
+  if(to>27678&&from<28792)overhead(batch,from,to,27678,28792,1,[27678,27762],19)
+  if(here(28425))bendWarning(batch,28425)
   if(here(27998)){
     // A lamp extends over the carriageway from the last cottage pole.
     const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)
