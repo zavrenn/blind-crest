@@ -13,6 +13,7 @@ The visual benchmark is real helmet-camera racing footage.
 
 - Use the simplest implementation that fully achieves the requested result.
 - Avoid unnecessary abstractions, dependencies and speculative features.
+- Avoid accumulating technical debt and location-specific workarounds.
 - Stay within the requested scope. Make implementation decisions independently.
 - Prefer solving root causes over applying workarounds.
 - Preserve existing functionality and visual quality.
@@ -29,12 +30,14 @@ The visual benchmark is real helmet-camera racing footage.
 
 ## Performance
 
-- Never reduce resolution or visual quality to improve FPS.
-- Optimize based on measured bottlenecks. Let FPS vary with hardware.
+- Preserve native resolution and perceived visual quality.
+- Prioritize stable frame times and responsive controls.
+- Optimize based on measured bottlenecks and visual impact.
 
 ## Verification and Iteration
 
 - Use the integrated browser to inspect and test the actual experience.
+- Complement automated testing with manual riding.
 - Evaluate visual quality both in motion and in individual frames.
 - Validate realism against available real-world references. Identify and correct meaningful discrepancies.
 - Fix discrepancies, test again and repeat until the requested quality is achieved.
