@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,kerbs,paths,buildings,urban,junctionsBySide} from './track.js'
+import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
@@ -918,10 +918,6 @@ export function streets(section,batch,from,to,heights){
     for(const [a,b,h] of boundaries(side)){
       const lo=Math.max(a,from),hi=Math.min(b,to)
       if(h&&hi-lo>=.2)wall(section,side,lo,hi,h)
-    }
-    for(const [a,b] of kerbs(side)){
-      const lo=Math.max(a,from),hi=Math.min(b,to)
-      if(hi-lo>=.2&&urban((lo+hi)*.5))pavement(batch,side,lo,hi,a,b)
     }
     for(const [a,b] of paths(side)){
       const lo=Math.max(a,from),hi=Math.min(b,to)

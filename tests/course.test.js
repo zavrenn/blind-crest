@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
-import {boundaries,kerbs,junctionsBySide,setback,paths} from '../src/track.js'
+import {boundaries,kerbs,junctionsBySide,setback,paths,paved} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -93,7 +93,10 @@ test('riders set up outside Quarterbridge and switch sides through Braddan',()=>
 test('walls and hedges respect the junctions and forecourts on both sides',()=>{
   const covers=s=>([a,b])=>s>=a&&s<b
   for(const side of [-1,1]){
+    let last=-1
     for(const [a,b] of paths(side)){
+      assert.ok(b>a&&a>last)
+      last=b
       assert.ok(kerbs(side).some(([u,v])=>u<=a&&b<=v))
       assert.ok(!junctionsBySide[side>0?1:0].some(([u,v])=>a<v&&b>u))
     }
@@ -131,4 +134,13 @@ test('the open straight at Cronk-y-Voddy leads to a narrow bridge at Barregarrow
     assert.ok(boundaries(side).some(([a,b,h])=>a<21028&&b>21028&&h>.8))
   }
   assert.ok(setback(21028,-1)<.4)
+})
+
+test('Kirk Michael pavements meet across the village limits and drop at side roads',()=>{
+  assert.ok(paths(1).some(([a,b])=>a<22990&&b>23027))
+  assert.ok(setback(23027,1)>1.1)
+  assert.ok(!paved(23026,-1)&&paved(23028,-1))
+  assert.ok(paved(23028,1)&&!paved(23046,1))
+  assert.ok(paved(23910,-1)&&!paved(23910,1))
+  assert.ok(!paved(24200,-1))
 })

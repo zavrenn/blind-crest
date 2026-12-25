@@ -60,7 +60,7 @@ export function point(s,x=0,h=0){
 }
 
 const streets=[[0,2795],[2880,3050],[3590,4610],[5980,6300],[7520,8230],
-  [10688,11408],[12280,12520],[22760,24300],[25770,26270],[27200,28230],[30450,31300],[36990,39410],
+  [10688,11408],[12280,12520],[23027,23786],[25770,26270],[27200,28230],[30450,31300],[36990,39410],
   [58340,59658],[60100,LENGTH]]
 const paving=new Uint8Array(LENGTH)
 for(const [a,b] of streets)paving.fill(1,a,b)
@@ -126,40 +126,46 @@ for(const [s,side,count,distance] of airFences){
 }
 for(const side of backing)side[0]=side[LENGTH]=Math.max(side[0],side[LENGTH])
 
-// Distance from asphalt to the face of the nearest wall. Ease the
-// pavement into the village and drop to a narrow verge at each bridge.
-const footway=new Float32Array(LENGTH+1)
-for(const [a,b] of streets){
-  for(let i=a;i<=b;i++)footway[i]=(a?smooth(a,a+16,i):1)*(b<LENGTH?smooth(b,b-16,i):1)
-}
-
 // Paved pull-ins, measured from the edge of the carriageway.
 export const forecourts=[[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
   [14351,14396,-1,2.36],[14689,14736,1,3.51],[17685,17711,-1,3.8],[17873,17902,-1,3.1]]
 
 // Short lengths of raised footway outside the villages, by bank.
-const leftPaths=[[15185,15303],[16300,16331],[20486,20508]]
+const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,24142,.86]]
 const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18],
   [16248,17555,.85],[17555,19218,1.12],[19328,20461,1.18],
-  [20697,21019,.87],[21043,21508,.96]]
-const pathWidth=new Float32Array(LENGTH+1)
-for(const [a,b,extra] of rightPaths){
-  if(!extra)continue
-  for(let i=a;i<=b;i++)pathWidth[i]=extra*smooth(a,a+14,i)*smooth(b,b-16,i)
+  [20697,21019,.87],[21043,22071,.96],[22194,23027,.76]]
+
+// Blend the space behind the kerb from one path width to the next.
+// A joining pavement continues through the transition into a village.
+function widening(paths){
+  const extra=new Float32Array(LENGTH+1)
+  const runs=[...streets.map(([a,b])=>[a,b,1.51]),...paths].sort((p,q)=>p[0]-q[0])
+  for(const [j,[a,b,w=0]] of runs.entries()){
+    const before=runs[j-1],after=runs[j+1]
+    const approach=before?.[1]===a?before[2]:0
+    const end=b<LENGTH&&after?.[0]!==b
+    for(let i=a;i<=b;i++){
+      const start=a?mix(approach,w,smooth(a,a+16,i)):w
+      extra[i]=end?start*smooth(b,b-16,i):start
+    }
+  }
+  return extra
 }
+const leftWidth=widening(leftPaths),rightWidth=widening(rightPaths)
 export function setback(s,side){
   const u=station(s),i=Math.floor(u)
-  const town=mix(footway[i],footway[i+1],u-i)
+  const extra=side<0?leftWidth:rightWidth
+  const path=mix(extra[i],extra[i+1],u-i)
   const bridge=smooth(2740,2792,u)*smooth(2930,2876,u)
   const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):
     Math.max(smooth(12650,12670,u)*smooth(12749,12727,u),
       smooth(21011,21023,u)*smooth(21094,21068,u))
   const line=u>LENGTH/2?u-LENGTH:u
   const pit=side<0?smooth(-45,0,line)*smooth(185,158,line):0
-  const base=mix(.57+1.51*town+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
+  const base=mix(.57+path+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
-  const path=side>0?mix(pathWidth[i],pathWidth[i+1],u-i):0
-  return Math.max(base+path,mix(edge[i],edge[i+1],u-i))
+  return Math.max(base,mix(edge[i],edge[i+1],u-i))
 }
 export const wallEdge=(s,side)=>width(s)+setback(s,side)
 export const wallTop=(s,h)=>h+.029*Math.sin(.49*s)+.027*Math.sin(.183*s)+.014*Math.sin(2.04*s)
@@ -184,9 +190,13 @@ export const kerbs=side=>side<0?leftKerbs:rightKerbs
 // A dropped kerb at each intersection leaves the way into the side road clear.
 function footpaths(runs,side){
   const result=[]
-  for(const [a,b] of runs)for(const [u,v] of kerbs(side)){
+  const areas=[...streets,...runs].sort((p,q)=>p[0]-q[0])
+  for(const [u,v] of kerbs(side))for(const [a,b] of areas){
     const start=Math.max(u,a),end=Math.min(v,b)
-    if(end>start+.7)result.push([start,end])
+    if(end<=start+.7)continue
+    const last=result.at(-1)
+    if(last&&last[1]===start)last[1]=end
+    else result.push([start,end])
   }
   return result
 }
@@ -196,7 +206,7 @@ const flags=new Uint8Array(LENGTH)
 for(const side of [-1,1])for(const [a,b] of paths(side)){
   for(let i=Math.floor(a);i<b;i++)flags[i]|=side<0?1:2
 }
-export const paved=(s,side)=>urban(s)||!!(flags[Math.floor(station(s))]&(side<0?1:2))
+export const paved=(s,side)=>!!(flags[Math.floor(station(s))]&(side<0?1:2))
 
 // Heights of the stonework and hedge above road level, left then right.
 // A zero pair leaves the view open across a lawn or forecourt.
