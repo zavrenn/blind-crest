@@ -227,7 +227,6 @@ function pits(batch,from,to){
 }
 const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
-// Fit the parked cars to the forecourt at both axles and across the wheel track.
 function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const a=heading(s)+angle,c=Math.cos(a),sn=Math.sin(a)
   const [px,,pz]=point(s,x)
@@ -235,38 +234,181 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const length=van?1.18:estate?1.07:.96
   const contact=(u,v)=>{
     const [t,d]=roadCoordinates(s,px+c*u*length+sn*v,pz+sn*u*length-c*v)
-    return landPoint(heights,t,d)[1]
+    return landPoint(heights,t,d)[1]+(t>=33234&&t<33250&&d>0?.018:0)
   }
-  const frontY=contact(1.284,0),rearY=contact(-1.266,0)
-  const slope=(contact(0,.89)-contact(0,-.89))/1.78
-  const p=(u,h,v)=>[px+c*u*length+sn*v,rearY+(frontY-rearY)*(u+1.266)/2.55+h+slope*v,pz+sn*u*length-c*v]
-  const tyre=color(0x18191b),rim=color(0xafb5bb),pane=color(0x3e5966)
-  const body=color(paint),low=body.clone().multiplyScalar(.42)
+  // Fit the chassis to all four contact patches. Leave the individual
+  // wheel centres on the ground when a drive slopes in two directions.
+  const halfTrack=.804
+  const tyres=[-1.266,1.284].map(u=>({u,left:contact(u,-halfTrack),right:contact(u,halfTrack)}))
+  const [rear,front]=tyres
+  const slope=(front.right+rear.right-front.left-rear.left)/(4*halfTrack)
+  const rearY=(rear.left+rear.right)/2,frontY=(front.left+front.right)/2
+  const groundY=(u,v)=>rearY+(frontY-rearY)*(u-rear.u)/(front.u-rear.u)+slope*v
+  const p=(u,h,v)=>[px+c*u*length+sn*v,groundY(u,v)+h,pz+sn*u*length-c*v]
+  const tyre=color(0x141619),rim=color(0xbcc1c5),pane=color(0x58778c)
+  const body=color(paint),low=body.clone().multiplyScalar(.43),light=body.clone().multiplyScalar(1.22)
   const box=(u,h,v,d,b,w,tint)=>trim.box(p(u,h,v),d*length,b,w,a,tint)
-  const light=body.clone().multiplyScalar(1.24)
-  // Rounded corners at each bumper, then the sill and shoulder line.
-  let last
-  for(const [u,w,h] of [[-2.12,.664,.91],[-2.04,.814,.95],[-1.81,.9,.989],[-.73,.926,.966],
-    [.87,.923,.887],[1.64,.895,.794],[1.99,.814,.682],[2.12,.623,.596]]){
-    const row=[p(u,.19,-w*.92),p(u,.37,-w),p(u,h-.092,-w),p(u,h,-w*.89),
-      p(u,h,w*.89),p(u,h-.092,w),p(u,.37,w),p(u,.19,w*.92)]
-    if(last)for(let j=0;j<7;j++)trim.quad(last[j],row[j],row[j+1],last[j+1],j===3?light:j===0||j===6?low:body)
-    else trim.quad(row[0],row[3],row[4],row[7],body)
-    last=row
+  const top=van?2.13:estate?1.55:1.41,back=van?-2.02:estate?-1.57:-1.08
+
+  // Roll the shoulders from the two bumpers into the wings. The lower
+  // edge follows the arch and turns inwards to form the wheel well.
+  const belt=u=>.926-.036*u-.23*Math.max(0,u-1.36)**2
+  const outline=[[-2.12,.68],[-2.06,.807],[-1.92,.892]]
+  for(const {u} of tyres){
+    const r=.377/length
+    outline.push([u-r-.045,.902])
+    for(let i=0;i<=10;i++){
+      const a=i*Math.PI/10
+      outline.push([u-r*Math.cos(a),.93,.315+.377*Math.sin(a)])
+    }
+    outline.push([u+r+.045,.902])
+    if(u<0)outline.push([-.38,.908],[.61,.915])
   }
-  trim.quad(last[7],last[4],last[3],last[0],body)
-  const top=van?2.13:estate?1.57:1.41,back=van?-2.02:estate?-1.59:-1.16
-  const roof=(u,side)=>p(u,top,side*.683)
-  const glass=(a,b,c,d)=>{
-    trim.quad(a,b,c,d,graphite)
-    window.quad(...[a,b,c,d].map(([x,y,z])=>[x,y+.009,z]),pane)
+  outline.push([1.84,.883],[2,.817],[2.094,.684],[2.12,.51])
+  box(0,.164,0,3.98,.565,1.16,tyre)
+  for(const side of [-1,1]){
+    let prev,previousBase
+    for(const [u,w,arch] of outline){
+      const y=arch??.179,h=belt(u)
+      const at=(z,d)=>p(u,z,d*side)
+      const row=[at(y,.58),at(y,w-.025),at(y+.047,w),at(y+(h-y)*.44,w-.009),
+        at(h-.091,w+.013),at(h,w*.937),at(h+.026,w*.77),at(h+.048,0)]
+      // Shared vertices carry the highlight continuously around each wing.
+      const base=trim.vertices.length/3
+      for(let i=1;i<=7;i++){
+        trim.vertex(row[i],i<=2&&!arch?low:i>=5?light:body,u,i)
+        if(prev&&i>1){
+          const j=base+i-1
+          const k=previousBase+i-1
+          trim.index.push(k-1,j-1,j,k-1,j,k)
+        }
+      }
+      if(prev)trim.quad(prev[0],row[0],row[1],prev[1],tyre)
+      if(!prev||u===2.12){
+        const mid=[0,y,y+.047,y+(h-y)*.44,h-.091,h,h+.026].map(z=>at(z,0))
+        for(let i=1;i<6;i++)trim.quad(row[i],mid[i],mid[i+1],row[i+1],i===1?low:body)
+        trim.quad(row[6],mid[6],row[7],row[7],light)
+      }
+      previousBase=base
+      prev=row
+    }
+    for(const {u,left,right} of tyres){
+      const offset=(side<0?left:right)-groundY(u,halfTrack*side)
+      const wheel=(a,r,d)=>p(u+r*Math.cos(a)/length,.315+offset+r*Math.sin(a),side*d)
+      // Reuse the vertices around each ring for smooth tyre shoulders.
+      const spokes=estate?6:5,n=spokes*4
+      const ring=(r,d,tint,join=true)=>{
+        const base=trim.vertices.length/3
+        for(let i=0;i<n;i++){
+          trim.vertex(wheel(i*2*Math.PI/n,r,d),tint,i/n,d)
+          if(join){
+            const j=base+i,k=base+(i+1)%n
+            trim.index.push(j-n,k-n,k,j-n,k,j)
+          }
+        }
+      }
+      ring(.323,.691,tyre,false)
+      ring(.323,.881,tyre)
+      ring(.289,.913,graphite)
+      ring(.214,.916,tyre)
+      ring(.216,.922,rim,false)
+      ring(.19,.927,rim)
+      ring(.19,.89,graphite)
+      ring(.004,.89,tyre)
+      for(let j=0;j<spokes;j++){
+        const a=j*2*Math.PI/spokes+.17*s
+        trim.quad(wheel(a-.45,.027,.93),wheel(a-.108,.2,.924),
+          wheel(a+.117,.2,.924),wheel(a+.45,.027,.93),rim)
+      }
+      trim.line(wheel(0,0,.905),wheel(0,0,.942),.052,rim,.04,8)
+    }
   }
-  glass(p(1.02,.872,-.821),p(1.02,.872,.821),roof(.246,1),roof(.246,-1))
+  // The windscreen bows forwards, with a shallower arc at the roof.
+  // Share normals across each pane so the sky reflection stays continuous.
+  const glazing=(pairs,du,dv)=>{
+    // Negative U selects the curved glass in the shared window material.
+    const shade=color(0x23303d)
+    for(const surface of [trim,window]){
+      const film=surface===window
+      for(let i=0;i<pairs.length;i++){
+        const base=surface.vertices.length/3
+        if(i)surface.index.push(base-2,base,base+1,base-2,base+1,base-1)
+        const [a,b]=pairs[i]
+        for(const v of [a,b]){
+          const [x,y,z]=v
+          const pt=film?[x+c*du+sn*dv,y+.008,z+sn*du-c*dv]:v
+          surface.vertex(pt,film?pane:v===a?tyre:shade,-1-i/(pairs.length-1),y-a[1])
+        }
+      }
+    }
+  }
+  const nose=van?.38:.197
+  const roof=(u,t)=>p(u,top+.064*(1-t*t),t*(van?.754:.677))
+  const screen=(front,t)=>{
+    const u=front?1.013:-1.845,arc=1-t*t
+    return [p(u+(front?.143:-.067)*arc,belt(u)-.013+.049*arc,t*.836),
+      roof((front?nose:back)+(front?.082:-.041)*arc,t)]
+  }
+  const frontGlass=[],rearGlass=[]
+  for(let i=0;i<=8;i++){
+    const t=i/4-1
+    frontGlass.push(screen(true,t))
+    rearGlass.push(screen(false,t))
+    if(i)trim.quad(frontGlass[i-1][1],frontGlass[i][1],rearGlass[i][1],rearGlass[i-1][1],light)
+  }
+  glazing(frontGlass,.016,0)
+  if(!van)glazing(rearGlass,-.016,0)
+  for(const side of [-1,1]){
+    const [a,b]=screen(true,side),[c,d]=screen(false,side)
+    const rear=van?p(-.12,.94,.845*side):c,end=van?roof(-.13,side):d
+    const sill=p(-.342,.931,.852*side),post=roof(-.41,side)
+    glazing(van?[[rear,end],[a,b]]:[[rear,end],[sill,post],[a,b]],0,.015*side)
+    if(!van){
+      trim.line(sill,post,.055,graphite,.062,5)
+      trim.line(rear,sill,.015,rim,.015,4)
+      trim.line(sill,a,.015,rim,.015,4)
+      trim.line(p(-.84,.218,.917*side),p(.829,.218,.913*side),.037,low,.047,5)
+      trim.line(p(-.342,.205,.902*side),p(-.342,.836,.927*side),.007,low,.007,4)
+    }
+    trim.line(a,b,.046,body,.062)
+    trim.line(rear,end,estate?.087:.121,body,.066)
+    trim.line(end,b,.052,body,.042)
+    if(estate&&!van)trim.line(p(back+.15,top+.046,.562*side),p(.05,top+.046,.562*side),.031,graphite,.023)
+    if(!van){
+      trim.line(p(.62,.94,.832*side),p(.597,.993,.993*side),.039,graphite)
+      box(.582,.967,side*.99,.143,.087,.213,body)
+      box(.515,.968,side*.99,.014,.073,.191,rim)
+    }
+    for(const u of [-.988,-.187])box(u,.747,side*.937,.161,.031,.029,rim)
+    // Wrap the lenses around the corner of the wing.
+    const at=(u,h,v)=>p(u,h,side*v)
+    const lamp=[
+      [at(2.142,.523,.399),at(2.141,.648,.401)],
+      [at(2.139,.518,.519),at(2.136,.656,.531)],
+      [at(2.111,.539,.704),at(2.095,.674,.711)],
+      [at(2.017,.597,.837),at(1.995,.709,.842)],
+      [at(1.896,.665,.893),at(1.82,.751,.897)]
+    ]
+    for(let i=1;i<lamp.length;i++){
+      const [a,b]=lamp[i-1],[c,d]=lamp[i]
+      trim.quad(a,c,d,b,i===2?ivory:rim,1,1,0,0,steel)
+      trim.line(b,d,.014,ivory,.013,4)
+      trim.line(a,c,.011,graphite,.011,4)
+    }
+    trim.quad(at(2.138,.247,.475),at(2.091,.289,.758),at(2.097,.413,.748),at(2.138,.386,.498),graphite)
+    trim.line(at(2.117,.319,.618),at(2.131,.319,.621),.044,rim,.036,8)
+    if(!van){
+      trim.quad(at(-2.133,.712,.423),at(-2.117,.734,.717),at(-2.119,.863,.712),at(-2.133,.817,.431),red)
+      trim.quad(at(-2.117,.734,.717),at(-2.042,.757,.857),at(-2.04,.894,.853),at(-2.119,.863,.712),red)
+      trim.quad(at(-2.042,.757,.857),at(-1.775,.823,.926),at(-1.753,.93,.921),at(-2.04,.894,.853),red)
+      trim.line(at(-2.135,.794,.47),at(-2.129,.827,.685),.014,ivory,.011,4)
+    }
+  }
   if(van){
-    box(-1.09,.89,0,1.99,1.112,1.63,body)
+    box(-1.09,.89,0,1.99,1.189,1.63,body)
     for(const side of [-1,1]){
       const p0=u=>p(u,2,side*.816)
-      trim.quad(p0(-2.088),p0(-.091),roof(-.091,side),roof(back,side),light)
+      trim.quad(p0(-2.088),p0(-.091),roof(-.13,side),roof(back,side),light)
     }
     trim.quad(p(-2.088,2,-.816),p(-2.088,2,.816),roof(back,1),roof(back,-1),body)
     box(-2.094,.84,0,.051,1.23,.019,low)
@@ -281,40 +423,14 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
       trim.line(p(.684,.953,.911*side),p(.677,1.19,1.044*side),.029,graphite)
       box(.677,1.129,1.055*side,.106,.254,.149,graphite)
     }
-  }else glass(p(-1.886,.98,.82),p(-1.886,.98,-.82),roof(back,-1),roof(back,1))
-  trim.quad(roof(back,-1),roof(.246,-1),roof(.246,1),roof(back,1),light)
-  for(const side of [-1,1]){
-    const rear=van?p(-.12,.96,.81*side):p(-1.886,.98,.82*side),front=p(1.02,.872,.821*side)
-    glass(rear,front,roof(.246,side),roof(van?-.14:back,side))
-    trim.line(roof(.246,side),front,.047,body)
-    trim.line(roof(van?-.14:back,side),rear,estate?.081:.141,body)
-    if(!van)trim.line(p(-.34,.899,.834*side),roof(-.42,side),.049,graphite)
-    trim.line(roof(back,side),roof(.246,side),.049,body)
-    trim.line(rear,front,.024,rim)
-    box(.62,.895,side*.953,.19,.103,.253,body)
-    const lamp=(u,h,v)=>p(u,h,side*v)
-    trim.quad(lamp(2.142,.491,.392),lamp(1.91,.51,.848),lamp(1.86,.664,.83),lamp(2.118,.618,.418),ivory,1,1,0,0,rim)
-    trim.line(lamp(2.143,.487,.39),lamp(1.916,.508,.852),.014,graphite)
-    box(-2.061,.684,side*.693,.11,.19,.217,red)
-    trim.line(p(-.866,.79,side*.925),p(.797,.763,side*.923),.009,low)
-    for(const u of [-.94,.073])box(u,.729,side*.922,.17,.033,.036,rim)
-    for(const u of [-1.266,1.284]){
-      const axle=d=>p(u,.314,side*d)
-      trim.line(axle(.685),axle(.916),.326,tyre,.326,16)
-      trim.line(axle(.916),axle(.953),.331,tyre,.213,16)
-      trim.line(axle(.953),axle(.962),.216,rim,.173,16)
-      trim.line(axle(.962),axle(.972),.174,graphite,.01,14)
-      for(let j=0;j<5;j++){
-        const t=j*Math.PI*.4
-        trim.line(axle(.974),p(u+.175*Math.cos(t),.314+.175*Math.sin(t),side*.974),.024,rim,.017,4)
-      }
-    }
   }
-  box(2.108,.231,0,.069,.189,estate?1.13:.92,tyre)
-  box(2.12,.442,0,.049,.142,.798,graphite)
-  box(2.146,.323,0,.029,.124,.513,ivory)
-  box(2.148,.522,0,.032,.022,.801,rim)
-  box(-2.134,.563,0,.037,.122,.502,color(0xf8c34e))
+  box(2.108,.213,0,.069,.144,.91,tyre)
+  box(2.12,.408,0,.049,.21,.813,graphite)
+  for(let j=0;j<4;j++)box(2.148,.429+.053*j,0,.012,.012,.78,rim)
+  box(2.16,.394,0,.024,.111,.513,ivory)
+  box(-2.123,.243,0,.056,.156,1.342,low)
+  box(-2.127,.496,0,.033,.244,.661,low)
+  box(-2.149,.548,0,.025,.119,.505,color(0xf8c34e))
 }
 
 // Race-week pitches line the inside of the field at Pennybridge.
@@ -497,7 +613,7 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<33250&&to>33194){
     for(const [s,x,yaw,paint,estate] of [
       [33196,-8.75,-.31,0x9d9e9e],[33230,-8.96,.18,0xe0e1dc,true],
-      [33238,8.14,3.12,0x484b53,true],[33241,8.44,3.16,0x7c2c28],[33244,8.4,.05,0x233653,true]
+      [33239.1,7.42,1.96,0x474e59,true],[33245.1,8.57,-1.04,0x233653,true]
     ])if(s>=from&&s<to)displayCar(batch,heights,s,x,yaw,paint,estate)
   }
   if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)

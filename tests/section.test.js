@@ -253,6 +253,25 @@ test('paved pull-ins cut into the bank across their full central span',()=>{
   }
 })
 
+test('both cars on the Kerrowmoar drive meet the paving on all four tyres',()=>{
+  const mesh=transfer(33200).meshes.find(m=>m.name==='trim')
+  const vertices=mesh.attributes.find(([key])=>key==='position')[1]
+  for(const [s,x,yaw] of [[33239.1,7.42,1.96],[33245.1,8.57,-1.04]]){
+    const [px,,pz]=point(s,x),a=heading(s)+yaw
+    const wheels=new Set()
+    for(let i=0;i<vertices.length;i+=3){
+      const dx=vertices[i]-px,dz=vertices[i+2]-pz
+      const u=dx*Math.cos(a)+dz*Math.sin(a),v=dx*Math.sin(a)-dz*Math.cos(a)
+      if(Math.abs(Math.abs(u)-1.36)>.18||Math.abs(Math.abs(v)-.8)>.13)continue
+      const [t,d]=roadCoordinates(s,vertices[i],vertices[i+2])
+      const gap=vertices[i+1]-landPoint(heights,t,d)[1]-.018
+      assert.ok(gap>-.03)
+      if(gap<.012)wheels.add(2*Math.sign(u)+Math.sign(v))
+    }
+    assert.equal(wheels.size,4)
+  }
+})
+
 test('the workshop entrance stays level back to the doors below the quarry',()=>{
   for(const s of [30284,30288,30292]){
     for(let d=3;d<=29;d++){

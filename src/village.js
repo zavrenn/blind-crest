@@ -370,6 +370,17 @@ function glazing(maps){
         vec3 incoming=normalize(incident);
         vec3 grain=texture2D(distortion,st*.53).rgb;
         float dirt=texture2D(distortion,st*vec2(2.76,.57)).r;
+        // The curved glass on parked vehicles looks up into the sky.
+        // Keep the distant reflection clear of the shopfront projection.
+        if(st.x<0.){
+          vec3 n=normalize(face+.021*(grain-.5));
+          vec3 ray=reflect(incoming,n);
+          float f=pow(1.-min(1.,abs(dot(n,incoming))),5.);
+          vec3 env=textureLod(surroundings,ray+incident*.013,2.3).rgb;
+          vec3 view=env/(1.+.21*env);
+          gl_FragColor=vec4(view*vec3(.72,.851,.945)+tint*.055,.129+.615*f+.041*dirt);
+          return;
+        }
         vec3 n=normalize(face+vec3(0.,sin(tint.b*65.)*.028+.015*sin(st.y*4.),.013*cos(st.x*4.))+.124*(grain-.537));
         vec3 ray=reflect(incoming,n);
         float fresnel=pow(max(0.,1.-abs(dot(n,incoming))),4.);
