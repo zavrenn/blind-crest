@@ -216,6 +216,16 @@ test('paved pull-ins cut into the bank across their full central span',()=>{
   }
 })
 
+test('the workshop entrance stays level back to the doors below the quarry',()=>{
+  for(const s of [30284,30288,30292]){
+    for(let d=3;d<=29;d++){
+      const x=width(s)+d
+      assert.ok(Math.abs(landPoint(heights,s,x)[1]-point(s,x)[1])<.2)
+    }
+    assert.ok(landPoint(heights,s,60)[1]>point(s,60)[1]+10)
+  }
+})
+
 test('the valley rises to the left of Laurel Bank and falls towards the river',()=>{
   const s=13800,road=point(s)[1]
   assert.ok(landPoint(heights,s,-40)[1]>road+8)

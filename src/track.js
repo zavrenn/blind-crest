@@ -94,7 +94,7 @@ export function point(s,x=0,h=0){
 }
 
 const streets=[[0,2795],[2880,3050],[3590,4610],[5980,6300],[7520,8230],
-  [10688,11408],[12280,12520],[23027,23786],[27423,27924],[30450,31300],[36990,39410],
+  [10688,11408],[12280,12520],[23027,23786],[27423,27924],[30571,31300],[36990,39410],
   [58340,59658],[60100,LENGTH]]
 const paving=new Uint8Array(LENGTH)
 for(const [a,b] of streets)paving.fill(1,a,b)
@@ -129,7 +129,8 @@ export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3]
   [28817,28841,1,9.8],[28830,28838,-1,3.8],
   [28946,28969,1,10.4],[29227,29236,-1,4.3],
   [29646,29782,-1,16.5],[29772,29785,1,5.8],
-  [29842,29914,1,4.35],[29868,29879,-1,5.1]]
+  [29842,29914,1,4.35],[29868,29879,-1,5.1],
+  [30267,30302,1,15.7],[30347,30370,-1,8.5],[30386,30393,-1,3.3]]
 
 // Cut each side road into the bank itself. Use the same flared mouth
 // and skew to keep the trunks and undergrowth out of the carriageway.
@@ -146,7 +147,9 @@ const approaches=junctionsBySide.map((roads,i)=>{
 })
 
 export function junctionClearance(s,side,d){
-  if(d>22)return 4
+  // The yard widens behind the entrance and reaches the rear workshop.
+  const yard=side>0&&s>30264&&s<30316?Math.max(30268-s,s-30312,d-34,10-d,.74*(s-30299)+5-d):4
+  if(d>22)return Math.min(4,yard)
   const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]
   let edge=4
   for(const [a,b,skew,span] of nearby){
@@ -158,7 +161,7 @@ export function junctionClearance(s,side,d){
     const t=s-d*skew
     edge=Math.min(edge,Math.max(a-t,t-b)+Math.min(1.29,.46*d))
   }
-  return Math.max(d-19,edge)
+  return Math.min(yard,Math.max(d-19,edge))
 }
 
 const forest=new Uint8Array(LENGTH/20)
@@ -190,7 +193,7 @@ for(const [s,side,count,distance] of airFences){
 for(const side of backing)side[0]=side[LENGTH]=Math.max(side[0],side[LENGTH])
 
 // Short lengths of raised footway outside the villages, by bank.
-const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,27423,.86],[27924,29650,.68],[29773,30264,.61]]
+const leftPaths=[[15185,15303],[16300,16331],[20486,20508],[23786,27423,.86],[27924,29650,.68],[29773,30571,.61]]
 const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18],
   [16248,17555,.85],[17555,19218,1.12],[19328,20461,1.18],
   [20697,21019,.87],[21043,22071,.96],[22194,23027,.76],
@@ -227,7 +230,8 @@ export function setback(s,side){
   const trough=side>0?smooth(29990,29992,u)*smooth(29998,29996,u):0
   const line=u>LENGTH/2?u-LENGTH:u
   const pit=side<0?smooth(-45,0,line)*smooth(185,158,line):0
-  const lawn=side>0?2.1*smooth(24517,24542,u)*smooth(24615,24584,u):0
+  const lawn=side>0?2.1*smooth(24517,24542,u)*smooth(24615,24584,u)
+    +2.17*smooth(30294,30303,u)*smooth(30338,30331,u):0
   const base=mix(.57+path+lawn+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
   return Math.max(base,mix(edge[i],edge[i+1],u-i))+.68*trough
@@ -443,7 +447,11 @@ const verges=[
   [29842,0,0,0,0],[29884,0,.81,0,0],[29914,0,.98,0,2.41],[29932,0,.62,.79,2.23],
   [29957,0,.69,.91,2.19],[29976,0,1.38,1.05,1.54],[30004,0,1.69,0,2.44],
   [30021,0,0,0,2.72],[30048,0,0,0,2.94],[30112,0,0,0,2.51],[30155,0,.66,0,2.13],
-  [30184,0,1.32,0,1.88],[30222,0,.86,0,1.66],[30253,0,1.5,0,1.22],[30264]
+  [30184,0,1.32,0,1.88],[30222,0,.86,0,1.66],[30253,0,1.5,0,1.22],[30266,0,1.63,0,0],
+  [30304,0,2.18,0,0],[30338,0,1.92,0,2.52],
+  [30347,0,0,0,2.41],[30393,0,1.38,0,2.83],[30416,0,.81,0,2.46],
+  [30442,0,.91,0,1.84],[30476,0,1.54,0,1.31],[30495,0,2.11,0,2.19],
+  [30523,0,2.35,0,2.82],[30554,0,1.93,0,1.67],[30571]
 ]
 
 function limits(side){
@@ -468,4 +476,5 @@ export const boards=[1815,1865,1915,1965,2015,2065]
 const obstacles=side=>[[2806,2848,.71],[side<0?27617:27635.6,27641,.32],
   ...airFences.filter(a=>a[1]===side).map(([s,,n,d])=>[s,s+n*2.05,d-.035])]
 const leftObstacles=obstacles(-1),rightObstacles=obstacles(1)
+rightObstacles.push([30304,30322,2.55])
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles

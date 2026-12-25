@@ -478,7 +478,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     24456.2,24493.2,24510.8,24589.1,24611.2,24731.7,24736.3,24740.4,24976,25010.5,25232.8,27003,27443,27457,27526,
     27631.3,27669.4,27673.5,27674.1,27685,27687.9,27694.8,27714.9,27717.5,27726,27726.5,27736,27737.1,27744.3,27744.7,27752.4,
     27755,27767.2,27770.7,27789.4,27796.3,27808,27810.8,27884.9,27914.9,27987.7,27993.4,28125,28328,28699.9,
-    28811.2,28949.3,29132.5,29617.5,29692.2].includes(s)
+    28811.2,28949.3,29132.5,29617.5,29692.2,30375.7].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||s===23960||s===25003.4||s===26359||s===26372||s===29704||s>=27494&&s<=27508||random()<(s<1900?.085:.29))
   const face=s===29704?batch.milk:bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -565,7 +565,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=elmville||s===28811.2||s===29617.5||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -625,7 +625,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  const plainRoof=elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704].includes(s)
+  const plainRoof=elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704,30375.7].includes(s)
   if(row?s===24731.7:hasDormer&&!plainRoof){
     for(const t of length>8.3?[-length*.238,length*.238]:[0])
       dormer(batch,pt,box,t,eave,roof,depth,windowPaint)
@@ -791,10 +791,11 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
   const mill=kind===2||s>3060&&s<3340&&x>0
   const seed=rng(311+Math.round(s*10))
   const barn=s===28680.6
+  const workshop=mill&&s>30265&&s<30337
   const roof=barn?1.58:shed?Math.min(.92,w*.54):mill?Math.min(2.21,w*.216):Math.min(3.6,w*(.43+.24*seed()))
-  const eave=barn?3.26:s===24166.3?4.32:shed?2.33:mill?5.26:levels*2.88+.22
+  const eave=barn?3.26:workshop?4.13:s===24166.3?4.32:shed?2.33:mill?5.26:levels*2.88+.22
   const tint=barn?color(0xcedfff).multiplyScalar(1.94):mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
-  const slate=mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
+  const slate=workshop?color(s===30297.4?0xa57250:0x687279):mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
   const dark=color(0x293438)
   const base=Math.min(-3,bottom)
   const wall=barn?batch.stone:parget
@@ -826,13 +827,13 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
     const bays=mill?Math.max(1,Math.floor(length/7.5)):1
     const garage=s===28829.8
     const door=Math.min(mill?3.88:garage?3.82:2.47,length/bays-.44)
-    const top=mill?3.77:1.98
+    const top=workshop?3.04:mill?3.77:1.98
     for(let i=0;i<bays;i++){
       const t=(i+.5)*length/bays-l
       box(t,-.65,door+.21,top+.81,.18,garage?shell:grey)
-      box(t,-.46,door,top+.46,.12,garage?color(0x75362d):iron,.058)
+      box(t,-.46,door,top+.46,.12,garage?color(0x75362d):workshop?shell:iron,.058)
       for(let h=.26;h<top;h+=.227)box(t,h,door,.036,.05,garage?color(0x4d231c):grey,.126)
-      if(mill)box(t,top+.34,door+.68,.83,.216,dark)
+      if(mill&&!workshop)box(t,top+.34,door+.68,.83,.216,dark)
     }
     if(mill)for(let t=-l+.16;t<l;t+=.63){
       box(t,top+.02,.063,eave-top-.09,.126,shell)
@@ -1203,6 +1204,7 @@ export function streets(section,batch,from,to,heights){
   if(to>24522&&from<24612)pavement(batch,1,Math.max(24522,from),Math.min(24612,to),24522,24612,true)
   if(to>27127.3&&from<27238)pavement(batch,1,Math.max(27127.3,from),Math.min(27238,to),27127.3,27238,true)
   if(to>30008&&from<30164)pavement(batch,1,Math.max(30008,from),Math.min(30164,to),30008,30164,true)
+  if(to>30297&&from<30348)pavement(batch,1,Math.max(30297,from),Math.min(30348,to),30297,30348,true)
   for(const s of [23839,23883,27016,27642])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){

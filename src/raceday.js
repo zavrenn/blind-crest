@@ -442,6 +442,7 @@ export function raceFurniture(section,batch,from,to,heights){
     displayCar(batch,heights,28262.4,-8.99,-.87,0xe8e9e3,1)
     displayCar(batch,heights,28258,-8.62,-.42,0x29373c)
   }
+  if(from<=30288&&to>30288)displayCar(batch,heights,30288,11.6,2.93,0xf4f5f1,1)
   if(from<29760&&to>29665){
     const paints=[0x334574,0x414140,0xe4e5e1,0x997254,0x29323b,0xd2d2d3,0xa4292e]
     const random=rng(29665)

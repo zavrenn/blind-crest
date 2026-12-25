@@ -84,7 +84,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<30640
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -110,7 +110,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
   for(let t=start;t<end;t+=spacing(t)){
     const s=t===28834?28840.4:t===28948?28943:t
     // The line crosses to the pavement and back before Ballacrye Farm.
-    const side=s>=28264&&s<28568?-1:bank
+    const side=s===30326?1:s>=28264&&s<28568?-1:bank
     if(s<from-2*spacing(s)||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     if(s>=to)break
     if(s>=from){
@@ -292,7 +292,8 @@ function bendWarning({sign,trim},s,side=-1){
     trim.box(point(s-.045,x,2.09),.889,.175,.024,a,white)
     return
   }
-  sign.quad(p(-.451,2.26),p(.451,2.26),p(.451,3.08),p(-.451,3.08),white,272/2048,232/2048,1656/2048,1078/2048)
+  sign.quad(p(-.451,2.26),p(.451,2.26),p(.451,3.08),p(-.451,3.08),white,272/2048,232/2048,1656/2048,(s===30463?1304:1078)/2048)
+  if(s===30463)trim.box(point(s-.055,x+.073,2.519),.161,.066,.009,a,black)
 }
 
 // Open front facing the apex, with the marshal position upstream of the hut.
@@ -640,6 +641,16 @@ export function landmarks(batch,from,to){
     }
     batch.trim.box(point(t,x,.52),.49,.019,1.85,a,iron)
   }
+  if(here(30313)){
+    const at=(s,h)=>point(s,wallEdge(s,1),h)
+    for(let s=30304;s<=30322;s+=3){
+      batch.trim.line(at(s,-.12),at(s,1.48),.061,zinc,.046,8)
+      if(s<30322)for(const h of [.96,1.39])batch.trim.line(at(s,h),at(s+3,h),.037,white)
+    }
+  }
+  if(to>30326&&from<30571)overhead(batch,from,to,30326,30571,-1,[])
+  if(here(30380))gardenWalls(batch,-1,30369,[30382,30391])
+  if(here(30463))bendWarning(batch,30463)
   if(here(27998)){
     // A lamp extends over the carriageway from the last cottage pole.
     const arm=(d,h)=>point(27998,wallEdge(27998,1)+.77-d,h)

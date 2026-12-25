@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
-import {boundaries,kerbs,junctionsBySide,setback,paths,paved,vergeObstacles} from '../src/track.js'
+import {buildings,boundaries,kerbs,junctionsBySide,setback,paths,paved,vergeObstacles} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -236,6 +236,19 @@ test('the path continues past the Quarry lay-by and the plantation barriers',()=
   assert.ok(paths(-1).some(([a,b])=>a<29840&&b>30225))
   assert.ok(!boundaries(1).some(([a,b])=>a<29860&&b>29860))
   assert.ok(vergeObstacles(1).some(([a,b,d])=>a<29990&&b>29990&&d<.7))
+})
+
+test('the farmyard opens towards the road beside the Quarry Bends workshops',()=>{
+  const barns=buildings.filter(([s,x,,,,kind])=>s>30345&&s<30390&&x<0&&kind===1)
+  assert.ok(barns.length>0)
+  for(const [s,x,length,depth,deg] of barns){
+    const angle=deg*Math.PI/180
+    const end=s+.5*(length*Math.cos(angle)+depth*Math.abs(Math.sin(angle)))
+    const front=x+.5*(length*Math.abs(Math.sin(angle))+depth*Math.cos(angle))
+    assert.ok(end<30370||front< -21)
+  }
+  assert.ok(paved(30375,-1)&&!paved(30375,1))
+  assert.ok(setback(30318,1)>2.4)
 })
 
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
