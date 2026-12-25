@@ -106,6 +106,15 @@ test('riders open up the long left at Quarry Bends before changing sides',()=>{
   for(let s=30040;s<=30112;s+=2)assert.ok(lineBend(s)>0)
 })
 
+test('Sulby Straight descends gently from the school to the bridge',()=>{
+  near(elevation(31231),21.6,.25)
+  for(let s=31060;s<=32340;s+=10)assert.ok(Math.abs(elevation(s+10)-elevation(s))<.12)
+  assert.ok(elevation(32407)>elevation(32396)+.1)
+  assert.ok(elevation(32407)>elevation(32416)+.1)
+  near(elevation(32670),19.8,.35)
+  assert.ok(elevation(32945)>elevation(33230)+8)
+})
+
 test('the route turns north at Ballacraine, climbs from Ramsey and returns to Douglas',()=>{
   for(const [s,east,south] of [[555,-436,342],[2115,-1569,1408],[12411,-9910,-3836],
     [38268,5888,-17131],[39462,6005,-16104],[59956,606,-387]]){

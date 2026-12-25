@@ -226,6 +226,15 @@ test('the workshop entrance stays level back to the doors below the quarry',()=>
   }
 })
 
+test('the fields around Sulby Straight follow the valley floor',()=>{
+  for(let s=31080;s<32020;s+=16){
+    for(const d of [-72,-36,36,72]){
+      const rise=landPoint(heights,s,d)[1]-point(s)[1]
+      assert.ok(rise> -3.8&&rise<2)
+    }
+  }
+})
+
 test('the valley rises to the left of Laurel Bank and falls towards the river',()=>{
   const s=13800,road=point(s)[1]
   assert.ok(landPoint(heights,s,-40)[1]>road+8)
