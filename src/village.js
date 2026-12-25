@@ -130,7 +130,9 @@ const sulbyFronts={
   32264.3:{wall:0xc4cfe1,door:1,rubble:true},
   32272.8:{wall:0xc4cfe1,door:0,rubble:true},
   32294.4:{wall:0xf0f4fa,door:1,bays:3},
-  32322.3:{wall:0xbec8db,door:1,rubble:true}
+  32322.3:{wall:0xbec8db,door:1,rubble:true},
+  32468.3:{wall:0xf2f1e9,door:2,porch:true},
+  32494.9:{wall:0xf4f7ff,door:-1,bays:3}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -676,7 +678,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=plot?!hip&&(t===left||s===31902.9||s===31842.4):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=plot?!hip&&(t===left||s===31902.9||s===31842.4||s===32494.9):s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(.583+.272*Math.cos(s*.472))
@@ -694,6 +696,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     }
   }
   const slate=s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  if(s===32494.9)slate.set(0xdde4eb).multiplyScalar(1.39)
   const ridgeEnd=hip?right-hip:right+.18
   if(hip)for(const side of [-1,1]){
     const end=side*(right+.18),peak=pt(side*ridgeEnd,eave+roof,depth*.5)
@@ -1363,7 +1366,7 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31886.9){
       // The mill's long axis follows the road. Its painted end faces the yard.
       roadsideGables(batch,site,a+Math.PI/2,s,depth,length)
-    }else if(s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3){
+    }else if(s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(s===31744.36||s>=31778&&s<=31808&&x<0){
       const inward=s===31782||s===31807.3

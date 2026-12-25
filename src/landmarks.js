@@ -84,7 +84,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=32640
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -106,7 +106,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     }
   }
   let last,lastSide
-  const spacing=s=>start===27678?(s<27846?42:38):39
+  const spacing=s=>start===32433?69:start===27678?(s<27846?42:38):39
   for(let t=start;t<end;t+=spacing(t)){
     const s=t===28834?28840.4:t===28948?28943:t===30755?30758:t
     // The line crosses to the pavement and back before Ballacrye Farm.
@@ -460,6 +460,43 @@ function gardenWalls({trim,parget},side,start,gates){
   }
 }
 
+function bridgeGates({parget,trim}){
+  const p=(s,h,d=2.31)=>point(s,width(s)+d,h)
+  const wash=scale(white,1.83)
+  for(const s of [32421.46,32423.23,32425.41]){
+    const a=heading(s)
+    parget.box(p(s,-.12),.56,1.977,.57,a,wash,cream)
+    trim.box(p(s,1.81),.68,.101,.68,a,wash)
+    trim.box(p(s,1.91),.47,.112,.47,a,wash)
+    // Cast stone balls sit on square plinths over the iron gates.
+    for(let j=0;j<9;j++){
+      const h=i=>2.229-.242*Math.cos(Math.PI*i/9)
+      const r=i=>Math.max(.006,.242*Math.sin(Math.PI*i/9))
+      trim.line(p(s,h(j)),p(s,h(j+1)),r(j),wash,r(j+1),14)
+    }
+  }
+  for(const [start,end] of [[32421.7,32423],[32423.47,32425.15]]){
+    for(const h of [.29,.67,1.39])trim.line(p(start,h),p(end,h),.034,iron)
+    for(let s=start;s<end;s+=.119)trim.line(p(s,.28),p(s,1.56),.018,iron,.016)
+  }
+  parget.box(p(32426.14,-.18),.51,1.65,1.43,heading(32426),wash,cream)
+  trim.box(p(32426.14,1.47),.62,.12,1.53,heading(32426),iron)
+  trim.box(p(32425.49,1.32,2.01),.042,.148,.366,heading(32425),black)
+
+  // A pair of timber gates, weathered most heavily along the foot.
+  const grey=color(0xc1b8a9)
+  for(const s of [32437,32441])trim.box(p(s,-.12),.19,2.57,.18,heading(s),grey,iron)
+  for(let i=0;i<48;i++){
+    const s=32433+(i+.5)/6
+    const height=2.18+.032*Math.cos(s*41)
+    trim.box(p(s,.16),.082,height,.153,heading(s),scale(grey,.92+.23*Math.cos(22*s)),zinc)
+  }
+  for(const s of [32433,32437]){
+    for(const h of [.39,2.07])trim.line(p(s,h,2.24),p(s+4,h,2.24),.072,zinc,.072,4)
+    trim.line(p(s,.39,2.24),p(s+4,2.07,2.24),.069,zinc,.069,4)
+  }
+}
+
 // The multi-stemmed cabbage tree just beyond Ballacaley Road.
 function cabbageTree(trim,s,x){
   const bark=color(0x756250),green=color(0x617039),gold=color(0xc2b875)
@@ -810,6 +847,22 @@ export function landmarks(batch,from,to){
     }
     for(let s=32395;s<32420;s++){
       batch.window.quad(surface(s,-26),surface(s+1,-26),surface(s+1,26),surface(s,26),water,.83,37,s*.83)
+    }
+  }
+  if(here(32431))bridgeGates(batch)
+  if(to>32433&&from<32503)overhead(batch,from,to,32433,32503,1,[])
+  if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])
+  if(here(32504)){
+    const green=color(0x254346)
+    const rail=(s,h,d=.779)=>point(s,-width(s)-d,h)
+    for(let s=32489;s<=32525;s+=2){
+      batch.trim.box(rail(s,-.32,.87),.146,1.49,.14,heading(s),green,iron)
+      if(s===32525)break
+      for(const h of [.116,.54,1.012]){
+        const face=(u,y)=>rail(u,h+y)
+        batch.trim.quad(face(s,0),face(s+2,0),face(s+2,.137),face(s,.137),green)
+        batch.trim.quad(face(s,.137),face(s+2,.137),rail(s+2,h+.137,.851),rail(s,h+.137,.851),scale(green,1.33))
+      }
     }
   }
   if(here(30923)){

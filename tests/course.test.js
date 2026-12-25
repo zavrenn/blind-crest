@@ -336,6 +336,14 @@ test('the grass at Sulby gives way to a raised footway opposite the outside padd
   }
 })
 
+test('the field beside the bridge exit opens behind the rails before Carrick Park',()=>{
+  const wall=boundaries(-1).some(([a,b,h])=>a<=32475&&b>32475&&h>.5&&h<.8)
+  assert.ok(wall&&!boundaries(-1).some(([a,b])=>a<=32502&&b>32502))
+  assert.ok(vergeObstacles(-1).some(([a,b,d])=>a<32502&&b>32502&&d<1))
+  assert.ok(paved(32512,1)&&!paved(32523,1))
+  for(const s of [32430,32438,32481,32495])assert.ok(junctionClearance(s,1,4)<0)
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))

@@ -470,7 +470,7 @@ export function upperSchool({trim,roof,parget,window},s,site,a,length,depth){
 // These cottages turn their gable ends towards the kerb.
 export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s,length,depth){
   const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
-  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3?1:-1
+  const side=s===24872.2||s===31744.36||s===31897.9||s===31917.9||s===31969.3||s===32248.1||s===32313.3||s===32426.5?1:-1
   const pt=(t,h,d)=>[x+side*c*(d-depth/2)+t*sn,y+h,z+side*sn*(d-depth/2)-t*c]
   const plaster=color(0xe7eff9).multiplyScalar(1.74),slate=color(0x838794)
   const glass=color(0x56707b),shadow=color(0x202425)
@@ -532,6 +532,33 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     for(let j=0;j<20;j++){
       trim.quad(centre,edge(j),edge(j+1),centre,iron)
       trim.line(edge(j),edge(j+1),.018,lead)
+    }
+    return
+  }
+  if(s===32426.5){
+    // A half-timbered garage faces the road at the far end of the bridge.
+    wing(0,length,0,1.78,1.72)
+    const wood=color(0x1f2023),door=color(0xc6d5df)
+    const beam=(t,h,u,k)=>trim.line(pt(t,h,-.237),pt(u,k,-.237),.103,wood,.103,4)
+    box(0,0,-.036,2.94,2.44,.064,shadow)
+    box(0,.045,-.076,2.84,2.337,.055,door)
+    for(let i=1;i<22;i++)box(0,.045+i*.106,-.108,2.84,.009,.009,color(0x838e99))
+    for(const i of [-1,1]){
+      beam(0,3.56,3.24*i,1.726)
+      beam(1.42*i,2.686,3.016*i,.584)
+      beam(.879*i,3.019,0,2.486)
+      for(const t of [1.52,2.989])box(i*t,.015,-.131,.148,t>2?1.819:2.653,.213,wood)
+      for(const y of [.025,.62])box(2.23*i,y,-.088,1.58,.135,.154,wood)
+    }
+    box(0,2.414,-.173,3.77,.151,.142,wood)
+    box(0,2.49,-.173,.142,1.076,.121,wood)
+    box(-.54,2.75,5.48,1.41,1.38,.946,plaster)
+    box(-.54,4.09,5.48,1.54,.194,1.078,wood)
+    for(const t of [-.84,-.28])trim.line(pt(t,4.24,5.48),pt(t,4.61,5.48),.16,shadow,.139,9)
+    for(const d of [7.43,10.78,16.43,21.7,27.19]){
+      box(-3.06,.63,d,.035,.963,1.15,glass)
+      for(const u of [-.57,0,.57])box(-3.11,.61,d+u,.074,1.019,.062,cream)
+      box(-3.11,.58,d,.215,.085,1.298,lead)
     }
     return
   }

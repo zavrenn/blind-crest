@@ -170,7 +170,7 @@ const clearings=[
   [28799,28980,1],[28809,28848,-1],[29089,29167,-1],[29113,29141,1],[29326,29358,-1],[29353,29431,1],
   [29483,29531,1],[29591,30398,-1],[29674,29718,1],[29772,29799,1],
   [30259,30336,1],[30401,30480,-1],[30568,30762],[30762,30782,-1],[30876,31078],[31078,31113,1],
-  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32460]
+  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32532]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -498,6 +498,30 @@ export function planting(section,from,to,heights){
         }
       }
     }
+    if(from<32526&&to>32417){
+      if(side<0){
+        // The hedge cuts across the far end of the hay field to meet the rails.
+        for(let s=Math.max(from,32488);s<Math.min(to,32515);s+=.37){
+          const d=2.34*(32515-s)+2.71
+          clump(leaves,field(s,d,-.34),2.92,2.12+.51*seed(),green,7)
+          clump(leaves,field(s,d+1.62,-.03),3.38,1.32+seed(),dark,6)
+        }
+        for(let s=Math.max(from,32420);s<Math.min(to,32524);s+=.43+seed()*.47){
+          if(s<32490){
+            const straw=gold.clone().lerp(green,.22*seed()).multiplyScalar(.83)
+            clump(grass,field(s,1.56+seed()*3.67,-.04),1.41,.43+.21*seed(),straw,6)
+          }else{
+            clump(grass,field(s,1.44,-.04),1.27,.74+seed()*.58,green,5)
+            if(seed()<.23)clump(leaves,field(s,1.92,-.11),1.86,1.1+seed()*.58,dark,5)
+          }
+        }
+      }else for(const [s,d,k,scale] of [
+        [32423,6.31,2,.64],[32444,7.29,1,.57],[32457,5.88,3,.84],
+        [32473,10.83,4,1.17],[32481,9.49,0,1.16],[32505,8.01,3,.88],[32513,7.63,1,.91]]){
+        if(s>=from&&s<to)
+          trees.push({variant:roadsideTypes+k,position:field(s,d,-.19),shape:scale,scale,angle:s})
+      }
+    }
     if(from<32423&&to>32339){
       // A broken crown stands against the sky beyond the bridge.
       for(const [s,bank,d,k,size] of [
@@ -592,7 +616,7 @@ export function planting(section,from,to,heights){
           clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
           if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
         }
-        if(!town&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
+        if(!town&&!(side<0&&s>=32416&&s<32489)&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
     }
@@ -606,9 +630,9 @@ export function planting(section,from,to,heights){
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
       if(side>0&&(s>=31113&&s<31317||s>31686&&s<31750))continue
-      if(s>24560&&s<32460&&!room(s,side*(width(s)+d),.28))continue
+      if(s>24560&&s<32532&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=side<0&&s>31968&&s<32460||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
+      const pasture=side<0&&s>31968&&s<32532||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
       else if(wooded(s,side)&&!within(clearings,s)){

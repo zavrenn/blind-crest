@@ -57,7 +57,8 @@ export function wall(section,side,start,end,high){
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
-  const top=s=>wallTop(s,high)
+  const fieldWall=side<0&&start>=32416&&end<=32489
+  const top=s=>fieldWall?high:wallTop(s,high)
   const length=end-start
   const rendered=renderedWalls.some(([a,b,bank=-1])=>side===bank&&start>=a&&end<=b)
   const bed=grid(5,Math.ceil(length*2),(b,u,v,j)=>{
@@ -93,14 +94,23 @@ export function wall(section,side,start,end,high){
   // Store consecutive stones together across all courses. This lets a
   // reflection face skip the parts of a long wall outside its frustum.
   const strips=Array.from({length:Math.ceil(length)},()=>[])
-  const levels=Math.round((high+.096)/.208)
+  // Thin courses of slate beneath a continuous pale concrete cap.
+  if(fieldWall){
+    const cap=grid(3,Math.ceil(length*2),(b,u,v,j)=>{
+      const s=start+v*length
+      const d=[.53,.53,-.143,-.143][j],h=j===1||j===2?.107:-.024
+      b.vertex(point(s,-edge(s)-d,high+h),[1.12,1.03,.91],s*.61,j*.21)
+    })
+    section.add('parget',cap)
+  }
+  const levels=Math.round((high+.096)/(fieldWall?.117:.208))
   const bedHeight=(s,k)=>{
     const f=k/levels
     return (top(s)+.116)*f-.116+Math.sin(f*Math.PI)*(.046*Math.sin(s*2.8+k*1.2)+.043*Math.sin(s*.35+k*5.1)+.042*Math.cos(.48*s+1.9*k))
   }
-  for(let row=0;row<=levels;row++){
+  for(let row=0;row<levels+(fieldWall?0:1);row++){
     const coping=row===levels
-    const capped=coping&&(side<0?start>=25347&&start<25488||start>=32416&&start<32460:start>=31080&&start<31113)
+    const capped=coping&&(side<0?start>=25347&&start<25488:start>=31080&&start<31113)
     const repair=side===1&&start>975&&start<1649
     let prev=start
     while(prev<end-.002){
@@ -115,8 +125,8 @@ export function wall(section,side,start,end,high){
       const dh=(high-low)*.559
       const y=(high+low)*.5
       const count=11
-      const reach=capped?.195:rand(.048,.152)
-      const shape=rand(.216,.791)
+      const reach=fieldWall?rand(.023,.071):capped?.195:rand(.048,.152)
+      const shape=fieldWall?.275:rand(.216,.791)
       const tilt=capped?0:rand(-.307,.307),skew=capped?0:rand(-.224,.224)
       const col=rand(.61,1.48)*(side>0?s>=32337&&s<32421?.71:s>1000?1.916:1.5:1.186)
       const r=rand(.92,1.13),blue=rand(.83,1.07)
