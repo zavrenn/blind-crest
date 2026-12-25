@@ -8,10 +8,14 @@ const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color
 function airFence({pads,trim},start,side,n,distance){
   const rnd=rng(start*113)
   const web=color(0x282727)
+  const blue=color(0x1c50a3)
   const alternate=start===15646||start===15687?navy:cream
   for(let j=0;j<n;j++){
     const s=start+2.05*j
-    const fabric=(j%4<2?red:alternate).clone().multiplyScalar(.82+.29*rnd())
+    let panel=j%4<2?red:alternate
+    if(start===21831||start===22957&&j<5)panel=blue
+    else if(start===22957)panel=j%2?red:cream
+    const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
     const setback=distance+.057*rnd()
     const eye=(t,h,d)=>{
@@ -179,7 +183,8 @@ const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
 
 function flags(trim,section,from,to){
   const graphite=color(0x383b3f)
-  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55]]){
+  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
+    [22758,1,2,4.7]]){
     if(start<from||start>=to)continue
     const sails=new Batch()
     for(let i=0;i<count;i++){

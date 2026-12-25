@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
-import {boundaries,kerbs,junctionsBySide,setback,paths,paved} from '../src/track.js'
+import {boundaries,kerbs,junctionsBySide,setback,paths,paved,vergeObstacles} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -143,4 +143,12 @@ test('Kirk Michael pavements meet across the village limits and drop at side roa
   assert.ok(paved(23028,1)&&!paved(23046,1))
   assert.ok(paved(23910,-1)&&!paved(23910,1))
   assert.ok(!paved(24200,-1))
+})
+
+test('the pads close the outside junction at Douglas Road Corner',()=>{
+  const s=23002
+  assert.ok(junctionsBySide[0].some(([a,b])=>a<s&&s<b))
+  assert.ok(vergeObstacles(-1).some(([a,b,d])=>a<s&&s<b&&d>0&&d<.5))
+  assert.ok(boundaries(1).some(([a,b,h])=>a<s&&s<b&&h>1))
+  assert.ok(!boundaries(1).some(([a,b])=>a<23046&&b>23046))
 })

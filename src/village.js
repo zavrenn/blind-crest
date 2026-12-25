@@ -406,7 +406,8 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
-  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9].includes(s)
+  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9,
+    22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3].includes(s)
   const bare=!limewashed&&!terrace&&(s===13316||random()<(s<1900?.085:.29))
   const face=bare?batch.stone:!terrace&&!limewashed&&random()<.294?batch.milk:batch.lime
   const start=face.vertices.length
@@ -928,9 +929,10 @@ export function streets(section,batch,from,to,heights){
       if(mid>=from&&mid<to)street(batch,side,a,b,tan)
     }
   }
+  for(const s of [22692,22736,22778,22826,22876,22922])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>23027&&s<23110||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

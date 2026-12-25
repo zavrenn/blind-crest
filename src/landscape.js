@@ -309,7 +309,7 @@ function asphalt(maps) {
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
       // Long hazard markings link the blind bends through Greeba and Glen Helen.
-      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21508.)end=period/3.;
+      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
       float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
@@ -323,6 +323,7 @@ function asphalt(maps) {
       // either side. Leave a narrow strip of bare asphalt at each edge.
       float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;
       if(y>=8350.&&y<12535.)whiteEdge=(x>0.&&y>12372.&&y<12446.)?1.:0.;
+      if(y>=21714.&&y<23027.)whiteEdge=0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
       // Double white lines over the crests at Crosby and Cronk-y-Voddy.
@@ -332,12 +333,19 @@ function asphalt(maps) {
       }
       // Controlled crossings at the village junctions.
       float crossingD=min(min(abs(y-279.),abs(y-7669.)),min(abs(y-569.),abs(y-1151.)));
+      float school=abs(y-23099.);
+      crossingD=min(crossingD,school);
       float zig=abs(2.*fract((crossingD+1.)*.125)-1.);
       float zigLine=abs(edgeDistance-.37-.57*zig);
       float approach=(1.-smoothstep(30.,31.,crossingD))*smoothstep(3.1,3.22,crossingD);
       paint=max(paint,approach*(1.-smoothstep(.046-dx,.061+dx,zigLine+erosion)));
       float stopLine=1.-smoothstep(.103,.124+fwidth(y),abs(crossingD-3.)+erosion);
-      paint=max(paint,stopLine*step(.257,edgeDistance));
+      if(school<3.2){
+        float bar=abs(fract(x+.5)-.5);
+        float stripes=(1.-smoothstep(.214-dx,.256+dx,bar+erosion))*(1.-smoothstep(1.74,1.82,school));
+        float giveWay=stopLine*step(.19,fract(x*1.45));
+        paint=max(stripes,giveWay)*step(.18,edgeDistance);
+      }else paint=max(paint,stopLine*step(.257,edgeDistance));
       // Direction arrows on the run down to the junction.
       float arrowD=y-(y<1985.?1941.:2030.);
       float shaft=abs(lane-1.87);
@@ -371,7 +379,7 @@ function asphalt(maps) {
       float setback=edgeDistance-.387-.015*sin(.229*y)+.018*(laid-.5)+.51*erosion;
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float yellow=noParking*smoothstep(.448,.488,vColor.b)*(.31+.63*agePaint)*(.59+.41*flake);
-      if(y>3020.&&y<12535.)yellow=0.;
+      if(y>3020.&&y<12535.||y>=23027.&&y<23786.&&!(x<0.&&y<23069.))yellow=0.;
       base=mix(base,vec3(.64,.381,.044)*(.61+small*2.31),yellow);
       // Raised chequers catch the light on iron covers. Filter the
       // pattern into its mean reflectance beyond the near foreground.

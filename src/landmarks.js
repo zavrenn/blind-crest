@@ -24,6 +24,16 @@ export function fieldWall(batch,p,q,h,angle,size){
   batch.quad(...b,face,.49,.83,0,0,zinc)
 }
 
+function disc(trim,[x,y,z],angle,radius,tint){
+  const first=trim.vertices.length/3
+  trim.vertex([x,y,z],tint,0,0)
+  for(let i=0;i<=24;i++){
+    const u=radius*Math.cos(i*Math.PI/12),v=radius*Math.sin(i*Math.PI/12)
+    trim.vertex([x+u*Math.cos(angle),y+v,z+u*Math.sin(angle)],tint,u,v)
+    if(i)trim.index.push(first,first+i,first+i+1)
+  }
+}
+
 // The lamps stay dark while the roads are closed. Each lens sits under
 // a short hood on the approach side of the pole.
 function signals({trim},s,side){
@@ -37,11 +47,23 @@ function signals({trim},s,side){
   for(const [i,c] of [0x5b1917,0x61422a,0x183a32].entries()){
     const h=3.41-i*.41
     trim.line(at(h,0,-.254),at(h,0,-.287),.157,iron,.154,16)
-    trim.line(at(h,0,-.284),at(h,0,-.304),.134,color(c),.133,14)
+    disc(trim,at(h,0,-.295),a,.134,color(c))
     for(let j=0;j<12;j++){
       const edge=(i,t)=>at(h+.154*Math.sin(i*Math.PI/12),.154*Math.cos(i*Math.PI/12),t)
       trim.quad(edge(j,-.26),edge(j,-.475),edge(j+1,-.475),edge(j+1,-.26),iron)
     }
+  }
+}
+
+function beacon({trim},s,side){
+  const pt=h=>point(s,side*(width(s)+.77),h)
+  for(let i=0;i<8;i++)trim.line(pt(.37*i),pt(.37*(i+1)),.045,i%2?white:black,.045,10)
+  trim.line(pt(2.92),pt(3.02),.084,iron,.117,12)
+  const amber=color(0xffc426).multiplyScalar(1.47)
+  const globe=t=>pt(3.16-.166*Math.cos(t))
+  for(let j=0;j<10;j++){
+    const a=j*Math.PI/10,b=(j+1)*Math.PI/10
+    trim.line(globe(a),globe(b),.166*Math.sin(a),amber,.166*Math.sin(b),16)
   }
 }
 
@@ -109,6 +131,25 @@ function boards(batch,start,end,side,label,reach){
   }
 }
 
+function douglasCorner({trim}){
+  // Slender iron rails sit on the coping of the inside wall.
+  const rail=(s,h)=>point(s,wallEdge(s,1)+.24,h)
+  for(let s=22955;s<23043;s+=2){
+    trim.line(rail(s,.91),rail(s,2.13),.027,iron)
+    for(const h of [1.24,1.45,1.68,1.91,2.09])trim.line(rail(s,h),rail(s+2,h),.014,iron)
+  }
+  // The one-way exit beside the school faces approaching riders.
+  const s=23042,angle=heading(s)-.41
+  const [x,y,z]=point(s,width(s)+.76)
+  const at=(d,h)=>[x+d*Math.sin(angle),y+h,z-d*Math.cos(angle)]
+  trim.line(at(0,0),at(0,2.74),.046,zinc)
+  trim.line(at(-.07,2.52),at(-.046,2.52),.343,grey,.343,24)
+  disc(trim,at(-.046,2.52),angle,.343,grey)
+  disc(trim,at(-.07,2.52),angle,.343,white)
+  disc(trim,at(-.074,2.52),angle,.318,red)
+  trim.box(at(-.081,2.465),.493,.11,.01,angle,white)
+}
+
 function forecourt({asphalt},start,end,side,span){
   const p=(s,d)=>point(s,side*(width(s)+d),.004+.022*d)
   const depth=u=>Math.min(span,.91*(u-start)+.24,.91*(end-u)+.24)
@@ -157,6 +198,19 @@ export function landmarks(batch,from,to){
       for(const h of [.49,1.14])batch.trim.line(rail(s,h),rail(s+2,h),.061,white)
     }
   }
+
+  if(to>22669&&from<22988)overhead(batch,from,to,22669,22988,-1,[22708,22864,22981])
+  if(here(22806)){
+    const rail=(s,h)=>point(s,-wallEdge(s,-1)-1.42,h)
+    for(let s=22806;s<22896;s+=2.5){
+      if(s>22828&&s<22836)continue
+      batch.trim.box(rail(s,-.14),.12,1.45,.12,heading(s),cream,zinc)
+      if(s+2.5>22828&&s<22836)continue
+      for(const h of [.84,1.21])batch.trim.line(rail(s,h),rail(s+2.5,h),.061,white)
+    }
+  }
+  if(here(22955))douglasCorner(batch)
+  if(here(23099))for(const side of [-1,1])beacon(batch,23099+side*1.72,side)
 
   // Split stone garden returns running back from the footways.
   if(from>1610)return

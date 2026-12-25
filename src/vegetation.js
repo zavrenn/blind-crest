@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,wallEdge,boundaries,junctionClearance,buildings} from './track.js'
+import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree} from './trees.js'
 import {foliage} from './pasture.js'
@@ -65,7 +65,7 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
 // The woody interior keeps a hedge opaque in silhouette. A longer wave
 // follows the bank under the hedge, with much smaller breaks in its crown.
 function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
-  const wild=!urban((lo+hi)*.5)
+  const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027)
   const variation=wild?1:.28
   const reach=stone?.53:.088
   const base=stone?stone-.15:-.17
@@ -120,7 +120,8 @@ const avenues=[
   [13948,14198,1],[14408,15510,-1],[15402,15524,1],[15645,15766],[15952,16097,-1],
   [16073,16268,1],[16420,16588,-1],[17326,17449,-1],[17586,17674,1],[17891,18022],
   [18122,18261,-1],[18834,19080],[19662,19918],[19991,20207],[20315,20443,1],
-  [20605,20808],[20923,21062],[21093,21173,-1],[21322,21404]
+  [20605,20808],[20923,21062],[21093,21173,-1],[21322,21404],
+  [21508,21640,-1],[21640,21983],[22026,22221],[22530,22671],[22841,22894,-1]
 ]
 const clearings=[
   [4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
@@ -129,7 +130,8 @@ const clearings=[
   [14349,14397,-1],[14649,14733,1],[15534,15663,1],[15889,15961,-1],[15973,16093,1],
   [16262,16372,-1],[16302,16436,1],[16652,17295],[17462,17556,-1],
   [17670,17736,-1],[17998,18758,1],[18474,18676,-1],[19162,19274],[19448,19621,-1],
-  [20216,20392,-1],[20447,20602],[20813,20919,-1],[21100,21340,1],[21415,21508,1]
+  [20216,20392,-1],[20447,20602],[20813,20919,-1],[21100,21340,1],[21415,21630,1],
+  [22262,22523],[22667,22866,1],[22898,23109],[22741,22802,-1]
 ]
 const roadsideTypes=12,woodlandTypes=6
 
@@ -150,6 +152,7 @@ export function planting(section,from,to,heights){
   }
   const local=buildings.filter(([s])=>s>from-45&&s<to+45)
   for(const side of [-1,1]){
+    const obstacles=vergeObstacles(side).filter(([a,b])=>a<to&&b>from)
     const clear=(s,d,pad=.5)=>junctionClearance(s,side,d)>pad
     const field=(s,d,h=0)=>{
       const p=landPoint(heights,s,side*(width(s)+d))
@@ -221,7 +224,8 @@ export function planting(section,from,to,heights){
           clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
           if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
         }
-        if(!town&&d>.36)clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
+        if(!town&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
+          clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
     }
     if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
@@ -232,7 +236,7 @@ export function planting(section,from,to,heights){
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21508
+      const pasture=side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
       else if(wooded(s,side)){
