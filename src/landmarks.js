@@ -86,7 +86,7 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     const edge=side>0&&(s===27720||s===27762)?width(s)+1.13:wallEdge(s,side)+.77
     return point(s,side*edge+d,h)
   }
-  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=32968
+  const single=s=>s>=28796&&s<29030||s>=30326&&s<31015||s>=32433&&s<=33195
   function pole(s,side){
     trim.line(tap(s,side,-.61),tap(s,side,7.95),.141,wood,.091,10)
     if(single(s)){
@@ -871,7 +871,7 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
-  if(to>32433&&from<32951)overhead(batch,from,to,32433,32951,1,[32950],18)
+  if(to>32433&&from<33196)overhead(batch,from,to,32433,33196,1,[32950],18)
   if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])
   if(here(32504)){
     const green=color(0x254346)
@@ -934,6 +934,21 @@ export function landmarks(batch,from,to){
       batch.trim.box(cap,.632,.096,.662,angle,scale(white,1.38),grey)
     }
     batch.trim.box(point(32946.71,wallEdge(32946.71,1)-.095,.79),.048,.156,.31,heading(32946.71),iron)
+  }
+  if(here(33156.4)){
+    // The red cross faces approaching riders just before the marshal post.
+    const s=33156.4,x=-width(s)-1.04
+    const p=(u,h)=>point(s-.071,x+u,h)
+    batch.trim.line(point(s,x,-.21),point(s,x,2.18),.048,zinc)
+    batch.trim.box(point(s,x,1.27),.89,.89,.068,heading(s),scale(white,2.03),iron)
+    for(const d of [-1,1]){
+      batch.trim.quad(p(-.44*d,1.27),p(-.305*d,1.27),p(.44*d,2.16),p(.305*d,2.16),red)
+    }
+  }
+  for(const s of [33179,33191])if(here(s)){
+    const p=(t,h)=>point(t,wallEdge(t,1)-.095,h)
+    batch.trim.quad(p(s,.14),p(s+2.15,.14),p(s+2.15,1.05),p(s,1.05),scale(white,1.64))
+    for(const t of [s+.2,s+1.94])batch.trim.line(p(t,-.23),p(t,1.04),.027,grey)
   }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54

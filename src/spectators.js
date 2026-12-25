@@ -186,7 +186,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     const marshal=starter||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,49848,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
-      top.set(0xff5b0f).multiplyScalar(1.19)
+      top.set(start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
       tee.set(0xe4ebe1)
       stanceYaw=.443
     }
@@ -606,6 +606,7 @@ export function audience(section,batch,from,to,heights){
     }
   }
   if(from<=32851&&32851<to)group(section,batch,{s:32851,side:-1,n:2,area:'marshals',setback:.68})
+  if(from<=33160&&33160<to)group(section,batch,{s:33160,side:-1,n:4,area:'marshals',setback:1.14})
   if(from<=32642&&32642<to){
     group(section,batch,{s:32628,side:1,n:17,area:'paving',setback:.48})
     group(section,batch,{s:32647,side:1,n:7,area:'marshals',rails:{start:32646.74,count:8,distance:2.38}})

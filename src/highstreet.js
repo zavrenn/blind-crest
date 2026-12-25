@@ -513,7 +513,8 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     box(t,h-.087,d-.082,w+.21,.089,.23,lead)
   }
   function wing(t,w,d,eave,rise,stone=false){
-    const wall=stone?ashlar:s===31886.9?milk:lime,shade=stone?limestone:plaster
+    const wall=stone?ashlar:s===31886.9||s===33117.6?milk:lime
+    const shade=stone?limestone:s===33117.6?color(0xefe2ca).multiplyScalar(1.17):plaster
     const start=wall.vertices.length
     const half=w/2,peak=eave+rise
     wall.box(pt(t,site.bottom,(depth+d)/2),depth-d,eave-site.bottom,w,a,shade,shade.clone().multiplyScalar(.66))
@@ -535,6 +536,43 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     }
     roof.ridges.push(new Float32Array([...pt(t,peak,d),...pt(t,peak,depth)]))
     trim.line(pt(t,peak,d-.19),pt(t,peak,depth+.16),.105,lead)
+  }
+  if(s===33117.6){
+    // Two arched openings, one onto the yard and one onto the footway.
+    wing(0,length,0,4.38,1.97)
+    const oak=color(0x554538),greyStone=color(0x7b766d)
+    for(const yard of [false,true]){
+      const at=(u,h,v)=>yard?pt(-length/2-v,h,5.38+u):pt(-.24+u,h,-v)
+      const arc=(i,r,v)=>at(r*Math.cos(i*Math.PI/16),1.94+r*Math.sin(i*Math.PI/16),v)
+      for(let i=0;i<16;i++){
+        trim.quad(at(0,1.94,.033),arc(i,.68,.033),arc(i+1,.68,.033),at(0,1.94,.033),shadow)
+        trim.quad(arc(i,.68,.08),arc(i,.876,.08),arc(i+.976,.876,.08),arc(i+.976,.68,.08),i%3?lead:greyStone)
+      }
+      for(let i=-6;i<=6;i++){
+        const u=i*.101,h=1.94+Math.sqrt(.68**2-u*u)
+        trim.quad(at(u-.048,-.36,.04),at(u+.048,-.36,.04),at(u+.048,h,.04),at(u-.048,h,.04),i%3?oak:lead)
+      }
+      for(const j of [-1,1]){
+        trim.line(at(j*.707,-.42,.045),at(j*.707,1.96,.045),.094,lead,.094,4)
+        trim.line(at(0,1.98,.063),at(j*.45,2.36,.063),.026,iron)
+      }
+      for(const h of [.41,1.35])trim.line(at(-.62,h,.061),at(.24,h,.061),.034,iron)
+    }
+    casement(1.78,1.14,0,.68,1.18,1)
+    box(-length*.5-.41,-.22,2.34,.74,1.34,1.24,oak)
+    box(-length*.5-.41,1.12,2.34,.83,.096,1.33,lead)
+    return
+  }
+  if(s===33133.4){
+    wing(0,length,0,2.62,1.62)
+    for(const t of [-1.54,1.54]){
+      box(t,-.28,-.029,2.76,2.61,.08,shadow)
+      for(let j=0;j<12;j++)box(t+(j-5.5)*.222,-.21,-.076,.212,2.456,.045,t>0?color(0x745944):cream)
+      for(const i of [-1,0,1])box(t+i*1.34,-.19,-.102,.079,2.5,.082,lead)
+      for(const h of [.19,1.39,2.25])box(t,h,-.106,2.76,.078,.094,lead)
+      box(t,2.32,-.082,2.87,.18,.21,cream)
+    }
+    return
   }
   if(s===26823){
     wing(-1.14,7.52,0,5.38,2.56)

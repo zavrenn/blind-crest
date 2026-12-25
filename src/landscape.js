@@ -317,7 +317,7 @@ function asphalt(maps) {
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
       // Long hazard markings link the blind bends through Greeba and Glen Helen.
-      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<33165.)end=period/3.;
+      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<33220.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
       float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
@@ -334,7 +334,7 @@ function asphalt(maps) {
       if(y>=21714.&&y<23027.||y>=23786.&&y<27423.||y>=27924.&&y<32951.)whiteEdge=0.;
       if(x<0.&&(y>25962.&&y<26036.||y>26093.&&y<26298.||y>26673.&&y<26790.||y>29149.7&&y<29159.3||y>29575.&&y<29656.||y>29870.&&y<30014.||y>30335.&&y<30372.||y>30709.&&y<30785.||y>31961.&&y<31972.||y>31061.&&y<31080.))whiteEdge=1.;
       if(x>0.&&(y>26072.&&y<26212.||y>26497.&&y<26565.||y>29908.&&y<30002.||y>30336.&&y<30548.||y>31052.&&y<31233.||y>31338.&&y<31404.||y>31542.&&y<31637.||y>31686.&&y<31725.||y>31778.&&y<31808.))whiteEdge=1.;
-      if(x<0.&&y>=32951.&&y<33165.)whiteEdge=0.;
+      if(x<0.&&y>=32951.&&y<33220.)whiteEdge=0.;
       if(x>0.&&y>=27640.&&y<=27714.)whiteEdge=1.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
@@ -409,7 +409,7 @@ function asphalt(maps) {
       float noParking=1.-smoothstep(.036-dx,.045+dx,abs(abs(setback)-.079));
       float restriction=smoothstep(.448,.488,vColor.b);
       if(y>=23786.&&y<24132.)restriction=(x<0.||y>23902.&&y<23989.)?1.:0.;
-      if(y>=31809.&&y<33165.)restriction=(x>0.?y<31989.:y>31847.&&y<31893.)?1.:0.;
+      if(y>=31809.&&y<33220.)restriction=(x>0.?y<31989.:y>31847.&&y<31893.)?1.:0.;
       float yellow=noParking*restriction*(.31+.63*agePaint)*(.59+.41*flake);
       if(y>519.&&y<697.||y>3020.&&y<12535.||y>=27423.&&y<31809.)yellow=0.;
       if(y>=23027.&&y<23786.){

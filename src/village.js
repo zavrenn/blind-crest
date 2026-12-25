@@ -133,7 +133,9 @@ const sulbyFronts={
   32322.3:{wall:0xbec8db,door:1,rubble:true},
   32468.3:{wall:0xf2f1e9,door:2,porch:true},
   32494.9:{wall:0xf4f7ff,door:-1,bays:3},
-  32682.6:{wall:0xf6f9ff,door:2,bays:5,porch:true}
+  32682.6:{wall:0xf6f9ff,door:2,bays:5,porch:true},
+  33107.4:{wall:0xe2e1d9,door:1,bays:3},
+  33145.7:{wall:0xfffdf4,door:2,bays:5}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -202,7 +204,7 @@ function frontage(batch,pt,box,face,tint,paint,frame,s,length,eave,stories,pavem
   const plot=sulbyFronts[s]
   const hasPorch=plot?.porch||s===31736.35||s>=31690&&s<31709||ballacaley||s===24731.7||s===27685||s===27694.8||s===27987.7||s===27993.4
   const count=plot?.bays||(ballacaley?7:s===27673.5||s===29704?4:s===24589.1?5:s===24740.4?2:Math.max(3,Math.floor(length/2.36)))
-  const ww=s===32682.6?.96:plot?.bays?1.48:ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
+  const ww=s===32682.6||s===33145.7?.96:plot?.bays?1.48:ballacaley?1.07:s===29704?.967:Math.min(length/count-.36,between(.735,1.557))
   const door=plot?plot.door:s===31736.35?4:s===31016.4?0:s===31059.8||s===31008.2||ballacaley||s===27987.7||s===27993.4?1:s===27673.5?3:s===24589.1||s===27685?2:s===27694.8||s===24731.7?1:s===24736.3?0:s===24740.4?-1:Math.floor(random()*count)
   const cols=plot?.bays?2:s===31736.35||s===31008.2||ballacaley?1:pick([1,2,2,3,3,4])
   const rows=plot||s===31736.35||s===31008.2||ballacaley?1:pick([1,1,1,2,2])
@@ -572,7 +574,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const row=rhencullenRow(s)
   const ballaugh=s===27673.5||s===27685||s===27694.8
-  const windowPaint=plot||s>=31690&&s<=31747||s===31008.2||s===31059.8||ballacaley||row||ballaugh||random()<.53?white:paint
+  const windowPaint=s===33145.7?black:plot||s>=31690&&s<=31747||s===31008.2||s===31059.8||ballacaley||row||ballaugh||random()<.53?white:paint
   if(s===31008.2)paint.set(0x836143)
   if(s===31059.8)paint.set(0xb4b2a6)
   if(ballacaley)paint.set(0x21375e)
@@ -597,6 +599,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     else if(plot.porch||s===31865.1)paint.set(0xe8ebea)
     if(s===31902.9)paint.set(0x77463a)
     if(s===31953.6)paint.set(0x742328)
+    if(s===33145.7)paint.set(0x242119)
   }
   if(s>=31690&&s<31709)tint.set(0xf9f1d6).multiplyScalar(1.66)
   if(row){
@@ -611,7 +614,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&s!==24456.2&&s!==27717.5&&s!==29704)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
+    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&s!==33107.4&&s!==33145.7&&s!==24456.2&&s!==27717.5&&s!==29704)gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
     if(s===31025&&t===right){
       const d=depth*.47
       for(const y of [.72,3.82]){
@@ -1156,7 +1159,7 @@ function street(batch,side,from,to,skew){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
-  if(s>32848&&s<32944)return // Private drives on the climb.
+  if(s>32848&&s<32944||s>33150&&s<33165)return // Private drives on Lezayre Road.
   if(s>31875&&s<31970)return // Race barriers close the mill entrances and Kella Road.
   if(s>32172&&s<32182)return
   if(s>32520&&s<32554||s>32649&&s<32668)return // Roped access and marshal barriers before Ginger Hall.
@@ -1384,7 +1387,7 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31744.36||s>=31778&&s<=31808&&x<0){
       const inward=s===31782||s===31807.3
       roadsideGables(batch,site,inward?a+(s===31782?-1:1)*Math.PI/2:a,s,inward?depth:length,inward?length:depth)
-    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823){
+    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(rhencullenRow(s)){
       cottage(batch,s,x,length+.045,rise,depth,a,true,site)

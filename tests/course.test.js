@@ -376,6 +376,20 @@ test('the footway crosses Lezayre Road between the drives above Ginger Hall',()=
   assert.ok(boundaries(1).some(([a,b,h,hedge])=>a<32950&&b>32950&&h>1&&!hedge))
 })
 
+test('Kerrowmoar keeps the inside footway clear past the stone gable and marshal post',()=>{
+  const gable=buildings.find(([s,x])=>s>33114&&s<33121&&x<0)
+  const [s,x,,depth,angle]=gable
+  const front=-x-depth/2-width(s)
+  assert.ok(Math.abs(angle)<5&&paved(s,-1))
+  assert.ok(front>setback(s,-1)&&front<2)
+  assert.ok(vergeObstacles(-1).some(([a,b,d])=>s>a&&s<b&&d<=front))
+  for(const [t,side] of [[33091,-1],[33155,1],[33160,-1]]){
+    assert.ok(junctionClearance(t,side,2)<0&&!paved(t,side))
+    assert.ok(!boundaries(side).some(([a,b])=>t>a&&t<b))
+  }
+  assert.ok(paved(33172,-1)&&!paved(33172,1))
+})
+
 test('the kerbs change sides at the Wildlife Park entrance',()=>{
   assert.ok(paved(29598,-1)&&!paved(29598,1))
   assert.ok(!paved(29653,-1)&&paved(29653,1))
