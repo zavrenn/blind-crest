@@ -399,7 +399,7 @@ async function main(){
   await next(71)
   const world=new T.Group()
   scene.add(world)
-  const {update:updateCourse,prepare}=await mountainCourse(world,moving,maps,frontages,renderer)
+  const {update:updateCourse,prepare,shaders}=await mountainCourse(world,moving,maps,frontages,renderer)
   prepareCourse=prepare
   await next(82)
   const scatter=debris(moving)
@@ -407,7 +407,9 @@ async function main(){
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,previous)
   await next(90)
+  scene.add(shaders)
   await compile()
+  scene.remove(shaders)
   function draw(frame,warmup=false){
     tester?.mark?.('pose')
     aim(frame)

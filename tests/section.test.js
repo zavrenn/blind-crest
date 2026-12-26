@@ -9,11 +9,31 @@ import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,te
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
-import {stageSection} from '../src/world.js'
+import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
+
+test('unseen scenery shaders compile with the streamed vertex layout and stay outside the course',()=>{
+  const world=new T.Group(),section=new T.Group()
+  const road=new T.MeshStandardMaterial({vertexColors:true})
+  const bark=new T.MeshLambertMaterial({vertexColors:true})
+  const trim=new T.MeshStandardMaterial({vertexColors:true})
+  const interior=new T.MeshLambertMaterial({vertexColors:true})
+  const tree=new T.Mesh(new T.BoxGeometry(),bark)
+  tree.geometry.userData.shared=true
+  const packed=new T.PlaneGeometry()
+  packed.setAttribute('color',new T.BufferAttribute(new Float32Array(16),4))
+  section.add(new T.Mesh(new T.PlaneGeometry(),road),tree,new T.Mesh(packed,trim))
+  world.add(section)
+  const shaders=courseShaders(world,{road,trim,interior,other:interior,depth:new T.MeshDepthMaterial(),update(){}})
+  assert.equal(shaders.children.length,1)
+  assert.equal(shaders.children[0].material,interior)
+  assert.equal(shaders.children[0].geometry,packed)
+  assert.equal(world.children.length,1)
+  assert.equal(section.children.length,3)
+})
 
 test('terrain arrives a tile at a time before the rider needs it, including after a practice jump',()=>{
   const live=new Set()

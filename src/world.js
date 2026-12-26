@@ -112,6 +112,21 @@ export function stageSection(renderer,materials){
   }
 }
 
+// Streamed finishes can first appear well into a race. Compile them
+// with the opening scene, borrowing the worker's actual vertex layout
+// so the packed colour variant matches the later draw.
+export function courseShaders(world,materials){
+  const missing=new Set(Object.values(materials).filter(m=>m?.isMaterial&&!m.isMeshDepthMaterial))
+  let layout
+  world.traverse(({material,geometry})=>{
+    missing.delete(material)
+    if(material?.vertexColors&&material!==materials.road&&!geometry.userData.shared)layout??=geometry
+  })
+  const group=new T.Group()
+  for(const material of missing)group.add(new T.Mesh(layout,material))
+  return group
+}
+
 export async function mountainCourse(world,moving,maps,frontages,renderer){
   const meeting=raceDay()
   const trees=vegetation(maps,renderer)
@@ -185,5 +200,5 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     for(const [index,bike] of race.riders.entries())crowd.field.value.setComponent(index,bike.s)
     sections.get(FINISH-size)?.wave?.(race)
   }
-  return {update,prepare}
+  return {update,prepare,shaders:courseShaders(world,materials)}
 }
