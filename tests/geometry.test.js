@@ -4,7 +4,7 @@ import * as T from 'three'
 import {Batch,shareStaticBuffers} from '../src/geometry.js'
 import {tree,branchRange,canopies} from '../src/trees.js'
 import {fixToParent,group,mesh,weld} from '../src/model.js'
-import {distantFittings} from '../src/fittings.js'
+import {compactShadows,distantFittings} from '../src/fittings.js'
 import {shadowCasters} from '../src/contact.js'
 import {bend} from '../src/vegetation.js'
 
@@ -27,6 +27,38 @@ test('cockpit masks follow the exact panel without occluding through glass or cu
   root.updateMatrixWorld()
   assert.ok(mask.matrixWorld.equals(panel.matrixWorld))
   for(const part of [screen,cutout,moving])assert.equal(part.children.length,0)
+})
+
+test('joint shadows share compact buffers and keep independent visibility and paint',async()=>{
+  const pack=new T.Group(),material=new T.MeshStandardMaterial()
+  const rigs=[0,5].map(x=>{
+    const root=group(pack,[x,0,-3])
+    for(const y of [-.1,.1])mesh(root,new T.SphereGeometry(.075,96,48),material,[0,y,0])
+    shadowCasters(root)
+    return root
+  })
+  const [a,b]=rigs.map(root=>root.children.find(o=>o.layers.isEnabled(5)))
+  const panel=rigs[0].children[0].geometry
+  const full=a.geometry.index.count
+  shareStaticBuffers(pack)
+  await compactShadows(pack)
+  const g=a.geometry
+  assert.ok(g.index.count>0&&g.index.count<full)
+  assert.ok(g.attributes.position.count<2*panel.attributes.position.count)
+  assert.equal(panel.index.count*2,full)
+  assert.equal(g.index,b.geometry.index)
+  assert.equal(g.attributes.position,b.geometry.attributes.position)
+  assert.ok(g.index.array.every(i=>i<g.attributes.position.count))
+  const view=new T.Frustum().setFromProjectionMatrix(new T.PerspectiveCamera().projectionMatrix)
+  const detail=await distantFittings(rigs[0],{})
+  pack.updateMatrixWorld()
+  detail(50)
+  assert.ok(a.intersectsFrustum(view))
+  detail(90)
+  assert.equal(a.geometry,g)
+  assert.ok(a.intersectsFrustum(view)&&!b.intersectsFrustum(view))
+  assert.equal(g.drawRange.count,g.index.count)
+  assert.equal(b.geometry.drawRange.count,Infinity)
 })
 
 test('distant mounts retain baked light, move with the joint and keep paint separate',async()=>{
@@ -71,6 +103,9 @@ test('distant slicks share their reduced shadow, retain UVs and restore the clos
   fork.position.z=-3
   shadowCasters(fork)
   const shadow=fork.children.find(m=>m.material===tyre.customDepthMaterial)
+  await compactShadows(fork)
+  assert.equal(shadow.geometry,full)
+  assert.equal(sleeve.geometry,suit)
   const detail=await distantFittings(fork,{})
   const view=new T.Frustum().setFromProjectionMatrix(new T.PerspectiveCamera().projectionMatrix)
   detail(55)

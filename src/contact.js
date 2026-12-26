@@ -3,7 +3,7 @@ import {clipRange,depthMask} from './culling.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // The sun sees a rigid assembly as one silhouette, regardless of how
-// many different finishes it has. Keep both sidedness and every triangle.
+// many different finishes it has. Keep the original shadow sidedness.
 // Each hinge still moves independently, as do the arms and legs of the suit.
 export function shadowCasters(root,cockpit=false){
   root.updateWorldMatrix(true,true)

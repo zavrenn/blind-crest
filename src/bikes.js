@@ -6,7 +6,7 @@ import {point, heading} from './track.js'
 import {materials,group,lightBike} from './model.js'
 import {superbike} from './superbike.js'
 import {racer} from './rider.js'
-import {distantFittings} from './fittings.js'
+import {compactShadows,distantFittings} from './fittings.js'
 import {shareStaticBuffers} from './geometry.js'
 
 // The bikes share one chassis design with individual bodywork and trim.
@@ -66,6 +66,7 @@ export async function motorcycles(scene,bike,maps,renderer,race){
   // Only the motorcycles live together for the whole race. Disposing
   // a streamed geometry also releases every buffer it references.
   shareStaticBuffers(bike,pack)
+  await compactShadows(pack)
   const reductions=new Map()
   for(const i of race.rivals.keys()){
     models[i].detail=await distantFittings(models[i].root,riderLights[i],reductions)

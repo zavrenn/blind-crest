@@ -1,7 +1,40 @@
 import * as T from 'three'
 import {MeshoptSimplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {clipRange} from './culling.js'
 import {fittings} from './model.js'
+
+// One texel in the exterior rider atlas covers at least 1.32 mm. Weld
+// coincident finish seams and limit the silhouette error to 0.25 mm.
+// Leave the cockpit, deforming suits and loaded slicks at full precision.
+export async function compactShadows(pack){
+  if(!MeshoptSimplifier.supported)return
+  await MeshoptSimplifier.ready
+  const cache=new Map()
+  pack.traverse(part=>{
+    const g=part.geometry
+    if(!part.isMesh||!part.layers.isEnabled(5)||!part.material.isMeshDepthMaterial||part.customDepthMaterial||
+       !g.index||g.index.count<3*1024||g.attributes.position.usage!==T.StaticDrawUsage||g.hasAttribute('uv'))return
+    const {position}=g.attributes
+    let match=cache.get(position)
+    if(!match||match.source!==g.index){
+      const weld=MeshoptSimplifier.generatePositionRemap(position.array,3)
+      const welded=g.index.array.map(i=>weld[i])
+      const [index]=MeshoptSimplifier.simplify(welded,position.array,3,
+        3*Math.ceil(welded.length/30),.00025,['ErrorAbsolute'])
+      if(!index.length)return
+      const [remap,n]=MeshoptSimplifier.compactMesh(index)
+      const p=new T.BufferAttribute(new Float32Array(n*3),3)
+      for(let i=0;i<remap.length;i++)if(remap[i]<n)p.copyAt(remap[i],position,i)
+      const indices=n<65535&&index.BYTES_PER_ELEMENT>2?new Uint16Array(index):index
+      match={source:g.index,position:p,index:new T.BufferAttribute(indices,1)}
+      cache.set(position,match)
+    }
+    g.setAttribute('position',match.position).setIndex(match.index)
+    // Each joint trims its own runs of the new triangle order.
+    part.intersectsFrustum=clipRange(part,f=>f.intersectsObject(part))
+  })
+}
 
 // At 70 px/m, 3 mm is a fifth of a pixel. Preserve the original normals,
 // alloy, paint and baked skylight at each surviving vertex.
