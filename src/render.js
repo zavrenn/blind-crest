@@ -19,30 +19,39 @@ function nearFirst(a,b){
   return (a.z>.92)-(b.z>.92)||a.renderOrder-b.renderOrder||a.material.id-b.material.id||a.z-b.z||a.id-b.id
 }
 
-// Alternate opposing faces so each capture includes one long road view
-// and one verge. The eye can move between captures even on the grid.
+// Each half includes one long road view and one verge. Initialise all
+// six faces together before sampling, including after any discontinuity.
+export function captureFaces(renderer,scene,probe,reset){
+  if(reset||probe.coordinateSystem!==renderer.coordinateSystem){
+    probe.update(renderer,scene)
+    return
+  }
+  const target=probe.renderTarget,first=probe.userData.nextFace??0
+  probe.updateMatrixWorld()
+  for(let face=first;face<6;face+=2){
+    // Rebuild the mip chain only after the last render.
+    target.texture.mipmapsAutoUpdate=face>=4
+    renderer.setRenderTarget(target,face)
+    renderer.render(scene,probe.children[face])
+  }
+  probe.userData.nextFace=1-first
+}
+
+// The eye can move between captures even on the grid.
 export function exteriorProbe(probe,shifts){
   const origins=[new T.Vector3(),new T.Vector3()]
-  let next=0,previous=-Infinity
+  let previous=-Infinity
   return (renderer,scene,eye,time,dt)=>{
     const distance=eye.distanceToSquared(probe.position)
     if(dt<=0||time<previous||time-previous>.15||distance>7**2){
       probe.position.copy(eye)
-      probe.update(renderer,scene)
+      captureFaces(renderer,scene,probe,true)
       for(const p of origins)p.copy(eye)
       previous=time
     }else if(distance>.13**2||time-previous>=.046){
-      const target=probe.renderTarget
       probe.position.copy(eye)
-      probe.updateMatrixWorld()
-      for(let face=next;face<6;face+=2){
-        // Rebuild the mip chain only after the last render.
-        target.texture.mipmapsAutoUpdate=face>=4
-        renderer.setRenderTarget(target,face)
-        renderer.render(scene,probe.children[face])
-      }
-      origins[next].copy(eye)
-      next=1-next
+      origins[probe.userData.nextFace??0].copy(eye)
+      captureFaces(renderer,scene,probe,false)
       previous=time
     }
     for(let i=0;i<2;i++)shifts[i].subVectors(eye,origins[i])
@@ -780,9 +789,9 @@ export function cameraRig(canvas,maps) {
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
     // The stem and the controls travel together. Reproject from the
     // current mount between captures, refreshing immediately after a seek.
-    const stemInterval=1/(17+13*smooth(.025,.35,Math.abs(b.rollRate)+Math.abs(b.postureV)))
+    const stemInterval=1/(22+20*smooth(.025,.35,Math.abs(b.rollRate)+Math.abs(b.postureV)))
     if(!exterior&&(dt<=0||race.elapsed-lastStem>=stemInterval||race.elapsed<lastStem)){
-      stemProbe.update(renderer,scene)
+      captureFaces(renderer,scene,stemProbe,dt<=0||dt>.15||race.elapsed<lastStem)
       lastStem=race.elapsed
     }
     mark?.('fairings')
@@ -801,10 +810,10 @@ export function cameraRig(canvas,maps) {
       f.active=f.visible&&!f.hidden&&f.distance<10&&(f.distance<2.39||field.intersectsSphere(bounds))
       if(!f.active||dt<0||dt>.25||race.elapsed<f.last)f.last=-Infinity
       if(!f.active)continue
-      // Share one local capture per frame. A close, rapidly growing
+      // Share one half-capture per frame. A close, rapidly growing
       // reflection has higher priority than a few pixels down the road.
       const age=race.elapsed-f.last
-      const score=age/(.022+.004*f.distance*f.distance)
+      const score=age/(.018+.0028*f.distance*f.distance)
       if(score>priority&&score>=1){due=f;priority=score}
     }
     // The corner of a 90° cube face reaches sqrt(3) times the far
@@ -818,7 +827,7 @@ export function cameraRig(canvas,maps) {
           other.root.visible=other.visible&&other.camera.position.distanceTo(f.camera.position)<reach
         }
         bike.visible=helmet.visible=!exterior&&f.distance<reach
-        f.camera.update(renderer,scene)
+        captureFaces(renderer,scene,f.camera,dt<=0||race.elapsed-f.last>.45)
         f.last=race.elapsed
       }
       if(f.last!==-Infinity&&f.distance<nearest){

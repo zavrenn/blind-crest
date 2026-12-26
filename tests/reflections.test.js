@@ -1,7 +1,29 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorProbe} from '../src/render.js'
+import {captureFaces,exteriorProbe} from '../src/render.js'
+
+test('each local probe starts complete and alternates independently between seeks',()=>{
+  const renderer={
+    coordinateSystem:T.WebGLCoordinateSystem,xr:{enabled:false},
+    getRenderTarget:()=>null,getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,
+    setRenderTarget:(map,face)=>{if(map)faces.push(face)},
+    render:()=>{}
+  }
+  const faces=[],cube=()=>new T.CubeCamera(.01,3,new T.WebGLCubeRenderTarget(64))
+  const a=cube(),b=cube()
+  const capture=(probe,reset=false)=>{
+    faces.length=0
+    captureFaces(renderer,null,probe,reset)
+    return faces.slice()
+  }
+  assert.deepEqual(capture(a),[0,1,2,3,4,5])
+  assert.deepEqual(capture(a),[0,2,4])
+  assert.deepEqual(capture(b),[0,1,2,3,4,5])
+  assert.deepEqual(capture(b),[0,2,4])
+  assert.deepEqual(capture(a),[1,3,5])
+  assert.deepEqual(capture(b,true),[0,1,2,3,4,5])
+})
 
 test('road reflections cover each direction, track eye travel and reset after a jump',()=>{
   const cube=new T.CubeCamera(.09,5200,new T.WebGLCubeRenderTarget(256))
