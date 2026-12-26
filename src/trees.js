@@ -96,7 +96,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
     for(let j=0;j<2;j++){
       const a=bend+1.53*j
       const unit=x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y,Math.sin(a))
-      const foot=sign=>pivot.clone().addScaledVector(unit,extent*sign*.72).addScaledVector(axis,-.112*len).toArray()
+      const foot=sign=>pivot.clone().addScaledVector(unit,extent*sign*.72).toArray()
       const end=sign=>tip.clone().addScaledVector(unit,extent*sign).addScaledVector(up,-tilt*len+sign*len*.161)
         .addScaledVector(axis,sign*len*noise()*.079).toArray()
       const v=(variant+2*j)%4
@@ -125,7 +125,11 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
       path.push(path[i-1].clone().add(delta))
       rings.push(radius*(1-t*.885)*range(.824,1.086))
     }
-    bough(path,rings,level===0?9:level===1?6:4,stem,rand()*4)
+    // The ends still support a fork or a metre-long leaf spray. Keep
+    // a core beneath the bark without swelling the smaller side shoots.
+    const core=Math.min(radius,level===0?.033:level===1?.019:.011)
+    const taper=rings.map((r,i)=>Math.max(r,core*(1-.32*i/steps)))
+    bough(path,taper,level===0?9:level===1?6:4,stem,rand()*4)
     const tip=path.at(-1)
     if(level===2){
       const length=Math.min(h*.137,range(1.07,1.504))

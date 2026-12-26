@@ -64,24 +64,32 @@ function sprays(source,hedge,open=false){
     function twig(x,y,dir,length,level){
       const dx=length*Math.sin(dir),dy=-length*Math.cos(dir)
       const ex=x+dx,ey=y+dy
+      const cx=x+.46*dx+noise()*length*.085,cy=y+.56*dy
+      // Forks and leaf stems attach to the curved shoot itself.
+      const px=t=>x+dx*t+t*(1-t)*(2*(cx-x)-dx)
+      const py=t=>y+dy*t+t*(1-t)*(2*(cy-y)-dy)
       c.beginPath()
-      c.moveTo(x,y)
-      c.quadraticCurveTo(x+.46*dx+noise()*length*.085,y+.56*dy,ex,ey)
+      if(open&&level===2){
+        // A common foot on the bough, then splay towards the light.
+        c.moveTo(512,1021)
+        c.quadraticCurveTo(x-.07*dx,y-.07*dy,x,y)
+      }else c.moveTo(x,y)
+      c.quadraticCurveTo(cx,cy,ex,ey)
       c.strokeStyle=level>1?'#534432':'#5d613b'
-      c.lineWidth=1.6+level*level*.57
+      c.lineWidth=1.6+level*level*(open?1.94:.57)
       c.stroke()
       if(level>0){
         for(let i=-1;i<=1;i++){
           if(level<3&&rand()<.035)continue
           const at=i===0?1:.58+.42*rand()
           const a=dir*.85+i*(.4+.64*rand())+noise()*.39
-          twig(x+dx*at,y+dy*at,a,length*(.48+.245*rand()),level-1)
+          twig(px(at),py(at),a,length*(.48+.245*rand()),level-1)
         }
         return
       }
       for(let j=0;j<9;j++){
         const s=(j+.4)*.116
-        const lx=x+dx*s,ly=y+dy*s
+        const lx=px(s),ly=py(s)
         const shape=shapes[Math.floor(rand()*shapes.length)]
         const size=shrub?24+rand()*38:open?29+rand()*40:34+rand()*59
         const t=dir+(j%2?1:-1)*(.4+rand()*1.75)

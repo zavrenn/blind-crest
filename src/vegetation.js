@@ -48,7 +48,8 @@ export function bend(material,clock,flex,rooted=true){
       float phase=.93*front+1.53*sin(.43*field.y+.114*front);
       float breeze=.58+.3*sin(phase)+.21*sin(front*2.08+.35*phase);
       float flutter=.114*sin(dot(field,vec2(4.9,3.7))-windTime*11.4+phase);
-      float weight=rooted?fract(uv.y*2.):1.;
+      // All four atlas cells grow from a fixed stem, including on a bough.
+      float weight=fract(uv.y*2.);
       float travel=flex*weight*weight*(breeze+flutter);
       transformed+=inverse(mat3(placement))*vec3(.84*travel,-.31*travel*abs(breeze),.53*travel);
       ${!wake?'':`

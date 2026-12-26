@@ -200,6 +200,21 @@ test('a shared tree retains the trunk and restores every twig on approach',()=>{
   assert.equal(draw(12),g.index.count)
 })
 
+test('each pair of leaf sprays starts on a woody shoot',()=>{
+  const wood=new Batch(),leaves=new Batch()
+  tree(wood,leaves,[0,0,0],10,true)
+  const base=new T.Vector3(),other=new T.Vector3(),bark=new T.Vector3()
+  const foot=i=>new T.Vector3().fromArray(leaves.vertices,i)
+    .lerp(other.fromArray(leaves.vertices,i+3),.5)
+  for(let i=0;i<leaves.vertices.length;i+=24){
+    base.copy(foot(i))
+    assert.ok(base.distanceTo(foot(i+12))<1e-8)
+    let j=0
+    while(j<wood.vertices.length&&base.distanceToSquared(bark.fromArray(wood.vertices,j))>.06**2)j+=3
+    assert.ok(j<wood.vertices.length)
+  }
+})
+
 test('ivy and crowns use one wind program with independent movement in colour and shadow',()=>{
   const clock={value:0,wakes:{value:[]}}
   for(const depth of [false,true]){
