@@ -105,12 +105,12 @@ export function visibility(world){
       clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
     obj.matrixAutoUpdate=false
     obj.matrixWorldAutoUpdate=false
-    // Fill depth from the nearby road, banks, walls and buildings first.
+    // Fill depth from the nearby road, banks, hedges, walls and buildings.
     // Layer 4 is helmet-only. Share the exact triangles and leave the
     // colour draw order intact, including ties at the distant shoreline.
     const {geometry,material}=obj
     let depth
-    if((material.isMeshStandardMaterial||geometry.hasAttribute('blend'))&&
+    if((material.isMeshStandardMaterial||material.userData.earlyDepth)&&
        !obj.isInstancedMesh&&!geometry.hasAttribute('joint')&&!material.transparent&&!material.alphaTest){
       depth=depthMask(obj)
     }

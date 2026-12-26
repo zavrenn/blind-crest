@@ -18,6 +18,26 @@ test('the visibility list covers sections and individual meshes without pulling 
   assert.deepEqual(courseSurfaces(world),[leaves])
 })
 
+test('only the nearby opaque hedge interior masks foliage in the helmet',()=>{
+  const world=new T.Group()
+  world.userData.ridges=[]
+  const material=new T.MeshLambertMaterial({side:T.DoubleSide})
+  material.userData.earlyDepth=true
+  const core=new T.Mesh(new T.BoxGeometry(1,2,10),material)
+  const leaves=new T.Mesh(core.geometry,material.clone())
+  leaves.material.alphaTest=.36
+  world.add(core,leaves)
+  const cull=visibility(world)
+  cull(new T.Vector3())
+  const [mask]=core.children
+  assert.equal(leaves.children.length,0)
+  assert.equal(mask.geometry,core.geometry)
+  assert.equal(mask.layers.mask,1<<4)
+  assert.ok(mask.visible&&mask.renderOrder<core.renderOrder)
+  cull(new T.Vector3(0,0,300))
+  assert.ok(core.visible&&!mask.visible)
+})
+
 test('shared tree placements cull independently and keep the same branch range',()=>{
   const world=new T.Group(),g=new T.BoxGeometry(1,16,1)
   g.userData.shared=true

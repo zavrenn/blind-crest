@@ -616,6 +616,7 @@ export function landscape(maps,cover){
   const clock={value:0}
   const {mat:road,track,roadMaterial}=asphalt(maps)
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
+  turf.userData.earlyDepth=true
   turf.onBeforeCompile=shader=>{
     terrainLight(shader)
     fieldColours(shader,cover)

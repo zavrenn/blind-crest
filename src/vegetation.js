@@ -894,6 +894,8 @@ export function vegetation(maps,renderer){
   // canvas upload and mip chain before the lighting survey can request it.
   for(const {map} of [oak,hedge,gorse,tufts])renderer.initTexture(map)
   const interior=new T.MeshLambertMaterial({map:maps.moss,vertexColors:true,side:T.DoubleSide})
+  // Block leaf sprays on the far side before sampling their masks and lighting.
+  interior.userData.earlyDepth=true
   const models=specimens(bark,oak,hedge)
   const branches=foliage(renderer,[roadsideTypes,roadsideTypes+2,0,9].map(i=>models[i].slice(0,2)),hedge.map)
   const clock={value:0,wakes:{value:Array.from({length:4},()=>new T.Vector4())}}
