@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {standingStart,gridTo,step,rollOut,referenceInput,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
 import {FINISH,width} from '../src/track.js'
 import {events,sprints,sectors,fullCourse} from '../src/events.js'
+import {recordRace} from '../src/replay.js'
 
 const full={gas:1,brake:0,steer:0}
 function lights(gas=1,event){
@@ -86,12 +87,15 @@ test('six consecutive sprints cover the lap once and pair up into three sectors'
 
 for(const event of events)test(event.name+' races four riders from rest to the timing line',()=>{
   const r=lights(1,event)
+  const recording=recordRace(r)
   assert.equal(r.player.s,event.from)
   assert.ok(r.riders.every(b=>!b.v&&b.s>=event.from&&Math.abs(b.x)<width(b.s)-1))
   let passes=0
   while(!r.result&&r.time<event.seconds+20){
     const place=r.player.position
-    step(r,referenceInput(r,.94))
+    const controls=referenceInput(r,.94)
+    recording.record(controls)
+    step(r,controls)
     if(place!==r.player.position)passes++
     assert.equal(r.contacts,0,'contact at '+r.player.s)
     assert.ok(r.riders.every(b=>Math.abs(b.x)<width(b.s)))
@@ -103,8 +107,32 @@ for(const event of events)test(event.name+' races four riders from rest to the t
   const [min,max]=event===fullCourse?[960,1140]:sectors.includes(event)?[300,480]:[120,240]
   assert.ok(r.standings.every(({time},i)=>time>=min&&time<=max&&(!i||time>=r.standings[i-1].time)))
   assert.ok(Math.abs(r.player.finish-event.seconds)<3)
+  const replay=recording.play(true)
+  assert.ok(Math.abs(replay.race.player.s-event.to+600)<1)
+  while(!replay.race.result)step(replay.race,replay.drive())
+  assert.deepEqual(replay.race.standings,r.standings)
+  assert.equal(replay.drive(),undefined)
   const order=structuredClone(r.standings)
   for(let i=0;i<4/STEP;i++)rollOut(r)
   assert.deepEqual(r.standings,order)
   for(const b of r.riders)assert.deepEqual(order[b.position-1],{number:b.number,time:b.finish})
+})
+
+test('replaying a ride from green preserves throttle, steering and the outcome on every viewing',()=>{
+  const race=lights(.83,sprints[1]),recording=recordRace(race)
+  const controls={...full}
+  for(let i=0;i<12/STEP&&!race.result;i++){
+    if(i===360)controls.steer=.7
+    if(i===450)controls.brake=.56
+    recording.record(controls)
+    step(race,controls)
+  }
+  assert.ok(race.result)
+  for(let i=0;i<2;i++){
+    const replay=recording.play()
+    assert.ok(!replay.canSkip)
+    assert.equal(replay.race.time,0)
+    while(!replay.race.result)step(replay.race,replay.drive())
+    assert.deepEqual(replay.race,race)
+  }
 })

@@ -70,7 +70,7 @@ export function review(get,restore,mode,renderer){
     }
     if(e.key==='g'){auto=true;mode('play')}
     if(e.key==='f')mode('inspect')
-    if(e.key==='v')rate=rate===speed?.25:speed
+    if(e.key==='v'&&!e.defaultPrevented)rate=rate===speed?.25:speed
     if(e.key==='.'){
       auto=true
       for(let i=0;i<3;i++)step(get(),drive())

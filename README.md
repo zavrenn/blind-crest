@@ -2,7 +2,21 @@
 
 [Play in your browser](https://blind-crest.zavrenn.workers.dev/) · [MIT license](LICENSE)
 
-Race No. 27, No. 8 and No. 64 around the 60.72 km Isle of Man TT Mountain Course. All four riders start from rest at the Grandstand. A lap takes roughly 17–18 minutes at race pace.
+Race No. 27, No. 8 and No. 64 on the Isle of Man TT Mountain Course. Choose a Sprint, a Sector combining two consecutive Sprints, or the full 60.72 km lap from the Grandstand. Every race starts from rest with all four riders on the grid.
+
+## Choose a race
+
+**Quick Race** starts the highlighted event. The first visit opens on Bray Hill. Your browser saves your last selection and a separate personal best for each race. All ten races are available from the start.
+
+| Sector | First Sprint | Second Sprint |
+| --- | --- | --- |
+| Western Valleys · 5:40 | Bray Hill · 3:10 | Glen Helen · 2:30 |
+| Northern Villages · 6:15 | Ballaugh Bridge · 3:00 | Ramsey Hairpin · 3:20 |
+| Mountain Road · 5:40 | Mountain Mile · 2:30 | Creg-ny-Baa · 3:15 |
+
+The Full Course takes about 17:25 at race pace. Each estimate comes from a separate simulated race, so a Sector includes just one standing start.
+
+After a race, choose **Race again**, **Watch replay**, **Practice** or **Race menu**. Replays run from the green light. For a close finish, skip to the last 600 m. The replay is available until you leave the results or start another ride.
 
 ## Run locally
 
@@ -19,6 +33,7 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 
 | Keyboard | Action |
 | --- | --- |
+| ← / → | Browse races on the starting grid |
 | Enter or Space | Start, skip the grid introduction or resume |
 | W or ↑ | Start and hold the throttle |
 | S or ↓ | Brake |
@@ -29,8 +44,9 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 | H | Show or hide the race HUD |
 | Escape or P | Pause or resume |
 | R | Return to the starting grid |
+| V | Watch the last race from results. Enter skips to the finish and Escape returns to results |
 
-**Gamepad** — Use the left stick or D-pad to steer, RT for throttle and LT for braking. Press A to start or skip the intro, Y to reset, Menu to pause or resume, and View to toggle the HUD. Disconnecting the active gamepad pauses the race.
+**Gamepad** — On the grid, move left or right for the format and up or down for the race. Use the left stick or D-pad to steer, RT for throttle and LT for braking. Press A to start or skip the intro, Y to reset, Menu to pause or resume, and View to toggle the HUD. Disconnecting the active gamepad pauses the race. Press LB on race results to watch the replay, A to skip to the finish and B to return.
 
 Press X to choose a practice section or retry the current one. Use LB to change sections from a paused or completed practice run. RB opens riding assists before the race or while paused. In either menu, move up or down to select a control, left or right to adjust it, A to confirm and B to return. Gates move in 100 m steps. Hold LB for 1 m or RB for 1 km.
 
@@ -64,6 +80,7 @@ For another section, select **Practice** or press **M**. Pick a preset, tap the 
 - [Frame inspection](http://127.0.0.1:5188/?test=0) is available only on the development server. Set `test` to a distance in metres. Press J to jump to another distance, 0–9 for opening checkpoints or [ and ] to step along the route. G drives a reference run, F freezes it, H toggles measurements and Shift+H toggles the race HUD.
 - [Moving benchmark](http://127.0.0.1:5188/?test=0&bench=14) runs the reference rider after loading. Set `bench` to a duration in seconds. After 12 warm-up frames it records display intervals, draw calls, thousands of triangles and CPU submission times by pass. GPU timings use asynchronous WebGL timer queries when available. Compare at the same drawing buffer size with the tab active. Try 0 m for the pack, 1800 m for braking and 43900 m for open mountain roads.
 - [Standing-start lap](http://127.0.0.1:5188/?test=0&grid&pace=0.94&bench=1200) starts at green with the clutch pulled in and runs to the results screen. Add `&cpu` to omit timer queries or `&rate=3` to stress streaming at triple speed. Use normal speed for frame comparisons.
+- [Sprint inspection](http://127.0.0.1:5188/?test=0&race=sprint-1&pace=0.94) accepts `sprint-1` through `sprint-6`, `sector-1` through `sector-3` or `standing` for the full lap. Distances use the Grandstand as the origin and clamp to the selected race. Inspection runs leave personal bests unchanged.
 
 ## License
 

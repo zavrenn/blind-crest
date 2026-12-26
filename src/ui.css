@@ -94,7 +94,7 @@ kbd+kbd{margin-left:-.32em}
 h1{font-weight:1000;font-style:italic;font-size:clamp(40px,8vw,130px);letter-spacing:-.065em;line-height:1;margin:.22em 0;text-transform:uppercase}
 p{font-size:clamp(13px,1.32vw,22px);margin:0 0 1.85em;line-height:1.4;font-variant-numeric:tabular-nums}
 button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
-#next{background:#e0ff34;color:#151811;border-radius:4px;padding:1.02em 1.6em}
+#next{background:#e0ff34;color:#151811;border-radius:4px;min-height:45px;padding:1.02em 1.6em}
 .actions{display:flex;align-items:center;gap:clamp(12px,1.4vw,23px)}
 .secondary{border:1px solid #ffffff66;background:#0a0d13b3;display:flex;gap:.62em;align-items:center;justify-content:center;min-height:45px;padding:.65em 1em;border-radius:4px}
 .secondary:hover{background:#343940df}
@@ -311,6 +311,21 @@ body[data-pad] dialog label:focus-within{color:#e0ff34}
 #sections .secondary{width:auto;color:white;padding-inline:1.35em}
 #staging{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#090d14db;text-transform:uppercase;font-style:italic;font-weight:900}
 #result .actions{flex-wrap:wrap}
+#replay{position:fixed;bottom:max(4vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1em;white-space:nowrap}
+#replay strong{letter-spacing:.08em;font-style:italic;text-transform:uppercase;color:#e0ff34;text-shadow:0 1px 6px #000}
+#replay .secondary{background:#090d14de}
+#replay .secondary:hover{background:#343940}
+body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
+@media(max-width:760px){
+  #replay{gap:.5em;bottom:12px}
+  #replay strong{font-size:12px}
+  #replay button,.end #result button{font-size:12px;padding:.64em}
+  .end #result .actions{gap:8px}
+}
+@media(max-width:540px){
+  #replay kbd{display:none}
+  .end #result .actions{display:grid;grid-template-columns:1fr 1fr;width:88vw}
+}
 @media(max-width:610px) and (orientation:portrait){
   #sections form{grid-template-columns:1fr;gap:1em}
   #sections canvas{max-width:34vh;margin:auto}

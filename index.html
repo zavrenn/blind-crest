@@ -83,6 +83,11 @@
     <div class="alongside right" role="img" aria-label="Rider alongside on the right"></div>
   </div>
   <div id="coach" hidden><strong>Practice</strong><span></span></div>
+  <div id="replay" hidden>
+    <strong>Replay</strong>
+    <button id="jump" class="secondary"><kbd>Enter</kbd>Skip to finish</button>
+    <button id="return" class="secondary"><kbd>Esc</kbd>Results</button>
+  </div>
   <div id="touch"><button data-control="left" aria-label="Lean left">‹</button><button data-control="right" aria-label="Lean right">›</button><button data-control="brake">Brake</button><button data-control="gas">Gas</button></div>
   <button id="pause" aria-label="Pause race">Ⅱ</button>
   <section id="result" hidden>
@@ -90,7 +95,9 @@
     <h1></h1><p></p>
     <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
-    <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button>
+    <div class="actions"><button id="next"></button>
+    <button id="watch" class="secondary"><kbd>V</kbd>Watch replay</button>
+    <button id="alternate" class="secondary"><kbd></kbd><span></span></button>
     <button id="choose" class="secondary" aria-haspopup="dialog"><kbd>LB</kbd>Sections</button>
     <button id="race-menu" class="secondary"><kbd>R</kbd>Race menu</button></div></div>
     <aside id="overview">

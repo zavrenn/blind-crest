@@ -13,6 +13,7 @@ import {clockText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
 import {practiceGates,practicePicker,sectionLabel} from './practice.js'
 import {raceMenu} from './race-menu.js'
+import {recordRace} from './replay.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -57,6 +58,8 @@ const audioEngine=audio(frontages)
 const progress=$('progress')
 const countdown=$('#countdown')
 const skip=$('#skip')
+const replayBar=$('#replay')
+const jump=$('#jump')
 const count=$('#count')
 const coach=$('#coach')
 const cue=$('#coach span')
@@ -96,7 +99,7 @@ function practiceDistance(){
   const tip=(metres>=1000?(metres/1000).toFixed(2)+' km':metres+' m')+' left'
   if(cue.textContent!==tip)cue.textContent=tip
 }
-let tester
+let tester,recording,playback
 function pauseHelp(){
   if(usingPad)return 'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   '+(race.practice?'X  Retry':'Y  Restart')
   if(matchMedia('(any-pointer:coarse)').matches)return 'Slide between the arrows to fine-tune your line.'
@@ -105,6 +108,9 @@ function pauseHelp(){
 function shortcuts(){
   $('#practice kbd').textContent=usingPad?'X':'M'
   $('#race-menu kbd').textContent=usingPad?'Y':'R'
+  $('#watch kbd').textContent=usingPad?'LB':'V'
+  $('#return kbd').textContent=usingPad?'B':'Esc'
+  $('#jump kbd').textContent=usingPad?'A':'Enter'
   $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'M')
   $('#hud-toggle kbd').textContent=usingPad?'View':'H'
   if(mode==='paused')$('#result p').textContent=pauseHelp()
@@ -128,10 +134,14 @@ function showStandings(order){
 function changeMode(state,time=performance.now()) {
   if(state==='countdown'||state==='play'&&mode!=='countdown')remember()
   mode=state
-  coasting=mode==='end'&&(!!race.standings||!!race.practiceTime)
+  const restored=race===playback?.original
+  const finished=mode==='end'&&(!!race.standings||!!race.practiceTime)
+  coasting=finished&&!restored
   if(coasting&&bank>=STEP){remember();bank=0}
   document.body.className=state
-  document.body.classList.toggle('finished',coasting)
+  document.body.classList.toggle('finished',finished)
+  replayBar.hidden=mode!=='play'||!playback
+  if(!replayBar.hidden)jump.hidden=!playback.canSkip
   $('#intro').hidden=mode!=='ready'
   if(mode==='ready')races.update()
   $('#staging').hidden=mode!=='staging'
@@ -159,18 +169,20 @@ function changeMode(state,time=performance.now()) {
     $('#result p').textContent=paused?pauseHelp():feedback(race)
     showStandings(race.standings)
     const record=race.section?'section:'+race.section.from+'-'+race.section.to:race.practice?'bend':race.event?.id
-    $('#record').textContent=coasting&&!tester?personalBest(record,race.practiceTime??race.player.finish):''
-    $('#telemetry').textContent=paused||coasting&&!race.practice?'':braking(race)
+    if(!playback)$('#record').textContent=finished&&!tester?personalBest(record,race.practiceTime??race.player.finish):''
+    $('#telemetry').textContent=paused||finished&&!race.practice?'':braking(race)
     $('#next').textContent=paused?'Resume':race.practice?'Retry':'Race again'
     $('#alternate span').textContent=race.practice?'Race menu':'Practice'
     $('#choose').hidden=!race.practice
     $('#race-menu').hidden=!!race.practice
+    $('#watch').hidden=paused||!recording
+    playback=undefined
     shortcuts()
   }
   dirty=true
   then=time
 }
-function reset(){if(mode!=='loading')setRun(standingStart(races.current),false)}
+function reset(){if(mode!=='loading')setRun(standingStart(races.current),'ready')}
 function signal(n){
   countdown.dataset.count=n
   count.textContent=n?(race.standing?'':n):'GO!'
@@ -178,8 +190,9 @@ function signal(n){
   audioEngine.signal(n===0,race)
 }
 const nextFrame=()=>new Promise(requestAnimationFrame)
-async function setRun(next,play){
+async function setRun(next,state){
   previewId++
+  if(state==='ready'||state==='countdown')recording=playback=undefined
   race=next
   bank=0
   const pending=prepareCourse(race.player.s)
@@ -194,7 +207,8 @@ async function setRun(next,play){
     await nextFrame()
     if(race!==next)return
   }
-  if(!play)return changeMode('ready')
+  if(state==='play')audioEngine.start()
+  if(state!=='countdown')return changeMode(state)
   changeMode('countdown')
   const seconds=race.practice?2:GRID_TIME
   countdown.classList.toggle('grid',!!race.standing)
@@ -219,14 +233,26 @@ function start(practice=false){
   if(mode==='ready'||mode==='end'||practice){
     audioEngine.unlock()
     const event=mode==='end'?race.event:races.current
-    setRun(practice?practiceStart(selected):standingStart(event),true)
+    setRun(practice?practiceStart(selected):standingStart(event),'countdown')
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')
   }
 }
+function watchReplay(tail=false){
+  playback=recording.play(tail)
+  setRun(playback.race,'play')
+}
+function returnToResults(){
+  setRun(playback.original,'end')
+}
+$('#watch').onclick=()=>watchReplay()
+$('#return').onclick=returnToResults
+jump.onclick=()=>watchReplay(true)
 function launch(){
-  if(mode==='countdown')skipIntro()
+  if(playback){
+    if(mode==='play'&&playback.canSkip)watchReplay(true)
+  }else if(mode==='countdown')skipIntro()
   else start(mode==='end'&&race.practice)
 }
 function practiceBend(){
@@ -269,9 +295,16 @@ function advance(now){
   readControls(held,pad,input)
   while(bank>=STEP&&!race.result){
     if(bank<2*STEP)remember()
-    step(race,tester?.drive()??input)
+    const controls=playback?playback.drive():tester?.drive()??input
+    if(!controls)return returnToResults()
+    if(race.event&&!playback){
+      recording??=recordRace(race)
+      recording.record(controls)
+    }
+    step(race,controls)
     bank-=STEP
   }
+  if(playback&&!jump.hidden&&!playback.canSkip)jump.hidden=true
   if(race.result)changeMode('end',now)
 }
 
@@ -301,7 +334,8 @@ function key(id,k,time){
   }else held.delete(id)
 }
 function pause(){
-  if(mode==='countdown'||mode==='staging')reset()
+  if(playback)returnToResults()
+  else if(mode==='countdown'||mode==='staging')reset()
   else if(mode==='play')changeMode('paused')
 }
 function usePad(active){
@@ -331,10 +365,14 @@ function pollController(now){
   const hud=pad.hud&&!prev?.hud
   const options=pad.rb&&!prev?.rb&&(mode==='ready'||mode==='paused')
   const sectionsKey=pad.lb&&!prev?.lb&&race.practice&&(mode==='paused'||mode==='end')
+  const watch=pad.lb&&!prev?.lb&&mode==='end'&&recording
+  const back=pad.back&&!prev?.back&&playback
   const direction=mode==='ready'&&padDirection(pad,prev,now)
-  if(go||menu||practice||restart||hud||options||sectionsKey||direction||pad.steer||pad.brake)usePad(true)
+  if(go||menu||practice||restart||hud||options||sectionsKey||watch||back||direction||pad.steer||pad.brake)usePad(true)
   if(hud)toggleHUD()
   if(restart)reset()
+  else if(watch)watchReplay()
+  else if(back)returnToResults()
   else if(options)assists.showModal()
   else if(sectionsKey||practice&&!race.practice)chooseSection()
   else if(practice)practiceBend()
@@ -362,6 +400,11 @@ addEventListener('keydown',e=>{
   }
   if(go||e.code in keyMap||e.code==='KeyR'||e.code==='KeyB')usePad(false)
   if(mode==='ready'&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))return races.move(keyMap[e.code])
+  if(mode==='end'&&recording&&e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey){
+    e.preventDefault()
+    usePad(false)
+    watchReplay()
+  }
   if(e.code==='KeyB')practiceBend()
   if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault()
@@ -462,6 +505,7 @@ async function main(){
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
     tester=(await import('./review.js')).review(()=>race,({frame,timing})=>{
+      recording=playback=undefined
       race=frame
       bank=0
       updateHUD(race,timing)
