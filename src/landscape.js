@@ -11,7 +11,18 @@ function asphalt(maps) {
   const [[first,a],[second,b],[last,c]]=resurfaced
   const mat=new T.MeshStandardMaterial({map:maps.road,normalMap:maps.roadN,
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
-  const count=bikeDepth.lights.value.length
+  const count=bikeDepth.lights.value.length,reach=6.2
+  const solo=mat.clone()
+  // Most road sections are clear of rivals. Keep the player's contact
+  // in both shaders and switch before a rival can shade either edge.
+  function roadMaterial(from,length,rivals){
+    const radius=length*.5+reach+.02
+    for(const b of rivals){
+      const d=b.s-from-length*.5
+      if(Math.abs(d-Math.round(d/FINISH)*FINISH)<=radius)return mat
+    }
+    return solo
+  }
   const array=type=>({value:Array.from({length:count},()=>new type())})
   const riders=array(T.Vector4),treads=array(T.Vector4),bases=array(T.Vector2),loads=array(T.Vector2)
   const knees=array(T.Vector3),pipes=array(T.Vector3),cans=array(T.Vector3),angles={value:new Float32Array(count)}
@@ -35,7 +46,9 @@ function asphalt(maps) {
       }
     }
   }
-  mat.onBeforeCompile=shader=>{
+  mat.onBeforeCompile=shader=>shade(shader,0)
+  solo.onBeforeCompile=shader=>shade(shader,count-1)
+  function shade(shader,firstRider){
     shader.skyNormal='vNormal'
     shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
@@ -443,16 +456,17 @@ function asphalt(maps) {
       #include <opaque_fragment>
       // The contact patch and the bike's sun shadow travel with it.
       // Carry their attenuation in alpha for the shutter integration.
-      // All three projections share the sun direction and texel scale.
-      vec2 pixelRadius=.5*max(fwidth(rays[0].xy),max(fwidth(rays[1].xy),fwidth(rays[2].xy)));
+      // The player always has a live projection, even out of traffic.
+      // All four share the same solar direction and world-space extent.
+      vec2 pixelRadius=.5*fwidth(rays[${count-1}].xy);
       float shadow=1.,occlusion=1.;
       // Keep the interpolator indices literal and the depth comparisons
       // outside divergent rider loops on Direct3D.
       vec2 dBike;
       #pragma unroll_loop_start
-      for(int i=0;i<${count};i++){
+      for(int i=${firstRider};i<${count};i++){
       dBike=riderOffset(p,UNROLLED_LOOP_INDEX);
-      if(max(abs(dBike.x),abs(dBike.y))<6.2){
+      if(max(abs(dBike.x),abs(dBike.y))<${reach}){
         vec4 rider=riders[i];
         vec3 rayToBike=rays[i];
         vec3 slider=knees[i],pipe=pipes[i],silencer=cans[i];
@@ -536,7 +550,7 @@ function asphalt(maps) {
       }
       `)
   }
-  return {mat,track}
+  return {mat,track,roadMaterial}
 }
 
 const turfShader=`
@@ -600,7 +614,7 @@ function roadside(section,heights,side,from,to){
 
 export function landscape(maps,cover){
   const clock={value:0}
-  const {mat:road,track}=asphalt(maps)
+  const {mat:road,track,roadMaterial}=asphalt(maps)
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
   turf.onBeforeCompile=shader=>{
     terrainLight(shader)
@@ -666,7 +680,7 @@ export function landscape(maps,cover){
       normal=normalize(mix(normal,planeN,.22*face)+u*detailN.x+w*detailN.y);
     `)
   }
-  return {road,turf,update(race,contacts){clock.value=race.elapsed;track(race,contacts)}}
+  return {road,turf,roadMaterial,update(race,contacts){clock.value=race.elapsed;track(race,contacts)}}
 }
 
 export function roadSurface(section,heights,from,to){

@@ -6,6 +6,28 @@ import {terrainDepth} from '../src/contact.js'
 import {landscape} from '../src/landscape.js'
 import {foliage} from '../src/botany.js'
 import {bend} from '../src/vegetation.js'
+import {FINISH} from '../src/track.js'
+import {sectionLength} from '../src/section.js'
+
+test('the lighter road shader keeps the player and hands off before a rival reaches either seam',()=>{
+  const map=new T.Texture()
+  const {road,roadMaterial}=landscape({road:map,roadN:map,field:map})
+  const select=(s,from=0)=>roadMaterial(from,sectionLength,[{s:2100},{s},{s:3900}])
+  const solo=select(1000)
+  assert.notEqual(solo,road)
+  assert.notEqual(solo.customProgramCacheKey(),road.customProgramCacheKey())
+  for(const s of [-6.2,0,sectionLength,sectionLength+6.2,FINISH-6.2,FINISH+4])assert.equal(select(s),road)
+  assert.equal(select(6.2,FINISH-sectionLength),road)
+  assert.equal(select(6.3,FINISH-sectionLength),solo)
+  assert.equal(select(sectionLength+6.3),solo)
+  for(const material of [solo,road]){
+    const shader={...T.ShaderLib.standard,uniforms:{}}
+    material.onBeforeCompile(shader)
+    const start=material===solo?3:0
+    assert.ok(shader.fragmentShader.includes(`for(int i=${start};i<4;i++){`))
+    assert.ok(shader.fragmentShader.includes('fwidth(rays[3].xy)'))
+  }
+})
 
 test('sky visibility uses the displaced foliage and road vertices and stays per pixel on walls',()=>{
   const map=new T.Texture()

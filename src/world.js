@@ -116,8 +116,8 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   const meeting=raceDay()
   const trees=vegetation(maps,renderer)
   const hills=await terrain(moving,maps,meeting.time,trees.branches)
-  const road=landscape(maps,hills.cover),town=village(maps,frontages),crowd=spectators()
-  const materials={...town,...crowd,...meeting,...road,...trees.materials}
+  const surfaces=landscape(maps,hills.cover),town=village(maps,frontages),crowd=spectators()
+  const materials={...town,...crowd,...meeting,...surfaces,...trees.materials}
   const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
   const stage=stageSection(renderer,materials)
   const sections=new Map()
@@ -129,7 +129,8 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     const wave=marshal&&chequeredFlag(section,marshal.grip,marshal.s)
     trees.build(section,grove)
     world.add(section)
-    sections.set(from,{section,ridges,wave})
+    const surface=section.children.find(mesh=>mesh.material===surfaces.road)
+    sections.set(from,{section,ridges,wave,surface})
   }
   let centre=-Infinity
   function windowAt(s){
@@ -169,7 +170,8 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     const s=race.player.s
     if(warmup)stage(stream.upcoming)
     else load(s)
-    road.update(race,contacts)
+    surfaces.update(race,contacts)
+    for(const [from,{surface}] of sections)surface.material=surfaces.roadMaterial(from,size,race.rivals)
     trees.update(race)
     meeting.time.value=race.elapsed
     for(const [index,bike] of race.riders.entries())crowd.field.value.setComponent(index,bike.s)
