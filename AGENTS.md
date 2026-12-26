@@ -37,6 +37,7 @@ The visual benchmark is real helmet-camera racing footage.
 ## Verification and Iteration
 
 - Use the integrated browser to inspect and test the actual experience.
+- Test at a 1920×1080 render resolution by default. Stress-test at native full-screen resolution after major rendering or performance changes.
 - Complement automated testing with manual riding.
 - Evaluate visual quality both in motion and in individual frames.
 - Validate realism against available real-world references. Identify and correct meaningful discrepancies.
