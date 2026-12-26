@@ -121,6 +121,7 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
   const stage=stageSection(renderer,materials)
   const sections=new Map()
+  const solidDepth=new T.MeshDepthMaterial({colorWrite:false})
   world.userData.revision=0
   function build(from){
     const section=new T.Group()
@@ -128,6 +129,13 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     for(const part of parts)section.add(part.mesh??assemble(part,materials))
     const wave=marshal&&chequeredFlag(section,marshal.grip,marshal.s)
     trees.build(section,grove)
+    // Only depth reaches the lighting pass. Keep the animated cutouts
+    // for foliage, flags and spectators when disabling colour writes.
+    for(const mesh of section.children){
+      if(!mesh.castShadow)continue
+      if(mesh.customDepthMaterial)mesh.customDepthMaterial.colorWrite=false
+      else if(!mesh.material.alphaTest)mesh.customDepthMaterial=solidDepth
+    }
     world.add(section)
     const surface=section.children.find(mesh=>mesh.material===surfaces.road)
     sections.set(from,{section,ridges,wave,surface})

@@ -212,6 +212,13 @@ export function cameraRig(canvas,maps) {
   sun.shadow.bias=-.000032
   sun.shadow.normalBias=.00361
   sun.shadow.radius=.894
+  // Both cascades are sampled as depth. Keep hardware PCF and the full
+  // atlas, with a single byte for the renderer's unused colour attachment.
+  const atlasSize=sun.shadow.mapSize.clone().multiply(sun.shadow.getFrameExtents())
+  const depthTexture=new T.DepthTexture(atlasSize.x,atlasSize.y,T.UnsignedIntType)
+  depthTexture.compareFunction=T.LessEqualCompare
+  depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
+  sun.shadow.map=new T.WebGLRenderTarget(atlasSize.x,atlasSize.y,{format:T.RedFormat,depthTexture})
   const diffuse=new T.HemisphereLight(0xb6d5ff,0xe5c29a,.874)
   sun.layers.enable(3)
   sun.layers.enable(7)
