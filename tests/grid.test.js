@@ -78,6 +78,30 @@ test('light throttle can pull away, stop and launch again without stalling',()=>
   assert.ok(p.v>12&&p.foot===0)
 })
 
+test('full braking cuts drive equally with the throttle held or released',()=>{
+  const r=lights(),p=r.player
+  while(p.v*3.6<100&&r.time<5)step(r,full)
+  assert.ok(p.v*3.6>=100)
+  const start=p.s,overlap=structuredClone(r)
+  for(let i=0;i<3/STEP;i++){
+    step(r,{gas:0,brake:1,steer:0})
+    step(overlap,{...full,brake:1})
+    assert.equal(overlap.player.v,p.v)
+  }
+  assert.equal(p.v,0)
+  assert.ok(p.s-start>32&&p.s-start<40)
+  assert.equal(overlap.player.s,p.s)
+})
+
+test('the brakes hold the bike on a descent until the rider lets go',()=>{
+  const from=1990,r=lights(0,{from,to:4000}),p=r.player
+  for(let i=0;i<2/STEP;i++)step(r,{gas:0,brake:1,steer:0})
+  assert.equal(p.s,from)
+  assert.equal(p.v,0)
+  for(let i=0;i<2/STEP;i++)step(r,{gas:0,brake:0,steer:0})
+  assert.ok(p.v>0&&p.s>from)
+})
+
 test('six consecutive sprints cover the lap once and pair up into three sectors',()=>{
   assert.equal(new Set(events.map(e=>e.id)).size,10)
   assert.equal(sprints.length,6)

@@ -201,7 +201,8 @@ function dragFor(b,draft=0){
 }
 
 function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
-  b.gas = damp(b.gas,gas*(1-brake),gas>b.gas?11:15,dt)
+  const throttle=gas*(1-brake)
+  b.gas = damp(b.gas,throttle,throttle>b.gas?11:15,dt)
   b.brake = damp(b.brake,brake,12,dt)
   b.cut = Math.max(0,b.cut-dt)
   const ratio=b.v/vmax[b.gear]
@@ -254,14 +255,17 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   const available=Math.sqrt(Math.max(.16*grip*grip,grip*grip-lateral*lateral))
   const driveGrip=available*rear/Math.max(.001,b.load)
   const request=engineForce-(12.1-drag-1.5)*b.brake
+  // At walking pace the brakes can also hold against a downhill grade.
+  const gravity=G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
+  const braking=Math.min(available,Math.max(0,b.v/dt-drag-gravity-resistance))
   // Round the last part of the drive curve as the contact patch
   // starts sliding. Meet the grip ceiling with zero slope.
   const margin=.13*driveGrip
   const transition=margin>0?Math.max(0,1-Math.abs(request-driveGrip)/margin):0
-  const force=clamp(request,-Math.min(available,b.v/dt),driveGrip)-.25*margin*transition*transition
+  const force=clamp(request,-braking,driveGrip)-.25*margin*transition*transition
   b.thrust=force-resistance
   b.cornerGrip=Math.sqrt(Math.max(0,grip*grip-force*force))
-  b.accel = b.thrust-drag-G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
+  b.accel = Math.max(-b.v/dt,b.thrust-drag-gravity)
   const previousSpeed=b.v
   b.v = Math.max(0,b.v+b.accel*dt)
 

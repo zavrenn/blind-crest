@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {keyMap,readControls,stick,readPad,touchSteer,padDialog} from '../src/controls.js'
-import {newRace,step,STEP} from '../src/race.js'
+import {newRace,practiceStart,rollIn,step,STEP} from '../src/race.js'
+import {clamp} from '../src/math.js'
 
 test('fine steering yields to full steering and resumes when the full key lifts',()=>{
   const held=new Map([['KeyW',keyMap.KeyW]]),input={}
@@ -197,6 +198,25 @@ test('a free front tyre cannot apply a steering couple to the chassis',()=>{
   assert.equal(r.player.rollRate,prior)
   const ratio=(light.player.rollRate-prior)/(loaded.player.rollRate-prior)
   assert.ok(ratio>.3&&ratio<.65)
+})
+
+test('trail braking with the triggers loads the fork, then the rear on corner exit',()=>{
+  const r=practiceStart(),p=r.player
+  rollIn(r,1)
+  let braking=0,driving=0
+  while(!r.result&&r.time<20){
+    const s=p.s
+    // Ease off the brake as the bike tips in and roll on from the apex.
+    const brake=s<1840?0:clamp((2108-s)/35)
+    const gas=s<1840?1:clamp((s-2122)/26)
+    const turn=.9*clamp(Math.min(s-2074,2165-s)/10)
+    step(r,readPad({connected:true,mapping:'standard',axes:[turn],
+      buttons:{6:{value:brake},7:{value:gas}}}))
+    if(p.lean>.4&&p.brake>.2&&p.frontLoad>.7*p.load)braking+=STEP
+    if(s>2122&&p.lean>.2&&p.gas>.5&&p.frontLoad<.3*p.load)driving+=STEP
+  }
+  assert.equal(r.result,'Bend clear')
+  assert.ok(braking>.25&&driving>.25)
 })
 
 test('a quick direction reversal settles without an extra weave',()=>{
