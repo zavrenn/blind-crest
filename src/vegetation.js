@@ -895,6 +895,9 @@ function branchShadow(renderer,object,view,light,geometry){
 export function vegetation(maps,renderer){
   const bark=new T.MeshLambertMaterial({vertexColors:true,map:maps.bark,side:T.DoubleSide})
   const {oak,hedge,gorse,tufts}=botany(maps)
+  // A species can first appear kilometres into the race. Finish its
+  // canvas upload and mip chain before the lighting survey can request it.
+  for(const {map} of [oak,hedge,gorse,tufts])renderer.initTexture(map)
   const interior=new T.MeshLambertMaterial({map:maps.moss,vertexColors:true,side:T.DoubleSide})
   const models=specimens(bark,oak,hedge)
   const branches=foliage(renderer,[roadsideTypes,roadsideTypes+2,0,9].map(i=>models[i].slice(0,2)),hedge.map)
