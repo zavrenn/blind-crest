@@ -18,6 +18,27 @@ test('the visibility list covers sections and individual meshes without pulling 
   assert.deepEqual(courseSurfaces(world),[leaves])
 })
 
+test('overlapping stream windows release the sections left behind',{skip:!globalThis.gc},async()=>{
+  const world=new T.Group(),eye=new T.Vector3()
+  world.userData.ridges=[]
+  function advance(){
+    const section=new T.Group()
+    section.add(new T.Mesh(new T.BoxGeometry()))
+    world.add(section)
+    if(world.children.length>3)world.remove(world.children[0])
+    world.userData.surfaces=null
+    visibility(world)(eye)
+    return new WeakRef(section)
+  }
+  const first=advance()
+  for(let i=0;i<8;i++)advance()
+  // WeakRef protects its target until the end of the current job.
+  await new Promise(setImmediate)
+  globalThis.gc()
+  assert.equal(first.deref(),undefined)
+  assert.equal(world.children.length,3)
+})
+
 test('only the nearby opaque hedge interior masks foliage in the helmet',()=>{
   const world=new T.Group()
   world.userData.ridges=[]

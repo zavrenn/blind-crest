@@ -39,6 +39,13 @@ function wallCover(parts){
   }
 }
 
+// A mesh stays in the stream across many window changes. Build its
+// callback outside visibility so it cannot retain an old list of meshes.
+function surfaceClip(obj,box,trim){
+  if(obj.geometry.userData.shared)return f=>f.intersectsBox(box)
+  return clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(box),true,trim)
+}
+
 // A row of vertices across the terrain is an opaque skyline for objects
 // behind it. Keep the lowest elevation and farthest depth in each angular
 // cell, including both sides of a boundary. The helmet and its reflection
@@ -101,8 +108,7 @@ export function visibility(world){
     const trim={start:0,end:Infinity}
     // A shared tree has one set of indices but a distinct, fixed world
     // box for every placement. Only a draw may change its index range.
-    obj.intersectsFrustum=obj.geometry.userData.shared?f=>f.intersectsBox(boxLimit):
-      clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
+    obj.intersectsFrustum=surfaceClip(obj,boxLimit,trim)
     obj.matrixAutoUpdate=false
     obj.matrixWorldAutoUpdate=false
     // Fill depth from the nearby road, banks, hedges, walls and buildings.
