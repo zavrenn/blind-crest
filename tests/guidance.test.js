@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {corners,guidance} from '../src/course/guidance.js'
+import {corners,gateGuidance,guidance} from '../src/course/guidance.js'
 import {cornerTarget,speedText} from '../src/hud.js'
 import {mapPoint,miniMarkers,nearestStation,ridingMap} from '../src/course-map.js'
 import {gridTo,practiceStart,referenceInput,rollIn,standingStart,step} from '../src/race.js'
@@ -91,6 +91,18 @@ test('the finish takes priority over bends and braking beyond each timing line',
   }
 })
 
+test('practice only previews targets inside the gates, including at handover',()=>{
+  const bike={s:1840,v:79,lean:0,brake:.6}
+  const gate=gateGuidance(bike,2000)
+  assert.equal(gate.preview,false)
+  assert.equal(gate.brake,false)
+  assert.ok(guidance(bike,null,2100).preview)
+  const inside=guidance({...bike,s:2090,v:40},null,2100)
+  assert.equal(inside.turn,1)
+  assert.equal(inside.preview,false)
+  assert.equal(inside.brake,false)
+})
+
 test('the HUD counts down to turn-in and then to the apex with matching speed targets',()=>{
   const hairpin=guidance({s:39350,v:45,lean:0,brake:0}).preview
   assert.deepEqual(cornerTarget(hairpin,39400),{apex:false,distance:'30 m',speed:'65'})
@@ -114,6 +126,36 @@ test('braking responds to actual approach speed and waits for tyre contact',()=>
   assert.equal(guidance(exit).accelerate,true)
   assert.equal(guidance({...exit,scrub:.9}).accelerate,false)
   assert.equal(guidance({...exit,x:-4,vx:-4}).accelerate,false)
+})
+
+test('brake timing includes roll-off and lets the rider release before undershooting',()=>{
+  const approach={s:2550,v:70,lean:0,brake:0}
+  assert.equal(guidance(approach).brake,false)
+  const accelerating=guidance({...approach,accel:4})
+  assert.ok(accelerating.brake&&accelerating.pressure>.8&&accelerating.pressure<1)
+  assert.equal(guidance({...approach,s:2600}).pressure,1)
+  const slowing={s:2075,v:24,lean:0,brake:1,accel:-11.7}
+  assert.equal(guidance(slowing,{brake:true}).brake,false)
+  // Crossing the entry recommendation just before turn-in must not
+  // trigger a momentary warning for the slower apex.
+  assert.equal(guidance({...approach,s:60068,v:29}).brake,false)
+})
+
+test('turn-in leads a lean reversal and clears once committed to a long bend',()=>{
+  const bike={s:2830,v:25,lean:0,brake:0}
+  assert.equal(guidance(bike).turn,0)
+  assert.equal(guidance({...bike,lean:-.75}).turn,1)
+  const sweeper=guidance({...bike,s:15330,v:55})
+  assert.ok(sweeper.preview.apex>15330)
+  assert.equal(sweeper.turn,0)
+})
+
+test('braking early keeps the same preview until its apex',()=>{
+  const bike={s:1600,v:75,lean:0,brake:0}
+  const approach=guidance(bike)
+  const braking=guidance({...bike,s:1720,v:45,brake:1},approach)
+  assert.equal(braking.preview,approach.preview)
+  assert.equal(guidance({...bike,s:2119,v:15},braking).preview,false)
 })
 
 test('exit advice allows time to build speed and brake for both parts of a linked bend',()=>{

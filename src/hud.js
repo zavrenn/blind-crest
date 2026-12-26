@@ -160,11 +160,11 @@ export function createHUD(root,assist){
     proximity(left,'left',info.left,info.closingLeft)
     proximity(right,'right',info.right,info.closingRight)
     const p=race.player,at=race.time<0?race.gate:p
-    const g=race.time<0?gateGuidance(at):guidance(p,previous,race.event?.to)
-    previous=g
-    const corner=g.preview
     const gates=race.event??practiceGates(race)
     const from=gates?.from??0,to=gates?.to??FINISH
+    const g=race.time<0?gateGuidance(at,to):guidance(p,previous,to)
+    previous=g
+    const corner=g.preview
     progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'
     finish.hidden=!race.event||to-p.s>500||!!corner||!assist.preview
     if(!finish.hidden)text(finish,'Finish  '+5*Math.ceil((to-p.s)/5)+' m')
