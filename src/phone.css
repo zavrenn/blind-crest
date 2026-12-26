@@ -1,0 +1,24 @@
+#phone{
+  position:fixed;z-index:4;left:var(--hud-left);top:var(--hud-top);
+  font-size:clamp(12px,1vw,16px);background:#080c13df;letter-spacing:.035em
+}
+#phone::before{content:"";width:.7em;height:1.1em;border:2px solid;border-radius:3px;box-shadow:inset 0 -2px}
+#phone:is(:hover,[data-paired]){color:#e0ff34;border-color:currentColor}
+body:not(.ready,.paused,.end) #phone{display:none}
+#pair{
+  width:min(410px,94vw);max-height:94dvh;padding:clamp(18px,4vmin,32px);touch-action:pan-y;
+  background:#0b0f16;color:white;border:1px solid #ffffff40;border-top:4px solid #e0ff34;
+  border-radius:4px;box-shadow:0 16px 50px #0007
+}
+#pair::backdrop{background:#03070d9c}
+#pair small{color:#e0ff34;font-weight:900;font-style:italic;letter-spacing:.055em}
+#pair h2{font:italic 1000 32px Arial;letter-spacing:-.05em;text-transform:uppercase;margin:.45em 0 .25em}
+#pair p{font-size:16px;margin:0;color:#e4e7ea;line-height:1.5}
+#pair img{display:block;width:min(232px,100%);padding:16px;background:white;border-radius:4px;margin:18px auto 0}
+#pair strong{display:block;text-align:center;white-space:pre;margin-top:12px;letter-spacing:.09em;text-transform:uppercase}
+#pair .actions{margin-top:24px}
+#pair button{flex:1;min-height:45px}
+#pair button:last-child{background:#e0ff34;color:#10140a;border-radius:4px}
+#pair button:last-child:hover{background:#efff90}
+body:has(#phone[data-paired]) .throttle :is(span,kbd){display:none}
+body:has(#phone[data-paired]) .throttle b{display:inline-grid}

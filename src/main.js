@@ -72,7 +72,7 @@ function coachBend(){
   const tip=s<710?'Brake between 150 and 100':s<915?'Hold right at the first chevron':'Stand the bike up and accelerate'
   if(cue.textContent!==tip)cue.textContent=tip
 }
-let tester
+let tester,phone
 function pauseHelp(){
   if(usingPad)return 'RT  Throttle   /   LT  Brake   /   Left stick  Steer   /   '+(race.practice?'X  Retry':'Y  Restart')
   if(matchMedia('(any-pointer:coarse)').matches)return 'Slide between the arrows to fine-tune your line.'
@@ -129,6 +129,7 @@ function changeMode(state,time=performance.now()) {
     $('#alternate span').textContent=race.practice?'Race menu':'Practice bend'
     shortcuts()
   }
+  phone?.update(mode,race.practice)
   dirty=true
   then=time
 }
@@ -189,7 +190,7 @@ function advance(now){
   if(mode!=='play'||now<=then)return
   bank+=Math.min((now-then)/1000,.25)*(tester?.rate??1)
   then=now
-  readControls(held,pad,input)
+  readControls(held,pad,input,phone?.controls)
   while(bank>=STEP&&!race.result){
     if(bank<2*STEP)remember()
     step(race,tester?.drive()??input)
@@ -234,7 +235,7 @@ function usePad(active){
   shortcuts()
 }
 function pollController(){
-  if(padIndex<0||document.hidden||!document.hasFocus())return
+  if(padIndex<0||phone?.open||document.hidden||!document.hasFocus())return
   const prev=pad
   pad=readPad(navigator.getGamepads()[padIndex])
   if(!pad){
@@ -263,6 +264,7 @@ addEventListener('gamepadconnected',e=>{
   }
 })
 addEventListener('keydown',e=>{
+  if(phone?.open)return
   const go=e.code==='Enter'||e.code==='Space'
   if(go&&e.target instanceof HTMLButtonElement)return
   if(e.code in keyMap||go)e.preventDefault()
@@ -368,6 +370,12 @@ async function main(){
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
     tester=(await import('./review.js')).review(()=>race,()=>{reset();race=newRace()},changeMode)
+  }
+  if(import.meta.env.MODE==='phone'&&!tester){
+    import('./phone.js').then(({phoneControls})=>{
+      phone=phoneControls({advance,launch,practiceBend,pause,reset,toggleHUD})
+      phone.update(mode,race.practice)
+    })
   }
   let lastFrame=then
   const animate=now=>{

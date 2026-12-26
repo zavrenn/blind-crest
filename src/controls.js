@@ -5,9 +5,13 @@ export const keyMap={
   ArrowLeft:-1,KeyA:-1,KeyQ:-.3,ArrowRight:1,KeyD:1,KeyE:.3
 }
 
-export function readControls(held,pad,input){
+export function readControls(held,pad,input,phone){
   input.gas=pad?.gas??0
   input.brake=pad?.brake??0
+  if(phone){
+    input.gas=Math.max(input.gas,phone.gas)
+    input.brake=Math.max(input.brake,phone.brake)
+  }
   let left=0,right=0,touch=0
   for(const [id,v] of held){
     if(v==='gas')input.gas=1
@@ -18,7 +22,7 @@ export function readControls(held,pad,input){
   }
   // Use the strongest key on each side. Opposing keys cancel.
   const steer=left&&right?0:left+right
-  input.steer=clamp((steer+touch)||pad?.steer||0,-1,1)
+  input.steer=clamp((steer+touch)||pad?.steer||phone?.steer||0,-1,1)
 }
 
 // A quiet centre for worn sticks with enough sensitivity to trim the line.
