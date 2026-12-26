@@ -35,7 +35,54 @@ export function readPad(pad){
   return {
     gas:trigger(7),brake:trigger(6),
     steer:Number(down(15))-Number(down(14))||stick(axes[0]??0),
-    start:down(0),pause:down(9),reset:down(3),practice:down(2),hud:down(8)
+    vertical:Number(down(13))-Number(down(12))||stick(axes[1]??0),
+    start:down(0),pause:down(9),reset:down(3),practice:down(2),hud:down(8),
+    back:down(1),lb:down(4),rb:down(5)
+  }
+}
+
+// Keep directional repeat on the display clock. One axis wins at a
+// diagonal so changing focus cannot also change a gate or an assist.
+function menuDirection(pad){
+  const {vertical:y,steer:x}=pad
+  if(Math.max(Math.abs(x),Math.abs(y))<.48)return
+  if(Math.abs(y)>=Math.abs(x))return y>0?'down':'up'
+  return x>0?'right':'left'
+}
+
+export function padDialog(dialog,pad,prev,now){
+  if(pad.back&&!prev?.back)return dialog.close()
+  const field=dialog.ownerDocument.activeElement
+  if(pad.start&&!prev?.start){
+    if(field.type==='checkbox'||field.tagName==='BUTTON')field.click()
+    else dialog.querySelector('form').requestSubmit()
+    return
+  }
+  const dir=menuDirection(pad)
+  if(!dir)return
+  const repeat=prev&&menuDirection(prev)===dir
+  if(repeat&&now<(prev.repeatAt??Infinity)){
+    pad.repeatAt=prev.repeatAt
+    return
+  }
+  pad.repeatAt=now+(repeat?95:390)
+  if(dir==='up'||dir==='down'){
+    const items=Array.from(dialog.querySelectorAll('select,input,button:enabled'))
+    const i=items.indexOf(field),step=dir==='up'?-1:1
+    items[(i+step+items.length)%items.length].focus()
+    return
+  }
+  const step=dir==='left'?-1:1
+  if(field.type==='checkbox'){
+    if(field.checked!==(step>0))field.click()
+  }else if(field.tagName==='SELECT'){
+    const n=field.options.length
+    field.selectedIndex=(field.selectedIndex+step+n)%n
+    field.dispatchEvent(new Event('change'))
+    if(field!==dialog.ownerDocument.activeElement)pad.repeatAt=Infinity
+  }else if(field.type==='number'){
+    field.stepUp(step*(pad.lb?1:pad.rb?1000:100))
+    field.dispatchEvent(new Event('input'))
   }
 }
 

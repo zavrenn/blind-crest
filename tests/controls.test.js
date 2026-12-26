@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {keyMap,readControls,stick,readPad,touchSteer} from '../src/controls.js'
+import {keyMap,readControls,stick,readPad,touchSteer,padDialog} from '../src/controls.js'
 import {newRace,step,STEP} from '../src/race.js'
 
 test('fine steering yields to full steering and resumes when the full key lifts',()=>{
@@ -51,7 +51,8 @@ test('releasing a steering key restores analog input without losing throttle or 
 
 test('standard pads have proportional triggers, a quiet centre and full lock',()=>{
   const pad={connected:true,mapping:'standard',axes:[-.04],buttons:[]}
-  assert.deepEqual(readPad(pad),{gas:0,brake:0,steer:0,start:false,pause:false,reset:false,practice:false,hud:false})
+  assert.deepEqual(readPad(pad),{gas:0,brake:0,steer:0,vertical:0,start:false,pause:false,reset:false,
+    practice:false,hud:false,back:false,lb:false,rb:false})
   pad.buttons[2]={pressed:true}
   assert.ok(readPad(pad).practice)
   for(const sign of [-1,1]){
@@ -72,6 +73,48 @@ test('standard pads have proportional triggers, a quiet centre and full lock',()
   assert.ok(state.hud)
   assert.equal(readPad({...pad,connected:false}),undefined)
   assert.equal(readPad({...pad,mapping:''}),undefined)
+})
+
+test('the controller adjusts gates in metres with a delayed, timed repeat',()=>{
+  const raw={connected:true,mapping:'standard',axes:[0,0],buttons:[]}
+  const changes=[]
+  const gate={type:'number',stepUp:n=>changes.push(n),dispatchEvent:e=>assert.equal(e.type,'input')}
+  const dialog={ownerDocument:{activeElement:gate}}
+  let last
+  function press(now,...buttons){
+    raw.buttons=[]
+    for(const i of buttons)raw.buttons[i]={pressed:true}
+    const pad=readPad(raw)
+    padDialog(dialog,pad,last,now)
+    last=pad
+  }
+  press(0,15)
+  for(let t=5;t<390;t+=5)press(t,15)
+  assert.deepEqual(changes,[100])
+  press(390,15)
+  press(450,15)
+  press(485,15)
+  press(495,4,14)
+  press(525,5,15)
+  assert.deepEqual(changes,[100,100,100,-1,1000])
+})
+
+test('diagonal menu input moves focus only and held confirm toggles once',()=>{
+  const ownerDocument={},items=[false,false].map(()=>({
+    type:'checkbox',checked:false,click(){this.checked=!this.checked},focus(){ownerDocument.activeElement=this}
+  }))
+  const dialog={ownerDocument,querySelectorAll:()=>items,close(){this.closed=true}}
+  items[0].focus()
+  const pad={steer:1,vertical:1}
+  padDialog(dialog,pad,null,0)
+  assert.equal(ownerDocument.activeElement,items[1])
+  assert.ok(items.every(box=>!box.checked))
+  const a={steer:0,vertical:0,start:true}
+  padDialog(dialog,a,pad,10)
+  padDialog(dialog,a,a,20)
+  assert.ok(items[1].checked)
+  padDialog(dialog,{back:true},a,30)
+  assert.ok(dialog.closed)
 })
 
 test('a thumb can steer proportionally through neutral without lifting',()=>{

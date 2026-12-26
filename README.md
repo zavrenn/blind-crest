@@ -30,7 +30,9 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 | Escape or P | Pause or resume |
 | R | Return to the starting grid |
 
-**Gamepad** — Use the left stick or D-pad to steer, RT for throttle and LT for braking. Press A to start or skip the intro, X to practice, Y to reset, Menu to pause or resume, and View to toggle the HUD. Disconnecting the active gamepad pauses the race.
+**Gamepad** — Use the left stick or D-pad to steer, RT for throttle and LT for braking. Press A to start or skip the intro, Y to reset, Menu to pause or resume, and View to toggle the HUD. Disconnecting the active gamepad pauses the race.
+
+Press X to choose a practice section or retry the current one. Use LB to change sections from a paused or completed practice run. RB opens riding assists before the race or while paused. In either menu, move up or down to select a control, left or right to adjust it, A to confirm and B to return. Gates move in 100 m steps. Hold LB for 1 m or RB for 1 km.
 
 **Touch** — Hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view. With the HUD off, the controls still respond in the same places, including pause at the upper right.
 

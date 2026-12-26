@@ -8,7 +8,7 @@ import {debris} from './debris.js'
 import {wildlife} from './wildlife.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
-import {keyMap,readControls,readPad,touchSteer} from './controls.js'
+import {keyMap,readControls,readPad,touchSteer,padDialog} from './controls.js'
 import {FINISH,BEND_EXIT} from './track.js'
 import {clockText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
@@ -289,8 +289,8 @@ function usePad(active){
   document.body.toggleAttribute('data-pad',active)
   shortcuts()
 }
-function pollController(){
-  if(padIndex<0||document.hidden||!document.hasFocus()||assists.open||sections.open)return
+function pollController(now){
+  if(padIndex<0||document.hidden||!document.hasFocus())return
   const prev=pad
   pad=readPad(navigator.getGamepads()[padIndex])
   if(!pad){
@@ -299,14 +299,22 @@ function pollController(){
     usePad(false)
     return
   }
+  if(assists.open||sections.open){
+    if(pad.start||pad.back||pad.steer||pad.vertical)usePad(true)
+    return padDialog(assists.open?assists:sections,pad,prev,now)
+  }
   const go=pad.start&&!prev?.start||mode!=='countdown'&&pad.gas>.15&&!(prev?.gas>.15)
   const practice=pad.practice&&!prev?.practice
   const menu=pad.pause&&!prev?.pause
   const restart=pad.reset&&!prev?.reset
   const hud=pad.hud&&!prev?.hud
-  if(go||menu||practice||restart||hud||pad.steer||pad.brake)usePad(true)
+  const options=pad.rb&&!prev?.rb&&(mode==='ready'||mode==='paused')
+  const sectionsKey=pad.lb&&!prev?.lb&&race.practice&&(mode==='paused'||mode==='end')
+  if(go||menu||practice||restart||hud||options||sectionsKey||pad.steer||pad.brake)usePad(true)
   if(hud)toggleHUD()
   if(restart)reset()
+  else if(options)assists.showModal()
+  else if(sectionsKey||practice&&!race.practice)chooseSection()
   else if(practice)practiceBend()
   else if(menu&&(mode==='play'||mode==='countdown'))pause()
   else if(menu||go)launch()
@@ -438,7 +446,7 @@ async function main(){
     const dt=Math.max(0,(now-lastFrame)/1000)
     lastFrame=now
     if(mode==='play')tester?.begin(dt)
-    pollController()
+    pollController(now)
     if(coasting)finishShot(now)
     if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){

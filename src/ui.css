@@ -275,6 +275,10 @@ h2{margin:0 0 .67em;font-size:23px;font-weight:900;font-style:italic;letter-spac
 dialog label{display:flex;align-items:center;justify-content:space-between;padding:.66em 0;border-top:1px solid #fff2;font-size:15px;font-weight:bold;cursor:pointer}
 dialog input{width:19px;height:19px;accent-color:#e0ff34;cursor:pointer}
 dialog button{background:#e0ff34;color:#11170b;width:100%;padding:1em;margin-top:1em;border-radius:3px}
+.pad-tip,body:not([data-pad]) :is(#choose,#options) kbd,body[data-pad] .map-tip{display:none}
+body[data-pad] .pad-tip{display:block;font-size:13px;text-align:center;color:#bcc6d3;line-height:1.55;margin:.5em 0 0}
+body[data-pad] dialog :is(select,input,button):focus{outline:2px solid #e0ff34;outline-offset:3px}
+body[data-pad] dialog label:focus-within{color:#e0ff34}
 #sections{width:min(94vw,820px)}
 #sections form{display:grid;grid-template-columns:1fr 1.14fr;align-items:center;gap:4vw}
 #sections canvas{width:100%;aspect-ratio:1;cursor:crosshair}

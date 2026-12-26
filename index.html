@@ -69,7 +69,7 @@
     <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
     <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button>
-    <button id="choose" class="secondary" aria-haspopup="dialog">Sections</button></div></div>
+    <button id="choose" class="secondary" aria-haspopup="dialog"><kbd>LB</kbd>Sections</button></div></div>
     <aside id="overview">
       <div class="map-caption"><strong>Mountain Course</strong><span></span></div>
       <canvas aria-label="Full course and rider positions"></canvas>
@@ -87,11 +87,12 @@
         <div class="actions"><button>Ride section</button><button type="button" class="secondary">Back</button></div>
       </div>
       <div><canvas aria-label="Choose a starting point on the Mountain Course"></canvas>
-      <p>Select a point on the route to move the start.</p></div>
+      <p class="map-tip">Select a point on the route to move the start.</p>
+      <p class="pad-tip">↑ ↓ Select &nbsp; ← → Adjust &nbsp; A Ride &nbsp; B Back<br>Hold LB for 1 m steps or RB for 1 km.</p></div>
     </form>
   </dialog>
   <div id="staging" hidden role="status"><span class="flag"></span>Preparing section</div>
-  <button id="options" class="secondary" aria-haspopup="dialog">Assists</button>
+  <button id="options" class="secondary" aria-haspopup="dialog"><kbd>RB</kbd>Assists</button>
   <dialog id="assists" aria-labelledby="assists-title">
     <form method="dialog">
       <h2 id="assists-title"><span class="flag"></span>Riding assists</h2>
@@ -103,6 +104,7 @@
       <label>Acceleration<input type="checkbox" name="drive"></label>
       <label>Speed and gear<input type="checkbox" name="instruments"></label>
       <label>Alongside warnings<input type="checkbox" name="traffic"></label>
+      <p class="pad-tip">↑ ↓ Select &nbsp; A Toggle &nbsp; B Back</p>
       <button>Done</button>
     </form>
   </dialog>
