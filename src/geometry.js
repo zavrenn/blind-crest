@@ -128,4 +128,3 @@ export function grid(slices,rows,vertex) {
   }
   return surface(batch.colors,batch.uv,batch.vertices,batch.index)
 }
-

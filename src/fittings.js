@@ -152,4 +152,3 @@ export async function distantFittings(root,lighting,cache=new Map()){
     for(const {part,full,low} of surfaces)part.geometry=distant?low:full
   }
 }
-
