@@ -1,9 +1,39 @@
-import {clamp,smooth,rng,boundaries,wallEdge,resurfaced} from './track.js'
+import {clamp,smooth,rng,boundaries,wallEdge,resurfaced,point,heading} from './track.js'
+
+// Work in world space. A rider round the bend can be across the
+// listener's shoulder even when both bikes are on the same line.
+export function approach(listener,other,sight=0){
+  const a=heading(listener.s),b=heading(other.s)
+  const [x,y,z]=point(listener.s,listener.x,listener.wheelLift)
+  const [u,v,w]=point(other.s,other.x,other.wheelLift)
+  const distance=Math.hypot(u-x,v-y,w-z)
+  const range=Math.max(.65,distance)
+  const dx=(u-x)/range,dy=(v-y)/range,dz=(w-z)/range
+  const forward=angle=>dx*Math.sin(angle)-dz*Math.cos(angle)
+  const right=angle=>dx*Math.cos(angle)+dz*Math.sin(angle)
+  const velocity=(bike,angle)=>{
+    const rise=bike.vy??0
+    const speed=Math.sqrt(Math.max(0,bike.v*bike.v-bike.vx*bike.vx-rise*rise))
+    return speed*forward(angle)+bike.vx*right(angle)+rise*dy
+  }
+  const receiver=velocity(listener,a),source=velocity(other,b)
+  const doppler=clamp((343+receiver)/(343+source),.68,1.46)
+  const facing=forward(a-sight),tail=forward(b)
+  const pan=clamp(right(a-sight),-.89,.89)
+  // The outlet projects backwards. Lose the upper harmonics when a
+  // bike falls behind the helmet or recedes along the road.
+  const close=smooth(5,.93,distance)
+  const direct=.83+.17*tail
+  const volume=direct*(.61+.32*close)*smooth(175,95,distance)/(1+distance*.22)
+  const clarity=(.81+.19*facing)/(1+.008*distance)
+  const rush=close*(.36+Math.min(.54,.058*Math.abs(receiver-source)))*(Math.max(other.v,listener.v)/72)**2
+  return {pan,volume,clarity,doppler,rush}
+}
 
 export function audio(frontages){
   let outside, paths, buffet, wake, passing, scrape
-  let ctx, limiter, output, wind, tires, impact, motor, opponents, slap
-  let lastLanding=-1, lastGear=0, lastTime=-1, lastBump=0
+  let ctx, limiter, output, wind, tires, impact, motor, opponents, rim, vent
+  let lastLanding=-1, lastTime=-1, lastBump=0
   let noise,offset=0
   let inductionSample,breathSample,breathing,cycle
   async function sample(name){
@@ -42,7 +72,10 @@ export function audio(frontages){
     node.connect(destination)
     return node
   }
+  const targets=new WeakMap()
   function vary(param,value,response=.032){
+    if(targets.get(param)===value)return
+    targets.set(param,value)
     param.setTargetAtTime(value,ctx.currentTime,response)
   }
   function airflow(destination,from,to) {
@@ -124,7 +157,8 @@ export function audio(frontages){
       take.start(0,buffer.duration*(seed%17)/17)
     })
     const overrun=gain(body)
-    const outlets=[gain(body,.87),gain(intake,.54),overrun]
+    const combustion=gain(body,.87)
+    const outlets=[combustion,gain(intake,.54),overrun]
     // A bank of successive combustion cycles. Pressure, timing and the
     // reflected pulse in the header vary a little from firing to firing.
     const voices=[]
@@ -178,12 +212,43 @@ export function audio(frontages){
     const gearbox=gain(master)
     whine.connect(gearbox)
     whine.start()
-    let gear=0,lastBlip=-1
-    return (b,volume,stereo,doppler)=>{
-      // A rev match on a downshift is audible even with a closed throttle.
-      if(gear>b.gear)lastBlip=ctx.currentTime
+    // Mechanical engagement reaches the rider through the frame. The
+    // other bikes transmit only the quieter airborne component.
+    const dogs=airflow(master,380,3700*resonance)
+    const lash=airflow(master,74,460*resonance)
+    function strike(sound,strength,t,tail){
+      if(!strength)return
+      const level=sound.node.gain
+      level.cancelScheduledValues(t)
+      level.setValueAtTime(.0001,t)
+      level.linearRampToValueAtTime(strength,t+.002)
+      level.exponentialRampToValueAtTime(.0001,t+tail)
+    }
+    let gear=0,lastBlip=-1,silent=true
+    return (b,reset,{volume=0,pan:stereo=0,doppler=1,clarity=1}={})=>{
+      if(!volume&&silent){gear=0;return}
+      const now=ctx.currentTime
+      if(reset||silent){gear=b.gear;lastBlip=-1}
+      silent=!volume
+      if(gear!==b.gear){
+        const down=gear>b.gear
+        const strength=(seed===881?1:.42)*smooth(3,26,b.v)
+        strike(dogs,.52*strength,now,.048)
+        strike(lash,(down?1.75:1.31)*strength,now+.013,.119)
+        if(down)lastBlip=now
+        else{
+          // Resolve the ignition interruption on the audio clock even
+          // when the display misses the whole 67 ms quickshift.
+          const level=combustion.gain
+          level.cancelScheduledValues(now)
+          level.setValueAtTime(.87,now)
+          level.linearRampToValueAtTime(.09,now+.004)
+          level.setValueAtTime(.09,now+.029)
+          level.linearRampToValueAtTime(.87,now+.061)
+        }
+      }
       gear=b.gear
-      const blip=smooth(.125,.021,ctx.currentTime-lastBlip)
+      const blip=smooth(.125,.021,now-lastBlip)
       const pitch=b.rpm/120*doppler*(1+.033*blip)
       const power=Math.max(b.power,blip*.84)
       vary(take.playbackRate,pitch*(seed===881?2.24:3.76)/244,.011)
@@ -191,11 +256,12 @@ export function audio(frontages){
       const load=.47+.51*power-.17*smooth(.001,.05,b.cut)*(1-blip)
       vary(master.gain,volume*load,b.cut>0?.009:.038)
       vary(pan.pan,stereo)
-      vary(overrun.gain,(1-power)*(.31+1.25*b.brake+.65*b.cut/.067),.023)
-      vary(exhaust.frequency,1190+power*1560+pitch*4+blip*1150,.023)
+      const pumping=smooth(2200,8500,b.rpm)*(1-power)
+      vary(overrun.gain,pumping*(.41+1.25*b.brake+.65*b.cut/.067),.023)
+      vary(exhaust.frequency,clarity*(1190+power*1560+pitch*4+blip*1150),.023)
       vary(intake.frequency,(706+375*power+pitch*2.37)*resonance)
       vary(induction.gain,.15+.42*power,.078)
-      vary(body.gain,4.8+1.4*power-1.45*b.brake)
+      vary(body.gain,4.8+1.4*power-1.45*b.brake+1.6*pumping)
       vary(chatter.node.gain,.205+.19*power+.26*b.brake)
       // Keep the two tracts phase locked. A drifting pitch offset
       // between them makes a steady throttle sound like a flanger.
@@ -232,9 +298,11 @@ export function audio(frontages){
       64:engine([0,240,480],642,.0041,.82)
     }
     wind=airflow(output,58,1060)
+    rim=ctx.createStereoPanner()
+    rim.connect(output)
+    vent=airflow(rim,790,3150)
     tires=airflow(output,565,4200)
     impact=airflow(output,24,168)
-    slap=airflow(output,115,950)
   }
   function unlock(){
     if(!ctx)init()
@@ -244,7 +312,7 @@ export function audio(frontages){
     unlock,
     signal(go,race){
       unlock()
-      // All engines are already under load on the rolling start.
+      // Leave space in the mix for the red-light sequence.
       if(!go&&race){
         this.update(race)
         vary(output.gain,.163,.14)
@@ -269,32 +337,36 @@ export function audio(frontages){
     update(r){
       if(!ctx)return
       const b=r.player
-      if(r.time<lastTime||!r.time){lastLanding=-1;lastGear=b.gear;lastBump=0}
+      const reset=r.time<lastTime
+      if(reset){lastLanding=-1;lastBump=0}
       lastTime=r.time
       for(const bounce of paths)bounce(b)
       const speed=b.v/72
       let draft=0,rush=0,pan=0
       for(const o of r.rivals){
-        const dx=o.x-b.x,dz=o.s-b.s,dist=Math.hypot(dx,dz)
-        const stereo=clamp(dx/(.5+dist),-.86,.86)
-        const closing=((b.v-o.v)*dz+(b.vx-o.vx)*dx)/Math.max(.58,dist)
-        const close=smooth(5,.93,dist)
-        const volume=(.61+.32*close)/(1+dist*.22)
-        opponents[o.number](o,volume,stereo,clamp(1+closing/343,.8,1.2))
+        const dx=o.x-b.x,dz=o.s-b.s
+        if(Math.abs(dz)>205){opponents[o.number](o,reset);continue}
+        const sound=approach(b,o,r.sight)
+        opponents[o.number](o,reset,sound)
         draft=Math.max(draft,smooth(15,2,dz)*smooth(1.63,.5,Math.abs(dx))*smooth(0,1,dz))
-        const gust=close*(.36+Math.min(.54,.058*Math.abs(closing)))
-        rush+=gust
-        pan+=stereo*gust
+        rush+=sound.rush
+        pan+=sound.pan*sound.rush
       }
       const roll=b.load*smooth(.065,0,b.air)
       const pulse=.119*Math.sin(b.s*.289+.926*Math.cos(r.time*4.2))+.121*Math.sin(b.s*.087)+.071*Math.cos(b.s*.79)
       const exposed=.24*b.posture+.23*Math.abs(r.look)+.28*Math.abs(b.hips)+.14*b.brace
       vary(buffet.node.gain,(1.85+2.66*exposed+.95*draft+2.58*pulse+45*r.buffet)*speed**2,.026)
-      motor(b,.806,0,1)
+      motor(b,reset,{volume:.806})
       breathe(b)
       vary(breathing.gain,.72*b.tension+.19*b.posture,.12)
       vary(passing.pan,rush?pan/rush:0)
-      vary(wake.node.gain,Math.min(1,rush)*speed**2)
+      vary(wake.node.gain,Math.min(1.32,rush),.018)
+      // Air spilling around the screen catches one rim of the visor
+      // as the head comes out of the bubble or turns towards the exit.
+      const cross=clamp(.93*b.shoulders-1.35*r.sight+.31*b.flutter,-1,1)
+      vary(rim.pan,cross,.055)
+      vary(vent.node.gain,(.027+.16*exposed+.074*Math.abs(cross))*(1-.43*draft)*speed**2,.044)
+      vary(vent.range.frequency,1500+speed*1510+430*b.flutter)
       vary(wind.node.gain,(.76-.252*draft+1.47*exposed+pulse)*speed**2)
       vary(wind.range.frequency,198+856*speed+1090*exposed+268*pulse)
       let seal=0
@@ -311,11 +383,6 @@ export function audio(frontages){
         impact.node.gain.setValueAtTime(3.7*b.landed,ctx.currentTime)
         impact.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.29)
       }
-      if(lastGear&&lastGear!==b.gear){
-        slap.node.gain.setValueAtTime(b.gear>lastGear?.85:1.17,ctx.currentTime)
-        slap.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.095)
-      }
-      lastGear=b.gear
     }
   }
 }
