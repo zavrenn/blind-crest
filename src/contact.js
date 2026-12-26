@@ -79,7 +79,7 @@ sun.layers.set(5)
 const mask=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false})
 const target=new T.Vector3()
 const handTravel={value:new T.Vector3()}
-function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index,clear=false){
+function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index){
   target.set(0,y,z).applyQuaternion(object.quaternion).add(object.position)
   sun.position.copy(target).addScaledVector(direction,lightDistance)
   sun.zoom=1/radius
@@ -89,26 +89,61 @@ function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index,clear=
   matrix.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
   atlas.viewport.set((index%2)*2048,(index>>1)*2048,2048,2048)
   atlas.scissor.copy(atlas.viewport)
-  atlas.scissorTest=clear
+  atlas.scissorTest=true
   renderer.setRenderTarget(atlas)
   renderer.render(scene,sun)
   atlas.scissorTest=false
 }
-export function bikeShadows(renderer,scene,bike,field,direction,race,shutter){
+const shadowPoses=Array.from({length:count},()=>({
+  time:-Infinity,local:new T.Matrix4(),orientation:new T.Quaternion()
+}))
+const inverse=new T.Matrix4()
+function settled(last,root,b,age,pixels){
+  if(age<=0||age>.086||pixels>85)return false
+  const movement=1.5*last.orientation.angleTo(root.quaternion)+Math.abs(last.heave-b.heave)+
+    Math.abs(last.dive-b.dive)+.32*Math.abs(last.posture-b.posture)+.56*Math.abs(last.legOut-b.legOut)
+  return movement*pixels<.56
+}
+export function bikeShadows(renderer,scene,bike,field,direction,race,shutter,camera){
   handTravel.value.set(0,0,-race.player.v*shutter).applyQuaternion(bike.quaternion)
   scene.overrideMaterial=mask
-  renderer.autoClear=false
-  renderer.setRenderTarget(atlas)
-  renderer.clear(false,true,false)
+  const focal=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
+  const visible=field.map(root=>root.visible)
   for(const [i,rival] of field.entries()){
     const {riderLight,riderTravel,roadGap}=riderLights[i]
     const b=race.rivals[i]??race.player
     roadGap.value=b.wheelLift
     riderTravel.value.set(0,0,-b.v*shutter).applyQuaternion(rival.quaternion)
-    if(rival.visible)drawTile(renderer,scene,direction,rival,riderLight.value,.683,0,riderRadius,(i+1)%count)
-    else riderLight.value.makeScale(0,0,0).setPosition(10,0,0)
+    const last=shadowPoses[i]
+    if(!visible[i]){
+      last.time=-Infinity
+      riderLight.value.makeScale(0,0,0).setPosition(10,0,0)
+      continue
+    }
+    // The orthographic tile cannot contain an object further away
+    // than the diagonal of its frustum plus the machine's radius.
+    let shared=false
+    for(let j=0;j<field.length;j++){
+      field[j].visible=visible[j]&&rival.position.distanceToSquared(field[j].position)<5.5**2
+      if(j!==i&&field[j].visible)shared=true
+    }
+    const pixels=focal/camera.position.distanceTo(rival.position)
+    if(!shared&&b!==race.player&&settled(last,rival,b,race.elapsed-last.time,pixels)){
+      // Reproject the cached silhouette with the live chassis. Release
+      // it as soon as the pose change is large enough to resolve.
+      riderLight.value.multiplyMatrices(last.local,inverse.copy(rival.matrixWorld).invert())
+      continue
+    }
+    drawTile(renderer,scene,direction,rival,riderLight.value,.683,0,riderRadius,(i+1)%count)
+    last.time=shared?-Infinity:race.elapsed
+    last.local.multiplyMatrices(riderLight.value,rival.matrixWorld)
+    last.orientation.copy(rival.quaternion)
+    last.heave=b.heave
+    last.dive=b.dive
+    last.posture=b.posture
+    last.legOut=b.legOut
   }
-  renderer.autoClear=true
+  for(let i=0;i<field.length;i++)field[i].visible=visible[i]
   scene.overrideMaterial=null
 }
 
@@ -116,7 +151,7 @@ export function bikeShadows(renderer,scene,bike,field,direction,race,shutter){
 // cockpit view. Keep the full 2048 pixels across the controls.
 export function cockpitShadow(renderer,scene,bike,direction){
   scene.overrideMaterial=mask
-  drawTile(renderer,scene,direction,bike,chaser,.961,-.361,.724,0,true)
+  drawTile(renderer,scene,direction,bike,chaser,.961,-.361,.724,0)
   scene.overrideMaterial=null
 }
 

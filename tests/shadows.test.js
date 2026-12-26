@@ -1,0 +1,55 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {bikeShadows,riderLights} from '../src/contact.js'
+import {newRace} from '../src/race.js'
+
+test('only isolated shadows with subpixel pose changes can follow a cached projection',()=>{
+  const scene=new T.Scene(),bike=new T.Group(),race=newRace()
+  const camera=new T.PerspectiveCamera(60,1,.1,1000)
+  const sun=new T.Vector3(1,2,1).normalize()
+  const field=[-100,-70,-3,0].map(z=>{
+    const root=new T.Group()
+    root.position.z=z
+    scene.add(root)
+    return root
+  })
+  const renders=[]
+  const renderer={
+    domElement:{height:1080},
+    setRenderTarget(atlas){
+      assert.ok(atlas.scissorTest&&atlas.scissor.equals(atlas.viewport))
+    },
+    render(){
+      renders.push(field.map(root=>root.visible))
+    }
+  }
+  function frame(){
+    scene.updateMatrixWorld()
+    renders.length=0
+    race.elapsed+=.016
+    const visible=field.map(root=>root.visible)
+    bikeShadows(renderer,scene,bike,field,sun,race,1/408,camera)
+    assert.deepEqual(field.map(root=>root.visible),visible)
+    return renders.length
+  }
+  assert.equal(frame(),4)
+  assert.deepEqual(renders[0],[true,false,false,false])
+  assert.deepEqual(renders[3],[false,false,true,true])
+  const centre=()=>field[0].position.clone().applyMatrix4(riderLights[0].riderLight.value)
+  const before=centre()
+  field[0].position.z-=1.2
+  assert.equal(frame(),2)
+  assert.ok(centre().distanceTo(before)<1e-8)
+  field[0].rotation.z=.27
+  assert.equal(frame(),3)
+  field[1].position.z=-99
+  assert.equal(frame(),4)
+  field[1].visible=false
+  assert.equal(frame(),3)
+  field[1].visible=true
+  field[1].position.z=-66
+  assert.equal(frame(),3)
+  race.elapsed=0
+  assert.equal(frame(),4)
+})

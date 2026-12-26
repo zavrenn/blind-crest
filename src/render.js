@@ -743,7 +743,7 @@ export function cameraRig(canvas,maps) {
     // probe. Populate it before the first road draw and keep it in sync.
     moving.visible=world.visible=false
     mark?.('shadows')
-    bikeShadows(renderer,scene,bike,pack.children,skyDir,race,shutter)
+    bikeShadows(renderer,scene,bike,pack.children,skyDir,race,shutter,camera)
     moving.visible=world.visible=true
     pack.children.at(-1).visible=!!exterior
     helmet.visible=!exterior
