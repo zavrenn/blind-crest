@@ -59,6 +59,29 @@ test('overlapping bikes can occupy both sides and clear independently',()=>{
   assert.deepEqual(sides(),[false,false])
 })
 
+test('proximity warnings lead fast passes on either side and ignore bikes following in line',()=>{
+  const r=standingStart(),read=raceTiming(r),[a,b,c]=r.rivals
+  Object.assign(r.player,{s:100,v:52,x:0})
+  Object.assign(a,{s:92,v:68,x:-1.3})
+  Object.assign(b,{s:94,v:64,x:1.4})
+  Object.assign(c,{s:96,v:72,x:.2})
+  function sides(){
+    const {closingLeft,left,closingRight,right}=read()
+    return [closingLeft,left,closingRight,right]
+  }
+  assert.deepEqual(sides(),[true,false,true,false])
+  b.vx=-5 // Pulling back in behind us.
+  a.s=98
+  assert.deepEqual(sides(),[false,true,false,false])
+  a.s=104
+  b.vx=0
+  b.v=53
+  assert.deepEqual(sides(),[false,false,false,false])
+  b.v=72
+  b.s=85
+  assert.deepEqual(sides(),[false,false,false,false])
+})
+
 test('the live gap follows all three rivals and switches to second place when leading',()=>{
   const r=rollingStart(),p=r.player,read=raceTiming(r),at30Hz=raceTiming(r)
   for(let i=1;i<=30;i++){

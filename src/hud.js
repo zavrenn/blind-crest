@@ -49,7 +49,7 @@ export function raceTiming(race){
   return ()=>{
     const {time,player:p}=race
     const leading=p.position===1
-    let next,left=false,right=false
+    let next,left=false,right=false,closingLeft=false,closingRight=false
     for(const b of race.riders){
       const record=marks.get(b)
       const from=record.s
@@ -62,10 +62,20 @@ export function raceTiming(race){
       if(leading){
         if(!next||b.position<next.position)next=b
       }else if(b.position<p.position&&(!next||b.position>next.position))next=b
-      const dx=b.x-p.x
-      if(Math.abs(b.s-p.s)<2.05&&Math.abs(dx)>.3){
+      const dx=b.x-p.x,behind=p.s-b.s
+      if(Math.abs(behind)<2.05&&Math.abs(dx)>.3){
         if(dx<0)left=true
         else right=true
+      }else if(behind>=2.05&&behind<24&&Math.abs(dx)>.58){
+        // A fast pass can be over in a few frames. Give up to half
+        // a second of notice only once the passing side is apparent.
+        const closing=b.v-p.v
+        if(closing<=2||behind>=2.05+.5*closing)continue
+        const until=Math.min(.25,(behind-2.05)/closing)
+        if(Math.sign(dx)*(dx+until*(b.vx-p.vx))>.58){
+          if(dx<0)closingLeft=true
+          else closingRight=true
+        }
       }
     }
     last=time
@@ -81,7 +91,7 @@ export function raceTiming(race){
       const fraction=(back.s-m)/Math.min(1,front.s-m)
       gap=time-at[m]-(end-at[m])*fraction
     }
-    return {number:next.number,leading,gap:Math.max(0,gap),metres,left,right}
+    return {number:next.number,leading,gap:Math.max(0,gap),metres,left,right,closingLeft,closingRight}
   }
 }
 
@@ -112,6 +122,14 @@ export function createHUD(root,assist){
   function text(node,value){
     if(node.textContent!==value)node.textContent=value
   }
+  function proximity(node,side,alongside,closing){
+    node.toggleAttribute('hidden',!assist.traffic)
+    const state=assist.traffic&&(alongside?'alongside':closing?'closing':'')
+    node.classList.toggle('near',!!state)
+    if(!state||node.dataset.state===state)return
+    node.dataset.state=state
+    node.setAttribute('aria-label','Rider '+state+' on the '+side)
+  }
   return (race,history)=>{
     if(current!==race){
       current=race
@@ -133,8 +151,8 @@ export function createHUD(root,assist){
     const time=clockText(race.time-(race.gateTime??0))
     text(clock,time.slice(0,-4))
     text(fraction,time.slice(-4))
-    left.classList.toggle('near',assist.traffic&&info.left)
-    right.classList.toggle('near',assist.traffic&&info.right)
+    proximity(left,'left',info.left,info.closingLeft)
+    proximity(right,'right',info.right,info.closingRight)
     const p=race.player,at=race.time<0?race.gate:p
     const g=race.time<0?gateGuidance(at):guidance(p,previous)
     previous=g

@@ -36,9 +36,11 @@ Press X to choose a practice section or retry the current one. Use LB to change 
 
 **Touch** — Hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view. With the HUD off, the controls still respond in the same places, including pause at the upper right.
 
-The HUD shows your position, elapsed time and gap to the rider ahead. When you lead, it shows the gap to second place. Side chevrons warn you when another rider draws level. The map rotates with your direction of travel and opens out at speed. Pause for the full course.
+The HUD shows your position, elapsed time and gap to the rider ahead. When you lead, it shows the gap to second place. The map rotates with your direction of travel and opens out at speed. Pause for the full course.
 
-Open **Assists** before a race or while paused to choose the map, corner preview, recommended speeds, braking, turn-in, acceleration, speed and gear, and alongside warnings independently. The distance and recommended speed refer to turn-in until you enter the bend, then to the apex. The cues use the simulated racing line and your current approach speed. They leave you in control. H hides the HUD without changing your saved choices.
+Open **Assists** before a race or while paused to choose the map, corner preview, recommended speeds, braking, turn-in, acceleration, speed and gear, and proximity warnings independently. H hides the HUD without changing your saved choices.
+
+The distance and recommended speed refer to turn-in until you enter the bend, then to the apex. The cues use the simulated racing line and your current approach speed. A single white chevron warns of a rider closing quickly on that side. Two chevrons mean a bike is alongside.
 
 ## Riding the opening section
 

@@ -130,9 +130,12 @@ body[data-clean] :is(#hud,#coach),body.play[data-clean] #countdown .signal{displ
 }
 .alongside::after{left:.87em;opacity:.52}
 .alongside.near{opacity:1;visibility:visible}
+.alongside[data-state="closing"]{color:#fff}
+.alongside[data-state="closing"]::after{display:none}
+.alongside.near[data-state="closing"]{opacity:.78}
 @media(prefers-reduced-motion:no-preference){
   .alongside{transition:opacity .22s,visibility 0s .22s}
-  .alongside.near{transition:opacity .12s}
+  .alongside.near{transition:opacity .09s}
 }
 #coach{position:fixed;top:var(--hud-top);left:var(--hud-left);display:grid;gap:.4em;font:bold clamp(12px,1.15vw,18px) Arial;background:#090c12bf;padding:.7em 1em;border-left:3px solid #e0ff34;pointer-events:none}
 #coach strong{font-weight:1000;color:#e0ff34;font-size:.83em;text-transform:uppercase;letter-spacing:.08em}
