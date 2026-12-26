@@ -72,14 +72,15 @@ export function bend(material,clock,flex,rooted=true){
   }
 }
 
-function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd){
+function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd,slope){
   const [x,y,z]=p, dx=w*.5*Math.cos(angle), dz=w*.5*Math.sin(angle)
   const tx=Math.sin(angle)*tilt,tz=-Math.cos(angle)*tilt
   const radius=.84+rnd()*.3
   const l=.23*(2*rnd()-1)*h
   const u=.5*(variant%2),v=.5-.5*Math.floor(variant/2)
-  b.quad([x-dx*radius,y,z-dz*radius],[x+dx*radius,y,z+dz*radius],
-    [x+dx+tx,y+h+l,z+dz+tz],[x-dx+tx,y+h-l,z-dz+tz],
+  const rise=slope?dx*slope.x+dz*slope.z:0
+  b.quad([x-dx*radius,y-rise*radius,z-dz*radius],[x+dx*radius,y+rise*radius,z+dz*radius],
+    [x+dx+tx,y+h+l+rise,z+dz+tz],[x-dx+tx,y+h-l-rise,z-dz+tz],
     c,.498,.498,u+.001,v+.001,c.clone().multiplyScalar(shadow))
 }
 
@@ -181,13 +182,14 @@ export function planting(section,from,to,heights){
   const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
   const green=color(0x9faf78),gold=color(0xffde87),dark=color(0x97a799)
   const jitter=()=>2*rand()-1
-  const clump=(batch,p,w,h,shade,n)=>{
+  const clump=(batch,p,w,h,shade,n,slope)=>{
     const a=rand()*TAU
     // Short grass bends over its height, even on a broad patch of bank.
     const reach=batch===grass?Math.min(w,h):w
     for(let i=0;i<n;i++){
       const head=[p[0]+w*.11*jitter(),p[1]+h*.07*jitter(),p[2]+w*.11*jitter()]
-      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*reach*.36,shade,batch===grass?.36:.235,rand()*4|0,rand)
+      if(slope)head[1]+=(head[0]-p[0])*slope.x+(head[2]-p[2])*slope.z
+      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*reach*.36,shade,batch===grass?.36:.235,rand()*4|0,rand,slope)
     }
   }
   const local=buildings.filter(([s])=>s>from-45&&s<to+45)
@@ -198,6 +200,16 @@ export function planting(section,from,to,heights){
       const p=landPoint(heights,s,side*(width(s)+d))
       p[1]+=h
       return p
+    }
+    // Let the roots follow the bank across the width of each spray.
+    // Estimate the tangent over the footprint, including the road grade.
+    const along=new T.Vector3(),across=new T.Vector3(),end=new T.Vector3()
+    function bank(s,d){
+      along.fromArray(field(s+.5,d)).sub(end.fromArray(field(s-.5,d)))
+      across.fromArray(field(s,d+.5)).sub(end.fromArray(field(s,d-.5)))
+      const n=along.cross(across)
+      if(Math.abs(n.y)<.1)return
+      return n.multiplyScalar(-1/n.y).clampScalar(-.8,.8)
     }
     const room=(s,x,pad)=>local.every(([u,y,w,h])=>
       Math.abs(u-s)>w/2+pad||Math.abs(y-x)>h/2+pad+.7)
@@ -799,9 +811,17 @@ export function planting(section,from,to,heights){
       if(s>24560&&s<34412&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
-      clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
-      if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
-      else if(wooded(s,side)&&!cleared(s,side)){
+      clump(grass,field(s,d,-.14),.84+rand()*.78,(.53+.48*rand())*(pasture?.39:1),tint,4,bank(s,d))
+      if(mountain(s)){
+        const offset=1.8+rand()*Math.min(10,reach-1.8)
+        const p=field(s,offset,-.23)
+        // Sheltered thickets give way to short, dry growth. Carry the
+        // change across section boundaries in the bank coordinates.
+        const size=.79+.28*Math.sin(s*.067+side+offset*.21)
+          +.17*Math.sin(.274*s+offset*.63)+.11*Math.cos(s*.483+side)
+        const hue=dark.clone().lerp(gold,.31*(1.35-size))
+        clump(scrub,p,.38+1.43*size,.39+(.41+rand())*size,hue,4,bank(s,offset))
+      }else if(wooded(s,side)&&!cleared(s,side)){
         const shrub=Math.min(reach,5+rand()*11)
         if(clear(s,shrub,1.8))clump(leaves,field(s,shrub,-.27),3.5,2.28+rand()*2,green,4)
       }

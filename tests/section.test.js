@@ -107,6 +107,23 @@ test('field rows meet the graded hillside and keep their positions between loads
   b.dispose()
 })
 
+test('the planted part of each grass and gorse spray follows a steep bank',()=>{
+  const from=45120,{meshes}=transfer(from)
+  const p=new T.Vector3(),q=new T.Vector3()
+  for(const name of ['tufts','gorse']){
+    const mesh=meshes.find(m=>m.name===name)
+    const positions=mesh.attributes.find(([key])=>key==='position')[1]
+    // The outer tips of each fan overhang the stems at its foot.
+    for(let i=0;i<positions.length;i+=12){
+      for(const t of [.2,.8]){
+        p.fromArray(positions,i).lerp(q.fromArray(positions,i+3),t)
+        const [s,x]=roadCoordinates(from+sectionLength/2,p.x,p.z)
+        assert.ok(p.y-landPoint(heights,s,x)[1]<.06)
+      }
+    }
+  }
+})
+
 function transfer(from){
   const data=buildSection(from,{heights,finishes})
   const packet=structuredClone(data,{transfer:buffers(data)})
