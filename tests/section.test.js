@@ -58,6 +58,20 @@ function transfer(from){
   return packet
 }
 
+test('the pit boards end on the exit post and the lettering spans complete bays',()=>{
+  const {meshes}=transfer(160)
+  const {position,uv}=Object.fromEntries(meshes.find(m=>m.name==='print').attributes)
+  assert.equal(position.length,4*4*3)
+  for(let j=0;j<4;j++){
+    for(const [corner,end] of [0,1,1,0].entries()){
+      const i=j*4+corner
+      const [s]=roadCoordinates(160,position[3*i],position[3*i+2])
+      assert.ok(Math.abs(s-160-2*(j+end))<.01)
+      assert.ok(Math.abs(uv[i*2]-(.002+.996*(j+end)/4))<1e-6)
+    }
+  }
+})
+
 test('a transferred race section retains its road, spectators and visibility bounds',()=>{
   const {meshes,ridges,marshal}=transfer(FINISH-sectionLength)
   assert.ok(marshal.grip.every(Number.isFinite))

@@ -152,22 +152,33 @@ function bridge({trim,print},s){
 
 function pits(batch,from,to){
   const {trim,print,asphalt,window}=batch
+  const fenceStart=60640,fenceEnd=168
   const random=rng(7568+from)
   const palette=[0x323039,0x27436b,0xddddce,0x9c2c1e,0xd38931,0x1b2024].map(color)
   for(let s=from;s<to;s+=2){
-    if(s>=240&&s<60640)continue
+    if(s>=240&&s<fenceStart)continue
     const p=(t,d,y)=>point(s+t,-width(s+t)-d,y)
-    const inner=u=>s>60600?9:Math.max(0,Math.min(12,(245-s-u)*.14))
+    const inner=u=>s>=fenceStart?9:Math.max(0,Math.min(12,(245-s-u)*.14))
     asphalt.quad(p(0,.013,.002),p(0,inner(0)+.1,.002),p(2,inner(2)+.1,.002),p(2,.013,.002),ivory,3,.59,0,s/3.4)
-    if(s<170||s>60600){
-      trim.line(p(0,.57,.1),p(0,.57,2.77),.042,steel)
+    if(s<fenceEnd||s>=fenceStart){
+      // Four fence bays share a board. Carry the backing all the way
+      // to the ground even where the inflatable pads end before it.
+      trim.line(p(0,.57,0),p(0,.57,2.77),.042,steel)
+      if(s+2===fenceEnd)trim.line(p(2,.57,0),p(2,.57,2.77),.042,steel)
+      trim.quad(p(0,.2,0),p(2,.2,0),p(2,.2,1.18),p(0,.2,1.18),graphite)
+      trim.quad(p(0,.2,1.18),p(2,.2,1.18),p(2,.65,1.18),p(0,.65,1.18),steel)
+      if(s===fenceStart||s+2===fenceEnd){
+        const t=s===fenceStart?0:2
+        trim.quad(p(t,.2,0),p(t,.65,0),p(t,.65,1.18),p(t,.2,1.18),graphite)
+      }
       for(const y of [1.28,2.77])trim.line(p(0,.57,y),p(2,.57,y),.032,steel)
       for(let j=0;j<9;j++){
         const y=1.21+j*.178
         trim.line(p(0,.57,y),p(2,.57,y),.009,ironWire,.009,3)
         trim.line(p(j*.22,.57,1.19),p(j*.22,.57,2.77),.009,ironWire,.009,3)
       }
-      if(s%8===0)sign(print,pitBoards[s/8%pitBoards.length],p(0,.17,.15),p(8,.17,.15),p(8,.17,1.12),p(0,.17,1.12))
+      sign(print,pitBoards[Math.floor(s/8)%pitBoards.length],
+        p(0,.17,.15),p(2,.17,.15),p(2,.17,1.12),p(0,.17,1.12),s%8/8,.25)
     }
     if(s>=16&&s<134){
       const a=heading(s)
