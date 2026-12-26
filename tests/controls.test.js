@@ -160,6 +160,32 @@ test('bar pressure releases promptly but the bike takes time to roll back',()=>{
   assert.ok(r.player.lean>baseline.player.lean+.1)
 })
 
+test('larger stick corrections move further without rolling harder on release',()=>{
+  const start=newRace(),open={gas:1,brake:0,steer:0}
+  while(start.time<3)step(start,open)
+  for(const side of [-1,1]){
+    let previous=0
+    for(const amount of [.25,.55,.8,1]){
+      const r=structuredClone(start),straight=structuredClone(start)
+      const steer=stick(side*amount)
+      let lean=0,opposite=0,travel=0
+      for(let i=0;i<2/STEP;i++){
+        step(r,i*STEP<.35?{...open,steer}:open)
+        step(straight,open)
+        const angle=side*(r.player.lean-straight.player.lean)
+        lean=Math.max(lean,angle)
+        opposite=Math.max(opposite,-angle)
+        travel=Math.max(travel,side*(r.player.x-straight.player.x))
+      }
+      assert.equal(r.result,'')
+      assert.ok(opposite>0&&opposite<lean)
+      assert.ok(travel>previous)
+      previous=travel
+    }
+    assert.ok(previous>1)
+  }
+})
+
 test('a free front tyre cannot apply a steering couple to the chassis',()=>{
   const r=newRace()
   r.player.frontLoad=0

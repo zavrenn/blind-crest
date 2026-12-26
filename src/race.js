@@ -318,7 +318,11 @@ function steer(b, sideSpeed, dt) {
   const target=v*lineSlope(s)+sideSpeed
   const turn=v*v*lineBend(s)
   const mismatch=g*Math.tan(b.lean)+gravityAssist-turn
-  const correction=clamp((target-vx-.21*mismatch)*3.1,-7,7)
+  // When the player tips away from the bend's natural lean, allow
+  // more time to arrest the drift and ease into the correction limit.
+  const leadOut=.21+(b.number?0:.14*smooth(1,4,Math.abs(mismatch)))
+  const change=(target-vx-leadOut*mismatch)*3.1
+  const correction=b.number?clamp(change,-7,7):5.4*Math.tanh(change/5.4)
   const aim=clamp(speed*speed*bend/(1-bend*error)+correction-gravityAssist,-17.8,17.8)
   const lean=Math.atan(aim/g)*smooth(0,7,v)
   const rate=2.24-.72*smooth(33,69,v)
@@ -889,10 +893,10 @@ export function step(race, input, dt=STEP) {
   // A light touch chooses a line on the straights. Sustained cornering
   // takes deliberate pressure, leaving the entry and exit to the rider.
   const effort=steeringEffort(p)
-  // Relax the bar promptly when swapping sides. The roll inertia and
-  // front load in steer() still set the actual rate of direction change.
+  // Ease out of a hard push without delaying small trims or reversals.
   const reverse=race.pressure*input.steer<0
-  race.pressure=damp(race.pressure,input.steer,reverse?19:13.6,dt)
+  const release=reverse?0:smooth(0,.5,Math.abs(race.pressure)-Math.abs(input.steer))
+  race.pressure=damp(race.pressure,input.steer,19-6*release,dt)
   race.effort=damp(race.effort,effort,effort?12:6,dt)
   const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
   steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
