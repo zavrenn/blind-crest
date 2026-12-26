@@ -9,22 +9,43 @@
   <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Blind Crest. Race three riders. Enter to start, B to practice, M to choose a section. Hold W for throttle, S for brakes, A and D to steer, Q and E for fine adjustments. H toggles the race HUD. R restarts and Escape pauses."></canvas>
+  <canvas id="game" aria-label="Blind Crest. Race three riders. Left and right to select a race, Enter to start, B to practice, M to choose a section. Hold W for throttle, S for brakes, A and D to steer, Q and E for fine adjustments. H toggles the race HUD. R restarts and Escape pauses."></canvas>
   <section id="load"><div><span class="flag"></span>BLIND CREST</div><progress max="100" value="0"></progress><small></small></section>
-  <div id="intro" hidden>
-    <div class="event">
-      <div class="details">Mountain Course <i></i> 60.72 km <i></i> 4 riders</div>
+  <main id="intro" hidden>
+    <header>
       <div id="wordmark"><span class="flag"></span>BLIND CREST</div>
-    </div>
-    <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="/licenses.txt" target="_blank" rel="noopener">Copernicus DEM &amp; credits</a></div>
-    <div class="start">
-      <div class="actions">
-        <button id="practice" class="secondary" aria-haspopup="dialog"><kbd>M</kbd> Practice</button>
-        <button id="launch">Start race <svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h6l6 8-6 8H2l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor"/></svg></button>
+      <div class="location">Isle of Man <i></i> Mountain Course</div>
+    </header>
+    <div class="route">
+      <canvas aria-label="Selected route on the Mountain Course"></canvas>
+      <div aria-live="polite" aria-atomic="true">
+        <div class="event-meta"><span></span><i></i>4 riders</div>
+        <h2></h2>
+        <div class="itinerary"><span class="origin"></span><svg viewBox="0 0 24 14" aria-label="to" role="img"><path d="M0 7h22M16 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="destination"></span></div>
       </div>
-      <div class="keys"><span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Q</kbd><kbd>E</kbd> Fine steer</span></div>
-      <div class="pad-keys">RT Gas &nbsp; LT Brake &nbsp; Left stick Steer</div>
     </div>
+    <div class="selection">
+      <div class="formats" role="group" aria-label="Race format">
+        <button>Sprints</button><button>Sectors</button><button>Full Course</button>
+      </div>
+      <div class="races" role="group" aria-label="Choose race"></div>
+      <dl aria-live="polite">
+        <div><dt>Distance</dt><dd id="distance"></dd></div>
+        <div><dt>Est. time</dt><dd id="estimate"></dd></div>
+        <div><dt>Personal best</dt><dd id="best"></dd></div>
+      </dl>
+      <button id="launch">Quick Race <svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 2h6l6 8-6 8H2l6-8zm10 0h6l6 8-6 8h-6l6-8z" fill="currentColor"/></svg></button>
+    </div>
+    <footer>
+      <div class="credits"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="/licenses.txt" target="_blank" rel="noopener">Copernicus DEM &amp; credits</a></div>
+      <div class="keys"><span><kbd>←</kbd><kbd>→</kbd> Race</span><span><kbd>W</kbd> Throttle</span><span><kbd>S</kbd> Brake</span><span><kbd>A</kbd><kbd>D</kbd> Steer</span><span><kbd>Q</kbd><kbd>E</kbd> Fine steer</span></div>
+      <div class="pad-keys">← → Format &nbsp; ↑ ↓ Race &nbsp; A Start &nbsp; RT Gas &nbsp; LT Brake &nbsp; Left stick Steer</div>
+    </footer>
+  </main>
+  <div id="tools">
+    <button id="practice" class="secondary" aria-haspopup="dialog"><kbd>M</kbd> Practice</button>
+    <button id="options" class="secondary" aria-haspopup="dialog"><kbd>RB</kbd>Assists</button>
+    <button id="hud-toggle" aria-keyshortcuts="H" aria-label="Race HUD" aria-pressed="true"><kbd>H</kbd> HUD <span></span></button>
   </div>
   <div id="countdown" hidden>
     <div class="signal">
@@ -70,7 +91,8 @@
     <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
     <div class="actions"><button id="next"></button><button id="alternate" class="secondary"><kbd></kbd><span></span></button>
-    <button id="choose" class="secondary" aria-haspopup="dialog"><kbd>LB</kbd>Sections</button></div></div>
+    <button id="choose" class="secondary" aria-haspopup="dialog"><kbd>LB</kbd>Sections</button>
+    <button id="race-menu" class="secondary"><kbd>R</kbd>Race menu</button></div></div>
     <aside id="overview">
       <div class="map-caption"><strong>Mountain Course</strong><span></span></div>
       <canvas aria-label="Full course and rider positions"></canvas>
@@ -92,8 +114,7 @@
       <p class="pad-tip">↑ ↓ Select &nbsp; ← → Adjust &nbsp; A Ride &nbsp; B Back<br>Hold LB for 1 m steps or RB for 1 km.</p></div>
     </form>
   </dialog>
-  <div id="staging" hidden role="status"><span class="flag"></span>Preparing section</div>
-  <button id="options" class="secondary" aria-haspopup="dialog"><kbd>RB</kbd>Assists</button>
+  <div id="staging" hidden role="status"><span class="flag"></span><span></span></div>
   <dialog id="assists" aria-labelledby="assists-title">
     <form method="dialog">
       <h2 id="assists-title"><span class="flag"></span>Riding assists</h2>
@@ -109,7 +130,6 @@
       <button>Done</button>
     </form>
   </dialog>
-  <button id="hud-toggle" aria-keyshortcuts="H" aria-label="Race HUD" aria-pressed="true"><kbd>H</kbd> HUD <span></span></button>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

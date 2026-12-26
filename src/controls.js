@@ -50,14 +50,7 @@ function menuDirection(pad){
   return x>0?'right':'left'
 }
 
-export function padDialog(dialog,pad,prev,now){
-  if(pad.back&&!prev?.back)return dialog.close()
-  const field=dialog.ownerDocument.activeElement
-  if(pad.start&&!prev?.start){
-    if(field.type==='checkbox'||field.tagName==='BUTTON')field.click()
-    else dialog.querySelector('form').requestSubmit()
-    return
-  }
+export function padDirection(pad,prev,now){
   const dir=menuDirection(pad)
   if(!dir)return
   const repeat=prev&&menuDirection(prev)===dir
@@ -66,6 +59,19 @@ export function padDialog(dialog,pad,prev,now){
     return
   }
   pad.repeatAt=now+(repeat?95:390)
+  return dir
+}
+
+export function padDialog(dialog,pad,prev,now){
+  if(pad.back&&!prev?.back)return dialog.close()
+  const field=dialog.ownerDocument.activeElement
+  if(pad.start&&!prev?.start){
+    if(field.type==='checkbox'||field.tagName==='BUTTON')field.click()
+    else dialog.querySelector('form').requestSubmit()
+    return
+  }
+  const dir=padDirection(pad,prev,now)
+  if(!dir)return
   if(dir==='up'||dir==='down'){
     const items=Array.from(dialog.querySelectorAll('select,input,button:enabled'))
     const i=items.indexOf(field),step=dir==='up'?-1:1

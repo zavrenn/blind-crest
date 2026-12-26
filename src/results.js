@@ -2,17 +2,24 @@ import {boards,CREST,BEND_EXIT,TURN_IN} from './track.js'
 import {clockText,speedText} from './hud.js'
 
 const session=new Map()
+const bestKey=kind=>'blind-crest:mountain:best:'+kind
 
 // Compare at the same precision as the timing display. Keep a session
 // best even if the browser blocks storage for this page.
-export function personalBest(kind,seconds){
-  const key='blind-crest:mountain:best:'+kind
-  const time=Math.round(seconds*1000)
+export function bestMillis(kind){
+  const key=bestKey(kind)
   let best=session.get(key)??Infinity
   try{
     const stored=Number(localStorage.getItem(key))
     if(Number.isSafeInteger(stored)&&stored>0)best=Math.min(best,stored)
   }catch{}
+  return best
+}
+
+export function personalBest(kind,seconds){
+  const key=bestKey(kind)
+  const time=Math.round(seconds*1000)
+  const best=bestMillis(kind)
   if(time<best){
     session.set(key,time)
     try{localStorage.setItem(key,String(time))}catch{}

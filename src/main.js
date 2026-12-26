@@ -7,11 +7,12 @@ import {debris} from './debris.js'
 import {wildlife} from './wildlife.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
-import {keyMap,readControls,readPad,touchSteer,padDialog} from './controls.js'
+import {keyMap,readControls,readPad,touchSteer,padDialog,padDirection} from './controls.js'
 import {FINISH} from './track.js'
 import {clockText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
 import {practiceGates,practicePicker,sectionLabel} from './practice.js'
+import {raceMenu} from './race-menu.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -19,8 +20,16 @@ const input={gas:0,brake:0,steer:0}
 // cannot release a second binding still held on the same control.
 const held=new Map()
 const arrows=document.querySelectorAll('#touch button')
-let pad, padIndex=-1, usingPad=false
-let race=standingStart(),mode='loading',dirty=true,then=0,bank=0,coasting=false
+let pad, padIndex=-1, usingPad=false,previewId=0
+const races=raceMenu($('#intro'),async event=>{
+  // Stay interactive while the scenery worker prepares the selected grid.
+  const id=++previewId
+  await prepareCourse(event.from)
+  if(mode!=='ready'||id!==previewId)return
+  race=standingStart(event)
+  dirty=true
+})
+let race=standingStart(races.current),mode='loading',dirty=true,then=0,bank=0,coasting=false
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
@@ -95,6 +104,7 @@ function pauseHelp(){
 }
 function shortcuts(){
   $('#practice kbd').textContent=usingPad?'X':'M'
+  $('#race-menu kbd').textContent=usingPad?'Y':'R'
   $('#alternate kbd').textContent=race.practice?(usingPad?'Y':'R'):(usingPad?'X':'M')
   $('#hud-toggle kbd').textContent=usingPad?'View':'H'
   if(mode==='paused')$('#result p').textContent=pauseHelp()
@@ -123,7 +133,9 @@ function changeMode(state,time=performance.now()) {
   document.body.className=state
   document.body.classList.toggle('finished',coasting)
   $('#intro').hidden=mode!=='ready'
+  if(mode==='ready')races.update()
   $('#staging').hidden=mode!=='staging'
+  if(mode==='staging')$('#staging span:last-child').textContent=race.event?'Preparing '+race.event.name:'Preparing section'
   coach.hidden=!race.practice||(mode!=='play'&&mode!=='countdown')
   if(!coach.hidden)practiceDistance()
   countdown.hidden=true
@@ -152,12 +164,13 @@ function changeMode(state,time=performance.now()) {
     $('#next').textContent=paused?'Resume':race.practice?'Retry':'Race again'
     $('#alternate span').textContent=race.practice?'Race menu':'Practice'
     $('#choose').hidden=!race.practice
+    $('#race-menu').hidden=!!race.practice
     shortcuts()
   }
   dirty=true
   then=time
 }
-function reset(){if(mode!=='loading')setRun(standingStart(),false)}
+function reset(){if(mode!=='loading')setRun(standingStart(races.current),false)}
 function signal(n){
   countdown.dataset.count=n
   count.textContent=n?(race.standing?'':n):'GO!'
@@ -166,6 +179,7 @@ function signal(n){
 }
 const nextFrame=()=>new Promise(requestAnimationFrame)
 async function setRun(next,play){
+  previewId++
   race=next
   bank=0
   const pending=prepareCourse(race.player.s)
@@ -204,7 +218,8 @@ skip.onclick=skipIntro
 function start(practice=false){
   if(mode==='ready'||mode==='end'||practice){
     audioEngine.unlock()
-    setRun(practice?practiceStart(selected):standingStart(),true)
+    const event=mode==='end'?race.event:races.current
+    setRun(practice?practiceStart(selected):standingStart(event),true)
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')
@@ -316,7 +331,8 @@ function pollController(now){
   const hud=pad.hud&&!prev?.hud
   const options=pad.rb&&!prev?.rb&&(mode==='ready'||mode==='paused')
   const sectionsKey=pad.lb&&!prev?.lb&&race.practice&&(mode==='paused'||mode==='end')
-  if(go||menu||practice||restart||hud||options||sectionsKey||pad.steer||pad.brake)usePad(true)
+  const direction=mode==='ready'&&padDirection(pad,prev,now)
+  if(go||menu||practice||restart||hud||options||sectionsKey||direction||pad.steer||pad.brake)usePad(true)
   if(hud)toggleHUD()
   if(restart)reset()
   else if(options)assists.showModal()
@@ -324,6 +340,7 @@ function pollController(now){
   else if(practice)practiceBend()
   else if(menu&&(mode==='play'||mode==='countdown'))pause()
   else if(menu||go)launch()
+  else if(direction)races.navigate(direction)
 }
 addEventListener('gamepadconnected',e=>{
   if(e.gamepad.mapping==='standard'){
@@ -344,6 +361,7 @@ addEventListener('keydown',e=>{
     toggleHUD()
   }
   if(go||e.code in keyMap||e.code==='KeyR'||e.code==='KeyB')usePad(false)
+  if(mode==='ready'&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))return races.move(keyMap[e.code])
   if(e.code==='KeyB')practiceBend()
   if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
     e.preventDefault()
@@ -370,6 +388,7 @@ addEventListener('resize',()=>{
 $('#launch').onclick=$('#next').onclick=launch
 $('#practice').onclick=$('#choose').onclick=chooseSection
 $('#alternate').onclick=()=>race.practice?reset():chooseSection()
+$('#race-menu').onclick=reset
 $('#pause').onclick=pause
 for(const b of arrows){
   const control=b.dataset.control
@@ -439,6 +458,7 @@ async function main(){
     gap=0
     await next(progress.value+1.8)
   }
+  await prepareCourse(race.player.s)
   changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
     tester=(await import('./review.js')).review(()=>race,({frame,timing})=>{

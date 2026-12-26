@@ -166,7 +166,7 @@ export function drawMini(canvas,race,corner,width,previous,finish=LENGTH){
   return layout
 }
 
-export function drawCourse(canvas,race,section){
+export function drawCourse(canvas,race,section,preview=false){
   const c=context(canvas,mapSize)
   const road=new Path2D(),highlight=new Path2D()
   const from=section?.from??0,to=section?.to??race?.player.s
@@ -175,9 +175,32 @@ export function drawCourse(canvas,race,section){
     road.lineTo(x,y)
     if(12*i>=from&&12*i<=to)highlight.lineTo(x,y)
   }
+  if(preview){
+    const [x,y]=mapPoint(to)
+    stroke(c,road,ink,11)
+    stroke(c,road,'#a0abb8',6)
+    stroke(c,highlight,ink,17)
+    stroke(c,highlight,paint[0],11)
+    if(to-from<LENGTH)dot(c,...mapPoint(from),paint[0],13)
+    c.fillStyle=ink
+    c.fillRect(x-22,y-18,44,36)
+    c.fillStyle='#fff'
+    for(let i=0;i<5;i++)for(let j=0;j<4;j++){
+      if((i+j)%2===0)c.fillRect(x-20+8*i,y-16+8*j,8,8)
+    }
+    return
+  }
   stroke(c,road,'#080e15',8)
-  stroke(c,road,'#d9e1ea',3.3)
-  stroke(c,highlight,paint[0],4.2)
+  if(race?.event){
+    const ridden=new Path2D()
+    for(let i=Math.ceil(from/12);i*12<=race.player.s&&i<route.length;i++)ridden.lineTo(...project(...route[i]))
+    stroke(c,road,'#657284',3.3)
+    stroke(c,highlight,'#fff',4.2)
+    stroke(c,ridden,paint[0],4.2)
+  }else{
+    stroke(c,road,'#d9e1ea',3.3)
+    stroke(c,highlight,paint[0],4.2)
+  }
   const labels=[[0,'Grandstand',1,14],[13000,'Glen Helen',1,0],[27640,'Ballaugh',-1,-6],
     [38350,'Ramsey',-1,-18],[49500,'Mountain',1,0]]
   c.font='bold 12px Arial'
