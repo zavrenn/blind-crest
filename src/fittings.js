@@ -125,9 +125,13 @@ export async function distantFittings(root,lighting,cache=new Map()){
     if(parts.length<2)return
     const shapes=parts.map(reduce).filter(Boolean)
     if(!shapes.length)return
+    // A fairing reflection is only 192 pixels across. Its cube always
+    // sees the assembled fittings, even when the helmet sees each bolt.
+    // Paint, tyres and articulated parts keep their own draws.
     const assembly=new T.Mesh(mergeGeometries(shapes),mat)
     assembly.receiveShadow=true
-    assembly.visible=false
+    assembly.layers.set(3)
+    for(const part of parts)part.layers.disable(3)
     parent.add(assembly)
     near.push(...parts)
     far.push(assembly)
@@ -142,7 +146,10 @@ export async function distantFittings(root,lighting,cache=new Map()){
       if(distant)part.layers.disable(0)
       else part.layers.enable(0)
     }
-    for(const assembly of far)assembly.visible=distant
+    for(const assembly of far){
+      if(distant)assembly.layers.enable(0)
+      else assembly.layers.disable(0)
+    }
     for(const {part,full,low} of surfaces)part.geometry=distant?low:full
   }
 }

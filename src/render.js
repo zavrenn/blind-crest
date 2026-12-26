@@ -733,9 +733,11 @@ export function cameraRig(canvas,maps) {
     }finally{
       renderer.setRenderTarget(null)
     }
-    // Group opaque finishes that share one shader across each cube face.
+    // Group opaque finishes that share a shader in the helmet and cube
+    // views. Close fittings with their own bike lighting skip the cube.
     scene.traverse(obj=>{
-      if(!obj.isMesh||obj.material.transparent||!obj.layers.isEnabled(3))return
+      if(!obj.isMesh||obj.material.transparent)return
+      if(!obj.layers.isEnabled(3)&&!obj.material.userData.lighting)return
       const program=renderer.properties.get(obj.material).currentProgram
       if(program)obj.renderOrder=program.id
     })

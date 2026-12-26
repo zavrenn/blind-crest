@@ -68,14 +68,20 @@ test('distant mounts retain baked light, move with the joint and keep paint sepa
     const g=new T.SphereGeometry(.05,48,24)
     const ao=new Uint8Array(g.attributes.position.count).fill(138)
     g.setAttribute('skyAccess',new T.BufferAttribute(ao,1,true))
-    mesh(fork,g,mat,[x,0,0]).layers.enable(5)
+    const part=mesh(fork,g,mat,[x,0,0])
+    part.layers.enable(3)
+    part.layers.enable(5)
   }
   fork.updateMatrixWorld()
   const detail=await distantFittings(fork,{})
   const [left,right,badge,assembly]=fork.children
+  const visible=layer=>fork.children.filter(o=>o.visible&&o.layers.isEnabled(layer))
+  assert.deepEqual(visible(0),[left,right,badge])
+  assert.deepEqual(visible(3),[badge,assembly])
   detail(60)
   detail(70)
-  assert.ok(assembly.visible&&badge.layers.isEnabled(0))
+  assert.deepEqual(visible(0),[badge,assembly])
+  assert.deepEqual(visible(3),[badge,assembly])
   assert.equal(badge.material,label)
   assert.ok(!left.layers.isEnabled(0)&&right.layers.isEnabled(5))
   const g=assembly.geometry
@@ -88,7 +94,8 @@ test('distant mounts retain baked light, move with the joint and keep paint sepa
   assert.ok(bounds.min.x<-.24&&bounds.max.x>.24&&bounds.min.y>.34)
   detail(80)
   detail(70)
-  assert.ok(!assembly.visible&&left.layers.isEnabled(0)&&right.layers.isEnabled(0))
+  assert.deepEqual(visible(0),[left,right,badge])
+  assert.deepEqual(visible(3),[badge,assembly])
 })
 
 test('distant slicks share their reduced shadow, retain UVs and restore the close surface',async()=>{
