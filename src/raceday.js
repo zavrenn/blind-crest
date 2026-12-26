@@ -82,8 +82,12 @@ function lettering(){
   })
   return new T.MeshStandardMaterial({map,side:T.DoubleSide})
 }
-function sign(b,id,a,d,c,e,u=0,span=1){
-  b.quad(a,d,c,e,ivory,.996*span,.976/labels.length,.002+.996*u,1-(id+.99)/labels.length)
+// All event lettering samples the same atlas, including the junction
+// banners placed by the landmark builder.
+class RaceSigns extends Batch {
+  sign(id,a,b,c,d,u=0,span=1,tint=ivory){
+    this.quad(a,b,c,d,tint,.996*span,.976/labels.length,.002+.996*u,1-(id+.99)/labels.length)
+  }
 }
 // St Ninian's temporary crossing spans the start of the descent. The deck
 // crowns at midspan. Both stairways descend towards the crossroads.
@@ -103,7 +107,7 @@ function bridge({trim,print},s){
       trim.line(here(1.24,t),next(1.24,t),.044,steel)
     }
     // Keep the painted board on the same curve as the girder.
-    sign(print,0,here(-.21,-1.02),next(-.21,-1.02),next(1.18,-1.02),here(1.18,-1.02),i/16,1/16)
+    print.sign(0,here(-.21,-1.02),next(-.21,-1.02),next(1.18,-1.02),here(1.18,-1.02),i/16,1/16)
     if(i%2===1)for(const t of [-1,1]){
       trim.line(here(-.31,t*.94),here(1.87,t*.94),.053,grey)
       trim.line(here(1.87,t*.94),here(1.87,0),.032,grey)
@@ -177,7 +181,7 @@ function pits(batch,from,to){
         trim.line(p(0,.57,y),p(2,.57,y),.009,ironWire,.009,3)
         trim.line(p(j*.22,.57,1.19),p(j*.22,.57,2.77),.009,ironWire,.009,3)
       }
-      sign(print,pitBoards[Math.floor(s/8)%pitBoards.length],
+      print.sign(pitBoards[Math.floor(s/8)%pitBoards.length],
         p(0,.17,.15),p(2,.17,.15),p(2,.17,1.12),p(0,.17,1.12),s%8/8,.25)
     }
     if(s>=16&&s<134){
@@ -230,7 +234,7 @@ function pits(batch,from,to){
         trim.line(p(side*r,-19,y),p(-side*(r-.019),-19,y+1.27),.038,steel)
       }
     }
-    sign(print,2,p(-5.3,-22.58,12.36),p(-5.3,-14.31,12.36),p(-5.3,-14.31,13.61),p(-5.3,-22.58,13.61))
+    print.sign(2,p(-5.3,-22.58,12.36),p(-5.3,-14.31,12.36),p(-5.3,-14.31,13.61),p(-5.3,-22.58,13.61))
     for(let j=0;j<16;j++){
       const u=6+3*j
       trim.box(point(u,8,0),1.76,4.43,3.1,heading(u),graphite)
@@ -245,7 +249,7 @@ function pits(batch,from,to){
           if(random()>.3)trim.box(point(off,6.99,y+.034),.034,.23,.061,heading(u),ivory)
         }
       }
-      if(j%4===0)sign(print,[14,12,0,17][j/4],point(u+10.5,6.98,4.4),point(u-1.41,6.98,4.4),point(u-1.41,6.98,5.31),point(u+10.5,6.98,5.31))
+      if(j%4===0)print.sign([14,12,0,17][j/4],point(u+10.5,6.98,4.4),point(u-1.41,6.98,4.4),point(u-1.41,6.98,5.31),point(u+10.5,6.98,5.31))
     }
   }
 }
@@ -588,7 +592,7 @@ export function raceDay(){
 }
 
 export function raceFurniture(section,batch,from,to,heights){
-  batch.print=new Batch()
+  batch.print=new RaceSigns()
   landmarks(batch,from,to)
   if(to>27521&&from<27580){
     for(const [s,x,angle,paint,estate] of [[27525,-8.6,.39,0x3d4050,1],[27527.8,-8.5,.4,0xd9d9db],
@@ -670,7 +674,7 @@ export function raceFurniture(section,batch,from,to,heights){
       const x=side*(width(s)+.84)
       const p=(d,y)=>point(s,x+d,y)
       batch.trim.line(p(0,0),p(0,1.65),.043,steel)
-      sign(batch.print,6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
+      batch.print.sign(6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
     }
   }
   section.add('print',batch.print.geometry())

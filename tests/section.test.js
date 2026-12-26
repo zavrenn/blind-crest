@@ -72,6 +72,23 @@ test('the pit boards end on the exit post and the lettering spans complete bays'
   }
 })
 
+test('junction banners use the same undivided rows of lettering as the pits',()=>{
+  function lettering(s){
+    const board=transfer(s).meshes.find(m=>m.name==='print')
+    return Object.fromEntries(board.attributes).uv
+  }
+  const pit=lettering(160),height=pit[5]-pit[1]
+  const rows=new Set()
+  for(const s of [2080,2720,2800,2880,4160,11440]){
+    const uv=lettering(s)
+    for(let i=0;i<uv.length;i+=8){
+      assert.ok(Math.abs(uv[i+5]-uv[i+1]-height)<1e-6)
+      rows.add(uv[i+1])
+    }
+  }
+  assert.ok(rows.size>=5)
+})
+
 test('a transferred race section retains its road, spectators and visibility bounds',()=>{
   const {meshes,ridges,marshal}=transfer(FINISH-sectionLength)
   assert.ok(marshal.grip.every(Number.isFinite))

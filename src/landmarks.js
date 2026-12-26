@@ -134,14 +134,16 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
 // Close off junctions on the outside of bends. The banners
 // follow the curve in short chords so they cannot cut through the road.
 function boards(batch,start,end,side,label,reach){
+  const series=[14,14,19,18,0,17,14,19,1,1]
   for(let s=start;s<end;s+=5){
     const t=Math.min(end,s+5)
     const pt=(u,h)=>point(u,side*(width(u)+reach),h)
     for(const u of [s,t])batch.trim.line(pt(u,-.22),pt(u,1.19),.038,grey)
     const l=side>0?t:s,r=side>0?s:t
-    if(typeof label==='number')
-      batch.print.quad(pt(l,.14),pt(r,.14),pt(r,1.163),pt(l,1.163),cream,.996,.061,.002,1-(label+1)/16+.0006)
-    else{
+    if(typeof label==='number'){
+      const id=label===14?series[Math.floor(s/5)%series.length]:label
+      batch.print.sign(id,pt(l,.14),pt(r,.14),pt(r,1.163),pt(l,1.163),0,1,cream)
+    }else{
       batch.trim.quad(pt(l,.14),pt(r,.14),pt(r,.39),pt(l,.39),label)
       batch.trim.quad(pt(l,.39),pt(r,.39),pt(r,1.163),pt(l,1.163),blue)
     }
