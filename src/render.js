@@ -263,12 +263,13 @@ export function cameraRig(canvas,maps) {
   // the shutter. Both layers share the same multisampled depth buffer.
   const exposed=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
   const riders=exposed.clone()
+  const quad=new T.PlaneGeometry(2,2)
   const layers={colorMap:{value:exposed.texture},riderMap:{value:riders.texture}}
   // Meter the road, sky and shadows above the dash. Retain just one
   // exposure value on the GPU and adapt over elapsed simulation time.
   let reading=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
   let lastReading=reading.clone(), previousTime=-1
-  const meter=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  const meter=new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{...layers,history:{value:null},interval:{value:0}},
     vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform sampler2D colorMap,riderMap,history;
@@ -303,7 +304,7 @@ export function cameraRig(canvas,maps) {
   const planes={value:new T.Vector2(camera.near,camera.far)}
   // Store the fastest static surface in each 2x2 footprint alongside
   // the bloom. A fragment of a leaf can sweep into an empty sky pixel.
-  const highlights=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  const highlights=new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{...layers,depth:{value:target.depthTexture},planes},
     vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform highp sampler2D colorMap,riderMap,depth;
@@ -330,7 +331,7 @@ export function cameraRig(canvas,maps) {
   // Occlusion belongs to the object being exposed. Apply it before opening
   // the shutter so stone seams, leaf edges and the verge smear with the road.
   const lens={value:new T.Vector2()},invSize={value:new T.Vector2()}
-  const darken=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  const darken=new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{planes,lens,invSize,vehicle:{value:false},zMap:{value:target.depthTexture},source:{value:target.texture},
       ...sunFilter,eye:{value:camera.matrixWorld},sunAtlas:{value:null},
       nearLight:{value:sun.shadow.getMatrix(0)},farLight:{value:sun.shadow.getMatrix(1)}},
@@ -445,20 +446,41 @@ export function cameraRig(canvas,maps) {
     }`
   }))
   darken.frustumCulled=false
+  const scatter=`
+    vec3 scatter(vec2 uv,float lod){
+      vec2 d=.626/vec2(textureSize(glare,int(lod)));
+      return .25*(textureLod(glare,uv-d,lod).rgb+textureLod(glare,uv+d,lod).rgb
+        +textureLod(glare,uv-vec2(d.x,-d.y),lod).rgb+textureLod(glare,uv+vec2(d.x,-d.y),lod).rgb);
+    }`
+  // Broad glare starts at mip two of the half-size highlight map.
+  // Sample it at twice that resolution and keep both fine lobes per pixel.
+  const glow=exposed.clone()
+  const halo=new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{glare:{value:glareMap.texture}},
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`uniform highp sampler2D glare;
+    varying vec2 v;
+    ${scatter}
+    void main(){
+      vec3 bloom=.032*scatter(v,2.)
+        +.027*scatter(v,3.)+.021*scatter(v,4.)+.014*scatter(v,5.);
+      // Scatter only the exposed highlight energy. The soft outer lobe
+      // reaches past a spoke or helmet when silhouetted against the sky.
+      bloom+=vec3(1.,.894,.787)*(.008*scatter(v,6.)+.004*scatter(v,7.));
+      gl_FragColor=vec4(bloom,1.);
+    }`
+  }))
+  halo.frustumCulled=false
   const pass=new T.ShaderMaterial({
     uniforms:{
-      ...layers,metering:{value:null},zMap:{value:target.depthTexture},
+      ...layers,glow:{value:glow.texture},metering:{value:null},zMap:{value:target.depthTexture},
       windshield:{value:shield.texture},warp:{value:shield.textures[1]},glare:{value:glareMap.texture},velocity:{value:new T.Vector3()},
       rotation:{value:new T.Vector3()},sunView:{value:new T.Vector3()},invSize,lens,planes,frame:{value:0}
     },
     vertexShader:`varying vec2 v;
     void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-    fragmentShader:`uniform highp sampler2D colorMap, riderMap, zMap, metering, glare, windshield, warp;
-    vec3 scatter(vec2 uv,float lod){
-      vec2 d=.626/vec2(textureSize(glare,int(lod)));
-      return .25*(textureLod(glare,uv-d,lod).rgb+textureLod(glare,uv+d,lod).rgb
-        +textureLod(glare,uv-vec2(d.x,-d.y),lod).rgb+textureLod(glare,uv+vec2(d.x,-d.y),lod).rgb);
-    }
+    fragmentShader:`uniform highp sampler2D colorMap, riderMap, zMap, metering, glare, windshield, warp, glow;
+    ${scatter}
     uniform vec3 velocity,rotation,sunView;
     uniform vec2 invSize, lens, planes;
     uniform float frame;
@@ -591,11 +613,7 @@ export function cameraRig(canvas,maps) {
         }
         roadLight=road/count;
       }
-      vec3 bloom=.033*scatter(uv,0.)+.034*scatter(uv,1.)+.032*scatter(uv,2.)
-        +.027*scatter(uv,3.)+.021*scatter(uv,4.)+.014*scatter(uv,5.);
-      // Scatter only the exposed highlight energy. The soft outer lobe
-      // reaches past a spoke or helmet when silhouetted against the sky.
-      bloom+=vec3(1.,.894,.787)*(.008*scatter(uv,6.)+.004*scatter(uv,7.));
+      vec3 bloom=.033*scatter(uv,0.)+.034*scatter(uv,1.)+textureLod(glow,uv,0.).rgb;
       // Veiling glare fades as the rider masks the solar disc.
       if(sunView.z<-.65){
         vec2 sun=.5-lens*sunView.xy/sunView.z;
@@ -621,11 +639,11 @@ export function cameraRig(canvas,maps) {
       gl_FragColor=vec4(c,bike.a);
     }`
   })
-  film.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
+  film.add(new T.Mesh(quad,pass))
   // The image processor sees the exposed frame through the lens. Apply
   // acutance after the shutter and refraction, including the near field.
   const negative=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
-  const develop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  const develop=new T.Mesh(quad,new T.ShaderMaterial({
     uniforms:{source:{value:negative.texture},invSize,frame:pass.uniforms.frame},
     vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform sampler2D source;
@@ -684,6 +702,7 @@ export function cameraRig(canvas,maps) {
     exposed.setSize(size.x,size.y)
     riders.setSize(size.x,size.y)
     shield.setSize(size.x,size.y)
+    glow.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4))
     glareMap.setSize(Math.ceil(size.x/2),Math.ceil(size.y/2))
     pass.uniforms.invSize.value.set(1/size.x,1/size.y)
     const m=camera.projectionMatrix.elements
@@ -963,6 +982,8 @@ export function cameraRig(canvas,maps) {
     reading=lastReading
     lastReading=swap
     mark?.('shutter')
+    renderer.setRenderTarget(glow)
+    renderer.render(halo,screen)
     renderer.setRenderTarget(negative)
     renderer.render(film,screen)
     mark?.('develop')
