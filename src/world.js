@@ -137,7 +137,7 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     road.update(race,contacts)
     trees.update(race)
     meeting.time.value=race.elapsed
-    crowd.rider.value=s
+    for(const [index,bike] of race.riders.entries())crowd.field.value.setComponent(index,bike.s)
     sections.get(FINISH-size)?.wave?.(race)
   }
   return {update,prepare}

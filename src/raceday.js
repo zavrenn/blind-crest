@@ -46,23 +46,36 @@ function airFence({pads,trim},start,side,n,distance){
   }
 }
 
-// Course colours on telescopic poles. The leading edge is hoisted
-// against the pole. Wind lifts the free edge and curves the hem.
 const graphite=color(0x242729),ivory=color(0xe8e7e3),glass=color(0x34454a)
 const labels=['MOUNTAIN COURSE','ISLE OF MAN','GRANDSTAND','QUARTERBRIDGE','BRADDAN BRIDGE','UNION MILLS',
-  '300','250','200','150','100','50','START  /  FINISH','PIT LANE','BLIND CREST','RAMSEY']
+  '300','250','200','150','100','50','START  /  FINISH','PIT LANE','BLIND CREST','RAMSEY',
+  'DOUGLAS','60.72 KM','ROAD RACING','BLIND CREST']
+const pitBoards=[14,0,17,1,1,16,18,19,14,14,13,0,17,1,16,1,18,14,19]
 function lettering(){
-  const map=canvasMap(2048,2048,ctx=>{
+  const map=canvasMap(2048,128*labels.length,ctx=>{
     for(const [i,text] of labels.entries()){
       const board=i>=6&&i<=11
-      ctx.fillStyle=board?'#f4f3ea':i===5?'#164799':i%3===1?'#b5261f':'#131921'
-      ctx.fillRect(0,i*128,2048,128)
-      ctx.fillStyle=board?'#141b21':'#edece6'
+      const crest=i===14||i===19,flag=i===12||i===17,light=board||i===16||i===19
+      ctx.save()
+      ctx.translate(0,128*i)
+      ctx.fillStyle=light?'#f4f3ea':i===5||i===18?'#164779':i===1||i===13?'#b5261f':'#131921'
+      ctx.fillRect(0,0,2048,128)
+      if(crest){
+        ctx.save()
+        ctx.transform(1,0,-.67,1,268,0)
+        ctx.fillStyle=light?'#141b21':'#deff30'
+        for(const x of [0,93])ctx.fillRect(x,24,67,80)
+        ctx.restore()
+      }
+      ctx.fillStyle=light?'#141b21':'#edece6'
+      if(flag)for(const x of [0,1792])for(let k=0;k<16;k++){
+        const row=k%4
+        ctx.fillRect(x+(Math.floor(k/4)*2+row%2)*32,row*32,32,32)
+      }
       ctx.textAlign='center'
       ctx.font='italic 900 96px Arial'
-      ctx.save()
-      ctx.translate(1024,128*i+99)
-      ctx.scale((board?1690:1720)/ctx.measureText(text).width,1)
+      ctx.translate(crest?1136:1024,99)
+      ctx.scale((board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
       ctx.fillText(text,0,0)
       ctx.restore()
     }
@@ -70,7 +83,7 @@ function lettering(){
   return new T.MeshStandardMaterial({map,side:T.DoubleSide})
 }
 function sign(b,id,a,d,c,e,u=0,span=1){
-  b.quad(a,d,c,e,ivory,.996*span,.061,.002+.996*u,1-(id+1)/16+.0006)
+  b.quad(a,d,c,e,ivory,.996*span,.976/labels.length,.002+.996*u,1-(id+.99)/labels.length)
 }
 // St Ninian's temporary crossing spans the start of the descent. The deck
 // crowns at midspan. Both stairways descend towards the crossroads.
@@ -154,7 +167,7 @@ function pits(batch,from,to){
         trim.line(p(0,.57,y),p(2,.57,y),.009,ironWire,.009,3)
         trim.line(p(j*.22,.57,1.19),p(j*.22,.57,2.77),.009,ironWire,.009,3)
       }
-      if(s%8===0)sign(print,s%16===0?1:14,p(0,.17,.15),p(8,.17,.15),p(8,.17,1.12),p(0,.17,1.12))
+      if(s%8===0)sign(print,pitBoards[s/8%pitBoards.length],p(0,.17,.15),p(8,.17,.15),p(8,.17,1.12),p(0,.17,1.12))
     }
     if(s>=16&&s<134){
       const a=heading(s)
@@ -221,7 +234,7 @@ function pits(batch,from,to){
           if(random()>.3)trim.box(point(off,6.99,y+.034),.034,.23,.061,heading(u),ivory)
         }
       }
-      if(j%4===0)sign(print,j===4?12:0,point(u+10.5,6.98,4.4),point(u-1.41,6.98,4.4),point(u-1.41,6.98,5.31),point(u+10.5,6.98,5.31))
+      if(j%4===0)sign(print,[14,12,0,17][j/4],point(u+10.5,6.98,4.4),point(u-1.41,6.98,4.4),point(u-1.41,6.98,5.31),point(u+10.5,6.98,5.31))
     }
   }
 }

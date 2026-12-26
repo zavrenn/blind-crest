@@ -41,16 +41,22 @@ function barrier(batch,start,side,n,paved,distance=.354){
 
 // One axis per observer in the static geometry. Weight the turn through
 // hips, shoulders and neck, with the feet fixed to the verge.
-function turn(material,rider){
+function turn(material,field){
   material.onBeforeCompile=shader=>{
-    shader.uniforms.riderPosition=rider
-    shader.vertexShader=`uniform float riderPosition;
+    shader.uniforms.riderPositions=field
+    shader.vertexShader=`uniform vec4 riderPositions;
       attribute vec4 joint;
       attribute vec2 sight;
       mat2 swivel(){
-        float gap=riderPosition-joint.z;
-        // Each person tracks a point on the road with a small reaction delay.
-        float azimuth=atan(sight.y,-gap);
+        // Follow a favourite in a bunch, then return attention to the
+        // next approach. Use the same preference for every joint.
+        vec4 gap=riderPositions-joint.z;
+        gap-=round(gap/${FINISH.toFixed(1)})*${FINISH.toFixed(1)};
+        float pick=floor(fract(joint.z*.793)*4.);
+        vec4 interest=1.-step(.5,abs(vec4(0.,1.,2.,3.)-pick));
+        vec4 weight=(1.+7.*interest)/(1.+.004*gap*gap);
+        weight*=weight;
+        float azimuth=atan(sight.y*dot(weight,vec4(1.)),-dot(weight,clamp(gap,-40.,40.)));
         float angle=clamp(azimuth-sight.x,-1.03,1.29)*joint.w;
         return mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
       }
@@ -546,10 +552,10 @@ const crowds=[
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
 export function spectators(){
-  const rider={value:0}
-  const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),rider)
-  const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),rider)
-  return {rider,crowd:cloth,crowdDepth:depth}
+  const field={value:new T.Vector4()}
+  const cloth=turn(new T.MeshStandardMaterial({vertexColors:true,roughness:.723,side:T.DoubleSide}),field)
+  const depth=turn(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),field)
+  return {field,crowd:cloth,crowdDepth:depth}
 }
 
 export function audience(section,batch,from,to,heights){
