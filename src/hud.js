@@ -1,6 +1,6 @@
 import {FINISH} from './track.js'
 import {drawMini} from './course-map.js'
-import {guidance} from './course/guidance.js'
+import {gateGuidance,guidance} from './course/guidance.js'
 
 const arrows=[
   'M14 41V29Q14 23 19 18L32 6 M19 6H32V19',
@@ -111,7 +111,7 @@ export function createHUD(root,assist){
       text(total,'/ '+race.riders.length)
     }
     const info=sample()
-    if(race.time<0||document.body.hasAttribute('data-clean'))return
+    if(race.time<0&&!race.practice||document.body.hasAttribute('data-clean'))return
     if(!race.practice){
       text(place,String(race.player.position))
       text(target,'#'+info.number+(info.leading?' behind':' ahead'))
@@ -124,7 +124,9 @@ export function createHUD(root,assist){
     text(fraction,time.slice(-4))
     left.classList.toggle('near',assist.traffic&&info.left)
     right.classList.toggle('near',assist.traffic&&info.right)
-    const p=race.player,g=guidance(p,!drive.hidden),corner=g.preview
+    const p=race.player,at=race.time<0?race.gate:p
+    const g=race.time<0?gateGuidance(at):guidance(p,!drive.hidden)
+    const corner=g.preview
     const from=race.section?.from??0,to=race.section?.to??FINISH
     progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'
     instruments.hidden=!assist.instruments
@@ -132,7 +134,7 @@ export function createHUD(root,assist){
     text(gear,String(p.gear))
     mini.hidden=!assist.map
     if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers)
-    const showEntry=assist.entry&&corner&&p.s<=corner.apex
+    const showEntry=assist.entry&&corner&&at.s<=corner.apex
     preview.hidden=!corner||!assist.preview&&!showEntry
     if(!preview.hidden){
       if(lastCorner!==corner){
@@ -150,7 +152,7 @@ export function createHUD(root,assist){
       sign.toggleAttribute('hidden',!assist.preview)
       bend.hidden=!assist.preview
       entry.hidden=!showEntry
-      text(distance,g.distance>0?5*Math.ceil(g.distance/5)+' m':p.s<=corner.apex?'Apex':'Exit')
+      text(distance,g.distance>0?5*Math.ceil(g.distance/5)+' m':at.s<=corner.apex?'Apex':'Exit')
     }
     slow.hidden=!assist.braking||!g.brake&&!g.prepare
     if(!slow.hidden){

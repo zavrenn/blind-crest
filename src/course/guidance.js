@@ -100,3 +100,18 @@ export function guidance(p,driving=false){
   return {preview,linked,distance,prepare,brake:!!brake,turn:turn?corner.side:0,accelerate:!!accelerate,
     pressure:brake?clamp(.28-margin/Math.max(5,v*.65)):0}
 }
+
+// During a flying start the approach rider is already on the controls.
+// Show which inputs to carry through the gate, even when that rider has
+// brought the speed in line with the upcoming corner.
+export function gateGuidance(p){
+  const g=guidance(p)
+  if(!p.air&&p.brake>.2){
+    g.brake=true
+    g.pressure=Math.max(g.pressure,p.brake)
+    g.prepare=g.accelerate=false
+  }else if(!p.air&&p.gas>.8&&Math.abs(p.lean)<.6&&!g.brake&&!g.prepare&&!g.turn){
+    g.accelerate=true
+  }
+  return g
+}

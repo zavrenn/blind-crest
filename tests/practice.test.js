@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {newRace,practiceStart,referenceInput,rollIn,rollOut,step,STEP} from '../src/race.js'
 import {BEND_EXIT,FINISH} from '../src/track.js'
 import {braking,feedback,personalBest} from '../src/results.js'
+import {gateGuidance} from '../src/course/guidance.js'
 
 const open={gas:1,brake:0,steer:0}
 const corner=(p,marker=1840)=>({
@@ -20,6 +21,8 @@ function practice(input=corner){
 test('a practice retry restores all four bikes exactly as they arrive in a full race',()=>{
   const race=newRace(),r=practiceStart()
   rollIn(r,1)
+  assert.deepEqual(r.gate,r.player)
+  assert.equal(Math.floor(r.gate.s),1608)
   while(race.player.s<r.player.s&&!race.result)step(race,open)
   for(const key of ['player','rival','riders','head','lift','horizon','pressure','sight'])assert.deepEqual(r[key],race[key])
   const missed=practice(()=>open)
@@ -95,6 +98,23 @@ test('custom timing gates work across jumps, a hairpin, the mountain and the fin
 test('invalid or reversed practice gates cannot start the simulation',()=>{
   for(const [from,to] of [[1,1],[800,600],[-1,10],[50,FINISH+1],[NaN,100],[1,1.5]]){
     assert.throws(()=>practiceStart({from,to}),RangeError)
+  }
+})
+
+test('a flying start previews the controls at handover, even across a change of direction',()=>{
+  for(const [from,brake,turn,drive] of [
+    [27000,false,0,true],[27610,true,-1,false],[27644,false,1,false],
+    [39375,true,0,false],[39458,false,-1,false]
+  ]){
+    const r=practiceStart({from,to:from+150})
+    const g=gateGuidance(r.gate)
+    assert.deepEqual([g.brake,g.turn,g.accelerate],[brake,turn,drive])
+    if(brake)assert.ok(g.pressure>=r.gate.brake)
+    if(drive)assert.equal(g.prepare,false)
+    rollIn(r,1)
+    for(const key of ['s','v','brake','gas','lean','gear'])assert.equal(r.gate[key],r.player[key])
+    step(r,referenceInput(r))
+    assert.ok(r.gate.s<r.player.s)
   }
 })
 

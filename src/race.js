@@ -125,7 +125,11 @@ export function practiceStart(section){
   if(!checkpoint){
     const r=newRace()
     while(!r.result&&r.player.s<1570)step(r,approach)
-    checkpoint={...r,time:-.5,practice:true}
+    r.time=-.5
+    r.practice=true
+    checkpoint=structuredClone(r)
+    rollIn(r,1)
+    checkpoint.gate=r.player
   }
   return structuredClone(checkpoint)
 }
@@ -154,6 +158,9 @@ function sectionApproach(from,to){
   start.time=-.5
   start.practice=true
   start.section={from,to}
+  // Keep the state at handover for the countdown. The lead-in can be
+  // on the opposite side of a chicane to the selected gate.
+  start.gate=r.player
   return start
 }
 function spring(o,k,to,hz,zeta,dt) {

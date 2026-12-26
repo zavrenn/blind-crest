@@ -30,33 +30,26 @@ button:focus-visible{outline:3px solid #fff;outline-offset:5px}
 .keys{font-size:clamp(12px,1.05vw,17px);gap:1.45em;font-weight:600;text-shadow:0 1px 4px #000}
 kbd,.throttle b{font-family:inherit;display:inline-grid;place-items:center;font-weight:bold;font-size:.92em;min-width:1.85em;height:1.82em;border:1px solid #ffffff87;border-radius:4px;background:#080b108c}
 kbd+kbd{margin-left:-.32em}
-#countdown{position:fixed;inset:0;pointer-events:none;background:radial-gradient(#05080b66,#05080b33)}
-.signal{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2.6vmin}
-.lights{display:flex;gap:.46em;padding:.37em .55em;font-size:clamp(21px,3.9vmin,44px);background:linear-gradient(#23262b,#090a0e);border-radius:.4em;box-shadow:0 .12em .45em #0008,inset 0 1px #fff5,inset 0 -2px #000}
+#countdown{position:fixed;inset:0;pointer-events:none}
+.signal{position:absolute;top:var(--hud-top);right:var(--clock-right);display:flex;align-items:center;gap:.7em}
+.lights{display:flex;gap:.46em;padding:.37em .55em;font-size:clamp(14px,2.8vmin,34px);background:linear-gradient(#23262b,#090a0e);border-radius:.4em;box-shadow:0 .12em .45em #0008,inset 0 1px #fff5,inset 0 -2px #000}
 .lights i{width:1em;height:1em;display:block;border-radius:50%;background:#292b31;box-shadow:0 1px #fff4,inset 0 2px 6px #000;position:relative}
 .lights i:first-child,[data-count="2"] i:nth-child(2),[data-count="1"] i,[data-count="0"] i{color:#ff2233;background:radial-gradient(circle at 50% 45%,#ff8271 0%,currentColor 55%,#b5060e 100%);box-shadow:0 0 .5em currentColor,0 0 1.3em #ff14278f}
 .lights i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(#0004 23%,transparent 30%) 0 0 / .12em .12em}
-#count{font-size:clamp(96px,21vmin,240px);line-height:.85;-webkit-text-stroke:.045em;text-shadow:0 .03em .18em #0008}
-.throttle{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);font-size:clamp(13px,1.1vw,18px);font-weight:bold;text-shadow:0 1px 5px #000;white-space:nowrap}
+#count{font-size:clamp(23px,4.2vmin,54px);line-height:.85;-webkit-text-stroke:.045em;text-shadow:0 .03em .18em #0008}
+.throttle{position:absolute;top:calc(10% + 4.8vmin);left:50%;transform:translateX(-50%);background:#0b111ad4;padding:.6em 1em;border-radius:3px;font-size:clamp(13px,1.1vw,18px);font-weight:bold;text-shadow:0 1px 5px #000;white-space:nowrap}
 .throttle kbd,.throttle b{margin:0 .2em;background:#e0ff34;border:none;color:#10140a;text-shadow:none}
 .throttle b{display:none;padding:0 .5em;text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){
   body.countdown #count{animation:beat 1s ease-out 3}
-  body.countdown .signal{transition:top .48s ease-in-out,gap .48s}
-  body.countdown .signal #count{transition:font-size .48s ease-in-out}
   body.finished #result{animation:finish .84s .23s both}
   @keyframes finish{from{opacity:0}to{opacity:1}}
   @keyframes beat{from{scale:1.17}20%,100%{scale:1}}
 }
-#countdown[data-count="0"]{background:none;animation:go .68s both}
-#countdown[data-count="1"]{background:linear-gradient(#05080b55,transparent 48%)}
-[data-count="1"] .signal{top:13%;gap:1.1vmin}
-[data-count="1"] #count{font-size:clamp(44px,10vmin,110px)}
-[data-count="0"] .throttle{display:none}
-[data-count="0"] .signal{top:2.5vh;transform:translateX(-50%);gap:.85vmin}
-[data-count="0"] .lights{font-size:clamp(15px,3vmin,38px)}
+#countdown[data-count="0"]{animation:go .68s both}
+#countdown:not(.grid) .throttle,[data-count="0"] .throttle{display:none}
 [data-count="0"] .lights i{color:#28ff80;background:radial-gradient(#aaffae,currentColor 65%,#09a64d);box-shadow:0 0 .56em currentColor}
-[data-count="0"] #count{color:#e0ff34;font-size:clamp(36px,9vmin,125px);letter-spacing:0;-webkit-text-stroke:.02em;text-shadow:0 .035em .07em #000b,0 0 .24em #0009}
+[data-count="0"] #count{color:#e0ff34;letter-spacing:0;-webkit-text-stroke:.02em;text-shadow:0 .035em .07em #000b,0 0 .24em #0009}
 @keyframes go{0%,55%{opacity:1}100%{opacity:0;visibility:hidden}}
 #result{background:linear-gradient(90deg,#06090eec,#06091088 54%,#0b10142b);place-content:center start;padding-left:8vw;text-align:left}
 #result small{font-size:clamp(14px,2vw,24px);font-weight:1000;font-style:italic;letter-spacing:-.04em}
@@ -104,7 +97,8 @@ body:is(.ready,.paused) #hud-toggle{display:flex}
 #hud-toggle[aria-pressed=true] span{background:#e0ff34;justify-content:flex-end}
 #hud-toggle[aria-pressed=true] span::after{background:#10140a}
 #hud{pointer-events:none;font-variant-numeric:tabular-nums;font-size:clamp(13px,1.25vw,22px)}
-body:not(.play) #hud,body[data-clean] :is(#hud,#coach),body.play[data-clean] #countdown .signal{display:none}
+body:not(.play,.countdown) #hud,.countdown #countdown.grid~#hud,.countdown .clock,
+body[data-clean] :is(#hud,#coach),body.play[data-clean] #countdown .signal{display:none}
 .position,.clock{
   position:fixed;top:var(--hud-top);display:flex;align-items:center;
   background:linear-gradient(105deg,#090d14ed,#090d14bc);transform:skewX(-11deg);
@@ -158,7 +152,6 @@ body:not(.play) #hud,body[data-clean] :is(#hud,#coach),body.play[data-clean] #co
   #coach{max-width:calc(100vw - var(--hud-left) - var(--clock-right) - 145px)}
   #hud{font-size:12px}
   #hud-toggle{top:max(1.3vh,env(safe-area-inset-top));padding:.42em .64em}
-  [data-count="0"] .signal,[data-count="1"] .signal{top:calc(var(--hud-top) + 70px)}
   .actions button{font-size:13px}
 }
 #touch,#pause,.pad-keys,.throttle span{display:none}
@@ -218,15 +211,17 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
 .gear{font-size:1.8em;background:#e0ff34;color:#10150e;padding:.18em .34em;text-shadow:none;border-radius:2px}
 .instruments span,.entry b::after{font:bold .67em Arial;text-transform:uppercase;letter-spacing:.03em}
 .nav{position:fixed;top:var(--hud-top);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:.33em;white-space:nowrap}
-body.play #countdown[data-count="0"]:not([hidden])~#hud .nav{animation:show-cue .68s both}
+/* Keep the next turn in sight throughout a flying start. The lamps
+   occupy the timer slot until the gate opens. */
+body.play #countdown.grid:not([hidden])~#hud .nav,
+body.play #countdown:not(.grid,[hidden])~#hud .clock{animation:show-cue .68s both}
 @keyframes show-cue{0%,82%{opacity:0}100%{opacity:1}}
 #skip{position:fixed;right:var(--hud-right);bottom:var(--hud-top)}
 body[data-pad] #skip kbd{font-size:0}
 body[data-pad] #skip kbd::before{content:'A';font-size:14px}
-#countdown.grid{background:none}
-#countdown.grid .signal{top:10%;gap:1vmin;font-size:15px}
+#countdown.grid .signal{top:10%;left:50%;right:auto;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:1vmin}
+#countdown.grid[data-count="0"] .signal{transform:translateX(-50%)}
 #countdown.grid .lights{font-size:clamp(18px,3.3vmin,42px);gap:.6em}
-#countdown.grid .throttle{top:calc(10% + 4.8vmin);bottom:auto;background:#0b111ad4;padding:.6em 1em;border-radius:3px}
 #countdown.grid #count:empty{display:none}
 #countdown.grid[data-count="0"] #count{font-size:clamp(26px,5vmin,68px)}
 @media(any-pointer:coarse){#skip{bottom:calc(var(--pad) + var(--bottom) + 16px)}}
@@ -303,10 +298,13 @@ body[data-pad] dialog label:focus-within{color:#e0ff34}
   #sections select{margin-bottom:.5em}
 }
 @media(max-width:760px){
-  .nav{top:calc(var(--hud-top) + 4.1em);font-size:12px}
+  .nav{font-size:12px}
   .paused #result{padding-inline:4vw;gap:3vw}
   .paused #result .actions{gap:8px}
   .paused #result button{font-size:12px;padding:.68em}
+}
+@media(max-width:680px){
+  .nav{top:calc(var(--hud-top) + 4.1em)}
 }
 @media(max-width:680px) and (orientation:portrait){
   .paused #result{grid-template-columns:1fr;text-align:center;gap:3vh;padding:9vh 5vw 2vh}

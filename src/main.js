@@ -81,7 +81,8 @@ hudToggle.onclick=()=>{
   hudToggle.blur()
 }
 function practiceDistance(){
-  const metres=Math.max(0,Math.ceil((race.section?.to??BEND_EXIT)-race.player.s))
+  const at=mode==='countdown'?race.gate:race.player
+  const metres=Math.max(0,Math.ceil((race.section?.to??BEND_EXIT)-at.s))
   const tip=(metres>=1000?(metres/1000).toFixed(2)+' km':metres+' m')+' left'
   if(cue.textContent!==tip)cue.textContent=tip
 }
@@ -185,7 +186,10 @@ async function setRun(next,play){
     skip.hidden=false
     audioEngine.start()
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return skipIntro()
-  }else signal(seconds)
+  }else{
+    updateHUD(race)
+    signal(seconds)
+  }
   then=performance.now()+seconds*1000
 }
 function skipIntro(){
