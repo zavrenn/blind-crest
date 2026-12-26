@@ -105,6 +105,7 @@ export function createHUD(root,assist){
     if(current!==race){
       current=race
       markers=undefined
+      drive.hidden=true
       sample=history??raceTiming(race)
       position.hidden=!!race.practice
       text(total,'/ '+race.riders.length)
@@ -123,7 +124,7 @@ export function createHUD(root,assist){
     text(fraction,time.slice(-4))
     left.classList.toggle('near',assist.traffic&&info.left)
     right.classList.toggle('near',assist.traffic&&info.right)
-    const p=race.player,g=guidance(p),corner=g.preview
+    const p=race.player,g=guidance(p,!drive.hidden),corner=g.preview
     const from=race.section?.from??0,to=race.section?.to??FINISH
     progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'
     instruments.hidden=!assist.instruments

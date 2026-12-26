@@ -91,6 +91,31 @@ test('braking responds to actual approach speed and waits for tyre contact',()=>
   assert.equal(guidance({...exit,x:-4,vx:-4}).accelerate,false)
 })
 
+test('exit advice allows time to build speed and brake for both parts of a linked bend',()=>{
+  const bike={x:0,vx:0,lean:.5,brake:0,scrub:.2,gas:.2}
+  // At Braddan the next entry is faster but there is no room to
+  // follow a throttle call, react and brake for the second apex.
+  const short=guidance({...bike,s:2796,v:20.3})
+  assert.ok(short.preview.entry>20.3)
+  assert.equal(short.accelerate,false)
+  assert.equal(guidance({...bike,s:59956,v:9.3}).accelerate,false)
+  const open={...bike,s:2872,v:20.3}
+  assert.ok(guidance(open).accelerate)
+  assert.ok(guidance({...open,gas:.7},true).accelerate)
+  assert.equal(guidance({...open,gas:1},true).accelerate,false)
+  assert.equal(guidance({...open,gas:.7}).accelerate,false)
+})
+
+test('the next brake warning waits for the current turn-in to finish',()=>{
+  const bike={v:16.4,lean:.5,brake:0}
+  const tip=guidance({...bike,s:59919})
+  assert.equal(tip.turn,-1)
+  assert.equal(tip.prepare,false)
+  assert.ok(guidance({...bike,s:59921}).prepare)
+  assert.ok(guidance({...bike,s:59926,v:17.4}).brake)
+  assert.ok(guidance({...bike,s:59919,v:29}).brake)
+})
+
 test('linked bends are visible before the first apex and take over in riding order',()=>{
   for(let i=1;i<corners.length;i++){
     const a=corners[i-1],b=corners[i]

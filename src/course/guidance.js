@@ -46,10 +46,16 @@ export function cornerIndex(s){
 
 // Look past a shallow bend if the next one already demands braking.
 // Include approach grade, control response and the grip spent on lean.
-export function guidance(p){
+export function guidance(p,driving=false){
   const {s,v}=p,i=cornerIndex(s)
   const current=corners[i]
-  let brakeFor,margin=Infinity
+  // Allow time to roll on the throttle and release it before braking
+  // again. Estimate the gain from full drive, drag and approach grade.
+  const driveTime=1.35
+  const pull=Math.min(10.7,521/Math.max(1,v))-.001*v*v-9.81*grade(s)
+  const exitSpeed=v+driveTime*Math.max(0,pull)
+  const travel=.5*(v+exitSpeed)*driveTime
+  let brakeFor,margin=Infinity,roomToDrive=true
   for(let j=i;j<corners.length;j++){
     const c=corners[j]
     if(c.turn>s+600)break
@@ -58,6 +64,8 @@ export function guidance(p){
     const decel=11.65+9.81*slope-2.1*smooth(.47,1,Math.abs(p.lean))
     for(const target of [c.turn,c.apex]){
       const limit=target===c.turn?c.entry:c.minimum
+      if(s>=current.apex&&c!==current&&exitSpeed>limit&&
+          target-s<travel+.32*exitSpeed+(exitSpeed*exitSpeed-limit*limit)/(2*decel))roomToDrive=false
       // The apex can be much slower than the entry. A rider already
       // following the speed profile shouldn't get a second brake call
       // halfway through rolling the bike onto its side.
@@ -67,7 +75,6 @@ export function guidance(p){
     }
   }
   const brake=brakeFor&&margin<=v*.14*p.brake&&!p.air
-  const prepare=!brake&&!!brakeFor&&s<brakeFor.turn&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air
   // Read linked bends as a pair. Hand off at the first apex so the
   // rider has time to change direction while still on the exit line.
   const next=corners[i+1]
@@ -78,11 +85,16 @@ export function guidance(p){
   const turning=corner&&s>=corner.turn-v*.32&&s<corner.apex
   const distance=corner?corner.turn-s:Infinity
   const preview=distance<reach&&corner
+  // A warning for a following bend should not displace the turn-in
+  // cue. An urgent brake call still takes effect immediately.
+  const prepare=!brake&&!!brakeFor&&s<brakeFor.turn&&!turning&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air
   const linked=preview&&following&&following.turn-corner.apex<following.entry*2.4&&
     distance<Math.max(65,corner.entry*3.4)&&following
   const opening=current&&s>=current.apex&&s<current.exit&&pace(s+v*.4)>pace(s)
-  const accelerate=opening&&!turning&&!p.air&&!brake&&!prepare&&margin>v*1.2&&p.brake<.2&&
-    Math.abs(p.lean)<1&&p.scrub<.45&&v<pace(s+v*.35)*.97&&p.gas<.85&&
+  // Once the rider has opened the throttle, small adjustments on
+  // corner exit shouldn't retrigger the same instruction.
+  const accelerate=opening&&roomToDrive&&!turning&&!p.air&&!brake&&!prepare&&p.brake<.2&&
+    Math.abs(p.lean)<1&&p.scrub<.45&&v<pace(s+v*.35)*.97&&p.gas<(driving?.96:.54)&&
     Math.abs(p.x+.55*p.vx)<width(s+.55*v)-.65
   const turn=turning&&v>2&&!p.air
   return {preview,linked,distance,prepare,brake:!!brake,turn:turn?corner.side:0,accelerate:!!accelerate,
