@@ -29,6 +29,27 @@ test('cockpit masks follow the exact panel without occluding through glass or cu
   for(const part of [screen,cutout,moving])assert.equal(part.children.length,0)
 })
 
+test('a close sleeve masks hidden hardware only while the same moving mesh is drawn',()=>{
+  const root=new T.Group(),full=new T.SphereGeometry(.16,72,32)
+  full.attributes.position.setUsage(T.StreamDrawUsage)
+  const sleeve=mesh(root,full,new T.MeshPhysicalMaterial(),[0,0,-1])
+  shadowCasters(root)
+  const [depth]=sleeve.children
+  const frustum=new T.Frustum().setFromProjectionMatrix(new T.PerspectiveCamera().projectionMatrix)
+  assert.equal(depth.layers.mask,1<<4)
+  assert.equal(depth.geometry,full)
+  assert.ok(depth.intersectsFrustum(frustum))
+  sleeve.geometry=new T.SphereGeometry(.16,36,16)
+  sleeve.geometry.computeBoundingBox()
+  assert.ok(sleeve.intersectsFrustum(frustum))
+  assert.ok(!depth.intersectsFrustum(frustum))
+  sleeve.geometry=full
+  assert.ok(depth.intersectsFrustum(frustum))
+  sleeve.position.x=4
+  root.updateMatrixWorld()
+  assert.ok(!depth.intersectsFrustum(frustum))
+})
+
 test('joint shadows share compact buffers and keep independent visibility and paint',async()=>{
   const pack=new T.Group(),material=new T.MeshStandardMaterial()
   const rigs=[0,5].map(x=>{

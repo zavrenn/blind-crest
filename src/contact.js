@@ -19,7 +19,16 @@ export function shadowCasters(root,cockpit=false){
   for(const group of groups){
     const buckets=new Map()
     for(const part of [...group.children]){
-      if(!part.isMesh||!part.castShadow||part.geometry.attributes.position.usage!==T.StaticDrawUsage)continue
+      if(!part.isMesh||!part.castShadow)continue
+      const m=part.material,dynamic=part.geometry.attributes.position.usage!==T.StaticDrawUsage
+      // Nearby leathers cover the fittings behind them. Use the exact
+      // moving surface, and stop masking when it swaps to a coarser mesh.
+      if((cockpit||dynamic)&&!part.customDepthMaterial&&part.geometry.index?.count>=9000&&
+        m.isMeshStandardMaterial&&m.depthWrite&&!m.transparent&&!m.alphaTest){
+        const mask=depthMask(part)
+        if(dynamic)mask.intersectsFrustum=f=>part.geometry===mask.geometry&&part.intersectsFrustum(f)
+      }
+      if(dynamic)continue
       if(part.customDepthMaterial){
         // The loaded slick must retain its vertex displacement in the
         // near atlas as well as the sun cascades. Share the same buffers.
@@ -34,11 +43,6 @@ export function shadowCasters(root,cockpit=false){
         group.add(rubber)
         continue
       }
-      // The cockpit fills much of the frame. Let its larger opaque
-      // panels mask the layers of metal and paint beneath them.
-      const m=part.material
-      if(cockpit&&part.geometry.index?.count>=9000&&m.isMeshStandardMaterial&&
-         m.depthWrite&&!m.transparent&&!m.alphaTest)depthMask(part)
       const side=m.shadowSide??[T.BackSide,T.FrontSide,T.DoubleSide][m.side]
       if(!buckets.has(side))buckets.set(side,[])
       buckets.get(side).push(part)
