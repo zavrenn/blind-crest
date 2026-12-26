@@ -20,7 +20,7 @@ export function buildSection(from,{heights,finishes}){
     geometry.computeBoundingSphere()
     const attributes=Object.entries(geometry.attributes).map(([key,a])=>[key,a.array,a.itemSize])
     meshes.push({name,attributes,index:geometry.index.array,box:geometry.boundingBox,sphere:geometry.boundingSphere,
-      blocks:terrainBounds(geometry)})
+      detailCount:geometry.userData.detailCount,leaves:geometry.userData.leaves,blocks:terrainBounds(geometry)})
   }}
   const batch={}
   for(const key of finishes)batch[key]=new Batch()
@@ -29,7 +29,9 @@ export function buildSection(from,{heights,finishes}){
   raceFurniture(section,batch,from,to,heights)
   audience(section,batch,from,to,heights)
   for(const [name,b] of Object.entries(batch)){
+    const leaves=b.leaves&&b.appendBands(b.leaves)
     const geometry=b.geometry()
+    if(leaves)geometry.userData.leaves=leaves
     // Painted fittings only use the vertex colour. Their many small
     // faces would otherwise carry a second, unused coordinate buffer.
     if(name==='trim')geometry?.deleteAttribute('uv')

@@ -10,6 +10,7 @@ import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 import {stageSection} from '../src/world.js'
+import {visibility} from '../src/horizon.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
@@ -133,12 +134,54 @@ test('preparing the next sector binds one mesh per frame without exposing a part
     const g=part.mesh.geometry
     assert.equal(g,seen[i])
     assert.equal(g.index.array,part.index)
-    assert.equal(g.drawRange.count,Infinity)
+    assert.equal(g.drawRange.count,part.detailCount??Infinity)
     assert.equal(renderer.target,original)
     if(part.name==='trim')assert.ok(!g.hasAttribute('uv'))
   }
   stage(data)
   assert.equal(seen.length,data.meshes.length)
+})
+
+function visibleRange(part){
+  const stage=stageSection({getRenderTarget(){},setRenderTarget(){},render(){}},{})
+  stage({meshes:[part]})
+  const world=new T.Group()
+  world.userData.ridges=[]
+  world.add(part.mesh)
+  const cull=visibility(world)
+  const g=part.mesh.geometry,all={intersectsObject:()=>true,intersectsBox:()=>true}
+  return (distance,focal)=>{
+    cull(g.boundingSphere.center.clone().add(new T.Vector3(distance,0,0)),focal)
+    assert.ok(part.mesh.visible&&part.mesh.intersectsFrustum(all))
+    return g.drawRange
+  }
+}
+
+test('distant masonry selects just one complete set of faces at the current pixel scale',()=>{
+  const part=transfer(1280).meshes.find(p=>p.detailCount)
+  assert.equal(part.name,'lichen')
+  const draw=visibleRange(part),full=part.detailCount,reduced=part.index.length-full
+  assert.ok(reduced>full*.5&&reduced<full*.56)
+  assert.equal(reduced%3,0)
+  for(const [distance,focal,coarse] of [[45,500,false],[356,1080,true],[356,2160,false],[670,2160,true],[8,1080,false]]){
+    assert.deepEqual(draw(distance,focal),coarse?{start:full,count:reduced}:{start:0,count:full})
+  }
+})
+
+test('garden foliage thins in whole leaflets and returns before the reflection range',()=>{
+  const part=transfer(880).meshes.find(p=>p.leaves)
+  assert.equal(part.name,'trim')
+  const draw=visibleRange(part),counts=[]
+  for(const distance of [125,325,475,850,80]){
+    const {start,count}=draw(distance)
+    assert.equal(start,0)
+    counts.push(count)
+    assert.equal((part.index.length-count)%6,0)
+  }
+  assert.equal(counts[0],part.index.length)
+  assert.equal(counts[4],part.index.length)
+  assert.ok(counts[0]>counts[1]&&counts[1]>counts[2]&&counts[2]>=counts[3])
+  assert.ok(counts[3]>counts[0]*.25)
 })
 
 test('the pit boards end on the exit post and the lettering spans complete bays',()=>{

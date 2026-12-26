@@ -21,7 +21,7 @@ function localView(f,matrix){
   return local
 }
 
-const terrainStride=3*768
+export const terrainStride=3*768
 
 // Section vertices are already in world coordinates. Compute the bounds
 // while the worker still owns the buffers, before their first visible frame.
@@ -69,12 +69,14 @@ export function clipRange(mesh,visible,fixed=false,trim=null){
     const view=fixed?f:localView(f,mesh.matrixWorld)
     if(!fixed&&!view.intersectsBox(mesh.geometry.boundingBox))return false
     if(!split)return true
-    let first=trim?.start??0
-    let last=(trim?Math.min(trim.end,spans.length):spans.length)-1
+    const start=trim?.start??0,end=Math.min(index.length,trim?.end??Infinity)
+    let first=Math.floor(start/stride)
+    let last=Math.ceil(end/stride)-1
     while(first<=last&&!view.intersectsBox(spans[first]))first++
     if(first>last)return false
     while(last>first&&!view.intersectsBox(spans[last]))last--
-    g.setDrawRange(first*stride,Math.min(index.length,(last+1)*stride)-first*stride)
+    const from=Math.max(first*stride,start)
+    g.setDrawRange(from,Math.min(end,(last+1)*stride)-from)
     return true
   }
 }

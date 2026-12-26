@@ -20,6 +20,7 @@ const shell=color(0xcac7bb)
 // shadows the slate and stone below it, even from a grazing angle.
 function sprig(b,pt,t,y,d,size,rand,flower){
   const crown=color(flower||0x5e752c)
+  const fixed=b.index,bands=b.leaves??=Array.from({length:32},()=>[])
   const n=flower?32:46
   for(let j=0;j<n;j++){
     const az=j*2.39996,dx=Math.cos(az),dz=Math.sin(az)
@@ -30,8 +31,12 @@ function sprig(b,pt,t,y,d,size,rand,flower){
     const edge=rand()*.88-.86
     const leaf=crown.clone().multiplyScalar((.65+1.3*rand())*(.84+(base-y)*3))
     const foot=p(0,-.71,-.59),tip=p(0,1,edge)
+    // Retain a spiral of leaves on every plant. Group the rest by
+    // their span in centimetres for gradual thinning at a distance.
+    b.index=j%4?bands[Math.min(31,Math.floor(210*r))]:fixed
     b.quad(foot,p(-.49,.12,.02),tip,p(.49,.086,-.095),leaf,1,1,0,0,leaf.clone().multiplyScalar(.37))
   }
+  b.index=fixed
 }
 function windowBox(b,pt,box,t,y,w,random){
   const wood=color(random()<.38?0x375343:0x85482b)

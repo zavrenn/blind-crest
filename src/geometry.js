@@ -94,6 +94,16 @@ export class Batch {
       pa=p;pb=q
     }
   }
+  // A shorter draw can leave out the finest details without cutting
+  // into the permanent geometry at the front of the batch.
+  appendBands(bands){
+    const counts=new Uint32Array(bands.length)
+    for(let i=bands.length-1;i>=0;i--){
+      for(const index of bands[i])this.index.push(index)
+      counts[i]=this.index.length
+    }
+    return counts
+  }
   geometry(){
     if(this.index.length)return surface(this.colors,this.uv,this.vertices,this.index,this.normals)
   }

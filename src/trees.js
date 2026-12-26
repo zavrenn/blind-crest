@@ -163,12 +163,8 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
       limb(trunk[j+2],angle+1.67+j*2.17,h*range(.33,.593),h*range(.018,.119),radius*range(.39,.527),0)
     }
   }
-  const counts=new Uint32Array(bands.length)
   wood.index=[]
-  for(let i=bands.length-1;i>=0;i--){
-    for(const index of bands[i])wood.index.push(index)
-    counts[i]=wood.index.length
-  }
+  const counts=wood.appendBands(bands)
   return {trunk,rings,counts}
 }
 

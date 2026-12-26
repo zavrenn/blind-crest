@@ -745,7 +745,7 @@ export function cameraRig(canvas,maps) {
     }
     daylight(world,camera.position,dt,mark)
     mark?.('visibility')
-    const obscured=cull(camera.position)
+    const obscured=cull(camera.position,.5*target.height*camera.projectionMatrix.elements[5])
     moving.visible=world.visible=true
     helmet.position.copy(camera.position)
     helmet.quaternion.copy(camera.quaternion)

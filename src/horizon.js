@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {clipRange,courseSurfaces} from './culling.js'
+import {clipRange,courseSurfaces,terrainStride} from './culling.js'
 
 // A roofline alone cannot hide a rider from a view through a gate.
 // A solid wall triangle can if the entire rider fits behind its face
@@ -137,7 +137,8 @@ export function visibility(world){
   const behindWall=wallCover(parts)
   const obscured=(bounds,eye)=>hidden(bounds,eye)||behindWall(bounds,eye)
   const rows=world.userData.ridges
-  return eye=>{
+  const runSize=blocksPerRun*terrainStride
+  return (eye,focal=1080)=>{
     for(const buffer of horizons)buffer.fill(-Infinity)
     for(const row of rows){
       let j=0,first=0,low=0,far=0,lastSlope=0,lastDistance=0
@@ -192,13 +193,25 @@ export function visibility(world){
       }
       obj.visible=near||!hidden(whole,eye)
       trim.start=0;trim.end=Infinity
+      // Select the index range before trimming it against the skyline.
+      // A stone rim spans less than a pixel at 19 cm per pixel. Leaves
+      // thin gradually from the outer edge of the reflection volume.
+      const {detailCount:count,leaves}=obj.geometry.userData
+      if(count){
+        if(!near&&dx*dx+dz*dz>(.19*focal+whole.r)**2)trim.start=count
+        else trim.end=count
+      }
+      if(leaves&&!near){
+        const distance=Math.sqrt(dx*dx+dz*dz)-whole.r-142
+        trim.end=leaves[Math.min(leaves.length-1,Math.floor(.7*100*distance/focal))]
+      }
       if(!obj.visible||near||runs.length<2)continue
-      let first=0,last=runs.length-1
+      let first=Math.floor(trim.start/runSize),last=Math.min(runs.length,Math.ceil(trim.end/runSize))-1
       while(first<=last&&hidden(runs[first],eye))first++
       if(first>last){obj.visible=false;continue}
       while(last>first&&hidden(runs[last],eye))last--
-      trim.start=blocksPerRun*first
-      trim.end=blocksPerRun*(last+1)
+      trim.start=Math.max(trim.start,runSize*first)
+      trim.end=Math.min(trim.end,runSize*(last+1))
     }
     // Dynamic objects share the same horizon, but move independently
     // of the static batches. Query them only after the rows are filled.

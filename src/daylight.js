@@ -76,6 +76,9 @@ export function survey(renderer,sky){
   scene.matrixWorldAutoUpdate=false
   const base=new T.Mesh(new T.PlaneGeometry(span,span*2),coating(null))
   base.rotation.x=-Math.PI/2
+  function surveyCount(geometry){
+    return geometry.userData.branches?.at(-1)??geometry.userData.detailCount??geometry.index?.count??geometry.attributes.position.count
+  }
   function proxy(part){
     if(cache.has(part))return cache.get(part)
     const {material,geometry}=part
@@ -83,7 +86,7 @@ export function survey(renderer,sky){
     mesh.matrixWorld.copy(part.matrixWorld)
     // A helmet frustum may have trimmed this batch on the last frame.
     // Only the trunks, large limbs and canopy register on the survey.
-    const count=geometry.userData.branches?.at(-1)??geometry.index?.count??Infinity
+    const count=surveyCount(geometry)
     mesh.onBeforeRender=()=>geometry.setDrawRange(0,count)
     cache.set(part,mesh)
     return mesh
@@ -102,7 +105,7 @@ export function survey(renderer,sky){
         // A section at the rear can leave the stream during the bake.
         if(part.parent!==world&&part.parent?.parent!==world)continue
         scene.add(proxy(part))
-        indices+=part.geometry.index?.count??0
+        indices+=surveyCount(part.geometry)
       }
       renderer.autoClear=first
       target.texture.mipmapsAutoUpdate=i===parts.length

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch,color,grid,TAU} from './geometry.js'
+import {terrainStride} from './culling.js'
 import {rng,point,heading,smooth,wallEdge,wallTop} from './track.js'
 
 export function masonry(maps){
@@ -117,6 +118,7 @@ export function wall(section,side,start,end,high){
   // Store consecutive stones together across all courses. This lets a
   // reflection face skip the parts of a long wall outside its frustum.
   const strips=Array.from({length:Math.ceil(length)},()=>[])
+  const distant=strips.map(()=>[])
   // Thin courses of slate beneath a continuous pale concrete cap.
   if(fieldWall){
     const cap=grid(3,Math.ceil(length*2),(b,u,v,j)=>{
@@ -141,7 +143,8 @@ export function wall(section,side,start,end,high){
       const len=capped?rand(.77,1.33):rand(.172,.743)*(soldier?.62:coping?.769:.949+.294*Math.cos(.377*prev+row*2.65))
       const next=prev+len+.153>end?end:prev+len
       const s=(prev+next)*.5
-      b.index=strips[Math.floor(s-start)]
+      const strip=Math.floor(s-start)
+      b.index=strips[strip]
       const ds=.532*(next-prev)
       const low=bedHeight(s,row)
       const high=capped?low+.14:coping?low+rand(.087,.213)*(soldier?1.35:.92):bedHeight(s,row+1)
@@ -213,9 +216,32 @@ export function wall(section,side,start,end,high){
         const rear=startIndex+1+count*3
         for(let j=1;j<count-1;j++)b.index.push(rear,rear+j+1,rear+j)
       }
+      // At a distance the chips around the rim are below a pixel.
+      // Keep the face, shoulder and exposed back, reusing six points
+      // from each ring with the normals of the fully rounded stone.
+      const far=distant[strip]
+      for(let j=0;j<count;j+=2){
+        const a=startIndex+1+j,c=startIndex+1+(j+2<count?j+2:0)
+        far.push(startIndex,a,c)
+        for(let k=count;k<=(enclosed?2:3)*count;k+=count){
+          far.push(a+k-count,a+k,c+k,a+k-count,c+k,c+k-count)
+        }
+        if(!enclosed&&j&&j+2<count)far.push(startIndex+1+3*count,c+3*count,a+3*count)
+      }
       prev=next
     }
   }
   b.index=[].concat(...strips)
-  section.add('lichen',b.geometry())
+  const g=b.geometry()
+  if(g&&g.index.count>=3*terrainStride){
+    const full=g.index.array
+    const index=new full.constructor(full.length+distant.reduce((n,row)=>n+row.length,0))
+    index.set(full)
+    let offset=full.length
+    for(const row of distant){index.set(row,offset);offset+=row.length}
+    g.setIndex(new T.BufferAttribute(index,1))
+    g.userData.detailCount=full.length
+    g.setDrawRange(0,full.length)
+  }
+  section.add('lichen',g)
 }

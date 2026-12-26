@@ -68,6 +68,11 @@ function assemble(part,materials){
   g.boundingBox=new T.Box3().copy(box)
   g.boundingSphere=new T.Sphere().copy(sphere)
   g.userData.blocks=part.blocks
+  if(part.leaves)g.userData.leaves=part.leaves
+  if(part.detailCount){
+    g.userData.detailCount=part.detailCount
+    g.setDrawRange(0,part.detailCount)
+  }
   const mesh=new T.Mesh(g,materials[name])
   mesh.receiveShadow=true
   mesh.castShadow=name!=='road'&&name!=='turf'&&name!=='window'
@@ -102,7 +107,7 @@ export function stageSection(renderer,materials){
     try{renderer.render(proxy,camera)}
     finally{
       renderer.setRenderTarget(last)
-      g.setDrawRange(0,Infinity)
+      g.setDrawRange(0,part.detailCount??Infinity)
     }
   }
 }
