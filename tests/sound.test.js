@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {approach,engineNote} from '../src/sound.js'
+import {approach,engineNote,helmetAir} from '../src/sound.js'
+import {standingStart} from '../src/race.js'
 
 const rider={s:100,x:0,v:45,vx:0,wheelLift:0}
 
@@ -52,4 +53,35 @@ test('a passing bike makes a wake even when the player has stopped',()=>{
   const pass=approach(stopped,{...rider,v:70,x:1})
   assert.ok(pass.rush>.25)
   assert.equal(approach(stopped,{...rider,v:70,x:1,s:110}).rush,0)
+})
+
+test('a fast pass is strongest alongside, even as the Doppler shift crosses zero',()=>{
+  const other={...rider,x:1.6,v:68}
+  const level=approach(rider,other)
+  const behind=approach(rider,{...other,s:98})
+  const ahead=approach(rider,{...other,s:102})
+  assert.ok(behind.doppler>1&&ahead.doppler<1)
+  assert.ok(Math.abs(level.doppler-1)<.001)
+  assert.ok(level.rush>behind.rush&&level.rush>ahead.rush)
+  assert.ok(level.rush>approach(rider,{...other,v:rider.v}).rush)
+  assert.ok(approach(rider,other,0,.55).volume>approach(rider,other,0,-.55).volume)
+})
+
+test('tucking behind the screen shelters the helmet and a tow adds turbulence',()=>{
+  const r=standingStart(),b=r.player
+  const still=helmetAir(r)
+  assert.equal(still.wind+still.buffet+still.vent,0)
+  b.v=72
+  const upright=helmetAir(r)
+  Object.assign(b,{tuck:1,crouch:1,posture:0})
+  const tucked=helmetAir(r)
+  for(const k of ['wind','cutoff','vent','buffet'])assert.ok(tucked[k]<upright[k])
+  b.draft=1
+  const tow=helmetAir(r)
+  assert.ok(tow.wind<tucked.wind&&tow.buffet>tucked.buffet)
+  b.v=36
+  const slow=helmetAir(r)
+  assert.ok(slow.wind<tow.wind&&slow.cutoff<tow.cutoff)
+  r.buffet=.006
+  assert.ok(helmetAir(r).buffet>slow.buffet)
 })
