@@ -1,8 +1,34 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {survey,sunFilter} from '../src/daylight.js'
+import {survey,sunFilter,lightCourse} from '../src/daylight.js'
 import {terrainDepth} from '../src/contact.js'
+import {landscape} from '../src/landscape.js'
+import {foliage} from '../src/botany.js'
+import {bend} from '../src/vegetation.js'
+
+test('sky visibility uses the displaced foliage and road vertices and stays per pixel on walls',()=>{
+  const map=new T.Texture()
+  const {road}=landscape({road:map,roadN:map,field:map})
+  const leaves=foliage(map,false,true),wall=new T.MeshStandardMaterial()
+  bend(leaves,{value:0},.032,false)
+  const scene=new T.Scene()
+  for(const material of [leaves,road,wall])scene.add(new T.Mesh(new T.PlaneGeometry(),material))
+  lightCourse(scene)
+  for(const material of [leaves,road,wall]){
+    const shader={...T.ShaderLib[material===leaves?'lambert':'standard'],uniforms:{}}
+    material.onBeforeCompile(shader)
+    const {vertexShader:v,fragmentShader:f}=shader
+    for(const source of [v,f])assert.doesNotMatch(source,/\S[ \t]*#(?:include|define|if)/)
+    assert.equal(v.includes('skyCover=shelter('),material!==wall)
+    assert.equal(f.includes('exposure=shelter('),material===wall)
+    assert.ok(f.includes('sunThrough=sunshine(surfacePos)'))
+    if(material===leaves){
+      assert.ok(v.includes('leafNormal(vNormal,vMapUv)'))
+      assert.ok(v.indexOf('skyCover=shelter(')>v.indexOf('transformed+=inverse('))
+    }
+  }
+})
 
 test('a lighting refresh publishes both maps at once and cancels partial work on a seek',()=>{
   const world=new T.Group(),eye=new T.Vector3(),draws=[]

@@ -223,8 +223,17 @@ export function lightCourse(scene){
     m.onBeforeCompile=function(shader,renderer){
       compile.call(this,shader,renderer)
       Object.assign(shader.uniforms,sunFilter,{probeRange})
-      shader.fragmentShader='uniform bool probeRange;\n'+cloudLight+skyVisibility+shader.fragmentShader
-          .replace('#include <shadowmap_pars_fragment>',sunShadow)
+      // The road grid and leaf sprays resolve the broad skylight field.
+      // Keep normal maps, direct light and shadow edges per fragment.
+      const normal=shader.skyNormal
+      const cover='varying vec2 skyCover;\n'
+      if(normal)shader.vertexShader=cover+cloudLight+skyVisibility+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        vec3 skyPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
+        skyCover=shelter(skyPoint,${normal}*mat3(viewMatrix));
+      `)
+      shader.fragmentShader='uniform bool probeRange;\n'+cloudLight+(normal?cover:skyVisibility)+shader.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>',sunShadow)
         .replace('#include <clipping_planes_fragment>',`
           #include <clipping_planes_fragment>
           vec3 surfacePos=cameraPosition-vViewPosition*mat3(viewMatrix);
@@ -235,7 +244,7 @@ export function lightCourse(scene){
           'sunLight.color*=sunThrough;\n getSunLightInfo( sunLight, directLight );')
         .replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
-          vec2 exposure=shelter(surfacePos,nonPerturbedNormal*mat3(viewMatrix));
+          vec2 exposure=${normal?'skyCover':'shelter(surfacePos,nonPerturbedNormal*mat3(viewMatrix))'};
           float cover=exposure.x;
           vec3 openSky=1.-cover*vec3(.837,.812,.752);
           vec3 reflectedSun=vec3(.91,.658,.391)*(exposure.y*sunThrough);

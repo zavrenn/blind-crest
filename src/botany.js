@@ -188,22 +188,31 @@ function meadow(src){
   })
 }
 
-function foliage(map,grass=false,oak=false) {
+const leafNormal=`
+  uniform float canopy;
+  // Approximate the outward and upward normals of the cluster. The
+  // thin leaf blades transmit light through their backs as well.
+  vec3 leafNormal(vec3 n,vec2 tex){
+    vec2 st=fract(tex*2.)-vec2(.5,.41);
+    vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
+    vec3 blade=n*sign(dot(up,n));
+    vec3 across=cross(up,blade);
+    return normalize(mix(up*.79+blade*.524,n,canopy)+st.x*across*.923+st.y*up*.44);
+  }
+`
+
+export function foliage(map,grass=false,oak=false) {
   map.anisotropy=12
   const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.36,alphaToCoverage:true,vertexColors:true})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.canopy={value:oak?1:0}
     shader.uniforms.grassBlade={value:grass?1:0}
-    shader.fragmentShader='uniform float grassBlade,canopy;\n'+shader.fragmentShader
+    shader.skyNormal='leafNormal(vNormal,vMapUv)'
+    shader.vertexShader=leafNormal+shader.vertexShader
+    shader.fragmentShader=leafNormal+'uniform float grassBlade;\n'+shader.fragmentShader
     .replace('#include <normal_fragment_begin>',`
       float faceDirection=gl_FrontFacing?1.:-1.;
-      vec2 st=fract(vMapUv*2.)-vec2(.5,.41);
-      // Approximate the outward and upward normals of the cluster. The
-      // thin leaf blades transmit light through their backs as well.
-      vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
-      vec3 blade=vNormal*sign(dot(up,vNormal));
-      vec3 across=cross(up,blade);
-      vec3 normal=normalize(mix(up*.79+blade*.524, vNormal, canopy)+st.x*across*.923+st.y*up*.44);
+      vec3 normal=leafNormal(vNormal,vMapUv);
       vec3 nonPerturbedNormal=normal;
     `)
     .replace('#include <map_fragment>',`

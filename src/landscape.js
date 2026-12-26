@@ -36,6 +36,7 @@ function asphalt(maps) {
     }
   }
   mat.onBeforeCompile=shader=>{
+    shader.skyNormal='vNormal'
     shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
     shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec2 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; attribute vec2 trajectory; varying vec2 pathWear; varying vec3 service;\n`+shader.vertexShader.replace(
