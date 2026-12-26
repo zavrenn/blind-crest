@@ -103,7 +103,7 @@ export function createHUD(root,assist){
   const stage=find('.entry span'),targetSpeed=find('.entry b')
   const slow=find('.slow'),tip=find('.tip'),drive=find('.drive')
   const instruments=find('.instruments'),speed=find('.speed'),gear=find('.gear'),progress=find('.progress')
-  let current,sample,lastCorner,turnName,lastLink,mapWidth,markers
+  let current,sample,lastCorner,turnName,lastLink,mapWidth,markers,previous
   // The map follows the viewport. Measuring it after changing the race
   // clock would force a synchronous layout on every display frame.
   new ResizeObserver(([entry])=>{
@@ -116,7 +116,7 @@ export function createHUD(root,assist){
     if(current!==race){
       current=race
       markers=undefined
-      drive.hidden=true
+      previous=undefined
       sample=history??raceTiming(race)
       position.hidden=!!race.practice
       text(total,'/ '+race.riders.length)
@@ -136,7 +136,8 @@ export function createHUD(root,assist){
     left.classList.toggle('near',assist.traffic&&info.left)
     right.classList.toggle('near',assist.traffic&&info.right)
     const p=race.player,at=race.time<0?race.gate:p
-    const g=race.time<0?gateGuidance(at):guidance(p,!drive.hidden)
+    const g=race.time<0?gateGuidance(at):guidance(p,previous)
+    previous=g
     const corner=g.preview
     const from=race.section?.from??0,to=race.section?.to??FINISH
     progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'

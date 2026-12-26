@@ -46,16 +46,18 @@ export function cornerIndex(s){
 
 // Look past a shallow bend if the next one already demands braking.
 // Include approach grade, control response and the grip spent on lean.
-export function guidance(p,driving=false){
+export function guidance(p,previous){
   const {s,v}=p,i=cornerIndex(s)
   const current=corners[i]
+  const driving=previous?.accelerate
+  const response=.32,notice=.2
   // Allow time to roll on the throttle and release it before braking
-  // again. Estimate the gain from full drive, drag and approach grade.
-  const driveTime=1.35
+  // again. A new cue also needs time to be read before acting on it.
+  const driveTime=1.35+(driving?0:notice)
   const pull=Math.min(10.7,521/Math.max(1,v))-.001*v*v-9.81*grade(s)
   const exitSpeed=v+driveTime*Math.max(0,pull)
   const travel=.5*(v+exitSpeed)*driveTime
-  let brakeFor,margin=Infinity,roomToDrive=true
+  let brakeFor,margin=Infinity,closing=v,roomToDrive=true
   for(let j=i;j<corners.length;j++){
     const c=corners[j]
     if(c.turn>s+600)break
@@ -65,13 +67,22 @@ export function guidance(p,driving=false){
     for(const target of [c.turn,c.apex]){
       const limit=target===c.turn?c.entry:c.minimum
       if(s>=current.apex&&c!==current&&exitSpeed>limit&&
-          target-s<travel+.32*exitSpeed+(exitSpeed*exitSpeed-limit*limit)/(2*decel))roomToDrive=false
+          target-s<travel+response*exitSpeed+(exitSpeed*exitSpeed-limit*limit)/(2*decel))roomToDrive=false
       // The apex can be much slower than the entry. A rider already
       // following the speed profile shouldn't get a second brake call
       // halfway through rolling the bike onto its side.
       if(target<s||v<limit+1.2||s>c.turn&&v<Math.max(limit*1.3,pace(s)))continue
-      const room=target-s-(v*v-limit*limit)/(2*decel)-v*.32
-      if(room<margin){brakeFor=c;margin=room}
+      // A small speed gain at turn-in can cross the advisory limit in
+      // the last few metres. Keep existing calls and real overspeed
+      // warnings immediate, even when there is no time for a new cue.
+      if(!previous?.brake&&c.turn-s<v*notice&&v<pace(s)&&v<limit*1.1)continue
+      const room=target-s-(v*v-limit*limit)/(2*decel)-v*response
+      if(room<margin){
+        brakeFor=c
+        margin=room
+        // While accelerating, the brake point moves towards the rider.
+        closing=v+Math.max(0,p.accel??0)*(response+v/decel)
+      }
     }
   }
   const brake=brakeFor&&margin<=v*.14*p.brake&&!p.air
@@ -82,12 +93,13 @@ export function guidance(p,driving=false){
   const handoff=next&&s>=current.apex&&next.turn-s<reach
   const corner=handoff?next:current
   const following=corners[i+(handoff?2:1)]
-  const turning=corner&&s>=corner.turn-v*.32&&s<corner.apex
+  const turning=corner&&s>=corner.turn-v*response&&s<corner.apex
   const distance=corner?corner.turn-s:Infinity
   const preview=distance<reach&&corner
   // A warning for a following bend should not displace the turn-in
   // cue. An urgent brake call still takes effect immediately.
-  const prepare=!brake&&!!brakeFor&&s<brakeFor.turn&&!turning&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air
+  const readable=previous?.prepare||distance>v*(response+notice)&&margin>closing*notice
+  const prepare=readable&&!brake&&!!brakeFor&&s<brakeFor.turn&&!turning&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air
   const linked=preview&&following&&following.turn-corner.apex<following.entry*2.4&&
     distance<Math.max(65,corner.entry*3.4)&&following
   const opening=current&&s>=current.apex&&s<current.exit&&pace(s+v*.4)>pace(s)

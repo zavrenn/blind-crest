@@ -115,10 +115,35 @@ test('exit advice allows time to build speed and brake for both parts of a linke
   assert.equal(short.accelerate,false)
   assert.equal(guidance({...bike,s:59956,v:9.3}).accelerate,false)
   const open={...bike,s:2872,v:20.3}
-  assert.ok(guidance(open).accelerate)
-  assert.ok(guidance({...open,gas:.7},true).accelerate)
-  assert.equal(guidance({...open,gas:1},true).accelerate,false)
+  const drive=guidance(open)
+  assert.ok(drive.accelerate)
+  assert.ok(guidance({...open,gas:.7},drive).accelerate)
+  assert.equal(guidance({...open,gas:1},drive).accelerate,false)
   assert.equal(guidance({...open,gas:.7}).accelerate,false)
+})
+
+test('a late crossing of the advisory speed does not flash a fresh cue during turn-in',()=>{
+  const p={s:23154.8,v:57.56,lean:.58,brake:0}
+  const cue=guidance(p)
+  assert.equal(cue.turn,1)
+  assert.equal(cue.brake,false)
+  assert.ok(guidance({...p,v:64}).brake)
+  assert.ok(guidance(p,{brake:true}).brake)
+  assert.ok(!guidance({...p,air:.1},{brake:true}).brake)
+})
+
+test('new advice needs time to read before the next control input',()=>{
+  const approach={s:24574.7,v:55.03,lean:.26,brake:0}
+  const warning=guidance(approach)
+  assert.ok(warning.prepare)
+  const accelerating={...approach,accel:6.1}
+  assert.ok(!guidance(accelerating).prepare)
+  assert.ok(guidance(accelerating,warning).prepare)
+  assert.ok(guidance({...accelerating,s:24584,v:56.1}).brake)
+  const exit={s:38268,v:12.14,lean:.81,brake:.026,x:0,vx:0,scrub:.2,gas:.19}
+  assert.ok(!guidance(exit).accelerate)
+  assert.ok(guidance(exit,{accelerate:true}).accelerate)
+  assert.ok(!guidance({...exit,s:38270,v:12.48},{accelerate:true}).accelerate)
 })
 
 test('the next brake warning waits for the current turn-in to finish',()=>{
@@ -155,7 +180,7 @@ test('a successful practice run gets a single warning, brake, turn and exit in o
   const prompts=[]
   let prev={}
   while(!r.result&&r.time<22){
-    const p=r.player,cue=guidance(p)
+    const p=r.player,cue=guidance(p,prev)
     for(const key of ['prepare','brake','turn','accelerate']){
       if(cue[key]&&!prev[key])prompts.push([key,p.s])
     }
