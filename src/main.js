@@ -407,9 +407,9 @@ async function main(){
     if(program)obj.renderOrder=program.id
   })
   function draw(frame,warmup=false){
-    tester?.mark('pose')
+    tester?.mark?.('pose')
     const contacts=machines(frame,camera)
-    tester?.mark('stream')
+    tester?.mark?.('stream')
     updateCourse(frame,contacts,warmup)
     scatter(frame,camera)
     animals(frame)
