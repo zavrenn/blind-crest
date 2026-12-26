@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {newRace,referenceInput,rollOut,step,STEP} from '../src/race.js'
 import {grade,surfaceY,width,FINISH,BEND_EXIT} from '../src/track.js'
 import {feedback} from '../src/results.js'
+import {racingLine} from '../src/course/line.js'
 
 const open={gas:1,brake:0,steer:0}
 function race(marker,watch){
@@ -134,6 +135,27 @@ test('No. 64 stays off a slower bike’s rear wheel when the tow alone would clo
 function place(b,s,x,v,vx=0){
   Object.assign(b,{s,x,v,vx,y:surfaceY(s),vy:grade(s)*v,lean:0,pitch:grade(s),rollRate:0})
 }
+
+test('fast approaches allow time to pass a stopped rider on straights and bends',()=>{
+  for(const s of [258,510,1632,42847])for(const number of [27,8,64]){
+    const r=newRace(),b=r.rivals.find(o=>o.number===number)
+    place(r.player,s,racingLine(s),0)
+    Object.assign(r.player,{gear:1,frontSpeed:0,rearSpeed:0,rpm:1650})
+    place(b,s-150,racingLine(s-150)-.5,69)
+    Object.assign(b,{frontSpeed:69,rearSpeed:69,rpm:12700})
+    r.rivals.filter(o=>o!==b).forEach((o,i)=>place(o,s+40+i*30,.1,57))
+    let decision=0,clearance=0
+    while(!r.result&&r.time<5&&b.s<s+45){
+      step(r,{gas:0,brake:1,steer:0})
+      if(!decision&&b.passTarget===0)decision=s-b.s
+      if(b.lastS<s&&b.s>=s)clearance=Math.abs(b.x-r.player.x)
+      assert.equal(r.contacts,0)
+      assert.ok(Math.abs(b.x)<width(b.s)-.25)
+    }
+    assert.equal(r.result,'')
+    assert.ok(decision>90&&clearance>.89)
+  }
+})
 
 test('a rival alongside leaves room for the inside bike to come off the kerb',()=>{
   const r=newRace(),[leader,inside,outside]=r.rivals

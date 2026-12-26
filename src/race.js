@@ -1,4 +1,4 @@
-import {racingLine,lineSlope,lineBend,pace,TOP_SPEED} from './course/line.js'
+import {racingLine,lineSlope,lineBend,crestRisk,pace,TOP_SPEED} from './course/line.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
@@ -297,11 +297,16 @@ function steer(b, sideSpeed, dt) {
   const request=rate*Math.tanh((lean-b.lean)*6.7/rate)
   const limit=Math.min(20,9.8+2.6*Math.max(0,b.rollRate*(b.rollRate-request)))
   const torque=limit*Math.tanh(18*(request-b.rollRate)/limit)
-  if(!b.air)b.rollRate+=torque*smooth(0,.47,b.load)*dt
+  // Bar torque needs a loaded front contact patch. A light front over
+  // a rise can still steer, but lifting it leaves only roll inertia.
+  // Lateral stiffness falls more slowly than normal load. Even a lightly
+  // loaded tyre can still arrest a roll as the road falls away on exit.
+  const authority=smooth(0,.47,b.load)*Math.sqrt(clamp(b.frontLoad/.11))
+  if(!b.air)b.rollRate+=torque*authority*dt
   else b.rollRate*=Math.exp(-2.78*dt)
   b.lean=clamp(b.lean+b.rollRate*dt,-1.096,1.096)
   const steerAngle=1.41*g*Math.tan(b.lean)/Math.max(80,v*v)
-  b.bar=damp(b.bar,b.air?0:steerAngle-torque*1.21/Math.max(430,v*v),26,dt)
+  b.bar=damp(b.bar,b.air?0:steerAngle-torque*authority*1.21/Math.max(430,v*v),26,dt)
   // In free flight only the road turns. The bike keeps its heading.
   const lateral=b.air?0:clamp(g*Math.tan(b.lean),-b.cornerGrip,b.cornerGrip)+gravityAssist
   b.vx+=((lateral-demand)*forward+across*b.accel)*dt
@@ -328,6 +333,13 @@ function relief(s,x,loose){
   return (1-loose)*roadRelief(s,x)+loose*rough
 }
 
+// At high shaft speeds the damper valves open. Sharp edges move the
+// wheel more than the chassis. Rebound is more restricted than bump.
+function damper(speed){
+  const knee=speed>0?.46:.72
+  return speed*(.32+.68*knee/(knee+Math.abs(speed)))
+}
+
 // Resolve millimetre-scale motion separately from weight transfer. A
 // ridge reaches the fork first. Each damper reacts to relative velocity
 // across it, then the springs bring the frame back to ride height.
@@ -338,14 +350,16 @@ function roadInput(b,dt){
   b.verge=b.load?(frontEdge*b.frontLoad+rearEdge*(b.load-b.frontLoad))/b.load:0
   const front=b.frontLoad>0?relief(b.s+halfBase,b.x+dx,frontEdge)*touch:0
   const rear=b.load>b.frontLoad?relief(b.s-halfBase,b.x-dx,rearEdge)*touch:0
-  const df=front-b.frontStep,dr=rear-b.rearStep
+  const pitch=halfBase*b.rockV
+  const df=damper((front-b.frontStep)/dt-b.rippleV-pitch)
+  const dr=damper((rear-b.rearStep)/dt-b.rippleV+pitch)
   b.frontStep=front
   b.rearStep=rear
   const previous=b.rippleV
-  b.rippleV+=12.6*(df+dr)
-  b.rockV+=19.9*(df-dr)
-  spring(b,'ripple',.5*(front+rear),3.15,.75,dt)
-  spring(b,'rock',(front-rear)/(2*halfBase),3.72,.73,dt)
+  b.rippleV+=dt*(13.7*df+11.9*dr)
+  b.rockV+=dt*(20.4*df-18.9*dr)
+  spring(b,'ripple',.5*(front+rear),3.15,.17,dt)
+  spring(b,'rock',(front-rear)/(2*halfBase),3.72,.18,dt)
   return (b.rippleV-previous)/dt
 }
 
@@ -434,7 +448,7 @@ function travel(b,time,dt,rival=false) {
   // the road transfers about 40% of the weight between axles.
   const transfer=clamp(b.thrust*.0043,-.05,.043)
   const dive=b.dive
-  spring(b,'dive',transfer,3.55,.76,dt)
+  spring(b,'dive',transfer,3.55,b.diveV>0?.86:.72,dt)
   // When the springs extend off the lip, the wheels move away from
   // the chassis. Releasing drive sag must not rotate it in midair.
   if(extended&&!support)b.pitch+=dive-b.dive
@@ -574,10 +588,12 @@ function plan(b,field,dt) {
   // is overtaking. A gap on entry can disappear as the road turns.
   const centre=racingLine(s)
   let inner=Infinity,outer=-Infinity
+  const unload=crestRisk(s,b.v)
   for(let j=0;j<=4;j++){
     const u=s+j*.31*b.v
-    const landing=smooth(CREST-86,CREST-10,u)*smooth(CREST+130,CREST+41,u)
-    const edge=width(u)-1.25-.66*landing
+    // A crest can remove the steering load for both riders. Reserve
+    // landing room while the tyres are still carrying the bike.
+    const edge=width(u)-1.25-.66*crestRisk(u,b.v)
     const shift=centre-racingLine(u)
     // Account for the rider leaning towards the inside verge.
     const lateral=lineBend(u)*b.v*b.v
@@ -606,8 +622,7 @@ function plan(b,field,dt) {
     const side=Math.abs(dx)>.56||gap<2.6?Math.sign(dx):Math.sign(offset-path)||1
     const room=side*(offset-path)
     // Separate before takeoff while both bikes can still steer.
-    const lift=smooth(CREST-95,CREST-29,s)*smooth(CREST+84,CREST+12,s)
-    const space=style.space+.14+.53*lift
+    const space=style.space+.14+.53*unload
     if(room<space)offset+=side*(space-room)*merge
   }
   b.yieldTime=Math.max(0,b.yieldTime-dt)
@@ -615,19 +630,22 @@ function plan(b,field,dt) {
   for(const o of field){
     const gap=o.s-s
     const holding=b.passTarget===o.number&&b.passSide
-    if(o===b||gap<=(holding?-5.8:-2.05)||gap>=26)continue
     const dx=b.x-o.x,closing=b.v-o.v
+    // At race speed a stopped bike can be over 100 metres away when
+    // we have to start moving across. Ordinary tows stay local.
+    const hazard=smooth(14,34,closing)
+    if(o===b||gap<=(holding?-5.8:-2.05)||gap>=26+hazard*Math.max(0,2.1*closing-24))continue
     const overlap=gap<2.05
     const committed=holding&&(gap<1.9||closing>=-.15&&gap<6)
     // At a high closing rate, start rolling away before the leader
     // finishes slowing. A last-second bar input cannot move the bike.
     const urgency=smooth(3,12,closing)
     const converge=Math.max(0,closing)+Math.max(urgency,o.brake)*clamp(b.accel-o.accel,0,9)*.52
-    const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency)
+    const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency+.4*hazard)
     const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&s>185
     if(!attack&&!committed&&gap>=1.6&&!follow)continue
     const path=o.x+centre-racingLine(o.s)+clamp(.32*(o.vx-o.v*lineSlope(o.s)),-.65,.65)
-    const t=clamp((gap-1)/Math.max(1,closing),.22,.8)
+    const t=clamp((gap-1)/Math.max(1,closing),.22,.8+.6*smooth(9,29,closing))
     const lean=Math.sin(o.lean)-Math.sin(b.lean)
     const reach=path+.61*lean
     const room=style.space+.23
@@ -663,9 +681,18 @@ function plan(b,field,dt) {
       overlapping=overlap
       nearest=committed?-1:Math.abs(gap)
     }
-    const space=clamp(style.space+.235+.68*side*lean,1.19,1.84)
+    const space=clamp(style.space+.235+.68*side*lean,1.19,1.84)+.41*unload+.39*hazard
+    // A trailing front wheel is not a completed pass. If the inside
+    // lane pinches off at the apex, yield before the leader tips in.
+    if(overlap&&gap>.12&&Math.abs(closing)<1.2){
+      const room=side*((side>0?inner:outer)-reach)+.46
+      const pinch=smooth(3.5,7.4,side*lineBend(s+.65*b.v)*b.v*b.v)
+      const concede=pinch*smooth(space-.06,space-.42,room)*smooth(.12,.56,gap)*smooth(1.2,.16,Math.abs(closing))
+      throttle*=1-concede
+      braking=clamp(braking+.23*concede)
+    }
     const alongside=smooth(-5.8,-3.65,gap)*smooth(4.4,2.5,gap)
-    const pass=smooth(6+converge*(1.27+.68*urgency),3+urgency*converge*.64,gap)*smooth(-.2,1.4,gap)
+    const pass=smooth(6+converge*(1.27+.68*urgency+.4*hazard),3+urgency*converge*.64,gap)*smooth(-.2,1.4,gap)
     const avoid=.36*Math.max(0,-side*(b.vx-o.vx)-.32)
     // A bike alongside may already be running out of road. Leave room
     // for it to come back off the kerb as the line crosses the lane.
@@ -751,10 +778,13 @@ function helmet(r,dt){
   const exit=clamp(heading(s+v*69)-near,-.78,.78)
   const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
-  const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive
+  // The neck resists a sudden change of pitch while the fork dives or
+  // rebounds. The eyes follow a sustained change in gradient normally.
+  const steady=clamp(.022*b.pitchV+.012*b.diveV,-.014,.014)
+  const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive-steady
     +.032*Math.abs(r.look)+.143*r.look*hang-.043*hang*hang-.17*b.surge+.017*b.posture
   const yaw=-Math.atan2(b.vx,b.v||1)-.37*(near-heading(s))+.179*hang
-    -clear*(.31*exit+.073*hang)-.79*r.look-.105*b.gaze
+    -clear*(.31*exit+.073*hang)-.79*r.look-(.105+.047*b.posture)*b.gaze
   const roll=-.267*b.lean-(.031+.066*Math.abs(hang))*hang+.049*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
@@ -808,7 +838,10 @@ export function step(race, input, dt=STEP) {
   // A light touch chooses a line on the straights. Sustained cornering
   // takes deliberate pressure, leaving the entry and exit to the rider.
   const effort=steeringEffort(p)
-  race.pressure=damp(race.pressure,input.steer,10,dt)
+  // Relax the bar promptly when swapping sides. The roll inertia and
+  // front load in steer() still set the actual rate of direction change.
+  const reverse=race.pressure*input.steer<0
+  race.pressure=damp(race.pressure,input.steer,reverse?19:13.6,dt)
   race.effort=damp(race.effort,effort,effort?12:6,dt)
   const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
   steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
@@ -1001,7 +1034,8 @@ function riderResponse(b,race,dt){
   spring(b,'weight',.013*transfer+.007*braking-.004*impact,4.1,.81,dt)
   spring(b,'bend',back*(.38+.69*braking+.37*turn)+.031*righting
     -.045*transfer-.033*impact+.36*b.surge+.019*b.cut/.067,3.45,.74,dt)
-  spring(b,'reachOut',elbow*(.73+turn)+.027*braking-.018*b.tuck+.03*b.brace,3.78,.81,dt)
+  const support=braking*(1-.42*turn)
+  spring(b,'reachOut',elbow*(.73+turn)+.035*support-.018*b.tuck+.03*b.brace-.12*b.dive,3.78,.81,dt)
 
   // Wind pressure at the edge of the screen and in another bike's wake.
   const wind=(b.v/72)**2*(.57-.23*deepTuck(b)+.42*b.posture+.33*b.brace+.81*b.draft)
@@ -1066,7 +1100,7 @@ function follow(race,dt){
   // fraction of a peripheral glance should turn the entire helmet.
   const glance=.317*Math.tanh(Math.atan2(-dx,Math.max(.5,diff))/.317)
   const clear=smooth(.48,.046,Math.abs(p.lean))
-  const focus=(1-.883*smooth(1.43,2.41,race.attention))*(.162+.838*clear)
+  const focus=(1-.883*smooth(1.43,2.41,race.attention))*(.162+.838*clear)*(1-.58*p.brake)
   // Follow the other frame's rise above our sight line. Measuring
   // clearance from the tarmac would make the gaze follow every dip.
   const angle=Math.atan2(o.y+o.heave-p.y-p.heave,Math.max(2,diff))-p.pitch

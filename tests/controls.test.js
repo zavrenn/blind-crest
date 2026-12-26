@@ -104,6 +104,32 @@ test('short steering inputs adjust the line progressively with bounded roll acce
   assert.ok(left<zero-.12)
 })
 
+test('bar pressure releases promptly but the bike takes time to roll back',()=>{
+  const r=newRace()
+  const open={gas:1,brake:0,steer:0}
+  while(r.time<3)step(r,open)
+  const baseline=structuredClone(r)
+  for(let i=0;i<18;i++)step(r,{...open,steer:1})
+  assert.ok(r.pressure>.7&&r.player.bar<0)
+  for(let i=0;i<28;i++)step(r,open)
+  for(let i=0;i<46;i++)step(baseline,open)
+  assert.ok(r.pressure<.1)
+  assert.ok(r.player.lean>baseline.player.lean+.1)
+})
+
+test('a free front tyre cannot apply a steering couple to the chassis',()=>{
+  const r=newRace()
+  r.player.frontLoad=0
+  const light=structuredClone(r),loaded=structuredClone(r)
+  light.player.frontLoad=.023
+  loaded.player.frontLoad=.4
+  const prior=r.player.rollRate
+  for(const bike of [r,light,loaded])step(bike,{gas:1,brake:0,steer:1})
+  assert.equal(r.player.rollRate,prior)
+  const ratio=(light.player.rollRate-prior)/(loaded.player.rollRate-prior)
+  assert.ok(ratio>.3&&ratio<.65)
+})
+
 test('a quick direction reversal settles without an extra weave',()=>{
   const r=newRace(),baseline=newRace()
   for(let i=0;i<6.5/STEP;i++){

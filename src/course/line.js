@@ -12,6 +12,7 @@ const U=new Float64Array(n),V=new Float64Array(n)
 const xs=new Float64Array(n),zs=new Float64Array(n)
 const offset=new Float64Array(n),limit=new Float64Array(n)
 const arc=new Float64Array(n),speed=new Float64Array(n),slope=new Float64Array(n)
+const crestBend=new Float64Array(n)
 for(let i=0;i<n;i++){
   const s=i*stride,a=heading(s)
   const [x,,z]=position(s)
@@ -23,7 +24,15 @@ for(let i=0;i<n;i++){
 // drift across the road until the suspension settles after landing.
 for(let i=0;i<n;i++){
   const s=i*stride
-  const lift=smooth(.033,.041,grade(s-7)-grade(s+7))
+  const drop=grade(s-7)-grade(s+7)
+  // Spread the vertical curvature over the approach and landing. A
+  // rider needs time to open a gap before the tyres leave the ground.
+  if(drop>.013)for(let d=-92;d<=128;d+=stride){
+    const j=(i+d/stride+n)%n
+    const span=smooth(-92,-10,d)*smooth(128,38,d)
+    crestBend[j]=Math.max(crestBend[j],drop/14*span)
+  }
+  const lift=smooth(.033,.041,drop)
   if(!lift)continue
   for(let d=-44;d<=98;d+=stride){
     const j=(i+d/stride+n)%n
@@ -118,4 +127,5 @@ function sample(values,s){
 export const racingLine=s=>sample(offset,s)
 export const lineBend=s=>sample(arc,s)
 export const lineSlope=s=>sample(slope,s)
+export const crestRisk=(s,v)=>smooth(5.8,10.8,sample(crestBend,s)*v*v)
 export const pace=s=>sample(speed,s)

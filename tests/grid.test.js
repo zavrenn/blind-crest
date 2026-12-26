@@ -68,6 +68,7 @@ test('all four riders complete a close race from rest on the same timing signal'
     const place=r.player.position
     step(r,referenceInput(r,.94))
     if(place!==r.player.position)passes++
+    assert.equal(r.contacts,0,'contact at '+r.player.s)
     assert.ok(r.riders.every(b=>Math.abs(b.x)<width(b.s)))
   }
   assert.ok(passes>1)
