@@ -30,6 +30,20 @@ export function approach(listener,other,sight=0){
   return {pan,volume,clarity,doppler,rush}
 }
 
+// One firing per cylinder every two revolutions. The pulse banks
+// run at 100 cycles/s and the recorded intake peaks at 244 Hz.
+export function engineNote(b,cylinders,doppler=1){
+  const pitch=b.rpm/120*doppler
+  const revs=smooth(2200,8500,b.rpm)
+  // The ignition cut interrupts drive with the throttle still open.
+  // Only a closed throttle gives the uneven firings of an overrun.
+  const pumping=revs*(1-b.gas)
+  const idle=(1-revs)*(1-b.gas)
+  const level=.54+.43*b.power-.12*idle
+  const crackle=pumping*(.56+.69*b.brake)+1.36*idle
+  return {pitch,cycles:pitch/100,intake:pitch*cylinders/244,pumping,idle,level,crackle}
+}
+
 export function audio(frontages){
   let outside, paths, buffet, wake, passing, scrape
   let ctx, limiter, output, wind, tires, impact, motor, opponents, rim, vent
@@ -137,17 +151,20 @@ export function audio(frontages){
   // Each four-stroke cycle takes two crank revolutions. Firing order
   // sets the intake and exhaust rhythm independently for each bike.
   function engine(order,seed,delay,resonance=1) {
+    const rider=seed===881
     const rnd=rng(seed)
     const pan=ctx.createStereoPanner()
     pan.connect(output)
     const master=gain(pan)
-    master.connect(gain(outside,seed===881?1:.58))
-    const exhaust=filter(master,'lowpass',2700,.54)
-    const body=filter(exhaust,'peaking',228*resonance,.83)
-    const intake=filter(exhaust,'bandpass',840,1.04)
+    master.connect(gain(outside,rider?1:.58))
+    const exhaust=filter(master,'lowpass',2700,.61)
+    // Suppress sub-bass when the crank is barely turning. Keep the
+    // short, audible part of each pulse and the fixed pipe resonance.
+    const body=filter(filter(exhaust,'highpass',112),'peaking',550*resonance,1.06)
+    const intake=filter(exhaust,'bandpass',880,1.04)
     // The airbox recording loops across a 148 ms crossfade. Feed it
     // through the same load, direction and roadside echoes as the pipes.
-    const airbox=gain(filter(exhaust,'highpass',76))
+    const airbox=gain(filter(exhaust,'highpass',126))
     const take=ctx.createBufferSource()
     take.loop=true
     take.connect(airbox)
@@ -157,8 +174,8 @@ export function audio(frontages){
       take.start(0,buffer.duration*(seed%17)/17)
     })
     const overrun=gain(body)
-    const combustion=gain(body,.87)
-    const outlets=[combustion,gain(intake,.54),overrun]
+    const combustion=gain(body)
+    const outlets=[combustion,gain(intake,.4),overrun]
     // A bank of successive combustion cycles. Pressure, timing and the
     // reflected pulse in the header vary a little from firing to firing.
     const voices=[]
@@ -169,14 +186,17 @@ export function audio(frontages){
       const period=ctx.sampleRate/100
       let timing=0
       for(let i=0;i<200;i++){
-        timing=.81*timing+.029*(rnd()-.5)
+        timing=.75*timing+.009*(rnd()-.5)
         for(const angle of order){
           // Individual cylinders stop firing cleanly as the throttles
           // shut. Let isolated pulses through the exhaust on overrun.
-          if(side===2&&rnd()<.74)continue
-          const start=Math.round(period*(i+angle/720+timing+.015*(rnd()-.5)))
-          const pressure=.43+.58*rnd()
-          const pulseWidth=.00027+.00018*rnd()
+          if(side===2&&rnd()<.8)continue
+          const start=Math.round(period*(i+angle/720+timing+.005*(rnd()-.5)))
+          const pressure=side===2 ? .35+.9*rnd() : .63+.32*rnd()
+          // The short pressure release of an isolated firing is
+          // audible as a tick at idle and a crackle on the overrun.
+          const hiss=side===2 ? .84 : .3
+          const pulseWidth=(side===2 ? .000052 : .00028)+.00009*rnd()
           let air=0
           for(let j=0;j<period*.81;j++){
             const t=j/ctx.sampleRate
@@ -185,7 +205,9 @@ export function audio(frontages){
             air=.6*air+.4*(rnd()*2-1)
             const pulse=(1-x)*Math.exp(-x)
             const ring=Math.sin(2*Math.PI*(side?1080:487)*resonance*t)*Math.exp(-t*790)
-            const p=pressure*(pulse+ring*.19+air*.67*Math.exp(-t*623))
+            // Closed-throttle residual firings are rougher than a
+            // loaded cylinder. Keep the main pressure wave coherent.
+            const p=pressure*(pulse+ring*.15+air*hiss*Math.exp(-t*760))
             wave[k]+=p
           }
         }
@@ -200,12 +222,12 @@ export function audio(frontages){
     // fixed time delay even as the crank turns faster.
     const pipe=ctx.createDelay(.02)
     pipe.delayTime.value=delay
-    voices[0].connect(pipe)
-    pipe.connect(filter(gain(body,-.37),'lowpass',1650))
+    combustion.connect(pipe)
+    pipe.connect(filter(gain(body,-.24),'lowpass',1650))
     const chatter=airflow(exhaust,140,2100)
     // A broad airbox resonance follows the induction pulses. Fixed
     // intake tuning colours the note as the firing frequency sweeps by.
-    const box=filter(master,'bandpass',412*resonance,1.64)
+    const box=filter(master,'bandpass',740*resonance,1.82)
     const induction=gain(box)
     voices[1].connect(induction)
     const whine=ctx.createOscillator()
@@ -214,8 +236,8 @@ export function audio(frontages){
     whine.start()
     // Mechanical engagement reaches the rider through the frame. The
     // other bikes transmit only the quieter airborne component.
-    const dogs=airflow(master,380,3700*resonance)
-    const lash=airflow(master,74,460*resonance)
+    const dogs=airflow(master,520,2700*resonance)
+    const lash=airflow(master,88,340*resonance)
     function strike(sound,strength,t,tail){
       if(!strength)return
       const level=sound.node.gain
@@ -224,50 +246,59 @@ export function audio(frontages){
       level.linearRampToValueAtTime(strength,t+.002)
       level.exponentialRampToValueAtTime(.0001,t+tail)
     }
-    let gear=0,lastBlip=-1,silent=true
+    let gear=0,silent=true,previous=0
     return (b,reset,{volume=0,pan:stereo=0,doppler=1,clarity=1}={})=>{
       if(!volume&&silent){gear=0;return}
       const now=ctx.currentTime
-      if(reset||silent){gear=b.gear;lastBlip=-1}
+      const fresh=reset||silent
+      if(fresh){
+        gear=b.gear
+        combustion.gain.cancelScheduledValues(now)
+        combustion.gain.setValueAtTime(1,now)
+      }
       silent=!volume
       if(gear!==b.gear){
         const down=gear>b.gear
-        const strength=(seed===881?1:.42)*smooth(3,26,b.v)
-        strike(dogs,.52*strength,now,.048)
-        strike(lash,(down?1.75:1.31)*strength,now+.013,.119)
-        if(down)lastBlip=now
-        else{
-          // Resolve the ignition interruption on the audio clock even
-          // when the display misses the whole 67 ms quickshift.
-          const level=combustion.gain
-          level.cancelScheduledValues(now)
-          level.setValueAtTime(.87,now)
-          level.linearRampToValueAtTime(.09,now+.004)
-          level.setValueAtTime(.09,now+.029)
-          level.linearRampToValueAtTime(.87,now+.061)
+        const strength=(rider?1:.27)*smooth(3,26,b.v)
+        strike(dogs,.21*strength,now,.034)
+        strike(lash,(down ? .78 : .66)*strength,now+.011,.094)
+        // The gearbox already changes crank speed. Blip the throttle
+        // on a downshift and cut ignition on an upshift, even if the
+        // display skipped over the 67 ms interruption in drive.
+        const level=combustion.gain
+        level.cancelScheduledValues(now)
+        level.setValueAtTime(1,now)
+        if(down){
+          // Lower gears are spaced further apart and need a bigger blip.
+          level.linearRampToValueAtTime(1+(.84+.65/b.gear)*(1-b.gas),now+.023)
+          level.setTargetAtTime(1,now+.036,.041)
+        }else{
+          level.linearRampToValueAtTime(.12,now+.004)
+          level.setValueAtTime(.12,now+.031)
+          level.linearRampToValueAtTime(1,now+.063)
         }
       }
       gear=b.gear
-      const blip=smooth(.125,.021,now-lastBlip)
-      const pitch=b.rpm/120*doppler*(1+.033*blip)
-      const power=Math.max(b.power,blip*.84)
-      vary(take.playbackRate,pitch*(seed===881?2.24:3.76)/244,.011)
-      vary(airbox.gain,(.24+.42*power)*resonance,.022)
-      const load=.47+.51*power-.17*smooth(.001,.05,b.cut)*(1-blip)
-      vary(master.gain,volume*load,b.cut>0?.009:.038)
+      const note=engineNote(b,order.length,doppler)
+      const {pitch,pumping,idle}=note
+      // Interpolate over a display interval. Start a fresh bike at
+      // its real pitch instead of gliding down from the buffer rate.
+      const response=fresh?0:clamp(now-previous,.013,.052)
+      previous=now
+      for(const voice of voices)vary(voice.playbackRate,note.cycles,response)
+      vary(take.playbackRate,note.intake,response)
+      const power=b.power
+      vary(master.gain,volume*note.level,.026)
       vary(pan.pan,stereo)
-      const pumping=smooth(2200,8500,b.rpm)*(1-power)
-      vary(overrun.gain,pumping*(.41+1.25*b.brake+.65*b.cut/.067),.023)
-      vary(exhaust.frequency,clarity*(1190+power*1560+pitch*4+blip*1150),.023)
-      vary(intake.frequency,(706+375*power+pitch*2.37)*resonance)
-      vary(induction.gain,.15+.42*power,.078)
-      vary(body.gain,4.8+1.4*power-1.45*b.brake+1.6*pumping)
-      vary(chatter.node.gain,.205+.19*power+.26*b.brake)
-      // Keep the two tracts phase locked. A drifting pitch offset
-      // between them makes a steady throttle sound like a flanger.
-      for(const voice of voices)vary(voice.playbackRate,pitch*.01,.011)
-      vary(whine.frequency,b.rearSpeed*14.2*doppler)
-      vary(gearbox.gain,(.008+.019*(1-power))*smooth(7,27,b.v))
+      vary(airbox.gain,(.13+.26*power)*resonance,.028)
+      vary(overrun.gain,note.crackle,.038)
+      vary(exhaust.frequency,clarity*(1480+power*1240+pitch*4+940*idle),.023)
+      vary(intake.frequency,(770+280*power+pitch*2.2)*resonance)
+      vary(induction.gain,.12+.71*power,.044)
+      vary(body.gain,2.2+4.1*power+1.1*pumping+1.8*idle)
+      vary(chatter.node.gain,.08+.1*power+.085*pumping+.105*idle)
+      vary(whine.frequency,b.rearSpeed*14.2*doppler,response)
+      vary(gearbox.gain,(.005+.01*pumping)*smooth(7,27,b.v))
     }
   }
   function init() {
