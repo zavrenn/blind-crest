@@ -154,11 +154,50 @@ function bridge({trim,print},s){
   }
 }
 
-function pits(batch,from,to){
+// The seated rows are seen from across the pit lane. Share each ring
+// between the faces above and below it, including the folds at the neck.
+const jackets=[0x323039,0x27436b,0xd3d4cf,0x962b24,0xb57c38,0x1b2024,0x141619,0x474b44,0x295151].map(color)
+const hair=[0x564134,0x2a1f19,0xaf9170,0x878486,0x322e2c].map(color)
+const faces=[0xd99978,0xc78b67,0xe5b392,0xa36345,0x7d4b32].map(color)
+function seatedFan(trim,[x,y,z],angle,rand){
+  const pick=colors=>colors[rand()*colors.length|0]
+  const jacket=pick(jackets),skin=pick(faces),cap=rand()<.36
+  const crown=cap?pick(jackets):pick(hair)
+  const size=.87+rand()*.18,breadth=.19+.055*rand()
+  const lean=.03+.2*rand(),tilt=rand()*.12-.06
+  const yaw=angle+rand()*.92-.16,c=Math.cos(yaw),s=Math.sin(yaw)
+  const pt=(u,h,v)=>[x+c*u-s*v,y+h*size,z+s*u+c*v]
+  const first=trim.vertices.length/3
+  function ring(h,centre,depth,radius,front,back=front){
+    const a=trim.vertices.length/3
+    for(let i=0;i<6;i++){
+      const t=(i+.5)*Math.PI/3
+      const u=centre+depth*Math.cos(t),v=tilt*h+radius*Math.sin(t)
+      trim.vertex(pt(u,h,v),i===0||i===5?front:back,0,0)
+      if(a===first)continue
+      const j=a+i,k=a+(i+1)%6
+      trim.index.push(j-6,j,k-6,k-6,j,k)
+    }
+  }
+  ring(-.018,.045,.21,.174,navy)
+  ring(.138,.077,.229,breadth*.89,jacket.clone().multiplyScalar(.54))
+  ring(.511,lean,.157,breadth,jacket)
+  ring(.618,lean,.096,.109,jacket)
+  ring(.66,lean+.062,.102,.074,skin,crown)
+  ring(.794,lean+.052,.134,.1,skin,crown)
+  ring(.846,lean+.045,cap?.157:.114,.098,crown)
+  const top=trim.vertices.length/3
+  trim.vertex(pt(lean+.04,cap?.934:.912,tilt*.9),crown,0,0)
+  for(let i=0;i<6;i++)trim.index.push(top-6+i,top,top-6+(i+1)%6)
+}
+
+function pits(section,batch,from,to){
   const {trim,print,asphalt,window}=batch
   const fenceStart=60640,fenceEnd=168
   const random=rng(7568+from)
-  const palette=[0x323039,0x27436b,0xddddce,0x9c2c1e,0xd38931,0x1b2024].map(color)
+  // Isolate the seats from the long pit wall so the rows can leave
+  // the view together. Each section fits in a 16-bit index buffer.
+  const seats=new Batch(),fans=rng(4168+from)
   for(let s=from;s<to;s+=2){
     if(s>=240&&s<fenceStart)continue
     const p=(t,d,y)=>point(s+t,-width(s+t)-d,y)
@@ -195,14 +234,13 @@ function pits(batch,from,to){
       box(13.78,2.97,3.28,.235,2.1,ivory)
       trim.line(p(0,13.67,.82),p(0,13.67,3.02),.058,steel)
       for(let i=0;i<=10;i++){
-        const h=3.4+i*.418,d=19.1+i*.916
-        box(d,h,.97,.46,2.03,grey)
+        const seat=3.86+i*.418,d=19.1+i*.916
+        box(d,3.28,.97,seat-3.28,2.03,grey)
         if(s%20===0||s>74&&s<90)continue
         for(let j=0;j<4;j++){
-          const t=.27+.495*j+random()*.081
-          const size=.39+random()*.096
-          trim.box(p(t,d,h+.42),.419,size+.22,.411,a,palette[random()*palette.length|0])
-          trim.box(p(t,d-.07,h+.58+size),.212,.261,.222,a,random()>.56?shell:grey)
+          if(fans()<.067)continue
+          const t=.25+.5*j+.06*(fans()-.5)
+          seatedFan(seats,p(t,d+.11*fans(),seat),a,fans)
         }
       }
       if(s%8===0){
@@ -211,6 +249,8 @@ function pits(batch,from,to){
       }
     }
   }
+  seats.uv.length=0
+  section.add('trim',seats.geometry())
   if(from===0){
     const s=78,a=heading(s)
     const box=(x,h,w,height,d,c)=>trim.box(point(s,x,h),w,height,d,a,c)
@@ -253,7 +293,7 @@ function pits(batch,from,to){
     }
   }
 }
-const grey=color(0x62676d),shell=color(0xd6af89),ironWire=color(0x696d73)
+const grey=color(0x62676d),ironWire=color(0x696d73)
 
 function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const a=heading(s)+angle,c=Math.cos(a),sn=Math.sin(a)
@@ -667,7 +707,7 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
   flags(batch.trim,section,from,to,heights)
   for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)
-  if(from<250||from>=60640)pits(batch,from,to)
+  if(from<250||from>=60640)pits(section,batch,from,to)
   if(from<=591&&to>591)bridge(batch,591)
   for(const [i,s] of boards.entries())if(s>=from&&s<to){
     for(const side of [-1,1]){
