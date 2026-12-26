@@ -1,10 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
 import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance} from '../src/track.js'
 import {houseSite} from '../src/village.js'
-import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain} from '../src/terrain.js'
+import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
@@ -42,6 +43,27 @@ test('terrain arrives a tile at a time before the rider needs it, including afte
   for(const s of [2800,44400,21000,62]){
     update(s)
     check(s)
+  }
+})
+
+test('field rows stay in the helmet as they enter and leave reflection range',async t=>{
+  t.mock.method(globalThis,'fetch',async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url))))
+  const scene=new T.Group()
+  const {update}=await terrain(scene,{},null,new T.MeshLambertMaterial())
+  for(const s of [2500,43900,0]){
+    update(s)
+    const eye=new T.Vector3(...point(s))
+    let near=0,far=0
+    for(const land of scene.children){
+      assert.ok(land.layers.isEnabled(0))
+      const field=land.children[0]
+      if(!field)continue
+      assert.ok(field.layers.isEnabled(4))
+      const d=field.geometry.boundingBox.distanceToPoint(eye)
+      if(d<1900){near++;assert.ok(field.layers.isEnabled(0))}
+      if(d>2200){far++;assert.ok(!field.layers.isEnabled(0))}
+    }
+    assert.ok(near&&far)
   }
 })
 

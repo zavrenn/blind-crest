@@ -272,7 +272,19 @@ export function streamTerrain(scene,tile){
       tiles.set(key,mesh)
       if(!jump)break
     }
+    return tiles
   }
+}
+
+// A hillside tile is a kilometre wide but very shallow. The bounding
+// sphere can span several reflection faces even on flat ground. Both
+// the land and the instanced field rows use world coordinates.
+function tileMesh(geometry,material){
+  const mesh=new T.Mesh(geometry,material)
+  if(!geometry.boundingBox)geometry.computeBoundingBox()
+  mesh.intersectsFrustum=f=>f.intersectsBox(geometry.boundingBox)
+  mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
+  return mesh
 }
 
 export async function terrain(scene,maps,clock,branches){
@@ -303,7 +315,7 @@ export async function terrain(scene,maps,clock,branches){
   }
   const height=fieldElevation(heights)
   function tile(col,row){
-    const mesh=new T.Mesh(grid(span,span,(b,u,v,j,i)=>{
+    const mesh=tileMesh(grid(span,span,(b,u,v,j,i)=>{
       const a=col*span+j,c=(row+1)*span-i
       const x=west+a*step,z=north+c*step
       const y=bed[c*columns+a]*.1
@@ -313,13 +325,25 @@ export async function terrain(scene,maps,clock,branches){
     }),mat)
     const geometry=fieldGeometry(fields,col,row,west,north,height)
     if(geometry){
-      const hedge=new T.Mesh(geometry,branches)
-      hedge.matrixAutoUpdate=false
+      const hedge=tileMesh(geometry,branches)
+      hedge.layers.set(4)
       mesh.add(hedge)
     }
-    mesh.matrixAutoUpdate=false
     return mesh
   }
   scene.add(ocean(clock,maps.sky))
-  return {heights,cover,update:streamTerrain(scene,tile)}
+  const stream=streamTerrain(scene,tile),eye=new T.Vector3()
+  function update(s){
+    const tiles=stream(s)
+    eye.fromArray(position(s))
+    // A texel at the centre of a 256 px reflection face spans 16 m
+    // at 2 km. Keep every field in the helmet and the hills in both.
+    for(const tile of tiles.values()){
+      const hedge=tile.children[0]
+      if(!hedge)continue
+      if(hedge.geometry.boundingBox.distanceToPoint(eye)<2048)hedge.layers.enable(0)
+      else hedge.layers.disable(0)
+    }
+  }
+  return {heights,cover,update}
 }
