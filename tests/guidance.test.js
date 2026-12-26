@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {corners,guidance} from '../src/course/guidance.js'
+import {cornerTarget,speedText} from '../src/hud.js'
 import {mapPoint,miniMarkers,nearestStation,ridingMap} from '../src/course-map.js'
 import {gridTo,practiceStart,referenceInput,rollIn,standingStart,step} from '../src/race.js'
 import {FINISH} from '../src/track.js'
@@ -78,6 +79,20 @@ test('entry recommendations cover both directions across the lap and stop at the
   assert.equal(hairpin.preview.side,-1)
   assert.ok(hairpin.preview.angle>2.7)
   assert.equal(guidance({...bike,s:FINISH-1}).preview,false)
+})
+
+test('the HUD counts down to turn-in and then to the apex with matching speed targets',()=>{
+  const hairpin=guidance({s:39350,v:45,lean:0,brake:0}).preview
+  assert.deepEqual(cornerTarget(hairpin,39400),{apex:false,distance:'30 m',speed:'65'})
+  assert.deepEqual(cornerTarget(hairpin,39428),{apex:true,distance:'35 m',speed:'35'})
+  assert.deepEqual(cornerTarget(hairpin,39455),{apex:true,distance:'5 m',speed:'35'})
+  for(const c of corners){
+    const entry=cornerTarget(c,c.turn-.01),inside=cornerTarget(c,c.turn)
+    assert.equal(entry.distance,'5 m')
+    assert.equal(entry.speed,speedText(c))
+    assert.ok(inside.apex&&Number(inside.speed)<=Number(entry.speed))
+    assert.deepEqual(cornerTarget(c,c.apex),{distance:'Exit'})
+  }
 })
 
 test('braking responds to actual approach speed and waits for tyre contact',()=>{

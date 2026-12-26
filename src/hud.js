@@ -15,7 +15,17 @@ function direction(corner,svg){
   const shape=type===3?'Hairpin ':type===2?'Tight ':type===0&&corner.entry>=40?'Fast ':''
   return shape+(corner.side<0?'left':'right')
 }
-export const speedText=corner=>String(5*Math.round(corner.entry*3.6/5))
+export const speedText=(corner,apex=false)=>String(5*Math.round((apex?corner.minimum:corner.entry)*3.6/5))
+
+// The approach and the bend can have very different speed targets.
+// Keep the distance and the recommendation on the same point of the line.
+export function cornerTarget(corner,s){
+  if(s>=corner.apex)return {distance:'Exit'}
+  const apex=s>=corner.turn
+  const metres=(apex?corner.apex:corner.turn)-s
+  return {apex,distance:5*Math.ceil(metres/5)+' m',speed:speedText(corner,apex)}
+}
+
 export function assistSettings(dialog){
   const values={}
   for(const box of dialog.querySelectorAll('input')){
@@ -89,10 +99,11 @@ export function createHUD(root,assist){
   const mini=find('.mini'),map=find('canvas'),preview=find('.preview')
   const sign=find('.preview svg'),bend=find('.bend')
   const linked=find('.linked'),thenSign=find('.linked svg'),thenSpeed=find('.linked b')
-  const name=find('.bend b'),distance=find('.bend span'),entry=find('.entry'),targetSpeed=find('.entry b')
+  const name=find('.bend b'),distance=find('.bend span'),entry=find('.entry')
+  const stage=find('.entry span'),targetSpeed=find('.entry b')
   const slow=find('.slow'),tip=find('.tip'),drive=find('.drive')
   const instruments=find('.instruments'),speed=find('.speed'),gear=find('.gear'),progress=find('.progress')
-  let current,sample,lastCorner,lastLink,mapWidth,markers
+  let current,sample,lastCorner,turnName,lastLink,mapWidth,markers
   // The map follows the viewport. Measuring it after changing the race
   // clock would force a synchronous layout on every display frame.
   new ResizeObserver(([entry])=>{
@@ -134,12 +145,12 @@ export function createHUD(root,assist){
     text(gear,String(p.gear))
     mini.hidden=!assist.map
     if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers)
-    const showEntry=assist.entry&&corner&&at.s<=corner.apex
+    const aim=corner&&cornerTarget(corner,at.s)
+    const showEntry=assist.entry&&aim?.speed
     preview.hidden=!corner||!assist.preview&&!showEntry
     if(!preview.hidden){
       if(lastCorner!==corner){
-        text(name,direction(corner,sign))
-        text(targetSpeed,speedText(corner))
+        turnName=direction(corner,sign)
         lastCorner=corner
       }
       linked.hidden=!assist.preview||!g.linked
@@ -152,7 +163,12 @@ export function createHUD(root,assist){
       sign.toggleAttribute('hidden',!assist.preview)
       bend.hidden=!assist.preview
       entry.hidden=!showEntry
-      text(distance,g.distance>0?5*Math.ceil(g.distance/5)+' m':at.s<=corner.apex?'Apex':'Exit')
+      text(name,aim.apex?(corner.side<0?'Left apex':'Right apex'):turnName)
+      text(distance,aim.distance)
+      if(showEntry){
+        text(stage,aim.apex?(assist.preview?'TARGET':'APEX'):'ENTRY')
+        text(targetSpeed,aim.speed)
+      }
     }
     slow.hidden=!assist.braking||!g.brake&&!g.prepare
     if(!slow.hidden){
