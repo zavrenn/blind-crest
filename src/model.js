@@ -269,7 +269,7 @@ export function loft(o,m,sections,power=1,axis='z',segments=40,rings=4) {
 // Bolts, collars and painted fittings use the same shading model. Carry
 // the three constant surface parameters on the rigid assembly instead
 // of submitting a new draw for every alloy on every cube face.
-function fittings(){
+export function fittings(){
   const hardware=finish(0xffffff,1,1,{vertexColors:true})
   const shadeMetal=hardware.onBeforeCompile
   hardware.onBeforeCompile=shader=>{

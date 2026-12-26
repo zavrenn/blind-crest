@@ -4,6 +4,36 @@ import * as T from 'three'
 import {Batch,shareStaticBuffers} from '../src/geometry.js'
 import {tree,branchRange} from '../src/trees.js'
 import {fixToParent,group,mesh,weld} from '../src/model.js'
+import {distantFittings} from '../src/fittings.js'
+
+test('distant mounts retain baked light, move with the joint and leave mapped surfaces alone',async()=>{
+  const fork=new T.Group(),metal=new T.MeshStandardMaterial({color:0x446688,roughness:.25})
+  const label=new T.MeshStandardMaterial({map:new T.Texture()})
+  for(const [x,mat] of [[-.2,metal],[.2,metal],[0,label]]){
+    const g=new T.SphereGeometry(.05,48,24)
+    const ao=new Uint8Array(g.attributes.position.count).fill(138)
+    g.setAttribute('skyAccess',new T.BufferAttribute(ao,1,true))
+    mesh(fork,g,mat,[x,0,0]).layers.enable(5)
+  }
+  fork.updateMatrixWorld()
+  const detail=await distantFittings(fork,{})
+  const [left,right,badge,assembly]=fork.children
+  detail(60)
+  detail(70)
+  assert.ok(assembly.visible&&badge.layers.isEnabled(0))
+  assert.ok(!left.layers.isEnabled(0)&&right.layers.isEnabled(5))
+  const g=assembly.geometry
+  assert.ok(g.index.count<left.geometry.index.count+right.geometry.index.count)
+  assert.ok(g.attributes.skyAccess.array.every(v=>v===138))
+  assert.equal(g.attributes.surface.getX(0),.25)
+  fork.position.y=.4
+  fork.updateMatrixWorld()
+  const bounds=new T.Box3().setFromObject(assembly)
+  assert.ok(bounds.min.x<-.24&&bounds.max.x>.24&&bounds.min.y>.34)
+  detail(80)
+  detail(70)
+  assert.ok(!assembly.visible&&left.layers.isEnabled(0)&&right.layers.isEnabled(0))
+})
 
 test('fixed fittings batch in the joint frame without binding the moving lever',()=>{
   const bar=new T.Group(),pod=group(bar,[.2,.5,-.4]),lever=group(bar)

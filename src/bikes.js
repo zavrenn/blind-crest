@@ -6,6 +6,7 @@ import {point, heading} from './track.js'
 import {materials,group,lightBike} from './model.js'
 import {superbike} from './superbike.js'
 import {racer} from './rider.js'
+import {distantFittings} from './fittings.js'
 
 // The bikes share one chassis design with individual bodywork and trim.
 const colours={
@@ -32,6 +33,7 @@ function pose(root,machine,animate,b,other,race,pixels=0,eye){
   const scale=eye?pixels/root.position.distanceTo(eye):Infinity
   const step=!eye?1:shadow?2:scale<25?4:scale<100?2:1
   machine.contacts.slider.copy(animate(b,step))
+  return scale
 }
 
 export async function motorcycles(scene,bike,maps,renderer,race){
@@ -57,7 +59,8 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     lightBike(root,riderLights[i])
     await bakeOcclusion(renderer,root)
     shadowCasters(root)
-    models.push({root,machine,animate,chassis})
+    const detail=b===race.player?null:await distantFittings(root,riderLights[i])
+    models.push({root,machine,animate,chassis,detail})
     contacts.push(machine.contacts)
   }
   return (r,camera)=>{
@@ -65,12 +68,13 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     const pixels=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
     for(let i=0;i<models.length;i++){
       const other=r.rivals[i]??r.player
-      const {root,machine,animate,chassis}=models[i]
+      const {root,machine,animate,chassis,detail}=models[i]
       // The camera bike still casts the shadow of the whole rider.
       // Hide it only after the lighting pass.
       root.visible=other.s<r.player.s+570&&other.s>r.player.s-6
       if(!root.visible)continue
-      pose(root,machine,animate,chassis,other,r,pixels,camera.position)
+      const scale=pose(root,machine,animate,chassis,other,r,pixels,camera.position)
+      detail?.(scale)
     }
     return contacts
   }
