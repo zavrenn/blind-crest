@@ -128,16 +128,19 @@ test('canopies keep the original transforms and visibility after buffer growth a
 })
 
 test('only identical static attributes share storage across separate draws',()=>{
-  const root=new T.Group()
+  const cockpit=new T.Group(),pack=new T.Group(),ground=new T.PlaneGeometry()
   const a=new T.PlaneGeometry(),b=a.clone()
   // Same size and sampled values, with a single differing component.
   b.attributes.normal.setX(1,.001)
-  for(const g of [a,b]){
-    g.attributes.position.setUsage(T.StreamDrawUsage)
-    root.add(new T.Mesh(g))
-  }
-  shareStaticBuffers(root)
+  for(const g of [a,b])g.attributes.position.setUsage(T.StreamDrawUsage)
+  cockpit.add(new T.Mesh(a))
+  pack.add(new T.Mesh(b))
+  const scene=new T.Scene()
+  scene.add(cockpit,pack,new T.Mesh(ground))
+  shareStaticBuffers(cockpit,pack)
   assert.equal(a.index,b.index)
+  assert.notEqual(a.index,ground.index)
+  assert.notEqual(a.attributes.uv,ground.attributes.uv)
   assert.equal(a.attributes.uv,b.attributes.uv)
   assert.notEqual(a.attributes.normal,b.attributes.normal)
   assert.notEqual(a.attributes.position,b.attributes.position)

@@ -15,7 +15,7 @@ export function canvasMap(w,h,paint,options) {
 // Keep transforms and draw ranges independent, but upload repeated static
 // data only once. The key finds candidates. An exact comparison protects
 // subtle differences such as paint seams and baked light on each bike.
-export function shareStaticBuffers(root){
+export function shareStaticBuffers(...roots){
   const cache=new Map()
   function shared(attr){
     if(attr.usage!==T.StaticDrawUsage||attr.isInterleavedBufferAttribute)return attr
@@ -29,7 +29,7 @@ export function shareStaticBuffers(root){
     for(let i=0;i<bytes.length;i++)if(bytes[i]!==other[i])return attr
     return match
   }
-  root.traverse(o=>{
+  for(const root of roots)root.traverse(o=>{
     if(!o.isMesh)return
     const g=o.geometry
     if(g.index)g.setIndex(shared(g.index))

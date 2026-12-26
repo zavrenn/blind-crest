@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {cameraRig, textures} from './render.js'
 import {lightCourse} from './daylight.js'
-import {shareStaticBuffers} from './geometry.js'
 import {newRace, standingStart, practiceStart, gridTo, rollIn, rollOut, step, STEP, GRID_TIME, LIGHTS} from './race.js'
 import {personalBest,feedback,braking} from './results.js'
 import {mountainCourse} from './world.js'
@@ -397,7 +396,6 @@ async function main(){
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,previous)
   await next(90)
-  shareStaticBuffers(scene)
   lightCourse(scene)
   await renderer.compileAsync(scene,camera)
   // Group opaque finishes that share one shader across each cube face.

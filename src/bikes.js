@@ -7,6 +7,7 @@ import {materials,group,lightBike} from './model.js'
 import {superbike} from './superbike.js'
 import {racer} from './rider.js'
 import {distantFittings} from './fittings.js'
+import {shareStaticBuffers} from './geometry.js'
 
 // The bikes share one chassis design with individual bodywork and trim.
 const colours={
@@ -63,6 +64,9 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     models.push({root,machine,animate,chassis,detail})
     contacts.push(machine.contacts)
   }
+  // Only the motorcycles live together for the whole race. Disposing
+  // a streamed geometry also releases every buffer it references.
+  shareStaticBuffers(bike,pack)
   return (r,camera)=>{
     ride(r.player)
     const pixels=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
