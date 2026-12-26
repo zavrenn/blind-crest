@@ -57,7 +57,7 @@ test('sky visibility uses the displaced foliage and road vertices and stays per 
 })
 
 test('a lighting refresh publishes both maps at once and cancels partial work on a seek',()=>{
-  const world=new T.Group(),eye=new T.Vector3(),draws=[]
+  const world=new T.Group(),eye=new T.Vector3(),draws=[],skyDepths=new Set()
   const shape=new T.BoxGeometry()
   shape.computeBoundingBox()
   for(let i=0;i<130;i++){
@@ -74,6 +74,7 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
       assert.ok(scene.children.length<=64)
       assert.notEqual(this.target.texture,sunFilter.lightField.value)
       if(scene.overrideMaterial)assert.notEqual(this.target.depthTexture,terrainDepth.reliefDepth.value)
+      else skyDepths.add(this.target.depthTexture)
     }
   }
   const light=survey(renderer,new T.Texture())
@@ -96,6 +97,8 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
   assert.notEqual(sunFilter.lightField.value,original)
   assert.notEqual(terrainDepth.reliefDepth.value,shadow)
   assert.equal(draws.filter(d=>d.land).length,3)
+  assert.equal(skyDepths.size,1)
+  assert.ok(skyDepths.has(original.renderTarget.depthTexture)&&original.renderTarget.depthTexture?.isDepthTexture)
   draws.length=0
   eye.z=-395
   light(world,eye,.016)

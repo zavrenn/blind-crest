@@ -28,6 +28,9 @@ export const cloudLight=`
 // Build the next pair of static maps in small batches. Never sample an
 // incomplete map or move the projection while the old one is in use.
 export function survey(renderer,sky){
+  // Only the height and cloud colours survive a survey. The next survey
+  // can reuse the depth tests while the previous colours are still live.
+  const skyDepth=new T.DepthTexture(2048,4096,T.UnsignedIntType)
   const maps=Array.from({length:2},()=>{
     const depthTexture=new T.DepthTexture(6144,3072,T.UnsignedIntType)
     depthTexture.compareFunction=T.LessEqualCompare
@@ -35,7 +38,8 @@ export function survey(renderer,sky){
     return {
       land:new T.WebGLRenderTarget(6144,3072,{depthTexture,format:T.RedFormat}),
       sky:new T.WebGLRenderTarget(2048,4096,{
-        format:T.RGFormat,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+        depthTexture:skyDepth,format:T.RGFormat,type:T.HalfFloatType,
+        generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
       })
     }
   })
