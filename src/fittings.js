@@ -4,8 +4,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {fittings} from './model.js'
 
 // At 70 px/m, 3 mm is a fifth of a pixel. Preserve the original normals,
-// alloy, paint and baked skylight at each surviving vertex. Keep liveries,
-// slicks, optical surfaces and deforming leathers on their own shaders.
+// alloy, paint and baked skylight at each surviving vertex.
 function reduce(part){
   const {geometry:g,material:m}=part
   const {position,normal,skyAccess,color,surface}=g.attributes
@@ -39,13 +38,53 @@ function reduce(part){
   return dest.applyMatrix4(part.matrix)
 }
 
-export async function distantFittings(root,lighting){
+// Keep the original vertices and shaders on painted parts and slicks.
+// Protect UV seams and lettering during reduction. The depth shells
+// need only the silhouette, so they can discard subpixel fittings.
+function distantIndex(full){
+  const {position,uv}=full.attributes,indices=full.index.array
+  const target=3*Math.ceil(indices.length/15)
+  const [index]=uv?
+    MeshoptSimplifier.simplifyWithAttributes(indices,position.array,3,uv.array,2,[.32,.32],null,
+      target,.00068,['ErrorAbsolute','LockBorder']):
+    MeshoptSimplifier.simplify(indices,position.array,3,target,.0013,['ErrorAbsolute','Prune'])
+  return index.length&&index.length<indices.length?new T.BufferAttribute(index,1):full.index
+}
+
+function distantSurface(full,cache){
+  // Matching bikes can reuse the reduction without sharing paint or
+  // baked light. The indexed positions and UV seams must both match.
+  const {position,uv}=full.attributes
+  let match=cache.get(position)
+  if(!match||match.source!==full.index||match.uv!==uv){
+    match={source:full.index,uv,index:distantIndex(full)}
+    cache.set(position,match)
+  }
+  if(match.index===full.index)return full
+  const low=new T.BufferGeometry()
+  low.attributes=full.attributes
+  low.boundingBox=full.boundingBox
+  low.boundingSphere=full.boundingSphere
+  return low.setIndex(match.index)
+}
+
+export async function distantFittings(root,lighting,cache=new Map()){
   if(!MeshoptSimplifier.supported)return
   await MeshoptSimplifier.ready
   const mat=fittings(),near=[],far=[]
+  const surfaces=[],levels=new Map()
   mat.side=T.DoubleSide
   mat.userData.lighting=lighting
   root.traverse(parent=>{
+    if(parent.isMesh){
+      const {material,geometry}=parent
+      if(material.transparent||!(material.map||material.isMeshDepthMaterial)||
+         !geometry.index||geometry.index.count<3*1024||geometry.attributes.position.usage!==T.StaticDrawUsage)return
+      // The loaded tyre and its shadow use the same displaced surface.
+      if(!levels.has(geometry))levels.set(geometry,distantSurface(geometry,cache))
+      surfaces.push({part:parent,full:geometry,low:levels.get(geometry)})
+      return
+    }
     if(!parent.isGroup)return
     const parts=parent.children.filter(o=>o.isMesh&&o.layers.isEnabled(0)&&!o.customDepthMaterial&&
       !o.material.map&&!o.material.transparent&&o.geometry.index&&o.geometry.hasAttribute('skyAccess')&&
@@ -67,11 +106,11 @@ export async function distantFittings(root,lighting){
     if(next===distant)return
     distant=next
     for(const part of near){
-      // The near shadow atlas still uses the complete silhouette.
       if(distant)part.layers.disable(0)
       else part.layers.enable(0)
     }
     for(const assembly of far)assembly.visible=distant
+    for(const {part,full,low} of surfaces)part.geometry=distant?low:full
   }
 }
 

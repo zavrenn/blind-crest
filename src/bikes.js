@@ -60,13 +60,18 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     lightBike(root,riderLights[i])
     await bakeOcclusion(renderer,root)
     shadowCasters(root)
-    const detail=b===race.player?null:await distantFittings(root,riderLights[i])
-    models.push({root,machine,animate,chassis,detail})
+    models.push({root,machine,animate,chassis})
     contacts.push(machine.contacts)
   }
   // Only the motorcycles live together for the whole race. Disposing
   // a streamed geometry also releases every buffer it references.
   shareStaticBuffers(bike,pack)
+  const reductions=new Map()
+  for(const i of race.rivals.keys()){
+    models[i].detail=await distantFittings(models[i].root,riderLights[i],reductions)
+  }
+  // The new joint assemblies also have matching attributes.
+  shareStaticBuffers(pack)
   return (r,camera)=>{
     ride(r.player)
     const pixels=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]

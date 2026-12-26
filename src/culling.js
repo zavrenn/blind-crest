@@ -1,7 +1,7 @@
 import * as T from 'three'
 
-// Road sections are groups. Loose leaves live directly under the world
-// and still need the distance and horizon tests in every camera.
+// Flatten road sections once per stream change. A mesh's own children
+// include depth passes and must not be processed as separate surfaces.
 export function courseSurfaces(world){
   return world.userData.surfaces??=world.children.flatMap(o=>o.isGroup?o.children:o)
 }
@@ -68,7 +68,8 @@ export function clipRange(mesh,visible,fixed=false,trim=null){
     if(!visible(f))return false
     const view=fixed?f:localView(f,mesh.matrixWorld)
     if(!fixed&&!view.intersectsBox(mesh.geometry.boundingBox))return false
-    if(!split)return true
+    // A lower detail mesh shares the bounds but has a different index order.
+    if(!split||mesh.geometry!==g)return true
     const start=trim?.start??0,end=Math.min(index.length,trim?.end??Infinity)
     let first=Math.floor(start/stride)
     let last=Math.ceil(end/stride)-1

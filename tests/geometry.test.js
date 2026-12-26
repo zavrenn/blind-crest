@@ -5,9 +5,10 @@ import {Batch,shareStaticBuffers} from '../src/geometry.js'
 import {tree,branchRange,canopies} from '../src/trees.js'
 import {fixToParent,group,mesh,weld} from '../src/model.js'
 import {distantFittings} from '../src/fittings.js'
+import {shadowCasters} from '../src/contact.js'
 import {bend} from '../src/vegetation.js'
 
-test('distant mounts retain baked light, move with the joint and leave mapped surfaces alone',async()=>{
+test('distant mounts retain baked light, move with the joint and keep paint separate',async()=>{
   const fork=new T.Group(),metal=new T.MeshStandardMaterial({color:0x446688,roughness:.25})
   const label=new T.MeshStandardMaterial({map:new T.Texture()})
   for(const [x,mat] of [[-.2,metal],[.2,metal],[0,label]]){
@@ -22,6 +23,7 @@ test('distant mounts retain baked light, move with the joint and leave mapped su
   detail(60)
   detail(70)
   assert.ok(assembly.visible&&badge.layers.isEnabled(0))
+  assert.equal(badge.material,label)
   assert.ok(!left.layers.isEnabled(0)&&right.layers.isEnabled(5))
   const g=assembly.geometry
   assert.ok(g.index.count<left.geometry.index.count+right.geometry.index.count)
@@ -34,6 +36,56 @@ test('distant mounts retain baked light, move with the joint and leave mapped su
   detail(80)
   detail(70)
   assert.ok(!assembly.visible&&left.layers.isEnabled(0)&&right.layers.isEnabled(0))
+})
+
+test('distant slicks share their reduced shadow, retain UVs and restore the close surface',async()=>{
+  const fork=new T.Group(),full=new T.SphereGeometry(.2,96,48)
+  const rubber=new T.MeshStandardMaterial({map:new T.Texture()})
+  const tyre=mesh(fork,full,rubber)
+  tyre.castShadow=true
+  tyre.customDepthMaterial=new T.MeshDepthMaterial()
+  const suit=full.clone()
+  suit.attributes.position.setUsage(T.StreamDrawUsage)
+  const sleeve=mesh(fork,suit,rubber)
+  fork.position.z=-3
+  shadowCasters(fork)
+  const shadow=fork.children.find(m=>m.material===tyre.customDepthMaterial)
+  const detail=await distantFittings(fork,{})
+  const view=new T.Frustum().setFromProjectionMatrix(new T.PerspectiveCamera().projectionMatrix)
+  detail(55)
+  const low=tyre.geometry
+  assert.ok(low.index.count>0&&low.index.count<full.index.count)
+  assert.equal(low.attributes.uv,full.attributes.uv)
+  assert.equal(low.attributes.position,full.attributes.position)
+  assert.equal(low,shadow.geometry)
+  assert.equal(sleeve.geometry,suit)
+  assert.ok(tyre.intersectsFrustum(view))
+  assert.equal(full.drawRange.count,Infinity)
+  detail(70)
+  assert.equal(tyre.geometry,low)
+  detail(80)
+  assert.equal(tyre.geometry,full)
+  assert.equal(shadow.geometry,full)
+  assert.ok(tyre.intersectsFrustum(view))
+  assert.equal(full.drawRange.count,full.index.count)
+})
+
+test('identical fairings reuse the reduced indices but retain their individual vertex colours',async()=>{
+  const cache=new Map(),root=new T.Group()
+  const material=new T.MeshStandardMaterial({map:new T.Texture()})
+  const rigs=[0,1].map(i=>{
+    const rig=group(root)
+    const g=new T.SphereGeometry(.2,72,36)
+    g.setAttribute('color',new T.BufferAttribute(new Float32Array(3*g.attributes.position.count).fill(i),3))
+    mesh(rig,g,material)
+    return rig
+  })
+  shareStaticBuffers(root)
+  for(const rig of rigs)(await distantFittings(rig,{},cache))(40)
+  const [a,b]=rigs.map(o=>o.children[0].geometry)
+  assert.equal(a.index,b.index)
+  assert.equal(a.attributes.color.getX(0),0)
+  assert.equal(b.attributes.color.getX(0),1)
 })
 
 test('fixed fittings batch in the joint frame without binding the moving lever',()=>{

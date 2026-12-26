@@ -4,7 +4,7 @@ import * as T from 'three'
 import {clipRange,courseSurfaces,terrainBounds} from '../src/culling.js'
 import {visibility} from '../src/horizon.js'
 
-test('the visibility list covers grouped scenery and loose leaves without pulling in depth passes',()=>{
+test('the visibility list covers sections and individual meshes without pulling in depth passes',()=>{
   const world=new T.Group(),section=new T.Group(),wall=new T.Mesh()
   const leaves=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),2)
   wall.add(new T.Mesh())
