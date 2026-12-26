@@ -436,7 +436,11 @@ test('missing the turn, running into the other bike and sustained left steering 
   const straight=run(p=>({...controls(p),steer:0}))
   assert.equal(straight.result,'Off course')
   assert.ok(straight.player.s>2100&&straight.player.s<2150)
-  const contact=run(p=>controls(p,1798))
+  // Leave too little time to steer clear of a much slower bike.
+  const contact=newRace()
+  place(contact.player,420,0,67)
+  place(contact.rival,428,0,37)
+  while(!contact.result&&contact.time<1)step(contact,open)
   assert.equal(contact.result,'Contact')
   const left=run(()=>({...open,steer:-1}))
   assert.equal(left.result,'Off course')

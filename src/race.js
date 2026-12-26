@@ -555,9 +555,9 @@ function tow(gap,dx){
 }
 
 const styles={
-  27:{pull:77,prepare:.11,shift:1.61,pace:.94,bias:-.26,space:1.08,entry:-.24,cover:.71,launch:.91,reaction:.145},
-  8:{pull:56,prepare:.155,shift:1.46,pace:.937,bias:.37,space:1.22,entry:-.11,cover:.38,launch:.78,reaction:.193},
-  64:{pull:66,prepare:.085,shift:1.78,pace:.935,bias:.07,space:1.02,entry:.22,cover:.87,launch:.97,reaction:.122}
+  27:{pull:77,prepare:.11,shift:1.61,pace:.94,corner:.94,bias:-.26,space:1.08,entry:-.32,cover:.71,launch:.91,reaction:.145},
+  8:{pull:56,prepare:.155,shift:1.46,pace:.937,corner:.954,bias:.37,space:1.22,entry:-.11,cover:.38,launch:.78,reaction:.193},
+  64:{pull:66,prepare:.085,shift:1.78,pace:.935,corner:.932,bias:.07,space:1.02,entry:.29,cover:.87,launch:.97,reaction:.122}
 }
 
 // Balance drive and braking around the speed profile. Ease off before
@@ -600,16 +600,23 @@ function draftFor(b,field){
   return draft
 }
 
-// Evaluate both sides of a pass against the verge and the rest of the
-// field at the point we expect to draw level. Lean moves the shoulders
-// into a gap well before the contact patches get there.
-function passRoom(b,lead,field,x,t,outer,inner){
+// Compare lanes relative to the moving racing line. Two riders tipping
+// into the same bend aren't cutting across each other.
+function lane(o,centre,t){
+  const drift=o.vx-o.v*lineSlope(o.s)
+  return centre+o.x-racingLine(o.s)+clamp(t*drift,-.65,.65)
+}
+
+// Check the whole approach, including a quicker third bike coming
+// through from behind before we draw level with the leader.
+function passRoom(b,lead,field,centre,x,t,outer,inner){
   let space=Math.min(x-outer,inner-x)
   for(const o of field){
     if(o===b||o===lead)continue
-    const gap=o.s-b.s+t*(o.v-b.v)
-    if(Math.abs(gap)>3.6)continue
-    const reach=o.x+o.vx*t+.38*Math.sin(o.lean)
+    const gap=o.s-b.s,closing=b.v-o.v
+    const at=closing?clamp(gap/closing,0,t):t
+    if(Math.abs(gap-at*closing)>3.6)continue
+    const reach=lane(o,centre,Math.min(.75,at))+.38*Math.sin(o.lean)
     space=Math.min(space,Math.abs(x-reach)-.97)
   }
   return space
@@ -619,8 +626,7 @@ function passRoom(b,lead,field,x,t,outer,inner){
 // the short line, while No. 8 leaves a wider passing lane. Commit to
 // one defensive move before turn-in, never track a challenger across
 // the road or lunge across a front wheel that is already alongside.
-function entryLine(b,field,style,unload,dt){
-  const c=corners[cornerIndex(b.s)]
+function entryLine(b,field,c,style,unload,dt){
   if(!c||b.s>=c.apex||c.turn-b.s>2.65*b.v){
     b.guard=0
     return 0
@@ -633,9 +639,11 @@ function entryLine(b,field,style,unload,dt){
       if(o===b)continue
       const gap=b.s-o.s,closing=o.v-b.v
       const overlap=gap-2.05
+      const inside=c.side*(o.x-b.x+.4*(o.vx-b.vx))
       if(Math.abs(gap)<4.6||gap>0&&overlap<.9*closing||gap<0&&gap>-10&&b.passTarget===o.number)clear=false
-      if(gap<21&&overlap>0&&closing>.65&&overlap<closing*(eta+1.24)&&
-         Math.abs(o.x-b.x)<1.26)threatened=true
+      if(gap>0&&gap<10&&inside>.65&&overlap<1.6*closing)clear=false
+      if(gap<21&&overlap>0&&closing>.45&&overlap<closing*(eta+1.24)&&
+         Math.abs(inside)<1.26)threatened=true
     }
     if(clear&&threatened)b.covered=c.apex
   }
@@ -643,33 +651,60 @@ function entryLine(b,field,style,unload,dt){
   return setup*(c.side*style.entry+b.guard)*(1-unload)
 }
 
+// Steer within the nearer road edges. Look two samples further
+// ahead for an inside lane that will narrow before a pass is over.
+const passingMargin=.46
+function roadRoom(b,centre){
+  const s=b.s
+  let inner=Infinity,outer=-Infinity,insideLeft=Infinity,insideRight=Infinity
+  let clearRun=true
+  for(let j=0;j<=6;j++){
+    const u=s+j*.31*b.v
+    // A crest can remove the steering load for both riders. Reserve
+    // landing room while the tyres are still carrying the bike.
+    const crest=crestRisk(u,b.v)
+    const edge=width(u)-1.25-.66*crest
+    const shift=centre-racingLine(u)
+    // Account for the rider leaning towards the inside verge.
+    const lateral=lineBend(u)*b.v*b.v
+    const right=shift+edge-.42*smooth(6,14,lateral)
+    const left=shift-edge+.42*smooth(6,14,-lateral)
+    if(Math.abs(lateral)>5||crest>.1)clearRun=false
+    if(j>=2&&lateral>4)insideRight=Math.min(insideRight,right)
+    if(j>=2&&lateral< -4)insideLeft=Math.min(insideLeft,-left)
+    if(j<=4){
+      inner=Math.min(inner,right)
+      outer=Math.max(outer,left)
+    }
+  }
+  return {inner,outer,insideLeft,insideRight,clearRun}
+}
+
 // Read a common snapshot before anyone accelerates or steers. The
 // selected side stays locked through overlap to prevent weaving.
 function plan(b,race,dt) {
   const field=race.riders
   const style=styles[b.number],s=b.s
-  const {gas,brake}=driveAt(b,style.pace)
+  const centre=racingLine(s),unload=crestRisk(s,b.v)
+  const {inner,outer,insideLeft,insideRight,clearRun}=roadRoom(b,centre)
+  // No. 8 carries the most speed through sweepers. No. 27 sets up
+  // wide to drive out. A rider defending the inside brakes later.
+  const speed=pace(s),c=corners[cornerIndex(s)]
+  const corner=c?smooth(22,43,c.minimum)*smooth(3.4,1.2,(c.turn-s)/Math.max(1,b.v))*smooth(c.exit,c.apex,s):0
+  const late=.012*Math.abs(b.guard)*smooth(.6,3,speed-pace(s+.4*b.v))
+  const ratio=style.pace+corner*(style.corner-style.pace)+late
+  const {gas,brake}=driveAt(b,ratio)
   let braking=brake,throttle=gas
-  // Leave room for the lateral motion of the racing line while a rider
-  // is overtaking. A gap on entry can disappear as the road turns.
-  const centre=racingLine(s)
-  let inner=Infinity,outer=-Infinity
-  const unload=crestRisk(s,b.v)
-  for(let j=0;j<=4;j++){
-    const u=s+j*.31*b.v
-    // A crest can remove the steering load for both riders. Reserve
-    // landing room while the tyres are still carrying the bike.
-    const edge=width(u)-1.25-.66*crestRisk(u,b.v)
-    const shift=centre-racingLine(u)
-    // Account for the rider leaning towards the inside verge.
-    const lateral=lineBend(u)*b.v*b.v
-    inner=Math.min(inner,shift+edge-.42*smooth(6,14,lateral))
-    outer=Math.max(outer,shift-edge+.42*smooth(6,14,-lateral))
-  }
+  // Stay on the gas in the tow when there is room to pull out before
+  // the next braking zone. Traffic checks below can still veto a move.
+  b.draft=draftFor(b,field)
+  if(clearRun&&b.draft&&gas>0&&!b.air&&b.v>74&&speed*ratio>b.v+2&&pace(s+2.25*b.v)*ratio>b.v+2)
+    throttle+=(1-throttle)*b.draft
   const grid=b.number===27?-1.15:b.number===8?1.39:.42
-  const path=centre+style.bias+entryLine(b,field,style,unload,dt)
+  const path=centre+style.bias*(1-.8*corner)+entryLine(b,field,c,style,unload,dt)
   const distance=s-(race.event?.from??0)
   let offset=path+(grid-path)*smooth(197,31,distance)
+  let reserve=0
   // Check over the shoulder before crossing back towards the crown.
   // Hold the current side for a closing rider on the exit straight.
   for(const o of field){
@@ -678,7 +713,13 @@ function plan(b,race,dt) {
     const merge=smooth(6+2.2*Math.max(0,closing),2.9,gap)
     if(!merge)continue
     const path=centre+o.x-racingLine(o.s)
-    const side=Math.abs(dx)>.56||gap<2.6?Math.sign(dx):Math.sign(b.guard||offset-path)||1
+    // With a fast approach from behind, keep the leading bike on
+    // its own side even if its preferred line crosses the gap.
+    const hold=gap<4||Math.abs(dx)>(closing>5?.25:.56)
+    const side=hold?Math.sign(dx):Math.sign(b.guard||offset-path)||1
+    // A front wheel can arrive on the outside just as the inside
+    // verge closes in. Hold the lane before the wheels overlap.
+    reserve=Math.max(reserve,smooth(4.2,2,gap)*smooth(2.1,.4,Math.abs(closing)))
     const room=side*(offset-path)
     // Separate before takeoff while both bikes can still steer.
     const space=style.space+.14+.53*unload
@@ -695,7 +736,7 @@ function plan(b,race,dt) {
     const hazard=smooth(14,34,closing)
     if(o===b||gap<=(holding?-5.8:-2.05)||gap>=26+hazard*Math.max(0,2.1*closing-24))continue
     const overlap=gap<2.05
-    const committed=holding&&(gap<1.9||closing>=-.15&&gap<6)
+    const committed=holding&&(overlap||closing>=-.15&&gap<7)
     // At a high closing rate, start rolling away before the leader
     // finishes slowing. A last-second bar input cannot move the bike.
     const urgency=smooth(3,12,closing)
@@ -703,34 +744,42 @@ function plan(b,race,dt) {
     const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency+.4*hazard)
     const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&distance>185
     if(!attack&&!committed&&gap>=1.6&&!follow)continue
-    const path=o.x+centre-racingLine(o.s)+clamp(.32*(o.vx-o.v*lineSlope(o.s)),-.65,.65)
+    const path=lane(o,centre,.32)
     const t=clamp((gap-1)/Math.max(1,closing),.22,.8+.6*smooth(9,29,closing))
     const lean=Math.sin(o.lean)-Math.sin(b.lean)
     const reach=path+.61*lean
     const room=style.space+.23
     const stay=gap<3.25||gap<7&&o.brake>.2&&Math.abs(dx)>.54
     let side=stay&&Math.abs(dx)>.18?Math.sign(dx):committed?b.passSide:Math.sign(offset-path+.46*dx)||1
-    // A small speed advantage in the tow cannot carry us past
-    // another bike before turn-in. Keep a gap for braking instead.
-    if(follow){
+    // Compare free speed at the same point on the road. Closing on a
+    // bike that has reached the brakes first isn't a lasting advantage.
+    const run=follow&&!b.yieldTime&&!b.air&&unload<.1&&b.brake<.4&&gap<7&&
+      (closing>1.3||b.v+1.5>Math.min(cruiseSpeed,speed)*ratio)&&
+      (clearRun&&gas>.42&&closing>.55||Math.abs(b.lean)<.87&&closing>.8&&
+       Math.min(cruiseSpeed,pace(o.s))*ratio>o.v+.8)
+    let blocked=false
+    if(run||!follow&&!overlap&&side*dx<room){
+      // When the leader brakes hard, slowing alone may not prevent
+      // overlap. Check whether the road margin offers an escape.
+      const escape=closing>5&&o.brake>.8&&gap<2.05+1.65*closing ? passingMargin : 0
+      const preferred=passRoom(b,o,field,centre,reach+side*room,t,outer-escape,inner+escape)
+      const alternate=passRoom(b,o,field,centre,reach-side*room,t,outer-escape,inner+escape)
+      if(!committed&&preferred<0&&alternate>preferred)side=-side
+      blocked=preferred<0&&(committed||alternate<0)
+      if(escape&&!blocked)reserve=1
+    }
+    if(blocked&&!follow)b.yieldTime=.32
+    const abort=!overlap&&side*dx<room&&b.yieldTime
+    if(abort||follow&&(!run||blocked)){
+      // A bike that is clear now can cross our line under braking.
+      // Match its braking early enough to leave a wheel's length.
       const check=clamp((closing+.91*(6-gap))*.26)
       throttle*=1-check
-      const aligned=smooth(5.8,3.6,gap)*smooth(1.24,.42,Math.abs(dx))
-      braking=Math.max(braking,.53*check,aligned*clamp(o.brake+.16*check))
+      const separation=Math.min(Math.abs(dx),Math.abs(dx+.5*(b.vx-o.vx)))
+      const aligned=smooth(5.8,3.6,gap)*smooth(1.24,.42,separation)
+      braking=Math.max(braking,.53*check,aligned*clamp(o.brake+.46*check))
+      if(abort)braking=Math.max(braking,clamp((closing+4.3-gap)*.28))
       continue
-    }
-    if(gap>=2.05&&side*dx<room){
-      const preferred=passRoom(b,o,field,reach+side*room,t,outer,inner)
-      const alternate=passRoom(b,o,field,reach-side*room,t,outer,inner)
-      if(!committed&&preferred<0&&alternate>preferred)side=-side
-      if(preferred<0&&(committed||alternate<0))b.yieldTime=.32
-      if(b.yieldTime){
-        // A third rider or the wall has closed the gap. Drop back in
-        // behind rather than cutting across the leader's rear wheel.
-        throttle=0
-        braking=Math.max(braking,clamp((closing+4.3-gap)*.28))
-        continue
-      }
     }
     // Keep the current target until clear, otherwise track the
     // nearest threat, independent of the order of the field.
@@ -743,12 +792,13 @@ function plan(b,race,dt) {
     const space=clamp(style.space+.235+.68*side*lean,1.19,1.84)+.41*unload+.39*hazard
     // A trailing front wheel is not a completed pass. If the inside
     // lane pinches off at the apex, yield before the leader tips in.
-    if(overlap&&gap>.12&&Math.abs(closing)<1.2){
-      const room=side*((side>0?inner:outer)-reach)+.46
-      const pinch=smooth(3.5,7.4,side*lineBend(s+.65*b.v)*b.v*b.v)
-      const concede=pinch*smooth(space-.06,space-.42,room)*smooth(.12,.56,gap)*smooth(1.2,.16,Math.abs(closing))
-      throttle*=1-concede
-      braking=clamp(braking+.23*concede)
+    if(gap<5&&gap> -1.55&&closing<3.2&&(gap>-.65||side*b.lean<.52)){
+      const free=(side>0?insideRight:insideLeft)-side*reach+passingMargin
+      const stillAlongside=smooth(-2.1,-.85,gap-1.5*closing)
+      const yieldRoom=smooth(1.24,.76,free)*Math.max(stillAlongside,smooth(.2,1.8,gap))
+      const ease=yieldRoom*smooth(-3.7,-2.25,closing)*smooth(3.2,2.1,closing)
+      throttle*=1-ease
+      braking=Math.max(braking,ease*clamp(o.brake+.46))
     }
     const alongside=smooth(-5.8,-3.65,gap)*smooth(4.4,2.5,gap)
     const pass=smooth(6+converge*(1.27+.68*urgency+.4*hazard),3+urgency*converge*.64,gap)*smooth(-.2,1.4,gap)
@@ -776,15 +826,16 @@ function plan(b,race,dt) {
   b.passSide=passSide
   b.passTarget=passTarget
   // Use the road margin to hold a lane, without relaxing rider clearance.
-  const reserve=overlapping?.46:0
-  left=Math.max(outer-reserve,left)
-  right=Math.min(inner+reserve,right)
+  if(overlapping)reserve=1
+  const min=outer-reserve*(passingMargin+.1*smooth(.45,.73,-b.lean))
+  const max=inner+reserve*(passingMargin+.1*smooth(.45,.73,b.lean))
+  left=Math.max(min,left)
+  right=Math.min(max,right)
   if(left>right){if(!overlapping)throttle=0;offset=(left+right)*.5}
   else offset=clamp(offset,left,right)
   b.drive=throttle
   b.stop=b.wheelLift>0?0:braking
-  b.line=clamp((clamp(offset,outer-reserve,inner+reserve)-b.x)*1.82,-3.4,3.4)
-  b.draft=draftFor(b,field)
+  b.line=clamp((clamp(offset,min,max)-b.x)*1.82,-3.4,3.4)
 }
 
 function ride(b,race,dt){

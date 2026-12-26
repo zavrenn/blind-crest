@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace,referenceInput,rollOut,step,STEP} from '../src/race.js'
+import {newRace,standingStart,gridTo,referenceInput,rollOut,step,STEP} from '../src/race.js'
 import {grade,surfaceY,width,FINISH,BEND_EXIT} from '../src/track.js'
 import {feedback} from '../src/results.js'
 import {racingLine} from '../src/course/line.js'
@@ -88,6 +88,36 @@ test('earlier braking lets No. 27 pass and the player respond at Quarterbridge',
   })
   assert.ok(ahead&&reply)
   assert.equal(r.player.position,4)
+})
+
+test('the pack can get past a rider braking unusually early without hitting the rear wheel',()=>{
+  const passed=new Set()
+  const r=race(1798,({player:p,rivals})=>{
+    for(const b of rivals)if(b.lastS<p.lastS&&b.s>=p.s){
+      assert.ok(Math.abs(p.x-b.x)>1)
+      passed.add(b.number)
+    }
+  })
+  assert.equal(passed.size,3)
+  assert.equal(r.player.position,4)
+})
+
+test('rivals can complete a pass and a reply between Quarterbridge and Braddan',()=>{
+  const r=standingStart()
+  gridTo(r,0,1)
+  const [a,b]=r.rivals
+  let passed=false,replied=false
+  while(!r.result&&r.player.s<3200&&r.time<90){
+    step(r,referenceInput(r,.94))
+    assert.equal(r.contacts,0)
+    if(r.player.s<2000)continue
+    // A momentary swap while side by side does not count as a pass.
+    if(b.s-a.s>4)passed=true
+    if(passed&&a.s-b.s>4)replied=true
+    if(Math.abs(a.s-b.s)<1)assert.ok(Math.abs(a.x-b.x)>1.1)
+  }
+  assert.equal(r.result,'')
+  assert.ok(passed&&replied)
 })
 
 test('the pack leaves room over Ago’s Leap and through the run to Braddan',()=>{
@@ -212,6 +242,27 @@ test('each competitor can cancel a pass when another rider converges into its pa
   }
 })
 
+test('a third bike coming through from behind can occupy a lane before a pass is complete',()=>{
+  for(const number of [27,8,64])for(const speed of [60,83]){
+    const r=newRace(),b=r.rivals.find(o=>o.number===number)
+    const [left,right]=r.rivals.filter(o=>o!==b)
+    place(b,300,0,65)
+    place(r.player,305,0,60)
+    place(left,295,-1.42,speed)
+    place(right,304,1.47,61)
+    b.passTarget=0
+    b.passSide=-1
+    step(r,open)
+    assert.equal(b.passSide,speed>65?0:-1)
+    if(speed>65)assert.ok(!b.drive&&b.stop>.8)
+    for(let i=0;i<.75/STEP;i++){
+      step(r,open)
+      assert.equal(r.contacts,0)
+      assert.equal(r.result,'')
+    }
+  }
+})
+
 test('the strongest aligned tow applies once and moves with the leading bike',()=>{
   const acceleration=(near,far)=>{
     const r=newRace(),[a,b,c]=r.rivals
@@ -241,13 +292,13 @@ test('a rider covers the inside only for a challenger closing before turn-in',()
 })
 
 test('riders commit once to an inside defence and leave an occupied lane alone',()=>{
-  function approach(number,gap,speed){
+  function approach(number,gap,speed,vx=0){
     const r=newRace(),b=r.rivals.find(b=>b.number===number)
     place(b,2035,-1.9,38)
     const [front,back]=r.rivals.filter(o=>o!==b)
     place(front,2093,0,20)
     place(back,1973,0,47)
-    place(r.player,2035-gap,-1.88,speed)
+    place(r.player,2035-gap,-1.88,speed,vx)
     step(r,open)
     return {r,b}
   }
@@ -262,6 +313,7 @@ test('riders commit once to an inside defence and leave an occupied lane alone',
     assert.ok(b.guard>cover.at(-1))
     assert.equal(approach(n,8,35).b.guard,0)
     assert.equal(approach(n,8,50).b.guard,0)
+    assert.equal(approach(n,8,42,2.2).b.guard,0)
     assert.equal(approach(n,3,39).b.guard,0)
   }
   assert.ok(cover[0]<cover[1]&&cover[1]<cover[2])
