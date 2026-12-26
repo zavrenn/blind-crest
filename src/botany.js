@@ -133,6 +133,15 @@ function meadow(src){
   const rand=rng(293),flowers=rng(137)
   return atlas((c,variant)=>{
     const noise=()=>2*rand()-1
+    // Blades fan out from small crowns. Leave irregular gaps right
+    // down to the soil instead of a straight, opaque strip of roots.
+    const root=rng(619+variant*349)
+    const tufts=Array.from({length:11},(_,i)=>({
+      x:512+(i-5)*60+51*(root()-.5),
+      radius:13+root()*21,
+      lean:(root()-.5)*.36,
+      height:.73+.33*root()
+    }))
     // The taller stalks flower above the green sward in early summer.
     if(!variant){
       const seed=rng(5381)
@@ -149,9 +158,14 @@ function meadow(src){
       }
     }
     for(let i=0;i<460;i++){
-      const x=512+noise()*429
-      const lean=.34*(x-512)/512+noise()*.24
-      const h=(275+rand()**1.76*639)*(1-.00084*Math.abs(x-512))
+      const tuft=tufts[i%tufts.length]
+      const spread=noise()
+      const x=tuft.x+spread*tuft.radius
+      const h=(275+rand()**1.76*639)*(1-.00084*Math.abs(x-512))*tuft.height
+      // Let outer blades rise before they reach the edge of the atlas.
+      const tilt=.38*(x-512)/512+tuft.lean+spread*.32+noise()*.19
+      const room=(tilt<0?x:1024-x)-58
+      const lean=tilt*room/Math.hypot(room,h*tilt)
       const blade=blades[Math.floor(rand()*blades.length)]
       leaf(c,src,blade,x,1017,h,lean,h*(.011+rand()*.047))
       if(variant&&rand()<(variant===1?.089:.029*variant)&&h>402){

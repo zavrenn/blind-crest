@@ -208,9 +208,11 @@ export function planting(section,from,to,heights){
   const jitter=()=>2*rand()-1
   const clump=(batch,p,w,h,shade,n)=>{
     const a=rand()*TAU
+    // Short grass bends over its height, even on a broad patch of bank.
+    const reach=batch===grass?Math.min(w,h):w
     for(let i=0;i<n;i++){
       const head=[p[0]+w*.11*jitter(),p[1]+h*.07*jitter(),p[2]+w*.11*jitter()]
-      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*w*.36,shade,.235,rand()*4|0,rand)
+      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*reach*.36,shade,batch===grass?.36:.235,rand()*4|0,rand)
     }
   }
   const local=buildings.filter(([s])=>s>from-45&&s<to+45)
