@@ -34,16 +34,20 @@ function readCorners(){
 }
 export const corners=readCorners()
 
-// Look past a shallow bend if the next one already demands braking.
-// Include approach grade, control response and the grip spent on lean.
-export function guidance(p){
-  const {s,v}=p
+export function cornerIndex(s){
   let i=0,high=corners.length
   while(i<high){
     const mid=(i+high)>>1
     if(corners[mid].exit<s)i=mid+1
     else high=mid
   }
+  return i
+}
+
+// Look past a shallow bend if the next one already demands braking.
+// Include approach grade, control response and the grip spent on lean.
+export function guidance(p){
+  const {s,v}=p,i=cornerIndex(s)
   let corner=corners[i],brakeFor,margin=Infinity
   for(let j=i;j<corners.length;j++){
     const c=corners[j]

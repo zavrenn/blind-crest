@@ -1,4 +1,5 @@
 import {racingLine,lineSlope,lineBend,crestRisk,pace,TOP_SPEED} from './course/line.js'
+import {corners,cornerIndex} from './course/guidance.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
@@ -28,7 +29,7 @@ function bike(s, x,v=62) {
     patchFront:.515-dive*9.6, patchRear:.485+dive*9.6, frontRatio:1, rearRatio:1, frontArc:0, rearArc:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0,
-    clutch:1,launching:0,foot:0 }
+    clutch:1,launching:0,foot:0,covered:0,guard:0 }
 }
 function entrant(number,lead,x,v){
   return {...bike(-30.764+lead,x,v),number,lungs:number,passSide:0,passTarget:-1,yieldTime:0}
@@ -518,9 +519,9 @@ function tow(gap,dx){
 }
 
 const styles={
-  27:{pull:77,prepare:.11,shift:1.61,pace:.94,bias:-.26,space:1.08,cover:.31,launch:.91,reaction:.145},
-  8:{pull:56,prepare:.155,shift:1.46,pace:.937,bias:.37,space:1.22,cover:.19,launch:.78,reaction:.193},
-  64:{pull:66,prepare:.085,shift:1.78,pace:.935,bias:.07,space:1.02,cover:.39,launch:.97,reaction:.122}
+  27:{pull:77,prepare:.11,shift:1.61,pace:.94,bias:-.26,space:1.08,entry:-.24,cover:.71,launch:.91,reaction:.145},
+  8:{pull:56,prepare:.155,shift:1.46,pace:.937,bias:.37,space:1.22,entry:-.11,cover:.38,launch:.78,reaction:.193},
+  64:{pull:66,prepare:.085,shift:1.78,pace:.935,bias:.07,space:1.02,entry:.22,cover:.87,launch:.97,reaction:.122}
 }
 
 // Balance drive and braking around the speed profile. Ease off before
@@ -578,6 +579,34 @@ function passRoom(b,lead,field,x,t,outer,inner){
   return space
 }
 
+// No. 27 favours a wider setup to square off the exit. No. 64 takes
+// the short line, while No. 8 leaves a wider passing lane. Commit to
+// one defensive move before turn-in, never track a challenger across
+// the road or lunge across a front wheel that is already alongside.
+function entryLine(b,field,style,unload,dt){
+  const c=corners[cornerIndex(b.s)]
+  if(!c||b.s>=c.apex||c.turn-b.s>2.65*b.v){
+    b.guard=0
+    return 0
+  }
+  const eta=(c.turn-b.s)/Math.max(1,b.v)
+  const setup=smooth(.27,.84,c.angle)*smooth(2.65,1.14,eta)*smooth(c.apex,c.turn,b.s)
+  if(setup&&eta>.38&&b.covered!==c.apex&&!b.air&&unload<.12){
+    let threatened=false,clear=true
+    for(const o of field){
+      if(o===b)continue
+      const gap=b.s-o.s,closing=o.v-b.v
+      const overlap=gap-2.05
+      if(Math.abs(gap)<4.6||gap>0&&overlap<.9*closing||gap<0&&gap>-10&&b.passTarget===o.number)clear=false
+      if(gap<21&&overlap>0&&closing>.65&&overlap<closing*(eta+1.24)&&
+         Math.abs(o.x-b.x)<1.26)threatened=true
+    }
+    if(clear&&threatened)b.covered=c.apex
+  }
+  b.guard=damp(b.guard,b.covered===c.apex?c.side*style.cover:0,3.7,dt)
+  return setup*(c.side*style.entry+b.guard)*(1-unload)
+}
+
 // Read a common snapshot before anyone accelerates or steers. The
 // selected side stays locked through overlap to prevent weaving.
 function plan(b,field,dt) {
@@ -601,16 +630,8 @@ function plan(b,field,dt) {
     outer=Math.max(outer,shift-edge+.42*smooth(6,14,-lateral))
   }
   const grid=b.number===27?-1.15:b.number===8?1.39:.42
-  const path=centre+style.bias
-  let offset=path+(grid-path)*smooth(197,31,s),defend=0
-  for(const o of field){
-    const behind=s-o.s
-    if(behind>4&&behind<13&&o.v>b.v&&Math.abs(o.x-b.x)<1.12){
-      defend=Math.max(defend,smooth(13,6,behind)*smooth(4,7,behind)*smooth(.5,2.5,o.v-b.v))
-    }
-  }
-  // Cover the inside on approach only while there is still room.
-  offset+=style.cover*defend*clamp(40*lineBend(s+b.v*1.35),-1,1)
+  const path=centre+style.bias+entryLine(b,field,style,unload,dt)
+  let offset=path+(grid-path)*smooth(197,31,s)
   // Check over the shoulder before crossing back towards the crown.
   // Hold the current side for a closing rider on the exit straight.
   for(const o of field){
@@ -619,7 +640,7 @@ function plan(b,field,dt) {
     const merge=smooth(6+2.2*Math.max(0,closing),2.9,gap)
     if(!merge)continue
     const path=centre+o.x-racingLine(o.s)
-    const side=Math.abs(dx)>.56||gap<2.6?Math.sign(dx):Math.sign(offset-path)||1
+    const side=Math.abs(dx)>.56||gap<2.6?Math.sign(dx):Math.sign(b.guard||offset-path)||1
     const room=side*(offset-path)
     // Separate before takeoff while both bikes can still steer.
     const space=style.space+.14+.53*unload

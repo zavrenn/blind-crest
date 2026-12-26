@@ -25,12 +25,15 @@ for(let i=0;i<n;i++){
 for(let i=0;i<n;i++){
   const s=i*stride
   const drop=grade(s-7)-grade(s+7)
+  // The crown of a narrow bridge can fit between the longer samples.
+  // Check the shorter wheel path as well as the broad change in grade.
+  const vertical=Math.max(drop/14,(grade(s-2)-grade(s+2))/4)
   // Spread the vertical curvature over the approach and landing. A
   // rider needs time to open a gap before the tyres leave the ground.
-  if(drop>.013)for(let d=-92;d<=128;d+=stride){
+  if(vertical>.0009)for(let d=-92;d<=128;d+=stride){
     const j=(i+d/stride+n)%n
     const span=smooth(-92,-10,d)*smooth(128,38,d)
-    crestBend[j]=Math.max(crestBend[j],drop/14*span)
+    crestBend[j]=Math.max(crestBend[j],vertical*span)
   }
   const lift=smooth(.033,.041,drop)
   if(!lift)continue

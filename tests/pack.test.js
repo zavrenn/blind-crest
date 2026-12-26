@@ -240,6 +240,33 @@ test('a rider covers the inside only for a challenger closing before turn-in',()
   assert.ok(line(42)>line(35))
 })
 
+test('riders commit once to an inside defence and leave an occupied lane alone',()=>{
+  function approach(number,gap,speed){
+    const r=newRace(),b=r.rivals.find(b=>b.number===number)
+    place(b,2035,-1.9,38)
+    const [front,back]=r.rivals.filter(o=>o!==b)
+    place(front,2093,0,20)
+    place(back,1973,0,47)
+    place(r.player,2035-gap,-1.88,speed)
+    step(r,open)
+    return {r,b}
+  }
+  const cover=[]
+  for(const n of [8,27,64]){
+    const {r,b}=approach(n,8,42)
+    assert.ok(b.guard>0)
+    cover.push(b.guard)
+    // A failed feint does not bring the defending bike back across.
+    place(r.player,2011,-3.2,33)
+    for(let i=0;i<.37/STEP;i++)step(r,open)
+    assert.ok(b.guard>cover.at(-1))
+    assert.equal(approach(n,8,35).b.guard,0)
+    assert.equal(approach(n,8,50).b.guard,0)
+    assert.equal(approach(n,3,39).b.guard,0)
+  }
+  assert.ok(cover[0]<cover[1]&&cover[1]<cover[2])
+})
+
 test('contact between competitors separates them without shaking the player',()=>{
   const r=newRace(),[a,b]=r.rivals
   place(a,12,-.18,62,.55)
