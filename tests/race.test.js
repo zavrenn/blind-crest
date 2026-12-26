@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace, rollingStart, rollIn, rollOut, ridingPose, deepTuck, seatLift, SAG, STEP, step, referenceInput} from '../src/race.js'
-import {TOP_SPEED} from '../src/course/line.js'
-import {BEND_EXIT, CREST, FINISH, elevation, width, roadRelief, surfaceY, grade} from '../src/track.js'
+import {TOP_SPEED,racingLine} from '../src/course/line.js'
+import {BEND_EXIT, CREST, FINISH, elevation, width, roadRelief, surfaceY, grade, heading, point} from '../src/track.js'
 
 const open={gas:1,brake:0,steer:0}
 const controls=(p,marker=1840)=>({
@@ -645,6 +645,22 @@ test('a loaded rear tyre shares grip between drive and cornering',()=>{
   assert.ok(p.thrust>0&&p.thrust<upright.player.thrust)
   assert.ok(unloaded.player.thrust<p.thrust)
   assert.ok(p.scrub>0)
+})
+
+test('the rider looks through both apexes in traffic as the bike changes sides',()=>{
+  const r=newRace(),p=r.player
+  for(const [s,side] of [[2110,1],[2795,-1]]){
+    while(p.s<s&&!r.result&&r.time<60)step(r,referenceInput(r,.94))
+    assert.ok(p.s>=s&&side*p.lean>.75)
+    assert.ok(r.rivals.some(b=>Math.abs(b.s-p.s)<10))
+    // The next second of the racing line should be close to the
+    // centre of the view while the bike is still banked.
+    const ahead=p.s+1.2*p.v
+    const [x,,z]=point(p.s,p.x),[tx,,tz]=point(ahead,racingLine(ahead))
+    const angle=Math.atan2(tx-x,z-tz)-heading(p.s)+r.sight
+    assert.ok(Math.cos(angle)>Math.cos(.14))
+    assert.ok(-side*r.tilt>.25&&-side*r.tilt<.45)
+  }
 })
 
 test('the helmet banks progressively and the rider stays inside as the bike stands up',()=>{

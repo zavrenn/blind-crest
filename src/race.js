@@ -833,18 +833,21 @@ function helmet(r,dt){
     traffic=Math.max(traffic,smooth(-3,-.4,gap)*smooth(17,8,gap))
   }
   const clear=(1-traffic)*smooth(.89,.33,Math.abs(b.lean))
-  const near=heading(s+v*31)
-  const exit=clamp(heading(s+v*69)-near,-.78,.78)
+  // Turn the chin along the approaching arc. Keep looking through
+  // the bend even at full lean or when another bike is alongside.
+  const turn=heading(s+.55*b.v)-heading(s)
+  const direction=Math.atan2(b.vx,Math.max(4,b.v))
+  const yaw=-direction-.33*turn-.09*(1+b.posture)*b.gaze-.79*r.look
   const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
   // The neck resists a sudden change of pitch while the fork dives or
   // rebounds. The eyes follow a sustained change in gradient normally.
   const steady=clamp(.022*b.pitchV+.012*b.diveV,-.014,.014)
+  // Raise the gaze as the inside shoulder drops. The helmet banks
+  // further in a sustained hang-off than in a quick line correction.
   const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive-steady
-    +.032*Math.abs(r.look)+.143*r.look*hang-.043*hang*hang-.17*b.surge+.017*b.posture
-  const yaw=-Math.atan2(b.vx,b.v||1)-.37*(near-heading(s))+.179*hang
-    -clear*(.31*exit+.073*hang)-.79*r.look-(.105+.047*b.posture)*b.gaze
-  const roll=-.267*b.lean-(.031+.066*Math.abs(hang))*hang+.049*r.look
+    +.032*Math.abs(r.look)+.143*r.look*hang+.046*hang*hang-.17*b.surge+.035*b.posture
+  const roll=-.235*b.lean-(.055+.14*Math.abs(hang))*hang+.049*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
     return
