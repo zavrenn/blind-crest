@@ -111,17 +111,21 @@ function benchmark(renderer,seconds,stop,profileGpu){
         gl.endQuery(timer.TIME_ELAPSED_EXT)
         pending.push(active)
       }
-      row.cpu+=now-start
+      const cost=now-start
+      row.cpu+=cost
+      row.peak=Math.max(row.peak,cost)
+      row.samples++
       row.calls+=renderer.info.render.calls
       row.tris+=renderer.info.render.triangles
       active=null
     }
     if(!name)return
     renderer.info.reset()
-    if(!stages.has(name))stages.set(name,{cpu:0,calls:0,tris:0,gpu:0,count:0})
-    const query=timer&&frames.length%7===1&&pending.length<48&&gl.createQuery()
+    if(!stages.has(name))stages.set(name,{cpu:0,calls:0,tris:0,gpu:0,count:0,peak:0,samples:0})
+    const row=stages.get(name)
+    const query=timer&&(row.samples<frames.length/2||frames.length%7===1)&&pending.length<48&&gl.createQuery()
     if(query)gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
-    active={row:stages.get(name),start:now,query}
+    active={row,start:now,query}
   }
   function begin(dt){
     if(done||warmup>0)return
@@ -153,10 +157,11 @@ function benchmark(renderer,seconds,stop,profileGpu){
     const lines=[
       gl.drawingBufferWidth+'×'+gl.drawingBufferHeight+'   '+n+' frames   '+(n/elapsed).toFixed(1)+' FPS',
       'ms  p50 '+percentile(.5)+'  p95 '+percentile(.95)+'  p99 '+percentile(.99)+'  max '+percentile(1),
-      'pass            calls    kTris     CPU      GPU'
+      'per pass        calls   kTris     CPU     GPU CPU max    runs'
     ]
     for(const [key,r] of stages){
-      const values=[Math.round(r.calls/n),Math.round(r.tris/n/1000),(r.cpu/n).toFixed(2),r.count?(r.gpu/r.count).toFixed(2):'—']
+      const values=[Math.round(r.calls/r.samples),Math.round(r.tris/r.samples/1000),(r.cpu/r.samples).toFixed(2),
+        r.count?(r.gpu/r.count).toFixed(2):'—',r.peak.toFixed(1),r.samples]
       lines.push(key.padEnd(13)+values.map(v=>String(v).padStart(8)).join(''))
     }
     panel.textContent=lines.join('\n')

@@ -642,7 +642,7 @@ export function cameraRig(canvas,maps) {
   const dolly=new T.Vector3(),helmetView=new T.Quaternion()
   renderer.initTexture(residue(11,true))
   function render(race,mark) {
-    mark?.('visibility')
+    mark?.('camera')
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
     const judder=race.bump*.03*Math.sin(s*1.22)
     const pitch=b.pitch+b.dive+b.rock
@@ -710,14 +710,17 @@ export function cameraRig(canvas,maps) {
       cull=visibility(world)
     }
     if(mapCentre.distanceToSquared(camera.position)>235**2){
+      mark?.('sky survey')
       mapCentre.copy(camera.position)
       for(const part of world.children){
         part.visible=true
         part.geometry.setDrawRange(0,Infinity)
       }
       survey(renderer,world,maps.sky,mapCentre)
+      mark?.('terrain sun')
       bakeTerrain(renderer,scene,world,skyDir,mapCentre)
     }
+    mark?.('visibility')
     const obscured=cull(camera.position)
     moving.visible=world.visible=true
     helmet.position.copy(camera.position)
