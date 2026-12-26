@@ -104,9 +104,8 @@ function distantSurface(full,cache){
 export async function distantFittings(root,lighting,cache=new Map()){
   if(!MeshoptSimplifier.supported)return
   await MeshoptSimplifier.ready
-  const mat=fittings(),near=[],far=[]
+  const mat=fittings(T.DoubleSide),near=[],far=[]
   const surfaces=[],levels=new Map()
-  mat.side=T.DoubleSide
   mat.userData.lighting=lighting
   root.traverse(parent=>{
     if(parent.isMesh){

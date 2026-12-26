@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Batch,shareStaticBuffers} from '../src/geometry.js'
 import {tree,branchRange,canopies} from '../src/trees.js'
-import {fixToParent,group,mesh,weld} from '../src/model.js'
+import {finish,fixToParent,group,lightBike,mesh,weld} from '../src/model.js'
 import {compactShadows,distantFittings} from '../src/fittings.js'
 import {shadowCasters} from '../src/contact.js'
 import {bend} from '../src/vegetation.js'
@@ -80,6 +80,31 @@ test('joint shadows share compact buffers and keep independent visibility and pa
   assert.ok(a.intersectsFrustum(view)&&!b.intersectsFrustum(view))
   assert.equal(g.drawRange.count,g.index.count)
   assert.equal(b.geometry.drawRange.count,Infinity)
+})
+
+test('hinged fittings share a finish per bike and side while preserving individual surfaces',()=>{
+  const rig=()=>{
+    const root=new T.Group(),hinge=group(root),lighting={}
+    const mount=(parent,mat)=>mesh(parent,new T.BoxGeometry(),mat)
+    const alloy=finish(0x736852,.25,.75)
+    const a=mount(root,alloy),b=mount(hinge,finish(0x242424,.5,.125))
+    const lip=mount(hinge,finish(0x714b33,.5,.25,{side:T.DoubleSide}))
+    const paint=finish(0xff0202,.2,.21,{clearcoat:1}),panel=mount(root,paint)
+    const grain=finish(0x444444,.31,.14,{normalMap:new T.Texture()}),pad=mount(hinge,grain)
+    lightBike(root,lighting)
+    assert.equal(a.material,b.material)
+    assert.equal(a.material.userData.lighting,lighting)
+    assert.equal(a.material.side,T.FrontSide)
+    assert.equal(lip.material.side,T.DoubleSide)
+    assert.equal(panel.material,paint)
+    assert.equal(pad.material,grain)
+    assert.equal(b.parent,hinge)
+    assert.deepEqual(a.geometry.attributes.color.array.slice(0,3),new Float32Array(alloy.color.toArray()))
+    assert.equal(a.geometry.attributes.surface.getX(0),.25)
+    assert.equal(b.geometry.attributes.surface.getY(0),.125)
+    return a.material
+  }
+  assert.notEqual(rig(),rig())
 })
 
 test('distant mounts retain baked light, move with the joint and keep paint separate',async()=>{

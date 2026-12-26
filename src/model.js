@@ -103,7 +103,7 @@ const solid=new WeakSet()
 export function finish(color,roughness=.4,metalness=.06,extra={}) {
   const ctor=extra.clearcoat||extra.specularIntensity!==undefined?T.MeshPhysicalMaterial:T.MeshStandardMaterial
   const mat=new ctor({color,roughness,metalness,...extra})
-  if(!Object.keys(extra).length)solid.add(mat)
+  if(Object.keys(extra).every(key=>key==='side'))solid.add(mat)
   if(!extra.transparent)mat.onBeforeCompile=shader=>{
     shadeBikes(shader,mat.userData.lighting)
     Object.assign(shader.uniforms,{surroundings,controls,bodywork,overStem,overTank,shutterPath,probeShift,roadGap:{value:0}},mat.userData.lighting)
@@ -270,8 +270,8 @@ export function loft(o,m,sections,power=1,axis='z',segments=40,rings=4) {
 // Bolts, collars and painted fittings use the same shading model. Carry
 // the three constant surface parameters on the rigid assembly instead
 // of submitting a new draw for every alloy on every cube face.
-export function fittings(){
-  const hardware=finish(0xffffff,1,1,{vertexColors:true})
+export function fittings(side=T.FrontSide){
+  const hardware=finish(0xffffff,1,1,{vertexColors:true,side})
   const shadeMetal=hardware.onBeforeCompile
   hardware.onBeforeCompile=shader=>{
     shadeMetal(shader)
@@ -288,10 +288,18 @@ const hardware=fittings()
 // The welded fittings normally share one material with the cockpit.
 // Each machine needs its own light and reflection uniforms.
 export function lightBike(root,lighting){
-  const metal=fittings()
+  const metals=[]
   root.traverse(part=>{
     if(!part.isMesh)return
-    if(part.material===hardware)part.material=metal
+    // Separate hinges move independently. Share the welded finish across
+    // them, keeping the winding of two-sided sheets and wheel rims.
+    const original=part.material
+    if(original===hardware||solid.has(original)){
+      const side=original.side
+      if(original!==hardware)setFinish(part.geometry,original)
+      metals[side]??=fittings(side)
+      part.material=metals[side]
+    }
     const mat=part.material
     if(mat.uniforms?.tankProbe){
       mat.uniforms.tankProbe=lighting.bodywork
@@ -327,7 +335,7 @@ export function fixToParent(mount){
 export function weld(parent) {
   const byMat=new Map()
   for(const a of parent.children) if(a.isMesh&&!a.material.transparent){
-    const key=solid.has(a.material)?hardware:a.material
+    const key=solid.has(a.material)&&a.material.side===T.FrontSide?hardware:a.material
     if(!byMat.has(key))byMat.set(key,[])
     byMat.get(key).push(a)
   }
