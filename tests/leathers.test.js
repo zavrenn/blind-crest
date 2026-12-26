@@ -30,6 +30,28 @@ test('distant and shadow suits use the same folds, pose, seams and baked light',
   }
 })
 
+test('helmet shadows track the current pose and restore shading on the next exterior frame',()=>{
+  const frame=new T.Group()
+  for(const kind of ['arm','leg']){
+    const bend=limb(frame,new T.MeshStandardMaterial(),1,kind)
+    const skin=frame.children.at(-1)
+    const pose=(x,shadow)=>bend([.14,1.15,.04],[x,.77,.03],[.3,.85,-.4],new T.Matrix4(),2,shadow)
+    pose(.42,false)
+    const g=skin.geometry,normal=g.attributes.normal
+    const before=g.boundingBox.clone(),version=normal.version
+    pose(.28,true)
+    const ref=g.clone()
+    ref.computeBoundingBox()
+    assert.ok(!before.equals(g.boundingBox)&&ref.boundingBox.equals(g.boundingBox))
+    assert.ok(g.boundingSphere.equals(ref.boundingBox.getBoundingSphere(new T.Sphere())))
+    assert.equal(normal.version,version)
+    pose(.28,false)
+    assert.ok(normal.version>version)
+    assert.deepEqual(g.attributes.position.array,ref.attributes.position.array)
+    assert.notDeepEqual(normal.array,ref.attributes.normal.array)
+  }
+})
+
 test('deformed sleeves and legs keep the original smooth normals and closed seam',()=>{
   const frame=new T.Group(),material=new T.MeshStandardMaterial()
   for(const [kind,root,joint,end] of [

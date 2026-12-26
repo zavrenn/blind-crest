@@ -30,10 +30,10 @@ function pose(root,machine,animate,b,other,race,pixels=0,eye){
   // A five-millimetre fold drops below half a pixel at 100 px/m.
   // Keep the player's full suit for the exterior shot and its initial
   // light bake. Only the moving silhouette remains in helmet view.
-  const shadow=other===race.player&&(!race.standing||race.time>=-LIGHTS)
+  const shadow=!!eye&&other===race.player&&(!race.standing||race.time>=-LIGHTS)
   const scale=eye?pixels/root.position.distanceTo(eye):Infinity
-  const step=!eye?1:shadow?2:scale<25?4:scale<100?2:1
-  machine.contacts.slider.copy(animate(b,step))
+  const step=shadow?2:scale<25?4:scale<100?2:1
+  machine.contacts.slider.copy(animate(b,step,shadow))
   return scale
 }
 

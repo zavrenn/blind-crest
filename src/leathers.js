@@ -318,24 +318,28 @@ function updateNormals(g,segments){
   const normal=g.attributes.normal
   const p=g.attributes.position.array,n=normal.array
   // Each grid cell has corners A B across the row and D C below.
-  // Share the four position reads across ABC and ACD. The two writes
-  // to the common diagonal retain the original Float32 rounding order.
+  // C is always a fresh vertex. Initialise just the top and left edges,
+  // rounding the first contribution to AC as in two separate triangles.
   const stride=(segments+1)*3
-  n.fill(0)
+  n.fill(0,0,stride)
   for(let row=0;row<p.length-stride;row+=stride){
-    for(let a=row;a<row+stride-3;a+=3){
+    const below=row+stride
+    n[below]=n[below+1]=n[below+2]=0
+    for(let a=row;a<below-3;a+=3){
       const b=a+3,d=a+stride,c=d+3
       const ax=p[c]-p[b],ay=p[c+1]-p[b+1],az=p[c+2]-p[b+2]
       const bx=p[a]-p[b],by=p[a+1]-p[b+1],bz=p[a+2]-p[b+2]
       const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
-      n[a]+=x;n[a+1]+=y;n[a+2]+=z
       n[b]+=x;n[b+1]+=y;n[b+2]+=z
-      n[c]+=x;n[c+1]+=y;n[c+2]+=z
       const dx=p[d]-p[c],dy=p[d+1]-p[c+1],dz=p[d+2]-p[c+2]
       const cx=p[a]-p[c],cy=p[a+1]-p[c+1],cz=p[a+2]-p[c+2]
       const u=dy*cz-dz*cy,v=dz*cx-dx*cz,w=dx*cy-dy*cx
-      n[a]+=u;n[a+1]+=v;n[a+2]+=w
-      n[c]+=u;n[c+1]+=v;n[c+2]+=w
+      n[a]=Math.fround(n[a]+x)+u
+      n[a+1]=Math.fround(n[a+1]+y)+v
+      n[a+2]=Math.fround(n[a+2]+z)+w
+      n[c]=Math.fround(x)+u
+      n[c+1]=Math.fround(y)+v
+      n[c+2]=Math.fround(z)+w
       n[d]+=u;n[d+1]+=v;n[d+2]+=w
     }
   }
@@ -441,7 +445,7 @@ export function limb(frame,material,side,kind) {
   const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),radial=new T.Vector3(),bin=new T.Vector3(),q=new T.Vector3()
   const axis=new T.Vector3(),inside=new T.Vector3(),out=new T.Vector3()
   const seam=new T.Vector3(),top=new T.Vector3(),back=new T.Vector3()
-  return (root,hinge,end,jacket,step=1)=>{
+  return (root,hinge,end,jacket,step=1,shadow=false)=>{
     const geometry=levels[step]??=garment(step)
     skin.geometry=geometry
     const pos=geometry.attributes.position,vertices=pos.array
@@ -466,19 +470,20 @@ export function limb(frame,material,side,kind) {
     for(let row=0;row<=h;row+=step){
       const {t,points}=rows[row]
       const r=t-1,along=r*(r<0?upper:lower)
+      q.fromArray(hinge)
       if(leg){
         d.copy(a).lerp(b,smooth(.744,1.256,t)).normalize()
         const blend=bell(r,.134)*.049
-        q.set(...hinge).addScaledVector(a,Math.min(r,0)-blend).addScaledVector(b,Math.max(r,0)+blend)
+        q.addScaledVector(a,Math.min(r,0)-blend).addScaledVector(b,Math.max(r,0)+blend)
       }else if(Math.abs(along)<inset){
         const turn=angle*(.5+.5*along/inset)
         const u=Math.sin(turn),v=Math.cos(turn)
         d.copy(axis).multiplyScalar(v).addScaledVector(inside,u)
-        q.set(...hinge).addScaledVector(axis,radius*u-inset).addScaledVector(inside,radius*(1-v))
+        q.addScaledVector(axis,radius*u-inset).addScaledVector(inside,radius*(1-v))
         out.copy(axis).multiplyScalar(u).addScaledVector(inside,-v)
       }else{
         d.copy(r<0?a:b)
-        q.set(...hinge).addScaledVector(d,r)
+        q.addScaledVector(d,r)
         d.normalize()
       }
       bin.set(0,d.z*side,-d.y*side).normalize()
@@ -497,10 +502,21 @@ export function limb(frame,material,side,kind) {
         bin.lerp(back,weight)
         bin.addScaledVector(radial,-bin.dot(radial)).normalize()
       }
-      const shell=leg||Math.abs(along)>=inset?0:.032*(1-(along/inset)**2)**3
-      const padX=shell*radial.dot(out),padY=shell*bin.dot(out)
       const rx=radial.x,ry=radial.y,rz=radial.z,bx=bin.x,by=bin.y,bz=bin.z
       const qx=q.x,qy=q.y,qz=q.z
+      if(leg){
+        // The leg has no elbow padding or loose panels. Its binormal
+        // stays in the YZ plane for the entire bend.
+        for(let k=0;k<points.length;k+=4*step){
+          const x=points[k],y=points[k+1]
+          vertices[j++]=qx+x*rx
+          vertices[j++]=qy+x*ry+y*by
+          vertices[j++]=qz+x*rz+y*bz
+        }
+        continue
+      }
+      const shell=Math.abs(along)>=inset?0:.032*(1-(along/inset)**2)**3
+      const padX=shell*radial.dot(out),padY=shell*bin.dot(out)
       for(let k=0;k<points.length;k+=4*step){
         const x=points[k]+bunch*points[k+2],y=points[k+1]+bunch*points[k+3]
         const pad=Math.max(0,x*padX+y*padY)*14
@@ -510,7 +526,12 @@ export function limb(frame,material,side,kind) {
       }
     }
     pos.needsUpdate=true
-    updateNormals(geometry,n/step)
+    if(shadow){
+      // The depth pass needs current bounds but never reads a normal.
+      geometry.computeBoundingBox()
+      geometry.boundingSphere??=new T.Sphere()
+      geometry.boundingBox.getBoundingSphere(geometry.boundingSphere)
+    }else updateNormals(geometry,n/step)
   }
 }
 
