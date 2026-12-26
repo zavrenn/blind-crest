@@ -772,9 +772,17 @@ export function cameraRig(canvas,maps) {
     // Track in beside the rider, then cut to the helmet while there's
     // still time to check the instruments before the first red.
     if(onGridCamera(race)){
+      // Drift around the tail while choosing a race. Push in from
+      // that exact angle when the rider starts the countdown.
       const t=smooth(-GRID_TIME,HELMET_AT+.45,race.time)
-      camera.position.set(...point(s-2.81+1.92*t,b.x+2.78-1.45*t,.81+.51*t))
-      camera.lookAt(...point(s+1.65+.78*t,b.x+.25,.86+.12*t))
+      const swing=Math.sin(.293*race.elapsed)
+      const angle=.72+.32*swing
+      const radius=3.76-.4*swing+.18*Math.cos(.49*race.elapsed)
+      const height=.86-.22*Math.sin(.37*race.elapsed)
+      const back=radius*Math.cos(angle),side=radius*Math.sin(angle)
+      camera.position.set(...point(s-back*(1-t)-.89*t,b.x+side*(1-t)+1.33*t,height*(1-t)+1.32*t))
+      const lead=camera.aspect<1?.8:1.45
+      camera.lookAt(...point(s+lead*(1-t)+2.43*t,b.x+.25,.39+.59*t))
     }else if(race.standing&&race.time<0){
       const glance=smooth(HELMET_AT,HELMET_AT+.85,race.time)*smooth(-.45,-2.9,race.time)
       const buzz=(.00038+.00059*b.gas)*smooth(0,-.2,race.time)
@@ -790,7 +798,8 @@ export function cameraRig(canvas,maps) {
     sky.position.copy(camera.position)
     shutterPath.value.copy(ahead).multiplyScalar(b.v*shutter)
     // Do not carry motion blur or reflection history across the cut.
-    const dt=exterior===wasExterior?race.time-previousTime:0
+    const time=exterior?race.elapsed:race.time
+    const dt=exterior===wasExterior?time-previousTime:0
     wasExterior=exterior
     const omega=pass.uniforms.rotation.value
     omega.set(0,0,0)
@@ -804,7 +813,7 @@ export function cameraRig(canvas,maps) {
     lastOrientation.copy(camera.quaternion)
     pass.uniforms.velocity.value.copy(shutterPath.value).negate().applyQuaternion(turn.copy(camera.quaternion).invert())
     pass.uniforms.sunView.value.copy(skyDir).applyQuaternion(turn)
-    pass.uniforms.frame.value=(race.time*61)%120
+    pass.uniforms.frame.value=(time*61)%120
     if(!cull){
       pack=scene.getObjectByName('opponents')
       world=scene.getObjectByName('terrain')
@@ -987,7 +996,7 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(glareMap)
     renderer.render(highlights,screen)
     meter.material.uniforms.interval.value=(dt<0||dt>.25||previousTime<0)?-1:dt
-    previousTime=race.time
+    previousTime=time
     meter.material.uniforms.history.value=lastReading.texture
     renderer.setRenderTarget(reading)
     renderer.render(meter,screen)

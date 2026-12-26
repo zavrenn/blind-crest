@@ -1,8 +1,8 @@
-import {slip,ridingStyle,onGridCamera} from './race.js'
+import {slip,ridingStyle,onGridCamera,HELMET_AT} from './race.js'
 import {shadowCasters,riderLights} from './contact.js'
 import {bakeOcclusion} from './occlusion.js'
 import {cockpit} from './cockpit.js'
-import {point, heading} from './track.js'
+import {point, heading, smooth} from './track.js'
 import {materials,group,lightBike} from './model.js'
 import {superbike} from './superbike.js'
 import {racer} from './rider.js'
@@ -21,6 +21,14 @@ const colours={
 // the road. Use the same placement for the initial bake and every frame.
 function pose(root,machine,animate,b,other,race,pixels=0,eye){
   Object.assign(b,other,ridingStyle(other,race))
+  if(onGridCamera(race)){
+    // Look across at the other riders, then check the dash. Each
+    // movement carries through the neck, shoulders and sleeves.
+    const phase=race.elapsed*(.76+.003*b.number)+b.number
+    const glance=Math.sin(phase),waiting=smooth(HELMET_AT,HELMET_AT-.9,race.time)
+    b.check+=(b.x<0?1:-1)*.93*waiting*Math.max(0,glance)**6
+    b.chin+=.16*waiting*Math.max(0,-glance)**5
+  }
   b.air=b.wheelLift
   b.heave+=b.ripple
   b.dive+=b.rock

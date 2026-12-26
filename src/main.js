@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {cameraRig, textures} from './render.js'
-import {newRace, standingStart, practiceStart, gridTo, rollIn, rollOut, step, STEP, GRID_TIME, LIGHTS} from './race.js'
+import {newRace, standingStart, practiceStart, idleGrid, onGridCamera, gridTo, rollIn, rollOut, step, STEP, GRID_TIME, LIGHTS} from './race.js'
 import {personalBest,feedback,braking} from './results.js'
 import {mountainCourse} from './world.js'
 import {debris} from './debris.js'
@@ -16,13 +16,14 @@ import {raceMenu} from './race-menu.js'
 import {recordRace} from './replay.js'
 
 const $=s=>document.querySelector(s)
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const input={gas:0,brake:0,steer:0}
 // Track bindings separately so releasing an arrow key or a thumb
 // cannot release a second binding still held on the same control.
 const held=new Map()
 const arrows=document.querySelectorAll('#touch button')
 let pad, padIndex=-1, usingPad=false,previewId=0
-const races=raceMenu($('#intro'),async event=>{
+const races=raceMenu($('#intro'),reducedMotion,async event=>{
   // Stay interactive while the scenery worker prepares the selected grid.
   const id=++previewId
   const pending=prepareCourse(event.from)
@@ -30,13 +31,18 @@ const races=raceMenu($('#intro'),async event=>{
   if(pending)await pending
   if(mode!=='ready'||id!==previewId)return
   document.body.classList.remove('preparing')
-  race=standingStart(event)
+  if(event.from===race.event.from)race.event=event
+  else{
+    race=standingStart(event)
+    bank=0
+  }
   dirty=true
 })
 let race=standingStart(races.current),mode='loading',dirty=true,then=0,bank=0,coasting=false
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
+let gridOffset=0
 const poseKeys=['elapsed','head','buffet','reach','lift','following','look','bump','time','sight','horizon','tilt','sway']
 function remember(){
   for(const [i,b] of race.riders.entries())Object.assign(previous.riders[i],b)
@@ -48,6 +54,9 @@ function interpolate(){
   pose.event=race.event
   const t=bank/STEP
   for(const k of poseKeys)pose[k]=previous[k]+t*(race[k]-previous[k])
+  // Continue the camera move, rider glances and wind across Quick Race.
+  // Only the exterior render borrows time from the menu.
+  if(onGridCamera(pose))pose.elapsed+=gridOffset
   for(const [i,b] of race.riders.entries()){
     const a=previous.riders[i],out=pose.riders[i]
     for(const k in b)out[k]=a[k]+t*(b[k]-a[k])
@@ -58,6 +67,27 @@ function interpolate(){
 }
 const frontages=[]
 const audioEngine=audio(frontages)
+const gridSound=$('#grid-sound')
+let listen=false
+gridSound.onclick=()=>{
+  listen=!listen
+  if(listen)audioEngine.unlock()
+  gridSound.setAttribute('aria-pressed',String(listen))
+  gridSound.blur()
+}
+function updatePreview(dt){
+  const live=!document.hidden&&!assists.open&&!sections.open&&race.event===races.current
+  const audible=live&&listen&&document.hasFocus()
+  if(!audible)audioEngine.stop()
+  if(!live||reducedMotion.matches&&!audible)return
+  // Only the menu is capped at 30 fps. Keep the same fixed simulation
+  // step at every display refresh rate.
+  bank+=Math.min(dt,.1)
+  if(bank<1/30-.0001)return
+  while(bank>=STEP){idleGrid(race);bank-=STEP}
+  if(audible)audioEngine.idle(race)
+  if(!reducedMotion.matches)dirty=true
+}
 const progress=$('progress')
 const countdown=$('#countdown')
 const lamps=$('#countdown .signal')
@@ -212,6 +242,7 @@ const nextFrame=()=>new Promise(requestAnimationFrame)
 async function setRun(next,state){
   previewId++
   if(state==='ready'||state==='countdown')recording=playback=undefined
+  gridOffset=mode==='ready'&&race.event===next.event?race.elapsed:0
   race=next
   bank=0
   const pending=prepareCourse(race.player.s)
@@ -239,7 +270,7 @@ async function setRun(next,state){
     countdown.hidden=false
     skip.hidden=false
     audioEngine.start()
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return skipIntro()
+    if(reducedMotion.matches)return skipIntro()
   }else{
     updateHUD(race)
     signal(seconds)
@@ -446,7 +477,10 @@ addEventListener('keydown',e=>{
   if(e.code in keyMap)key(e.code,keyMap[e.code],e.timeStamp)
 })
 addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
-addEventListener('blur',()=>{if(!tester)pause()})
+addEventListener('blur',()=>{
+  if(!tester)pause()
+  if(mode==='ready')audioEngine.stop()
+})
 addEventListener('resize',()=>{
   if(mode==='paused')drawCourse($('#overview canvas'),race,race.event??practiceGates(race))
   dirty=true
@@ -540,6 +574,7 @@ async function main(){
     lastFrame=now
     if(mode==='play')tester?.begin(dt)
     pollController(now)
+    if(mode==='ready')updatePreview(dt)
     if(coasting)finishShot(now)
     if(mode==='play'||mode==='countdown')advance(now)
     if(mode==='play'){

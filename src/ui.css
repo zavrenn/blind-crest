@@ -30,7 +30,7 @@ progress::-webkit-progress-value{background:#def744;transition:width .22s}
 .route canvas{width:min(14vw,23vh);aspect-ratio:1;margin-left:-1.5vw}
 .event-meta span:first-child{color:#e0ff34}
 body:not(.preparing) .loading-grid,.preparing .event-meta .field{display:none}
-.ready.preparing #game{opacity:.48}
+.ready.preparing #game{opacity:.28}
 #intro .event-meta i{background:#ffffff85}
 .route h2{font:1000 clamp(30px,3.9vw,92px)/1 "Arial Black",Arial,sans-serif;letter-spacing:-.055em;transform:skew(-11deg);margin:.18em 0 .2em -.03em;-webkit-text-stroke:.018em}
 .itinerary{display:flex;align-items:center;gap:.75em;font-size:clamp(14px,1.3vw,30px);font-weight:bold}
@@ -91,7 +91,19 @@ kbd+kbd{margin-left:-.32em}
 .throttle kbd,.throttle b{margin:0 .2em;background:#e0ff34;border:none;color:#10140a;text-shadow:none}
 .throttle b{display:none;padding:0 .5em;text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){
-  .ready #game{transition:opacity .2s}
+  .ready #game{transition:opacity .38s ease-out}
+  .ready.preparing #game{transition-duration:.18s}
+  .formats button[aria-pressed=true]::after{animation:underline .22s ease-out}
+  @keyframes underline{from{scale:.1 1}}
+  .races>*{animation:arrive .24s ease-out backwards}
+  .races>:nth-child(2){animation-delay:25ms}
+  .races>:nth-child(3){animation-delay:50ms}
+  .races>:nth-child(n+4){animation-delay:75ms}
+  @keyframes arrive{from{opacity:.25;translate:1em 0}}
+  .races button{transition:translate .16s ease-out}
+  .races button[aria-pressed=true]{translate:-.35em 0}
+  #launch svg{transition:translate .18s ease-out}
+  #launch:is(:hover,:focus-visible) svg{translate:.34em 0}
   body.countdown #count{animation:beat 1s ease-out 3}
   body.finished #result{animation:finish .84s .23s both}
   @keyframes finish{from{opacity:0}to{opacity:1}}
@@ -139,7 +151,10 @@ body{
 #tools{display:none;position:fixed;z-index:4;right:var(--hud-right);top:var(--hud-top);gap:clamp(6px,.8vw,20px)}
 body:is(.ready,.paused) #tools{display:flex}
 .ready #tools{right:max(4vw,env(safe-area-inset-right));top:max(4.2vh,env(safe-area-inset-top))}
-.paused #practice{display:none}
+.paused :is(#practice,#grid-sound){display:none}
+#grid-sound svg{width:1.42em;height:1.42em}
+#grid-sound[aria-pressed=true]{color:#e0ff34}
+#grid-sound[aria-pressed=true] .muted,#grid-sound[aria-pressed=false] .waves{display:none}
 #tools button{display:flex;align-items:center;gap:.7em;background:#080c1399;border:1px solid #ffffff50;padding:.65em .9em;border-radius:4px;font-size:clamp(12px,1vw,18px);min-height:3.18em;letter-spacing:.025em}
 #tools button:hover{background:#323b49}
 #hud-toggle kbd{padding-inline:.32em}
@@ -430,7 +445,7 @@ body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
   .route canvas{width:10vw}
 }
 @media(orientation:portrait){
-  .ready #game{transform:translateY(-17%)}
+  .ready #game{transform:translateY(-22%)}
   #intro{--edge:5vw;grid-template-columns:1fr;grid-template-rows:1fr auto auto auto;gap:1.6vh;padding-block:2.4vh 1.4vh;
     background:linear-gradient(#060d19c9,transparent 25%,#060b1277 39%,#080e16 55%)}
   .ready #tools{top:2vh;right:4vw}
@@ -455,7 +470,8 @@ body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
 }
 @media(max-width:500px) and (orientation:portrait){
   .location{display:none}
-  #wordmark{font-size:min(5vw,calc(12vw - 25px))}
+  #wordmark{font-size:min(5vw,calc(11vw - 25px))}
+  .ready #tools{gap:4px}
   .ready #tools button{font-size:11px;padding-inline:.4em;gap:.35em}
   .ready #hud-toggle span{width:1em;height:1em;padding:0;justify-content:center}
   .ready #hud-toggle span::after{display:none}

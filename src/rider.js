@@ -635,7 +635,8 @@ export function racer(frame,m) {
       limbsIK.clearKnee(el,knee.position)
       armSkin(shoulder,el,hand,jacket,clothStep,shadow)
       const dz=el[2]-hand[2],dx=el[0]-hand[0]
-      gauntlet.rotation.set(Math.atan2(hand[1]-el[1],dz),Math.atan2(dx,dz),-i*.224,'YXZ')
+      const throttle=i>0?.268*b.gas:0
+      gauntlet.rotation.set(Math.atan2(hand[1]-el[1],dz)-throttle,Math.atan2(dx,dz),-i*.224,'YXZ')
       lever.rotation.y=i>0?-.159*b.brake:.158*(1-b.clutch)
     }
     return slider

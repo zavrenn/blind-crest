@@ -166,21 +166,35 @@ export function drawMini(canvas,race,corner,width,previous,finish=LENGTH){
   return layout
 }
 
-export function drawCourse(canvas,race,section,preview=false){
-  const c=context(canvas,mapSize)
+function coursePaths(from,to){
   const road=new Path2D(),highlight=new Path2D()
-  const from=section?.from??0,to=section?.to??race?.player.s
   for(let i=0;i<route.length;i++){
     const [x,y]=project(...route[i])
     road.lineTo(x,y)
     if(12*i>=from&&12*i<=to)highlight.lineTo(x,y)
   }
-  if(preview){
-    const [x,y]=mapPoint(to)
-    stroke(c,road,ink,11)
-    stroke(c,road,'#a0abb8',6)
-    stroke(c,highlight,ink,17)
-    stroke(c,highlight,paint[0],11)
+  return {road,highlight}
+}
+
+// Paint the lap once. Trace only the new metres on each frame and
+// keep both timing markers visible throughout the reveal.
+export function routePreview(canvas,{from,to}){
+  const c=context(canvas,mapSize)
+  const {road,highlight}=coursePaths(from,to)
+  const [x,y]=mapPoint(to)
+  stroke(c,road,ink,11)
+  stroke(c,road,'#a0abb8',6)
+  stroke(c,highlight,ink,17)
+  stroke(c,highlight,'#7e884a',11)
+  let last=from
+  return fraction=>{
+    const end=from+(to-from)*fraction
+    const path=new Path2D()
+    path.moveTo(...mapPoint(last))
+    for(let i=Math.floor(last/12)+1;i*12<end;i++)path.lineTo(...project(...route[i]))
+    path.lineTo(...mapPoint(end))
+    stroke(c,path,paint[0],11)
+    last=end
     if(to-from<LENGTH)dot(c,...mapPoint(from),paint[0],13)
     c.fillStyle=ink
     c.fillRect(x-22,y-18,44,36)
@@ -188,8 +202,13 @@ export function drawCourse(canvas,race,section,preview=false){
     for(let i=0;i<5;i++)for(let j=0;j<4;j++){
       if((i+j)%2===0)c.fillRect(x-20+8*i,y-16+8*j,8,8)
     }
-    return
   }
+}
+
+export function drawCourse(canvas,race,section){
+  const c=context(canvas,mapSize)
+  const from=section?.from??0,to=section?.to??race?.player.s
+  const {road,highlight}=coursePaths(from,to)
   stroke(c,road,'#080e15',8)
   if(race?.event){
     const ridden=new Path2D()

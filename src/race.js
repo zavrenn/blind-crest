@@ -67,33 +67,47 @@ export function standingStart(event=fullCourse){
   return r
 }
 
-// With the clutch pulled in, free revs and the weight shift onto the
-// bars are independent of wheel speed. No wheel turns before the signal.
+// The selector uses a separate field with the clutch in and no start
+// clock. Each rider occasionally clears the engine at their own pace.
+export function idleGrid(race){
+  gridStep(race,0,true)
+}
+
+function gridStep(race,gas,waiting=false){
+  const t=waiting?race.elapsed:race.time
+  for(const b of race.riders){
+    const style=styles[b.number]
+    const set=waiting?0:smooth(-3.6,-.7,t+(style?.prepare??0)*3)
+    let request=gas
+    if(waiting){
+      const phase=t*(.81+(style?.prepare??0)*2)+b.number
+      request=.38*Math.max(0,Math.sin(phase))**32
+    }else if(style){
+      const blip=Math.max(0,Math.sin((t+style.shift)*4.3+b.number))**4
+      request=(.12+.54*blip)*(1-set)+style.launch*set
+    }
+    b.gas=damp(b.gas,request,10,STEP)
+    b.power=.43*b.gas
+    const idle=1650+55*Math.sin(21*t+b.number)
+    b.rpm=damp(b.rpm,idle+8060*b.gas,10,STEP)
+    // One firing cycle per two crank revolutions. Keep phase continuous
+    // when the rider blips the throttle between display frames.
+    b.cycle+=b.rpm*STEP*Math.PI/60
+    spring(b,'posture',.72-.62*set-.08*b.gas,1.24,.92,STEP)
+    spring(b,'tuck',.59*set,1.3,.93,STEP)
+    spring(b,'dive',.005*b.postureV-.004*set,3.5,.75,STEP)
+    b.frontLoad=.515-9.6*b.dive
+    b.lastS=b.s
+  }
+  follow(race,STEP)
+}
+
 export function gridTo(race,target,gas,beforeStep){
   target=clamp(target,race.time,0)
   while(race.time+STEP<=target+1e-9){
     if(race.time+2*STEP>target+1e-9)beforeStep?.()
     race.time+=STEP
-    for(const b of race.riders){
-      const style=styles[b.number],t=race.time
-      const set=smooth(-3.6,-.7,t+(style?.prepare??0)*3)
-      const blip=style?Math.max(0,Math.sin((t+style.shift)*4.3+b.number))**4:0
-      const throttle=style?.launch??gas
-      const request=style?(.12+.54*blip)*(1-set)+throttle*set:gas
-      b.gas=damp(b.gas,request,10,STEP)
-      b.power=.43*b.gas
-      const idle=1650+55*Math.sin(21*t+b.number)
-      b.rpm=damp(b.rpm,idle+8060*b.gas,10,STEP)
-      // One firing cycle per two crank revolutions. Keep phase continuous
-      // when the rider blips the throttle between display frames.
-      b.cycle+=b.rpm*STEP*Math.PI/60
-      spring(b,'posture',.72-.62*set-.08*b.gas,1.24,.92,STEP)
-      spring(b,'tuck',.59*set,1.3,.93,STEP)
-      spring(b,'dive',.005*b.postureV-.004*set,3.5,.75,STEP)
-      b.frontLoad=.515-9.6*b.dive
-      b.lastS=b.s
-    }
-    follow(race,STEP)
+    gridStep(race,gas)
   }
   if(target===0)race.time=0
   return Math.max(0,target-race.time)

@@ -8,6 +8,10 @@ Race No. 27, No. 8 and No. 64 on the Isle of Man TT Mountain Course. Choose a Sp
 
 **Quick Race** starts the highlighted event. The first visit opens on Bray Hill. Your browser saves your last selection and a separate personal best for each race. All ten races are available from the start.
 
+The map traces the selected route while the riders wait on the grid. Use the speaker button to hear their engines in the menu. With reduced motion enabled, the preview stays still and Quick Race goes straight to the countdown.
+
+Hold **W**, **RT** or **Gas** to build revs. The clutch holds the bike still as the three red lights come on. Keep the throttle open through green to launch.
+
 | Sector | First Sprint | Second Sprint |
 | --- | --- | --- |
 | Western Valleys · 5:40 | Bray Hill · 3:10 | Glen Helen · 2:30 |

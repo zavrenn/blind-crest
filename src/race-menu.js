@@ -1,6 +1,6 @@
 import {events,sprints,sectors,fullCourse} from './events.js'
 import {clockText,distanceText} from './hud.js'
-import {drawCourse} from './course-map.js'
+import {routePreview} from './course-map.js'
 import {bestMillis} from './results.js'
 
 const groups=[sprints,sectors,[fullCourse]]
@@ -16,12 +16,12 @@ export function lastEvent(){
   }catch{return sprints[0]}
 }
 
-export function raceMenu(root,preview){
+export function raceMenu(root,reducedMotion,preview){
   const find=selector=>root.querySelector(selector)
   const tabs=root.querySelectorAll('.formats button')
   const list=find('.races'),canvas=find('canvas')
   const choices=groups.map(group=>group[0])
-  let current=lastEvent(),format
+  let current=lastEvent(),format,animation
   function row(event,lap){
     const item=document.createElement(lap?'div':'button')
     const index=document.createElement('i'),name=document.createElement('strong'),stat=document.createElement('span')
@@ -39,8 +39,20 @@ export function raceMenu(root,preview){
     return item
   }
   tabs.forEach((tab,i)=>tab.onclick=e=>select(choices[i],e.detail===0))
-  function map(){
-    if(!root.hidden)drawCourse(canvas,null,current,true)
+  function map(animate=false){
+    cancelAnimationFrame(animation)
+    if(root.hidden)return
+    const trace=routePreview(canvas,current)
+    if(!animate||reducedMotion.matches)return trace(1)
+    const start=performance.now()
+    const duration=650+current.seconds*.58
+    function advance(now){
+      if(root.hidden)return
+      const t=Math.min(1,Math.max(0,(now-start)/duration))
+      trace(t*(2-t))
+      if(t<1)animation=requestAnimationFrame(advance)
+    }
+    advance(start)
   }
   function update(){
     const group=groups.findIndex(group=>group.includes(current))
@@ -64,7 +76,13 @@ export function raceMenu(root,preview){
     find('#estimate').textContent=duration(current)
     const best=bestMillis(current.id)
     find('#best').textContent=Number.isFinite(best)?clockText(best/1000):'—'
-    map()
+    map(true)
+    if(!reducedMotion.matches){
+      for(const el of [find('.route>div'),find('dl')]){
+        el.animate([{opacity:.35,translate:'0 .5em'},{opacity:1,translate:'none'}],
+          {duration:260,easing:'ease-out'})
+      }
+    }
   }
   function select(event,keepFocus=false){
     if(!keepFocus&&document.activeElement.closest('.selection'))document.activeElement.blur()
@@ -77,7 +95,8 @@ export function raceMenu(root,preview){
   function cycle(items,item,delta){
     select(items[(items.indexOf(item)+delta+items.length)%items.length])
   }
-  addEventListener('resize',map)
+  addEventListener('resize',()=>map())
+  reducedMotion.addEventListener('change',()=>map())
   return {
     get current(){return current},
     update,

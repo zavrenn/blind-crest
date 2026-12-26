@@ -329,6 +329,10 @@ export function audio(frontages){
       tone.start(t)
       tone.stop(end)
     },
+    idle(race){
+      this.update(race)
+      vary(output.gain,.105,.16)
+    },
     start(){
       unlock()
       vary(output.gain,.51,.054)
