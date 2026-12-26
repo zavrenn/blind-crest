@@ -1,4 +1,5 @@
 import {position,heading,LENGTH} from './course/survey.js'
+import {corners} from './course/guidance.js'
 import {smooth} from './math.js'
 
 const paint={0:'#e0ff34',27:'#ff5261',8:'#ff943d',64:'#3ee5ce'}
@@ -29,11 +30,20 @@ export function nearestStation(x,y){
   }
   return station
 }
+const tight=corners.filter(c=>c.angle>Math.PI/2&&c.entry<30)
 export function ridingMap(p){
   const [x,,z]=position(p.s,p.x)
   const yaw=heading(p.s)+Math.atan2(p.vx,Math.max(1,p.v))
   const c=Math.cos(yaw),r=Math.sin(yaw)
-  const zoom=200/(110+365*smooth(0,90,p.v))
+  // When the rider brakes early, the two arms of a hairpin can
+  // enter the map without their connecting bend. Hold the wider view
+  // through the approach, closing in progressively at the apex.
+  let span=110+365*smooth(0,90,p.v)
+  for(const {apex} of tight){
+    const d=apex-p.s
+    if(d>0&&d<260)span=Math.max(span,110+180*smooth(23,145,d)*smooth(260,145,d))
+  }
+  const zoom=200/span
   const locate=(s,offset=0)=>{
     const [a,,b]=position(s,offset)
     return [100+zoom*((a-x)*c+(b-z)*r),134+zoom*((b-z)*c-(a-x)*r)]

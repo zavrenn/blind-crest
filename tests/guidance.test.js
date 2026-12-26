@@ -18,6 +18,22 @@ test('the rotating map holds the bike at the origin and projects lateral offsets
   assert.ok(view(45,4).locate(5)[0]<view(45).locate(5)[0])
 })
 
+test('early braking keeps the hairpin connected inside the map through turn-in',()=>{
+  for(const corner of corners.filter(c=>c.angle>Math.PI*.9)){
+    let last
+    for(let s=corner.turn-260;s<=corner.apex;s++){
+      const {locate,zoom}=ridingMap({s,x:1,v:12,vx:0})
+      if(last)assert.ok(Math.abs(zoom/last-1)<.02)
+      last=zoom
+      if(s<corner.turn-100||s>corner.turn)continue
+      for(let at=corner.turn;at<=corner.exit;at++){
+        const [x,y]=locate(at)
+        assert.ok(Math.hypot(x-100,y-100)<82,'clipped bend at '+s)
+      }
+    }
+  }
+})
+
 test('the pack stays legible through the launch and first passes without swapping marker positions',()=>{
   const race=standingStart()
   gridTo(race,0,1)
