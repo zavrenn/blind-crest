@@ -88,7 +88,7 @@ function cloud(moving,map,sunlit){
   const points=new T.Points(geo,mat)
   moving.add(points)
   points.frustumCulled=false
-  return ({elapsed,wakes},camera)=>{
+  return ({elapsed,wakes},camera,warmup)=>{
     mat.size=(sunlit?.165:.32)/Math.tan(camera.fov*Math.PI/360)
     let n=0
     for(const g of wakes.dust){
@@ -104,6 +104,9 @@ function cloud(moving,map,sunlit){
       if(sunlit)rgba.setXYZW(n++,.68,.602,.493,opacity)
       else rgba.setXYZW(n++,.34,.28,.22,opacity)
     }
+    // Bind the sprite map and both dynamic buffers during loading.
+    // The initial particle has zero alpha until the first real wake.
+    if(warmup&&!n)n=1
     points.visible=n>0
     geo.setDrawRange(0,n)
     xyz.needsUpdate=rgba.needsUpdate=!!n
@@ -123,9 +126,9 @@ export function debris(world,moving){
   })
   const move=roadsideLeaves(world)
   const verge=cloud(moving,map,false),tyre=cloud(moving,map,true)
-  return (race,camera)=>{
+  return (race,camera,warmup)=>{
     move(race)
-    verge(race,camera)
-    tyre(race,camera)
+    verge(race,camera,warmup)
+    tyre(race,camera,warmup)
   }
 }

@@ -677,6 +677,26 @@ export function cameraRig(canvas,maps) {
   const lastEye=new T.Vector3(),vibration=new T.Euler(0,0,0,'YXZ')
   const dolly=new T.Vector3(),helmetView=new T.Quaternion()
   renderer.initTexture(residue(11,true))
+  async function compile(){
+    lightCourse(scene)
+    // All scene passes use linear targets. Compiling for the canvas
+    // would prepare an extra sRGB variant of every scene material.
+    renderer.setRenderTarget(target)
+    try{
+      await renderer.compileAsync(scene,camera)
+      // Three defers uniform discovery until the first draw, which may
+      // be well into the race for materials such as airborne dust.
+      for(const program of renderer.info.programs)program.getUniforms()
+    }finally{
+      renderer.setRenderTarget(null)
+    }
+    // Group opaque finishes that share one shader across each cube face.
+    scene.traverse(obj=>{
+      if(!obj.isMesh||obj.material.transparent||!obj.layers.isEnabled(3))return
+      const program=renderer.properties.get(obj.material).currentProgram
+      if(program)obj.renderOrder=program.id
+    })
+  }
   function render(race,mark) {
     mark?.('camera')
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
@@ -923,5 +943,5 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(null)
     renderer.render(develop,screen)
   }
-  return {renderer,scene,camera,bike,render,moving}
+  return {renderer,scene,camera,bike,compile,render,moving}
 }

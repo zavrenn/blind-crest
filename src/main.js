@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {cameraRig, textures} from './render.js'
-import {lightCourse} from './daylight.js'
 import {newRace, standingStart, practiceStart, gridTo, rollIn, rollOut, step, STEP, GRID_TIME, LIGHTS} from './race.js'
 import {personalBest,feedback,braking} from './results.js'
 import {mountainCourse} from './world.js'
@@ -391,7 +390,7 @@ for(const b of arrows){
 T.DefaultLoadingManager.onProgress=(_,done,total)=>progress.value=67*done/total
 async function main(){
   const maps=await textures()
-  const {scene,renderer,render,bike,camera,moving}=cameraRig($('#game'),maps)
+  const {scene,renderer,compile,render,bike,camera,moving}=cameraRig($('#game'),maps)
   const next=async value=>{progress.value=value;await new Promise(requestAnimationFrame)}
   await next(71)
   const world=new T.Group()
@@ -404,20 +403,13 @@ async function main(){
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,previous)
   await next(90)
-  lightCourse(scene)
-  await renderer.compileAsync(scene,camera)
-  // Group opaque finishes that share one shader across each cube face.
-  scene.traverse(obj=>{
-    if(!obj.isMesh||obj.material.transparent||!obj.layers.isEnabled(3))return
-    const program=renderer.properties.get(obj.material).currentProgram
-    if(program)obj.renderOrder=program.id
-  })
+  await compile()
   function draw(frame,warmup=false){
     tester?.mark?.('pose')
     const contacts=machines(frame,camera)
     tester?.mark?.('stream')
     updateCourse(frame,contacts,warmup)
-    scatter(frame,camera)
+    scatter(frame,camera,warmup)
     animals(frame)
     render(frame,tester?.mark)
   }
