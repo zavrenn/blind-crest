@@ -11,6 +11,8 @@ import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
+import {sprints} from '../src/events.js'
+import {chequeredFlag} from '../src/spectators.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
@@ -273,6 +275,22 @@ test('junction banners use the same undivided rows of lettering as the pits',()=
     }
   }
   assert.ok(rows.size>=5)
+})
+
+test('each finish has a marshal by the timing stripe, clear of the riders',()=>{
+  for(const {to} of sprints){
+    const {meshes,marshal}=transfer(Math.floor((to-1.55)/sectionLength)*sectionLength)
+    assert.equal(marshal.finish,to)
+    assert.ok(meshes.some(m=>m.name==='marshal'))
+    const [s,x]=roadCoordinates(to,marshal.grip[0],marshal.grip[2])
+    assert.ok(x>width(s)&&Math.abs(s-to)<3)
+    const post=new T.Group(),wave=chequeredFlag(post,marshal)
+    const {position}=post.children[0].geometry.attributes
+    for(let time=0;time<1;time+=1/60){
+      wave({riders:[{s:to}],time})
+      for(let i=0;i<position.count;i++)assert.ok(position.getY(i)>point(s,width(s))[1]+1.45)
+    }
+  }
 })
 
 test('a transferred race section retains its road, spectators and visibility bounds',()=>{

@@ -228,10 +228,12 @@ body[data-pad] #skip kbd::before{content:'A';font-size:14px}
 #countdown.grid #count:empty{display:none}
 #countdown.grid[data-count="0"] #count{font-size:clamp(26px,5vmin,68px)}
 @media(any-pointer:coarse){#skip{bottom:calc(var(--pad) + var(--bottom) + 16px)}}
-.preview,.signals b{
+.finish,.preview,.signals b{
   background:linear-gradient(110deg,#080d14f2,#091019ce);box-shadow:0 2px 12px #0002;
   border-radius:2px;transform:skew(-10deg);display:flex;align-items:center;text-transform:uppercase
 }
+.finish{gap:.7em;padding:.8em 1.15em;font-variant-numeric:tabular-nums;white-space:pre}
+.finish::before{content:"";width:1.8em;height:1.2em;background:repeating-conic-gradient(#fff 0 25%,transparent 0 50%) 0 0/.6em .6em}
 .preview{gap:.7em;padding:.48em .84em;min-height:3.35em}
 .preview svg{width:2.13em;height:2.13em;stroke:#e0ff34;stroke-linecap:round;stroke-linejoin:round;stroke-width:5.2;fill:none}
 .bend,.entry,.linked{display:grid;gap:.18em;line-height:1;transform:skew(10deg)}

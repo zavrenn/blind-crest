@@ -32,6 +32,7 @@ function remember(){
 function interpolate(){
   pose.wakes=race.wakes
   pose.standing=race.standing
+  pose.event=race.event
   const t=bank/STEP
   for(const k of poseKeys)pose[k]=previous[k]+t*(race[k]-previous[k])
   for(const [i,b] of race.riders.entries()){
@@ -136,14 +137,16 @@ function changeMode(state,time=performance.now()) {
   if(mode==='paused'||mode==='end'){
     const paused=mode==='paused'
     if(paused){
-      $('#overview .map-caption span').textContent=(Math.max(0,race.player.s)/1000).toFixed(2)+' / '+(FINISH/1000).toFixed(2)+' km'
-      drawCourse($('#overview canvas'),race,practiceGates(race))
+      const {from=0,to=FINISH}=race.event??{}
+      $('#overview .map-caption span').textContent=(Math.max(0,race.player.s-from)/1000).toFixed(2)+' / '+((to-from)/1000).toFixed(2)+' km'
+      drawCourse($('#overview canvas'),race,race.event??practiceGates(race))
     }
-    $('#event-name').textContent=race.section?sectionLabel(race.section):race.practice?'QUARTERBRIDGE':'BLIND CREST'
+    $('#event-name').textContent=race.section?sectionLabel(race.section):race.practice?'QUARTERBRIDGE':
+      race.event?race.event.format+'  /  '+race.event.name:'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=paused?pauseHelp():feedback(race)
     showStandings(race.standings)
-    const record=race.section?'section:'+race.section.from+'-'+race.section.to:race.practice?'bend':'standing'
+    const record=race.section?'section:'+race.section.from+'-'+race.section.to:race.practice?'bend':race.event?.id
     $('#record').textContent=coasting&&!tester?personalBest(record,race.practiceTime??race.player.finish):''
     $('#telemetry').textContent=paused||coasting&&!race.practice?'':braking(race)
     $('#next').textContent=paused?'Resume':race.practice?'Retry':'Race again'
@@ -361,7 +364,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
 addEventListener('blur',()=>{if(!tester)pause()})
 addEventListener('resize',()=>{
-  if(mode==='paused')drawCourse($('#overview canvas'),race,practiceGates(race))
+  if(mode==='paused')drawCourse($('#overview canvas'),race,race.event??practiceGates(race))
   dirty=true
 })
 $('#launch').onclick=$('#next').onclick=launch

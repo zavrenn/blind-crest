@@ -1,22 +1,23 @@
 import {newRace,standingStart,gridTo,step,referenceInput} from './race.js'
 import {raceTiming} from './hud.js'
 import {clamp,FINISH} from './track.js'
+import {events,fullCourse} from './events.js'
 
 // Replay from a point before anyone reached the requested metre.
 // This rebuilds the timing history even if a rival has since finished.
-export function referenceLap(grid=false,pace){
-  const first=grid?standingStart():newRace()
+export function referenceLap(grid=false,pace,event=fullCourse){
+  const first=grid?standingStart(event):newRace()
   if(grid)gridTo(first,0,1)
   const saved=[first]
   return distance=>{
-    const target=clamp(distance,0,FINISH-1)
+    const target=clamp(distance,event.from,event.to-1)
     const start=saved.findLast(r=>r.riders.every(b=>b.s<target-1))
     const frame=structuredClone(start??saved[0])
     const timing=raceTiming(frame)
     while(!frame.result&&frame.player.s<target){
       step(frame,referenceInput(frame,pace))
       timing()
-      if(frame.player.s>=saved.length*1000)saved.push(structuredClone(frame))
+      if(frame.player.s>=event.from+saved.length*1000)saved.push(structuredClone(frame))
     }
     return {frame,timing}
   }
@@ -34,7 +35,8 @@ export function review(get,restore,mode,renderer){
     if(!auto)return
     return referenceInput(get(),pace)
   }
-  const replay=referenceLap(params.has('grid'),pace)
+  const event=events.find(e=>e.id===params.get('race'))
+  const replay=referenceLap(params.has('grid')||!!event,pace,event)
   function seek(s){
     auto=true
     restore(replay(s))
@@ -42,8 +44,8 @@ export function review(get,restore,mode,renderer){
   }
   const jump=document.createElement('input')
   jump.type='number'
-  jump.min=0
-  jump.max=FINISH
+  jump.min=event?.from??0
+  jump.max=event?.to??FINISH
   jump.setAttribute('aria-label','Distance in metres')
   jump.style='position:fixed;top:30px;left:3px;z-index:10;width:10ch;font:16px monospace;padding:4px'
   jump.hidden=true

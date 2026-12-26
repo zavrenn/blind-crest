@@ -5,6 +5,7 @@ import {cornerTarget,speedText} from '../src/hud.js'
 import {mapPoint,miniMarkers,nearestStation,ridingMap} from '../src/course-map.js'
 import {gridTo,practiceStart,referenceInput,rollIn,standingStart,step} from '../src/race.js'
 import {FINISH} from '../src/track.js'
+import {sprints} from '../src/events.js'
 
 test('the rotating map holds the bike at the origin and projects lateral offsets across the course',()=>{
   for(let s=0;s<FINISH;s+=73){
@@ -79,6 +80,15 @@ test('entry recommendations cover both directions across the lap and stop at the
   assert.equal(hairpin.preview.side,-1)
   assert.ok(hairpin.preview.angle>2.7)
   assert.equal(guidance({...bike,s:FINISH-1}).preview,false)
+})
+
+test('the finish takes priority over bends and braking beyond each timing line',()=>{
+  for(const {to} of sprints){
+    const cue=guidance({s:to-10,v:85,lean:0,brake:0},null,to)
+    assert.equal(cue.preview,false)
+    assert.equal(cue.brake,false)
+    assert.equal(cue.turn,0)
+  }
 })
 
 test('the HUD counts down to turn-in and then to the apex with matching speed targets',()=>{

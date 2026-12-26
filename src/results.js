@@ -48,7 +48,7 @@ export function feedback(r){
     bend&&p.s>TURN_IN&&p.x>0?'Turn later and let the bike run wide on exit.':
     bend&&r.entrySpeed>31?'Slow down before turning right at Quarterbridge.':
     bend&&p.s>TURN_IN?'Hold right through Quarterbridge.':'Keep both wheels on the road.'
-  return Math.floor(p.s)+' m   /   '+advice
+  return Math.floor(p.s-(r.event?.from??0))+' m   /   '+advice
 }
 
 export function braking(r){

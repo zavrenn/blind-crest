@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
 import {rng,width,point,heading,mix,clamp,smooth,urban,stationGarden,paved as hasFootway,FINISH} from './track.js'
 import {ground,landPoint} from './terrain.js'
+import {sprints} from './events.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
@@ -75,26 +76,29 @@ function turn(material,field){
 
 // The marshal rolls the staff in the outstretched hand. The bottom
 // hem trails each reversal of the hoist and billows away from the road.
-export function chequeredFlag(scene,grip,s){
+const flagMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+export function chequeredFlag(scene,{grip,s,finish}){
   const cloth=new Batch(),white=color(0xc4c1b6),black=color(0x14151b)
-  cloth.line([-.12,0,0],[1.51,0,0],.019,color(0x533828))
+  cloth.line([-.12,0,0],[1.89,0,0],.019,color(0x533828))
   const fabric=cloth.vertices.length/3
-  const pt=(i,j)=>[.26+.205*i,.205*j,0]
+  const pt=(i,j)=>[.64+.205*i,.205*j,0]
   for(let j=0;j<4;j++)for(let i=0;i<6;i++){
     cloth.quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),(i+j)%2?white:black)
   }
-  const g=cloth.add(scene,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})).geometry
+  const g=cloth.add(scene,flagMaterial).geometry
   const pos=g.attributes.position.setUsage(T.DynamicDrawUsage)
   g.boundingSphere=new T.Sphere(new T.Vector3(...grip),2.6)
   g.boundingBox=g.boundingSphere.getBoundingBox(new T.Box3())
   const c=Math.cos(heading(s)),a=Math.sin(heading(s))
   return race=>{
-    const lead=Math.max(...race.riders.map(b=>b.s))-FINISH
+    const lead=Math.max(...race.riders.map(b=>b.s))-finish
     const swing=smooth(-106,-71,lead)
     const t=race.time*6.34-.31
     for(let k=0;k<pos.count;k++){
       const u=cloth.vertices[k*3],v=cloth.vertices[k*3+1]
-      const angle=.64+.53*swing*Math.cos(t-.32*v)
+      // Keep the trailing corner above the wall and passing helmets
+      // even at the bottom of the stroke.
+      const angle=1.21+.39*swing*Math.cos(t-.32*v)
       const ripple=k<fabric?0:v*(.125*Math.sin(7*u+3*v-t*2)+.31*Math.sin(t-v))
       const x=-u*Math.cos(angle)-v*Math.sin(angle),y=u*Math.sin(angle)-v*Math.cos(angle)
       const z=cloth.vertices[k*3+2]+ripple-.33*u
@@ -224,7 +228,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const offset=start===27667?stationGarden(s)-.354:setback+(rails?.distance??.354)-.354
     const x=side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
-    const base=paved&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'&&start!==28001&&start!==28017?.102:.023)
+    const base=(paved||starter)&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'&&start!==28001&&start!==28017?.102:.023)
     const [cx,roadY,cz]=point(s,x,base)
     const cy=deck?deck.level-.015:seated?roadY-(chair?.511:.787)*scale:roadY
     const stance=seated?0:extra()*.16-.08
@@ -376,7 +380,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
         fold?[pose-i*.111,1.168+i*.044,slack+.184]:[pose+i*(bulk+.012),.821,slack+.102]
       if(starter&&i<0){
         elbow=[pose-.427,1.434,slack+.147]
-        hand=[pose-.638,1.602,slack+.315]
+        hand=[pose-.638,1.714,slack+.315]
         section.marshal={grip:p(...hand),s}
       }else if(rest){
         // The hand grips the rail while the head turns. Solve in
@@ -533,7 +537,7 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
   const observers=bodies.geometry()
   observers.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
   observers.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
-  section.add('crowd',observers)
+  section.add(starter?'marshal':'crowd',observers)
 }
 
 const crowds=[
@@ -656,5 +660,10 @@ export function audience(section,batch,from,to,heights){
     const rails=area==='paving'&&![525,1107,1140,2084].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
     group(section,batch,{s,side,n,area,rails})
   }
-  if(to===FINISH)group(section,batch,{s:FINISH-1.55,side:1,n:1,area:'finish'})
+  for(const {to:finish} of sprints){
+    const s=finish-1.55
+    if(s<from||s>=to)continue
+    group(section,batch,{s,side:1,n:1,area:'finish'})
+    section.marshal.finish=finish
+  }
 }

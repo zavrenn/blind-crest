@@ -73,11 +73,11 @@ function assemble(part,materials){
     g.userData.detailCount=part.detailCount
     g.setDrawRange(0,part.detailCount)
   }
-  const mesh=new T.Mesh(g,materials[name])
+  const mesh=new T.Mesh(g,materials[name==='marshal'?'crowd':name])
   mesh.receiveShadow=true
   mesh.castShadow=name!=='road'&&name!=='turf'&&name!=='window'
   if(name==='window')mesh.layers.set(4)
-  if(name==='crowd')mesh.customDepthMaterial=materials.crowdDepth
+  if(name==='crowd'||name==='marshal')mesh.customDepthMaterial=materials.crowdDepth
   if(name==='flag'){
     mesh.customDepthMaterial=materials.flagDepth
     g.boundingBox.expandByScalar(.61)
@@ -141,8 +141,15 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   function build(from){
     const section=new T.Group()
     const {meshes:parts,ridges,marshal,grove}=stream.take(from)
-    for(const part of parts)section.add(part.mesh??assemble(part,materials))
-    const wave=marshal&&chequeredFlag(section,marshal.grip,marshal.s)
+    // A timing point can become the next grid without leaving the stream.
+    // Keep temporary officials separate from the permanent Grandstand.
+    const post=marshal&&marshal.finish!==FINISH?new T.Group():null
+    if(post)moving.add(post)
+    for(const part of parts){
+      const parent=post&&part.name==='marshal'?post:section
+      parent.add(part.mesh??assemble(part,materials))
+    }
+    const wave=marshal&&chequeredFlag(post??section,marshal)
     trees.build(section,grove)
     // Only depth reaches the lighting pass. Keep the animated cutouts
     // for foliage, flags and spectators when disabling colour writes.
@@ -153,7 +160,7 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     }
     world.add(section)
     const surface=section.children.find(mesh=>mesh.material===surfaces.road)
-    sections.set(from,{section,ridges,wave,surface})
+    sections.set(from,{section,ridges,wave,surface,post,finish:marshal?.finish})
   }
   let centre=-Infinity
   function windowAt(s){
@@ -175,9 +182,13 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     if(next===centre)return stage(stream.upcoming)
     centre=next
     const keep=windowAt(s)
-    for(const [id,{section}] of sections){
+    for(const [id,{section,post}] of sections){
       if(keep.has(id))continue
       world.remove(section)
+      if(post){
+        moving.remove(post)
+        for(const obj of post.children)obj.geometry.dispose()
+      }
       for(const obj of section.children)if(!obj.geometry.userData.shared)obj.geometry.dispose()
       sections.delete(id)
     }
@@ -194,11 +205,14 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     if(warmup)stage(stream.upcoming)
     else load(s)
     surfaces.update(race,contacts)
-    for(const [from,{surface}] of sections)surface.material=surfaces.roadMaterial(from,size,race.rivals)
+    for(const [from,{surface,wave,post,finish}] of sections){
+      surface.material=surfaces.roadMaterial(from,size,race.rivals)
+      if(post)post.visible=finish===race.event?.to
+      if(wave&&(!post||post.visible))wave(race)
+    }
     trees.update(race)
     meeting.time.value=race.elapsed
     for(const [index,bike] of race.riders.entries())crowd.field.value.setComponent(index,bike.s)
-    sections.get(FINISH-size)?.wave?.(race)
   }
   return {update,prepare,shaders:courseShaders(world,materials)}
 }

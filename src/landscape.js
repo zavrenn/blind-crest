@@ -27,7 +27,9 @@ function asphalt(maps) {
   const riders=array(T.Vector4),treads=array(T.Vector4),bases=array(T.Vector2),loads=array(T.Vector2)
   const knees=array(T.Vector3),pipes=array(T.Vector3),cans=array(T.Vector3),angles={value:new Float32Array(count)}
   const twin={value:-1},leftPipe={value:new T.Vector3()},leftCan={value:new T.Vector3()}
+  const raceLines={value:new T.Vector2(0,FINISH)}
   function track(race,contacts){
+    raceLines.value.set(race.event?.from??0,race.event?.to??FINISH)
     for(let i=0;i<count;i++){
       const b=race.rivals[i]??race.player
       const {rear,front,slider,pipe,can}=contacts[i]
@@ -51,6 +53,7 @@ function asphalt(maps) {
   function shade(shader,firstRider){
     shader.skyNormal='vNormal'
     shader.uniforms.shadowDisk={value:shadowDisk}
+    shader.uniforms.raceLines=raceLines
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
     shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec3 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; attribute vec2 trajectory; varying vec2 pathWear; varying vec3 service;\n`+shader.vertexShader.replace(
       '#include <project_vertex>',`
@@ -60,7 +63,7 @@ function asphalt(maps) {
         for(int i=0;i<${count};i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i].xy,.5);
       `)
     shader.fragmentShader=`uniform highp sampler2DShadow motorDepth; varying vec2 pathWear;
-      uniform vec2 shadowDisk;
+      uniform vec2 shadowDisk,raceLines;
       varying vec3 rays[${count}]; uniform vec3 tiles[${count}];
       varying vec3 service;
       uniform sampler2D broad, patches;
@@ -341,6 +344,8 @@ function asphalt(maps) {
       // Break the centre dash on both sides of the timing mat. Rough
       // aggregate nicks the paint along the edges of each chequer.
       float toLine=y<100.?y:y-${FINISH.toFixed(1)};
+      if(abs(y-raceLines.x)<1.)toLine=y-raceLines.x;
+      if(abs(y-raceLines.y)<1.)toLine=y-raceLines.y;
       // A hand-painted timing stripe between two rows of chequers on
       // either side. Leave a narrow strip of bare asphalt at each edge.
       float whiteEdge=(y>4148.&&y<4358.||y>5980.&&y<6300.)?1.:rural;

@@ -46,9 +46,9 @@ export function cornerIndex(s){
 
 // Look past a shallow bend if the next one already demands braking.
 // Include approach grade, control response and the grip spent on lean.
-export function guidance(p,previous){
+export function guidance(p,previous,finish=LENGTH){
   const {s,v}=p,i=cornerIndex(s)
-  const current=corners[i]
+  const current=corners[i]?.turn<finish?corners[i]:undefined
   const driving=previous?.accelerate
   const response=.32,notice=.2
   // Allow time to roll on the throttle and release it before braking
@@ -60,7 +60,7 @@ export function guidance(p,previous){
   let brakeFor,margin=Infinity,closing=v,roomToDrive=true
   for(let j=i;j<corners.length;j++){
     const c=corners[j]
-    if(c.turn>s+600)break
+    if(c.turn>=finish||c.turn>s+600)break
     if(s>c.apex)continue
     const slope=(grade(s)+grade((s+c.apex)*.5)+grade(c.apex))/3
     const decel=11.65+9.81*slope-2.1*smooth(.47,1,Math.abs(p.lean))
@@ -88,7 +88,7 @@ export function guidance(p,previous){
   const brake=brakeFor&&margin<=v*.14*p.brake&&!p.air
   // Read linked bends as a pair. Hand off at the first apex so the
   // rider has time to change direction while still on the exit line.
-  const next=corners[i+1]
+  const next=corners[i+1]?.turn<finish?corners[i+1]:undefined
   const reach=Math.max(185,v*7.3)
   const handoff=next&&s>=current.apex&&next.turn-s<reach
   const corner=handoff?next:current
@@ -100,7 +100,7 @@ export function guidance(p,previous){
   // cue. An urgent brake call still takes effect immediately.
   const readable=previous?.prepare||distance>v*(response+notice)&&margin>closing*notice
   const prepare=readable&&!brake&&!!brakeFor&&s<brakeFor.turn&&!turning&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air
-  const linked=preview&&following&&following.turn-corner.apex<following.entry*2.4&&
+  const linked=preview&&following&&following.turn<finish&&following.turn-corner.apex<following.entry*2.4&&
     distance<Math.max(65,corner.entry*3.4)&&following
   const opening=current&&s>=current.apex&&s<current.exit&&pace(s+v*.4)>pace(s)
   // Once the rider has opened the throttle, small adjustments on
