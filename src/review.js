@@ -1,18 +1,20 @@
-import {newRace,step,referenceInput} from './race.js'
+import {newRace,standingStart,gridTo,step,referenceInput} from './race.js'
 import {raceTiming} from './hud.js'
 import {clamp,FINISH} from './track.js'
 
 // Replay from a point before anyone reached the requested metre.
 // This rebuilds the timing history even if a rival has since finished.
-export function referenceLap(){
-  const saved=[newRace()]
+export function referenceLap(grid=false,pace){
+  const first=grid?standingStart():newRace()
+  if(grid)gridTo(first,0,1)
+  const saved=[first]
   return distance=>{
     const target=clamp(distance,0,FINISH-1)
     const start=saved.findLast(r=>r.riders.every(b=>b.s<target-1))
     const frame=structuredClone(start??saved[0])
     const timing=raceTiming(frame)
     while(!frame.result&&frame.player.s<target){
-      step(frame,referenceInput(frame))
+      step(frame,referenceInput(frame,pace))
       timing()
       if(frame.player.s>=saved.length*1000)saved.push(structuredClone(frame))
     }
@@ -24,12 +26,15 @@ export function review(get,restore,mode,renderer){
   const hud=document.createElement('pre')
   hud.style='position:fixed;left:3px;top:0;color:white;background:#000b;z-index:10;font:12px monospace;margin:0;padding:4px;'
   document.body.append(hud)
-  let auto=true,elapsed=0,frames=0,fps=0,rate=1
+  const params=new URLSearchParams(location.search)
+  const pace=clamp(Number(params.get('pace'))||.905,.8,1)
+  const speed=clamp(Number(params.get('rate'))||1,.25,5)
+  let auto=true,elapsed=0,frames=0,fps=0,rate=speed
   function drive(){
     if(!auto)return
-    return referenceInput(get())
+    return referenceInput(get(),pace)
   }
-  const replay=referenceLap()
+  const replay=referenceLap(params.has('grid'),pace)
   function seek(s){
     auto=true
     restore(replay(s))
@@ -63,7 +68,7 @@ export function review(get,restore,mode,renderer){
     }
     if(e.key==='g'){auto=true;mode('play')}
     if(e.key==='f')mode('inspect')
-    if(e.key==='v')rate=rate===1?.25:1
+    if(e.key==='v')rate=rate===speed?.25:speed
     if(e.key==='.'){
       auto=true
       for(let i=0;i<3;i++)step(get(),drive())
@@ -72,12 +77,11 @@ export function review(get,restore,mode,renderer){
     if(e.key==='h')hud.hidden=!hud.hidden
     if(e.key==='r'||e.key==='w')auto=false
   })
-  const params=new URLSearchParams(location.search)
   seek(Number(params.get('test'))||0)
   const seconds=Number(params.get('bench'))
   let profile
   if(seconds>0){
-    profile=benchmark(renderer,seconds,()=>mode('inspect'))
+    profile=benchmark(renderer,seconds,()=>mode('inspect'),!params.has('cpu'))
     mode('play')
   }
   return {drive,begin:dt=>profile?.begin(dt),mark:profile?.mark,get rate(){return rate},report(dt){
@@ -85,17 +89,17 @@ export function review(get,restore,mode,renderer){
     elapsed+=dt;frames++
     if(elapsed>=.55){fps=Math.round(frames/elapsed);elapsed=frames=0}
     hud.textContent=[Math.floor(p.s)+'m',Math.round(p.v*3.6)+'kph',p.x.toFixed(1)+'x',(r.rival.s-p.s).toFixed(1)+'gap',fps+'fps',rate+'×',r.result].join('  ')
-    profile?.end()
+    profile?.end(r.result)
   }}
 }
 
 // Measure actual display intervals, including section boundaries. Sample
 // GPU passes asynchronously so the profiler never waits for a fence.
-function benchmark(renderer,seconds,stop){
+function benchmark(renderer,seconds,stop,profileGpu){
   const panel=document.createElement('pre')
   panel.style='position:fixed;left:3px;bottom:3px;background:#080c11e6;color:white;padding:9px;font:12px monospace;pointer-events:none'
   document.body.append(panel)
-  const gl=renderer.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
+  const gl=renderer.getContext(),timer=profileGpu&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
   const pending=[],stages=new Map(),frames=[]
   let elapsed=0,warmup=12,active,done=false,refresh=0
   function mark(name){
@@ -121,8 +125,9 @@ function benchmark(renderer,seconds,stop){
   }
   function begin(dt){
     if(done||warmup>0)return
-    const disjoint=timer&&gl.getParameter(timer.GPU_DISJOINT_EXT)
-    while(pending.length&&(disjoint||gl.getQueryParameter(pending[0].query,gl.QUERY_RESULT_AVAILABLE))){
+    const poll=pending.length&&frames.length%7===0
+    const disjoint=poll&&gl.getParameter(timer.GPU_DISJOINT_EXT)
+    while(poll&&pending.length&&(disjoint||gl.getQueryParameter(pending[0].query,gl.QUERY_RESULT_AVAILABLE))){
       const {row,query}=pending.shift()
       if(!disjoint){
         row.gpu+=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6
@@ -135,14 +140,14 @@ function benchmark(renderer,seconds,stop){
     renderer.info.autoReset=false
     mark('update')
   }
-  function end(){
+  function end(result){
     if(done)return
     if(warmup>0){warmup--;return}
     if(!active)return
     mark()
     renderer.info.autoReset=true
-    if(elapsed<refresh&&elapsed<seconds)return
-    refresh=elapsed+.75
+    if(elapsed<refresh&&elapsed<seconds&&!result)return
+    refresh=elapsed+Math.max(.75,elapsed/55)
     const n=frames.length,sorted=frames.slice().sort((a,b)=>a-b)
     const percentile=p=>sorted[Math.ceil(p*n)-1].toFixed(1)
     const lines=[
@@ -155,10 +160,10 @@ function benchmark(renderer,seconds,stop){
       lines.push(key.padEnd(13)+values.map(v=>String(v).padStart(8)).join(''))
     }
     panel.textContent=lines.join('\n')
-    if(elapsed>=seconds){
+    if(elapsed>=seconds||result){
       done=true
       for(const {query} of pending)gl.deleteQuery(query)
-      stop()
+      if(!result)stop()
     }
   }
   return {begin,mark,end}

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {referenceLap} from '../src/review.js'
 import {clockText,raceTiming} from '../src/hud.js'
-import {newRace,rollingStart,rollIn,step} from '../src/race.js'
+import {newRace,rollingStart,rollIn,step,referenceInput} from '../src/race.js'
 
 test('the race clock carries rounded milliseconds into the next minute',()=>{
   assert.equal(clockText(-.5),'0:00.000')
@@ -69,6 +69,15 @@ test('the live gap follows all three rivals and switches to second place when le
   assert.deepEqual([...positions],[4,3,2,1])
   assert.equal(r.result,'')
   assert.equal(r.player.position,1)
+})
+
+test('the grid benchmark replays from rest with the requested pace',()=>{
+  const seek=referenceLap(true,.94)
+  const {frame}=seek(0)
+  assert.equal(frame.time,0)
+  assert.ok(frame.riders.every(b=>!b.v&&!b.clutch))
+  while(frame.player.s<410)step(frame,referenceInput(frame,.94))
+  assert.deepEqual(seek(410).frame,frame)
 })
 
 test('seeking backward and forward preserves the live gap and rider history',()=>{
