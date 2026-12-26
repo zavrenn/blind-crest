@@ -320,7 +320,11 @@ export function cameraRig(canvas,maps) {
     // surface. The two shadow cascades include the moving leaves.
     vec3 scatterAir(vec3 rgb,float z,float seed){
       vec3 ray=mat3(eye)*unproject(v,min(z,74.));
-      if(length(ray)<3.)return rgb;
+      // Skip the shadow walk when the air column is optically clear.
+      // At altitude even a ray along the road can be above the mist.
+      float depth=.00106*(length(ray)-3.)*exp(-.052*max(0.,ray.y));
+      depth*=exp(-.046*max(0.,eye[3].y+.5*min(ray.y,0.)-6.));
+      if(depth<.00006)return rgb;
       float through=sunshine(eye[3].xyz+.5*ray);
       float lit=0.;
       // Each step can cross into a different shadow cascade. Emit fixed
@@ -338,11 +342,6 @@ export function cameraRig(canvas,maps) {
       #pragma unroll_loop_end
       float mu=dot(normalize(ray),normalize(vec3(sunSlope.x,1.,sunSlope.y)));
       float phase=.51+.31/pow(1.25-mu,1.5);
-      // The longest rays into the sky leave the low haze above
-      // the road. Only the segment in the marine layer scatters.
-      float depth=.00106*(length(ray)-3.)*exp(-.052*max(0.,ray.y));
-      // The exposed summit sits above most of the sea mist.
-      depth*=exp(-.046*max(0.,eye[3].y+.5*min(ray.y,0.)-6.));
       vec3 beam=vec3(1.,.898,.763)*through*(lit/12.)*phase;
       return mix(rgb,beam,1.-exp(-depth));
     }
@@ -424,6 +423,7 @@ export function cameraRig(canvas,maps) {
       vec2 h=uv*size;
       vec2 travel=translation*size*.5;
       float pixels=length(travel);
+      if(pixels<.125)return original;
       // Sample at least once per texel across the first part of the
       // exposure. Otherwise thin rails can slip between adjacent taps.
       float stepSize=min(.033,.865/max(1.,pixels));
@@ -520,8 +520,9 @@ export function cameraRig(canvas,maps) {
         // out the shadow would invent sunlight in the shade of a wall.
         vec4 tex=textureLod(colorMap,uv,0.);
         float shade=max(tex.a,1.);
-        // Keep at least one sample per pixel along long, bright streaks.
-        float taps=ceil(clamp(1.36*length(smear/invSize),38.,192.));
+        // Keep the dense sampling of long, bright streaks. Near the
+        // vanishing point most footprints cover only one or two pixels.
+        float taps=ceil(clamp(1.36*length(smear/invSize)+1.,4.,192.));
         float count=.087;
         vec3 road=tex.rgb*count;
         for(int i=0;i<int(taps);i++) {
@@ -761,6 +762,7 @@ export function cameraRig(canvas,maps) {
     mark?.('scenery')
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
+    mark?.('air and shade')
     renderer.setRenderTarget(exposed)
     darken.material.uniforms.vehicle.value=false
     darken.material.uniforms.sunAtlas.value=sun.shadow.map.depthTexture
@@ -853,11 +855,12 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
     renderer.autoClearDepth=true
-    mark?.('develop')
+    mark?.('bike shade')
     moving.visible=world.visible=sky.visible=true
     renderer.setRenderTarget(riders)
     darken.material.uniforms.vehicle.value=true
     renderer.render(darken,screen)
+    mark?.('glass')
     renderer.setRenderTarget(shield)
     for(const {root,glass,mount} of fairings){
       glass.visible=root.visible
@@ -870,6 +873,7 @@ export function cameraRig(canvas,maps) {
     pane.quaternion.copy(bike.quaternion)
     renderer.render(visor,camera)
     renderer.setClearAlpha(1)
+    mark?.('metering')
     renderer.setRenderTarget(glareMap)
     renderer.render(highlights,screen)
     meter.material.uniforms.interval.value=(dt<0||dt>.25||previousTime<0)?-1:dt
@@ -881,8 +885,10 @@ export function cameraRig(canvas,maps) {
     const swap=reading
     reading=lastReading
     lastReading=swap
+    mark?.('shutter')
     renderer.setRenderTarget(negative)
     renderer.render(film,screen)
+    mark?.('develop')
     renderer.setRenderTarget(null)
     renderer.render(develop,screen)
   }
