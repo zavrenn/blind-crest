@@ -36,6 +36,14 @@ test('early braking keeps the hairpin connected inside the map through turn-in',
   }
 })
 
+test('the turn-in marker is inside the map at the high-speed brake call',()=>{
+  const bike={s:1808,x:0,v:78,vx:0,lean:0,brake:0}
+  const g=guidance(bike)
+  assert.ok(g.brake)
+  const [x,y]=ridingMap(bike).locate(g.preview.turn)
+  assert.ok(Math.hypot(x-100,y-100)<80)
+})
+
 test('the pack stays legible through the launch and first passes without swapping marker positions',()=>{
   const race=standingStart()
   gridTo(race,0,1)
@@ -47,6 +55,10 @@ test('the pack stays legible through the launch and first passes without swappin
     for(const [i,a] of layout.markers.entries()){
       const b=race.rivals[i]
       assert.deepEqual([a.x,a.y],view.locate(b.s,b.x))
+      const dx=b.x-race.player.x
+      if(Math.abs(b.s-race.player.s)<2.05&&Math.abs(dx)>.3){
+        assert.equal(Math.sign(a.u-100),Math.sign(dx))
+      }
       assert.ok(Math.hypot((a.u-100)/17,(a.v-134)/23)>.99)
       for(const m of layout.markers.slice(i+1))assert.ok(Math.hypot(a.u-m.u,a.v-m.v)>12)
       const old=previous?.markers[i]

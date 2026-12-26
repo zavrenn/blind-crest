@@ -82,6 +82,23 @@ test('proximity warnings lead fast passes on either side and ignore bikes follow
   assert.deepEqual(sides(),[false,false,false,false])
 })
 
+test('closing warnings follow braking and the shorter path around the inside',()=>{
+  const r=standingStart(),read=raceTiming(r),b=r.rivals[0]
+  Object.assign(r.player,{s:100,v:55,x:0,accel:-10})
+  Object.assign(b,{s:94,v:60,x:-1.5})
+  assert.ok(read().closingLeft)
+  r.player.accel=0
+  Object.assign(b,{v:63,accel:-11})
+  assert.ok(!read().closingLeft)
+
+  Object.assign(r.player,{s:39460,v:14,x:1.7})
+  Object.assign(b,{s:39456,v:14,x:-1.7,accel:0})
+  assert.ok(read().closingLeft)
+  r.player.x=-1.7
+  Object.assign(b,{x:1.7,v:19})
+  assert.ok(!read().closingRight)
+})
+
 test('the live gap follows all three rivals and switches to second place when leading',()=>{
   const r=rollingStart(),p=r.player,read=raceTiming(r),at30Hz=raceTiming(r)
   for(let i=1;i<=30;i++){

@@ -1,4 +1,4 @@
-import {FINISH} from './track.js'
+import {FINISH,curvature} from './track.js'
 import {drawMini} from './course-map.js'
 import {practiceGates} from './practice.js'
 import {gateGuidance,guidance} from './course/guidance.js'
@@ -42,6 +42,12 @@ export function assistSettings(dialog){
   return values
 }
 
+// Compare progress along the course. An inside rider covers the same
+// stations faster, and steering across the road costs forward speed.
+function forward(b){
+  return Math.sqrt(Math.max(0,b.v*b.v-b.vx*b.vx))/Math.max(.25,1-curvature(b.s)*b.x)
+}
+
 // Time each rider past the same metre marks. Interpolate between marks so
 // braking, a stationary player or a change of leader can't distort the gap.
 export function raceTiming(race){
@@ -68,10 +74,12 @@ export function raceTiming(race){
         if(dx<0)left=true
         else right=true
       }else if(behind>=2.05&&behind<24&&Math.abs(dx)>.58){
-        // A fast pass can be over in a few frames. Give up to half
-        // a second of notice only once the passing side is apparent.
-        const closing=b.v-p.v
-        if(closing<=2||behind>=2.05+.5*closing)continue
+        // Project the gap over the next .6 s, stopping the prediction
+        // if braking brings the bikes back to matching speeds.
+        const speed=forward(b)-forward(p),accel=b.accel-p.accel
+        const horizon=accel<0?Math.min(.6,Math.max(0,-speed/accel)):.6
+        const closing=speed+.5*accel*horizon
+        if(closing<=2||behind>=2.05+horizon*closing)continue
         const until=Math.min(.25,(behind-2.05)/closing)
         if(Math.sign(dx)*(dx+until*(b.vx-p.vx))>.58){
           if(dx<0)closingLeft=true
