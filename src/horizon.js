@@ -124,7 +124,9 @@ export function visibility(world){
         runs.push(bound(box))
       }
     }
-    const part={obj,depth,whole,runs,trim}
+    // Layer zero is sampled by the exterior cube. Keep the authored
+    // exclusions (such as windows) across changes of the stream window.
+    const part={obj,depth,whole,runs,trim,reflect:obj.layers.isEnabled(0)}
     cache.set(obj,part)
     parts.push(part)
   }
@@ -172,10 +174,18 @@ export function visibility(world){
       const h=horizons[j],prev=horizons[j-1]
       for(let i=0;i<samples;i++)if(h[i]<prev[i])h[i]=prev[i]
     }
-    for(const {obj,depth,whole,runs,trim} of parts){
+    for(const {obj,depth,whole,runs,trim,reflect} of parts){
       const dx=whole.x-eye.x,dz=whole.z-eye.z
       const near=dx*dx+dz*dz<(142+whole.r)**2
       if(depth)depth.visible=near
+      // At 142 m a texel on a 256 px cube face spans over a metre.
+      // The terrain and sky still fill every face out to the horizon.
+      // Both layers remain visible to the eye and the shadow cascades.
+      if(reflect){
+        obj.layers.enable(4)
+        if(near)obj.layers.enable(0)
+        else obj.layers.disable(0)
+      }
       obj.visible=near||!hidden(whole,eye)
       trim.start=0;trim.end=Infinity
       if(!obj.visible||near||runs.length<2)continue

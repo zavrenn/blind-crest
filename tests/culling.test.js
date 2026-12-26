@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {clipRange} from '../src/culling.js'
+import {clipRange,terrainBounds} from '../src/culling.js'
 import {visibility} from '../src/horizon.js'
 
 test('a leaning part is culled by its actual orientation even when the world box overlaps',()=>{
@@ -23,8 +23,10 @@ test('partial draws keep every visible triangle when changing views',()=>{
   const view=new T.Frustum(),matrix=new T.Matrix4()
   const camera=new T.OrthographicCamera(-1,1,1,-1,.01,40)
   const a=new T.Vector3(),bounds=new T.Box3()
-  for(const fixed of [true,false]){
+  for(const source of ['worker','fixed','moving']){
+    const fixed=source!=='moving'
     const g=new T.PlaneGeometry(2,30,6,512)
+    if(source==='worker')g.userData.blocks=terrainBounds(g)
     const mesh=new T.Mesh(g)
     mesh.position.set(4,2,-12)
     mesh.updateMatrixWorld()
@@ -51,6 +53,21 @@ test('partial draws keep every visible triangle when changing views',()=>{
         assert.ok(!view.intersectsBox(bounds))
       }
     }
+  }
+})
+
+test('the reflection radius never clips the helmet view or includes reflective windows',()=>{
+  const world=new T.Group()
+  world.userData.ridges=[]
+  const wall=new T.Mesh(new T.BoxGeometry(5,3,1)),window=wall.clone()
+  window.layers.set(4)
+  wall.layers.enable(6)
+  world.add(wall,window)
+  for(const distance of [34,316,72]){
+    visibility(world)(new T.Vector3(0,0,distance))
+    assert.ok(wall.visible&&window.visible&&wall.layers.isEnabled(4)&&wall.layers.isEnabled(6))
+    assert.equal(wall.layers.isEnabled(0),distance<142)
+    assert.equal(window.layers.isEnabled(0),false)
   }
 })
 

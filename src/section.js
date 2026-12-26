@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Batch} from './geometry.js'
+import {terrainBounds} from './culling.js'
 import {roadSurface} from './landscape.js'
 import {streets} from './village.js'
 import {raceFurniture} from './raceday.js'
@@ -18,7 +19,8 @@ export function buildSection(from,{heights,finishes}){
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
     const attributes=Object.entries(geometry.attributes).map(([key,a])=>[key,a.array,a.itemSize])
-    meshes.push({name,attributes,index:geometry.index.array,box:geometry.boundingBox,sphere:geometry.boundingSphere})
+    meshes.push({name,attributes,index:geometry.index.array,box:geometry.boundingBox,sphere:geometry.boundingSphere,
+      blocks:terrainBounds(geometry)})
   }}
   const batch={}
   for(const key of finishes)batch[key]=new Batch()
@@ -39,6 +41,7 @@ export function buffers({meshes,ridges}){
   const transfer=ridges.map(a=>a.buffer)
   for(const mesh of meshes){
     transfer.push(mesh.index.buffer)
+    if(mesh.blocks)transfer.push(mesh.blocks.buffer)
     for(const [,array] of mesh.attributes)transfer.push(array.buffer)
   }
   return transfer

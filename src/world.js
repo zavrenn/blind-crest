@@ -63,6 +63,7 @@ function assemble(part,materials){
   g.setIndex(new T.BufferAttribute(index,1))
   g.boundingBox=new T.Box3().copy(box)
   g.boundingSphere=new T.Sphere().copy(sphere)
+  g.userData.blocks=part.blocks
   const mesh=new T.Mesh(g,materials[name])
   mesh.receiveShadow=true
   mesh.castShadow=name!=='road'&&name!=='turf'&&name!=='window'

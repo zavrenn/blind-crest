@@ -15,21 +15,43 @@ function localView(f,matrix){
   return local
 }
 
+const terrainStride=3*768
+
+// Section vertices are already in world coordinates. Compute the bounds
+// while the worker still owns the buffers, before their first visible frame.
+export function terrainBounds(g,stride=terrainStride){
+  const index=g.index.array,p=g.attributes.position.array
+  if(index.length<3*stride||g.hasAttribute('joint'))return
+  const blocks=new Float32Array(Math.ceil(index.length/stride)*6)
+  for(let start=0,j=0;start<index.length;start+=stride,j+=6){
+    let x=Infinity,y=Infinity,z=Infinity,u=-Infinity,v=-Infinity,w=-Infinity
+    const end=Math.min(index.length,start+stride)
+    for(let i=start;i<end;i++){
+      const k=3*index[i],a=p[k],b=p[k+1],c=p[k+2]
+      x=Math.min(x,a);y=Math.min(y,b);z=Math.min(z,c)
+      u=Math.max(u,a);v=Math.max(v,b);w=Math.max(w,c)
+    }
+    blocks[j]=x;blocks[j+1]=y;blocks[j+2]=z
+    blocks[j+3]=u;blocks[j+4]=v;blocks[j+5]=w
+  }
+  return blocks
+}
+
 // Trim whole runs of off-screen triangles from the ends of a draw.
 // Long banks, walls and welded bike assemblies often cross several
 // reflection faces. Keep the original order, buffers and draw count.
 export function clipRange(mesh,visible,fixed=false,trim=null){
   const g=mesh.geometry,index=g.index?.array,p=g.attributes.position
   if(mesh.isInstancedMesh||g.hasAttribute('joint'))return visible
-  const stride=3*(fixed?768:256)
+  const stride=fixed?terrainStride:3*256
   const split=index&&index.length>=stride*3&&p.usage===T.StaticDrawUsage
   if(fixed&&!split)return visible
   if(!fixed&&!g.boundingBox)g.computeBoundingBox()
-  const spans=[],point=new T.Vector3()
-  for(let start=0;split&&start<index.length;start+=stride){
+  const spans=[],blocks=g.userData.blocks??(split&&terrainBounds(g,stride))
+  for(let j=0;blocks&&j<blocks.length;j+=6){
     const bounds=new T.Box3()
-    const end=Math.min(index.length,start+stride)
-    for(let i=start;i<end;i++)bounds.expandByPoint(point.fromBufferAttribute(p,index[i]))
+    bounds.min.fromArray(blocks,j)
+    bounds.max.fromArray(blocks,j+3)
     if(fixed)bounds.applyMatrix4(mesh.matrixWorld)
     spans.push(bounds.expandByScalar(fixed?.014:.0001))
   }
