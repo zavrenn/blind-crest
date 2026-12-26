@@ -3,7 +3,7 @@ import {smooth,rng} from './track.js'
 import {canvasMap,grid,vec} from './geometry.js'
 import {cloudLight,sunFilter} from './daylight.js'
 import {residue} from './cowling.js'
-import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld,shutterPath,exteriorReflection,probeReflection} from './model.js'
+import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld,shutterPath,probeShift,exteriorReflection,probeReflection} from './model.js'
 
 // Interpolating a net of section curves lets neighbouring laminates share a
 // flange. x is measured out from the chassis, negative z points to the nose.
@@ -348,7 +348,7 @@ function nose(frame,m,trim,inside){
   clear.name='rivalScreen'
   const optical=(rim=false)=>new T.ShaderMaterial({
     transparent:true,blending:T.NoBlending,side:T.DoubleSide,forceSinglePass:true,
-    uniforms:{...sunFilter,surroundings,tankProbe,overTank,shutterPath,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim},
+    uniforms:{...sunFilter,surroundings,tankProbe,overTank,shutterPath,probeShift,toSun:{value:skyDir},roadDepth:{value:null},bead:{value:rim},
       grime:{value:residue(m.number)}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;

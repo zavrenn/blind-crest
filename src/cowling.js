@@ -2,7 +2,7 @@ import * as T from 'three'
 import {TAU,canvasMap,grid} from './geometry.js'
 import {rng} from './track.js'
 import {cloudLight,sunFilter} from './daylight.js'
-import {mesh,tube,bar,finish,surroundings,controls,overStem,probeReflection,exteriorReflection,shutterPath} from './model.js'
+import {mesh,tube,bar,finish,surroundings,controls,overStem,probeReflection,exteriorReflection,shutterPath,probeShift} from './model.js'
 
 // Radius tightens at the shoulders. The top and bottom rails meet at
 // the mounting ears, where the screen overlaps the painted glass fibre.
@@ -96,7 +96,7 @@ export function screenGlass(depth,direction){
     b.vertex(p,[1,1,1],u,t-reach/Math.max(.036,.206-.205*r*r))
   }),new T.ShaderMaterial({
     side:T.DoubleSide,
-    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue(11)},surroundings,controls,overStem,shutterPath,toSun:{value:direction}},
+    uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue(11)},surroundings,controls,overStem,shutterPath,probeShift,toSun:{value:direction}},
     vertexShader:`varying vec3 eye,face;
       varying vec2 st;
       void main(){

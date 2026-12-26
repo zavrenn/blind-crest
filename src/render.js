@@ -8,7 +8,7 @@ import {visibility} from './horizon.js'
 import {screenGlass,residue} from './cowling.js'
 import {bikeShadows,cockpitShadow,bakeTerrain,riderLights} from './contact.js'
 import {probeRange,sunFilter,cloudLight,survey,lightCourse} from './daylight.js'
-import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath } from './model.js'
+import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath,probeShift } from './model.js'
 
 
 const ahead = new T.Vector3()
@@ -17,6 +17,36 @@ const ahead = new T.Vector3()
 // of the nearest opaque surfaces before shading the machines behind.
 function nearFirst(a,b){
   return (a.z>.92)-(b.z>.92)||a.renderOrder-b.renderOrder||a.material.id-b.material.id||a.z-b.z||a.id-b.id
+}
+
+// Alternate opposing faces so each capture includes one long road view
+// and one verge. The eye can move between captures even on the grid.
+export function exteriorProbe(probe,shifts){
+  const origins=[new T.Vector3(),new T.Vector3()]
+  let next=0,previous=-Infinity
+  return (renderer,scene,eye,time,dt)=>{
+    const distance=eye.distanceToSquared(probe.position)
+    if(dt<=0||time<previous||time-previous>.15||distance>7**2){
+      probe.position.copy(eye)
+      probe.update(renderer,scene)
+      for(const p of origins)p.copy(eye)
+      previous=time
+    }else if(distance>.13**2||time-previous>=.046){
+      const target=probe.renderTarget
+      probe.position.copy(eye)
+      probe.updateMatrixWorld()
+      for(let face=next;face<6;face+=2){
+        // Rebuild the mip chain only after the last render.
+        target.texture.mipmapsAutoUpdate=face>=4
+        renderer.setRenderTarget(target,face)
+        renderer.render(scene,probe.children[face])
+      }
+      origins[next].copy(eye)
+      next=1-next
+      previous=time
+    }
+    for(let i=0;i<2;i++)shifts[i].subVectors(eye,origins[i])
+  }
 }
 
 export async function textures() {
@@ -163,6 +193,7 @@ export function cameraRig(canvas,maps) {
     type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const probe=new T.CubeCamera(.09,5200,reflections)
+  const capture=exteriorProbe(probe,probeShift.value)
   surroundings.value=reflections.texture
   const cockpitMap=new T.WebGLCubeRenderTarget(256,{
     type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
@@ -724,9 +755,8 @@ export function cameraRig(canvas,maps) {
     helmet.visible=!exterior
     pack.visible=false
     mark?.('world cube')
-    probe.position.copy(camera.position)
     probeRange.value=true
-    probe.update(renderer,scene)
+    capture(renderer,scene,camera.position,race.elapsed,dt)
     probeRange.value=false
     mark?.('scenery')
     renderer.setRenderTarget(target)
