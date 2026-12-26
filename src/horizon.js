@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {clipRange,courseSurfaces,terrainStride} from './culling.js'
+import {clipRange,courseSurfaces,depthMask,terrainStride} from './culling.js'
 
 // A roofline alone cannot hide a rider from a view through a gate.
 // A solid wall triangle can if the entire rider fits behind its face
@@ -43,7 +43,6 @@ function wallCover(parts){
 // behind it. Keep the lowest elevation and farthest depth in each angular
 // cell, including both sides of a boundary. The helmet and its reflection
 // camera share the same eye position. Near shadow casters stay active.
-const masks=[T.FrontSide,T.BackSide,T.DoubleSide].map(side=>new T.MeshDepthMaterial({side,colorWrite:false}))
 const cache=new WeakMap()
 export function visibility(world){
   const samples=2048, scale=samples/(2*Math.PI)
@@ -113,12 +112,7 @@ export function visibility(world){
     let depth
     if((material.isMeshStandardMaterial||geometry.hasAttribute('blend'))&&
        !obj.isInstancedMesh&&!geometry.hasAttribute('joint')&&!material.transparent&&!material.alphaTest){
-      depth=new T.Mesh(geometry,masks[material.side])
-      depth.layers.set(4)
-      depth.renderOrder=-1
-      depth.matrixAutoUpdate=false
-      depth.intersectsFrustum=obj.intersectsFrustum
-      obj.add(depth)
+      depth=depthMask(obj)
     }
     const runs=[]
     if(whole.r>12&&trim.blocks){

@@ -41,7 +41,7 @@ export async function motorcycles(scene,bike,maps,renderer,race){
   const ride=cockpit(bike,materials(maps),renderer)
   ride(race.player)
   await bakeOcclusion(renderer,bike)
-  shadowCasters(bike)
+  shadowCasters(bike,true)
   const pack=group(scene),models=[],contacts=[]
   pack.name='opponents'
   for(const [i,b] of [...race.rivals,race.player].entries()){

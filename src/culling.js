@@ -1,5 +1,18 @@
 import * as T from 'three'
 
+// Fill the helmet depth buffer with the same triangles, transform and
+// winding as the colour pass. Reflections and shadow maps skip layer 4.
+const masks=[T.FrontSide,T.BackSide,T.DoubleSide].map(side=>new T.MeshDepthMaterial({side,colorWrite:false}))
+export function depthMask(obj){
+  const depth=new T.Mesh(obj.geometry,masks[obj.material.side])
+  depth.layers.set(4)
+  depth.renderOrder=-1
+  depth.matrixAutoUpdate=false
+  depth.intersectsFrustum=obj.intersectsFrustum
+  obj.add(depth)
+  return depth
+}
+
 // Flatten road sections once per stream change. A mesh's own children
 // include depth passes and must not be processed as separate surfaces.
 export function courseSurfaces(world){

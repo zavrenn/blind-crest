@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {clipRange} from './culling.js'
+import {clipRange,depthMask} from './culling.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // The sun sees a rigid assembly as one silhouette, regardless of how
 // many different finishes it has. Keep both sidedness and every triangle.
 // Each hinge still moves independently, as do the arms and legs of the suit.
-export function shadowCasters(root){
+export function shadowCasters(root,cockpit=false){
   root.updateWorldMatrix(true,true)
   const groups=[]
   root.traverse(o=>{
@@ -34,7 +34,12 @@ export function shadowCasters(root){
         group.add(rubber)
         continue
       }
-      const side=part.material.shadowSide??[T.BackSide,T.FrontSide,T.DoubleSide][part.material.side]
+      // The cockpit fills much of the frame. Let its larger opaque
+      // panels mask the layers of metal and paint beneath them.
+      const m=part.material
+      if(cockpit&&part.geometry.index?.count>=9000&&m.isMeshStandardMaterial&&
+         m.depthWrite&&!m.transparent&&!m.alphaTest)depthMask(part)
+      const side=m.shadowSide??[T.BackSide,T.FrontSide,T.DoubleSide][m.side]
       if(!buckets.has(side))buckets.set(side,[])
       buckets.get(side).push(part)
     }

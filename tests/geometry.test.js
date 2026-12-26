@@ -8,6 +8,27 @@ import {distantFittings} from '../src/fittings.js'
 import {shadowCasters} from '../src/contact.js'
 import {bend} from '../src/vegetation.js'
 
+test('cockpit masks follow the exact panel without occluding through glass or cutouts',()=>{
+  const root=new T.Group(),g=new T.SphereGeometry(.3,72,32)
+  const panel=mesh(root,g,new T.MeshPhysicalMaterial({side:T.DoubleSide}),[.2,.1,-1])
+  const screen=mesh(root,g,new T.MeshStandardMaterial({transparent:true}))
+  const cutout=mesh(root,g,new T.MeshStandardMaterial({alphaTest:.5}))
+  const moving=mesh(root,g,new T.MeshStandardMaterial())
+  moving.customDepthMaterial=new T.MeshDepthMaterial()
+  shadowCasters(root,true)
+  assert.equal(panel.children.length,1)
+  const mask=panel.children[0]
+  assert.equal(mask.layers.mask,1<<4)
+  assert.equal(mask.material.colorWrite,false)
+  assert.equal(mask.material.side,panel.material.side)
+  assert.equal(mask.geometry,panel.geometry)
+  assert.equal(mask.intersectsFrustum,panel.intersectsFrustum)
+  panel.rotation.y=.4
+  root.updateMatrixWorld()
+  assert.ok(mask.matrixWorld.equals(panel.matrixWorld))
+  for(const part of [screen,cutout,moving])assert.equal(part.children.length,0)
+})
+
 test('distant mounts retain baked light, move with the joint and keep paint separate',async()=>{
   const fork=new T.Group(),metal=new T.MeshStandardMaterial({color:0x446688,roughness:.25})
   const label=new T.MeshStandardMaterial({map:new T.Texture()})
