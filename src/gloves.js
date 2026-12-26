@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {TAU,canvasMap,grid} from './geometry.js'
 import {rng,smooth} from './track.js'
-import {mesh,finish,group,loft,tube,bar,ball,weld} from './model.js'
+import {mesh,finish,group,loft,tube,bar,ball,weld,fixToParent} from './model.js'
 
 function hideMap(blue){
   const rnd=rng(141)
@@ -197,12 +197,7 @@ export function glove(owner,m,cloth,i,center,player=false){
       tube(finger,m.rubber,[[-.011,.028-k*.003,-.024-k*.003],[0,.037-k*.003,-.024-k*.003],[.01,.029-k*.003,-.024-k*.003]],.00141)
     }
     // The curled fingers move together with the palm.
-    finger.updateMatrix()
-    for(const part of [...finger.children]){
-      part.applyMatrix4(finger.matrix)
-      o.add(part)
-    }
-    o.remove(finger)
+    fixToParent(finger)
   }
   // The web of the thumb follows the grip underneath the index finger.
   // Bind the outer edge where the two folded pieces meet.

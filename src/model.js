@@ -311,6 +311,18 @@ function setFinish(g,mat){
   g.setAttribute('surface',surface)
 }
 
+// A fixed mounting frame is useful while modelling, but its parts can
+// join the same batches as their moving parent once positioned.
+export function fixToParent(mount){
+  const parent=mount.parent
+  mount.updateMatrix()
+  for(const part of [...mount.children]){
+    part.applyMatrix4(mount.matrix)
+    parent.add(part)
+  }
+  parent.remove(mount)
+}
+
 export function weld(parent) {
   const byMat=new Map()
   for(const a of parent.children) if(a.isMesh&&!a.material.transparent){

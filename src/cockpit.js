@@ -3,7 +3,7 @@ import {canvasMap, TAU} from './geometry.js'
 import {rng,smooth} from './track.js'
 import {brakeFingers,glove,gloveMaterials} from './gloves.js'
 import {fairing} from './cowling.js'
-import {mesh, group, finish, box, ball, bar, ring, tube, loft, weld} from './model.js'
+import {mesh, group, finish, box, ball, bar, ring, tube, loft, weld, fixToParent} from './model.js'
 
 function carbon(motorHide) {
   const map=canvasMap(256,256,c=>{
@@ -241,7 +241,7 @@ function reservoir(cap,attitude,side,nylon,plastic){
   const tab=group(cap,[0,-.028,.01962])
   tab.rotation.y=side*-.117
   for(let i=0;i<4;i++)box(tab,plastic,[.001,.0037*i,0],[i%3?.004:.009,.00067,.0014],.00023)
-  weld(tab)
+  fixToParent(tab)
   const pos=t=>[Math.sin(t)*.0224,.0106,Math.cos(t)*.0224]
   tube(cap,nylon,[-.71,-.62,-.55,-.48].map(pos),.00094,6)
 }
@@ -396,7 +396,7 @@ export function cockpit(bike,m,renderer) {
     collarEnd(.0179,.012,.0006,m.alloy,.009)
     collarEnd(.0185,.009,.0005,m.black)
     for(const d of [.003,.0085,.0105,.0125])ring(gripEnd,m.black,[i*d,0,0],d>.004?.0156:.0187,.00047)
-    weld(gripEnd)
+    fixToParent(gripEnd)
     const pod=group(barMount,[i*.218,.909,-.412])
     pod.rotation.set(i===-1?.377:.282,-i*.202,-i*.192)
     box(pod,resin,[0,0,0],[.046,.064,.054],.009)
@@ -458,8 +458,8 @@ export function cockpit(bike,m,renderer) {
       tube(pod,m.steel,[[-.007,.044,.001],[-.006,.044,-.005],[.002,.044,-.003],[.006,.044,-.005]],.00068)
       tube(pod,m.steel,[[-.006,.044,.003],[.003,.044,.005],[.005,.044,.002]],.00058)
     }
-    weld(pod)
     for(const d of [-1,1])bar(pod,m.steel,[d*.013,.019,.027],[d*.013,.019,.03],.0029,.0029,6)
+    fixToParent(pod)
     const lever=group(barMount,[i*.202,.911,-.452])
     box(barMount,m.gun,[i*.198,.91,-.442],[.029,.024,.044],.006)
     bar(barMount,m.steel,[i*.202,.898,-.452],[i*.202,.925,-.452],.007)
@@ -469,6 +469,7 @@ export function cockpit(bike,m,renderer) {
     ball(lever,m.chrome,end,[.01,.01,.01])
     const hand=glove(barMount,m,cloth,i,[i*.303,.909,-.411],true)
     const squeeze=!left&&brakeFingers(hand,lever,blade.geometry.parameters.path,m,cloth)
+    weld(lever)
     handles.push({hand,lever,squeeze})
   }
   box(bike,m.black,[0,.748,-.54],[.388,.14,.122],.026)
@@ -478,7 +479,8 @@ export function cockpit(bike,m,renderer) {
     tube(bike,m.steel,[[i*.167,.823,-.508],[i*.146,.781,-.5],[i*.089,.789,-.527],[i*.085,.863,-.574]],.006)
     tube(bike,m.gun,[[i*.225,.807,-.432],[i*.222,.881,-.542],[i*.185,.88,-.585],[i*.096,.848,-.558]],.009)
   }
-  weld(clamp)
+  fixToParent(clamp)
+  fixToParent(axis)
   weld(barMount)
   weld(bike)
   return b=>{

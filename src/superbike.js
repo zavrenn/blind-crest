@@ -4,7 +4,7 @@ import {canvasMap, TAU, grid} from './geometry.js'
 import {rng, bank, camber, surfaceY, roadRelief} from './track.js'
 import {profile,rearProfile,support,tyreDrop} from './tyres.js'
 import {SAG,slip} from './race.js'
-import {mesh, group, finish, bar, tube, box, ring, loft, weld, shutter} from './model.js'
+import {mesh, group, finish, bar, tube, box, ring, loft, weld, fixToParent, shutter} from './model.js'
 
 // All four machines use the same rubber and rotors. The contact plane
 // and angular sweep remain independent uniforms on each material.
@@ -427,9 +427,9 @@ function stoppingGear(frame,ax,m,i){
     bar(cal,m.steel,[i*.012,.046,s*.014],[i*.013,.07,s*.014],.0054,.0054,6)
     bar(cal,m.black,[i*.013,.064,s*.014],[i*.013,.073,s*.014],.0049)
   }
-  weld(upper)
-  weld(fork)
-  weld(cal)
+  fixToParent(upper)
+  fixToParent(fork)
+  fixToParent(cal)
 }
 
 function wheel(parent,m,tire,z,rear,sweep) {
@@ -616,7 +616,7 @@ export function superbike(parent,m) {
     tube(bars,m.gun,[[-i*.104,.063,-.025],[-i*.129,.053,-.053],[-i*.125,.033,-.055]],.004)
     tube(frame,black,[[s(.074),.812,-.438],[s(.14),.85,-.57],[s(.201),.862,-.526],[s(.214),.854,-.44]],.005)
     tube(frame,m.black,[[s(.215),.87,-.414],[s(.119),.806,-.491],[s(.134),.842,-.603],[s(.062),.925,-.574]],.0063)
-    weld(bars)
+    fixToParent(bars)
   }
   // The chain runs around a drilled carrier on the left side of the wheel.
   for(const q of [1,-1]){
@@ -726,7 +726,7 @@ export function superbike(parent,m) {
     mesh(guard,plate,carbon)
     tube(guard,m.ti,bottomEdge.map(curve),.003)
     tube(guard,m.steel,upper.map(curve),.004)
-    weld(guard)
+    fixToParent(guard)
     // Flanged magnesium engine cover, oil filler and bolted nylon guard.
     const lathe=(center,profile,mat)=>{
       const g=new T.LatheGeometry(profile.map(([r,x])=>new T.Vector2(r,x)),84)
@@ -762,7 +762,7 @@ export function superbike(parent,m) {
     bar(filler,m.steel,[0,.02,0],[0,.024,0],.018)
     bar(filler,m.gold,[0,.024,0],[0,.031,0],.014,.013,12)
     box(filler,m.gun,[0,.031,0],[.017,.005,.005],.002)
-    weld(filler)
+    fixToParent(filler)
     // Crimped hose ends terminate on a pair of angled banjos.
     const oil=[[.221,.45,.139],[.251,.444,.142],[.26,.407,.135],
       [.267,.349,.091],[.236,.308,.007],[.222,.307,-.034],[.198,.328,-.08]]

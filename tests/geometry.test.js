@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Batch,shareStaticBuffers} from '../src/geometry.js'
 import {tree,branchRange} from '../src/trees.js'
+import {fixToParent,group,mesh,weld} from '../src/model.js'
+
+test('fixed fittings batch in the joint frame without binding the moving lever',()=>{
+  const bar=new T.Group(),pod=group(bar,[.2,.5,-.4]),lever=group(bar)
+  const material=new T.MeshStandardMaterial()
+  mesh(bar,new T.BoxGeometry(),material)
+  const bolt=mesh(pod,new T.BoxGeometry(),material,[.03,0,0])
+  pod.rotation.set(.31,-.68,.14)
+  bolt.rotation.z=.18
+  const expected=new T.Vector3().fromBufferAttribute(bolt.geometry.attributes.position,0)
+  bolt.localToWorld(expected)
+  fixToParent(pod)
+  weld(bar)
+  assert.equal(bar.children.length,2)
+  const part=bar.children.find(o=>o.isMesh)
+  assert.equal(part.geometry.index.count,72)
+  const actual=new T.Vector3().fromBufferAttribute(part.geometry.attributes.position,24)
+  bar.rotation.y=1.2
+  lever.rotation.x=.29
+  assert.ok(part.localToWorld(actual).distanceTo(bar.localToWorld(expected))<1e-6)
+  assert.equal(lever.parent,bar)
+})
 
 test('a shared tree retains the trunk and restores every twig on approach',()=>{
   const wood=new Batch(),leaves=new Batch()
