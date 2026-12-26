@@ -1,18 +1,39 @@
 # Mountain Course data
 
-The route starts at the TT Grandstand on Glencrutchery Road (54.16834° N, 4.4772445° W). Coordinates are in metres east and south of the start. Elevations are in metres above sea level.
+The 60.72 km lap starts and finishes at the TT Grandstand on Glencrutchery Road (54.16834° N, 4.4772445° W).
 
-The route and elevation arrays contain periodic cubic B-spline control points at four-metre intervals along the 60.72 km lap. Sample the road with `survey.js`. The control points themselves can lie off the road.
+## How the course is built
 
-- [Route](route.json) — © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Derived from [relation 188240](https://www.openstreetmap.org/relation/188240) in the [Geofabrik Isle of Man extract](https://download.geofabrik.de/europe/isle-of-man.html). The road was projected onto a local transverse Mercator grid, smoothed through bends and adjusted at race junctions. The combined horizontal scale of the control points and the sampler is about 1.00028, accounting for elevation over the full lap.
-- [Elevation](elevation.json) — Adapted from the [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM). The satellite surface includes buildings and vegetation. Road heights are estimates, with smoothing and local corrections for crests, dips and bridges.
+The [route](route.json) follows [OpenStreetMap relation 188240](https://www.openstreetmap.org/relation/188240). The centreline is smoothed through bends and adjusted at race junctions. Road widths are estimates.
 
-[Buildings](buildings.json), [side roads](junctions.json) and [woodland](woodland.json) are derived from the same OpenStreetMap extract and distributed under the Open Database License. Building footprints are approximated with oriented rectangles. Distances along the course are in metres, with positive lateral offsets to the rider’s right.
+Satellite data includes rooftops and vegetation, so [road heights](elevation.json) are estimates. The elevation profile is smoothed and corrected at crests, dips and bridges. The [surrounding terrain](../../public/terrain.bin) meets the road while retaining the local slope.
 
-[Land cover](../../public/landcover.bin) uses field, forest, heath and water boundaries from the same OpenStreetMap extract under the Open Database License. Colours are estimates. The zlib stream contains two bytes per cell for hue and brightness, from west to east in rows starting at the north edge of the terrain grid. Each cell covers eight metres square.
+The map shows [buildings](buildings.json), [side roads](junctions.json) and [woodland](woodland.json). The model approximates building footprints with rotated rectangles. Ground colours and individual tree positions within woods are estimates.
 
-[Field boundaries and trees](../../public/pasture.bin) are estimated from the same OpenStreetMap hedges, field outlines and woodland areas under the Open Database License. Tree positions within woods are sampled. Each record in the zlib stream contains two points in half metres east and south of the grid’s northwest corner, stored as four unsigned little-endian 16-bit integers. A zero in the third slot marks a tree, with the last value indicating broadleaf (0), conifer (1) or isolated tree (2).
+## Sampling the road
 
-[Surrounding terrain](../../public/terrain.bin) uses the same Copernicus DEM. The grid is smoothed and adjusted near the road to follow its elevation while retaining the slope across it. It starts 15,360 m west and 22,528 m north of the start. It contains 849 columns and 913 rows of signed little-endian 16-bit heights in decimetres, spaced 32 m apart.
+In [`survey.js`](survey.js), `s` is the distance along the centreline in metres from the Grandstand.
+
+- `position(s, offset)` returns `[east, elevation, south]` in metres. East and south are relative to the start. Elevation is above sea level. Positive offsets move right from the rider’s perspective.
+- `width(s)` returns the estimated **half-width** from the centreline to the kerb.
+
+<details>
+<summary>Coordinates and file formats</summary>
+
+The route uses a local transverse Mercator grid. Route and elevation values are control points for a periodic cubic B-spline, spaced every 4 m. They can lie off the road.
+
+The terrain grid starts 15,360 m west and 22,528 m north of the Grandstand. Rows run west to east, starting at the north edge.
+
+- **Terrain** stores 849 columns × 913 rows of signed little-endian 16-bit heights in decimetres, spaced 32 m apart.
+- **[Land cover](../../public/landcover.bin)** follows mapped fields, forests, heath and water. The zlib stream stores two bytes per 8 × 8 m cell for hue and brightness.
+- **[Field boundaries and trees](../../public/pasture.bin)** are estimated from hedges, field outlines and woodland. Each record in the zlib stream contains four unsigned little-endian 16-bit integers. Boundary endpoints `[x1, z1, x2, z2]` count half-metres east and south from the grid’s northwest corner. Tree records use `[x, z, 0, type]`, where `0` means broadleaf, `1` conifer and `2` isolated tree.
+
+</details>
+
+## Sources and licences
+
+Road geometry, buildings, junctions, vegetation, field boundaries and land cover © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Adapted from the [Geofabrik Isle of Man extract](https://download.geofabrik.de/europe/isle-of-man.html) and distributed under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Road elevations and terrain are adapted from [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM).
 
 Elevation data produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
