@@ -44,7 +44,11 @@ test('sky visibility uses the displaced foliage and road vertices and stays per 
     for(const source of [v,f])assert.doesNotMatch(source,/\S[ \t]*#(?:include|define|if)/)
     assert.equal(v.includes('skyCover=shelter('),material!==wall)
     assert.equal(f.includes('exposure=shelter('),material===wall)
-    assert.ok(f.includes('sunThrough=sunshine(surfacePos)'))
+    assert.equal(v.includes('vSunThrough=sunshine(skyPoint)'),material!==wall)
+    assert.equal(v.includes('vHaze=haze(skyPoint,'),material!==wall)
+    assert.equal(f.includes('sunThrough=sunshine(surfacePos)'),material===wall)
+    assert.equal(f.includes('mist=haze(surfacePos,'),material===wall)
+    assert.ok(f.includes('exp(-mist.w'))
     if(material===leaves){
       assert.ok(v.includes('leafNormal(vNormal,vMapUv)'))
       assert.ok(v.indexOf('skyCover=shelter(')>v.indexOf('transformed+=inverse('))

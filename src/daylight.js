@@ -211,6 +211,40 @@ const sunShadow=T.ShaderChunk.shadowmap_pars_fragment
     vec4 receiver=shadowWorldPosition+vec4(n*(slope/sunLightShadow.shadowMapSize.x),0.);
     float cascadeShadow = getShadow(`)
 
+// RGB holds the air colour and alpha holds optical depth. Interpolate
+// those smooth fields over small triangles before computing transmission.
+const atmosphere=`
+  #ifdef USE_FOG
+  vec4 haze(vec3 surfacePos,vec3 sight,float sunThrough,vec3 fogColor,float fogDensity){
+    float path=max(0.,length(sight)-4.);
+    // The marine layer lies below the upland road. Distant cliff
+    // bases soften more than ridges viewed through clear air.
+    float marine=exp(-.037*max(0.,surfacePos.y))*smoothstep(78.,586.,path);
+    // Keep nearby field boundaries legible before the ridges
+    // fade into the haze at the edge of the terrain.
+    float density=mix(.48,1.37,smoothstep(920.,5220.,path));
+    float opticalDepth=fogDensity*path*density+.213*marine;
+    vec3 air=mix(vec3(.222,.336,.526),fogColor,smoothstep(108.,826.,path));
+
+    // Sea spray sits in hollows. Forward scattering is warmer in
+    // the direction of the sun and fades away above the ridge.
+    vec3 dir=-normalize(sight*mat3(viewMatrix));
+    float intoSun=max(0.,dot(dir,normalize(vec3(sunSlope.x,1.,sunSlope.y))));
+    float reach=smoothstep(24.,332.,path);
+    float low=exp(-.053*max(0.,.68*surfacePos.y+.32*cameraPosition.y-6.));
+    float bank=.72+.15*sin(dot(surfacePos.xz,vec2(.027,-.011)))+.13*sin(surfacePos.z*.065);
+    opticalDepth+=reach*(.052+.164*low*bank);
+    // The short line of sight across the dry crown is clearer
+    // than the same distance down through the trees.
+    float high=smoothstep(16.,32.,min(cameraPosition.y,surfacePos.y));
+    opticalDepth-=.000233*high*min(127.,path);
+    air+=vec3(.36,.243,.134)*pow(intoSun,4.)*(.34+.66*sunThrough);
+
+    return vec4(air,opticalDepth);
+  }
+  #endif
+`
+
 // Keep each material's normal maps, local shadows and reflection model.
 // The cloud attenuates the direct beam only. Sky visibility affects fill.
 const seen=new WeakSet()
@@ -223,21 +257,26 @@ export function lightCourse(scene){
     m.onBeforeCompile=function(shader,renderer){
       compile.call(this,shader,renderer)
       Object.assign(shader.uniforms,sunFilter,{probeRange})
-      // The road grid and leaf sprays resolve the broad skylight field.
+      // The road grid and leaf sprays resolve skylight, cloud and haze.
       // Keep normal maps, direct light and shadow edges per fragment.
       const normal=shader.skyNormal
-      const cover='varying vec2 skyCover;\n'
-      if(normal)shader.vertexShader=cover+cloudLight+skyVisibility+shader.vertexShader.replace('#include <project_vertex>',`
+      const cover='varying vec2 skyCover;varying float vSunThrough;varying vec4 vHaze;\n'
+      if(normal)shader.vertexShader=cover+cloudLight+skyVisibility+atmosphere+
+        'uniform vec3 fogColor;uniform float fogDensity;\n'+shader.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec3 skyPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
         skyCover=shelter(skyPoint,${normal}*mat3(viewMatrix));
+        vSunThrough=sunshine(skyPoint);
+        #ifdef USE_FOG
+          vHaze=haze(skyPoint,-mvPosition.xyz,vSunThrough,fogColor,fogDensity);
+        #endif
       `)
-      shader.fragmentShader='uniform bool probeRange;\n'+cloudLight+(normal?cover:skyVisibility)+shader.fragmentShader
+      shader.fragmentShader='uniform bool probeRange;\n'+cloudLight+(normal?cover:skyVisibility+atmosphere)+shader.fragmentShader
         .replace('#include <shadowmap_pars_fragment>',sunShadow)
         .replace('#include <clipping_planes_fragment>',`
           #include <clipping_planes_fragment>
           vec3 surfacePos=cameraPosition-vViewPosition*mat3(viewMatrix);
-          float sunThrough=sunshine(surfacePos);
+          float sunThrough=${normal?'vSunThrough':'sunshine(surfacePos)'};
         `)
         .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin)
         .replace('getSunLightInfo( sunLight, directLight );',
@@ -253,34 +292,9 @@ export function lightCourse(scene){
         `)
         .replace('#include <fog_fragment>',`
           #ifdef USE_FOG
-            float path=max(0.,length(vViewPosition)-4.);
-            // The marine layer lies below the upland road. Distant cliff
-            // bases soften more than ridges viewed through clear air.
-            float marine=exp(-.037*max(0.,surfacePos.y))*smoothstep(78.,586.,path);
-            // Keep nearby field boundaries legible before the ridges
-            // fade into the haze at the edge of the terrain.
-            float density=mix(.48,1.37,smoothstep(920.,5220.,path));
-            float opticalDepth=fogDensity*path*density+.213*marine;
-            vec3 air=mix(vec3(.222,.336,.526),fogColor,smoothstep(108.,826.,path));
-
-            // Sea spray sits in hollows. Forward scattering is warmer in
-            // the direction of the sun and fades away above the ridge.
-            {
-            vec3 dir=-normalize(vViewPosition*mat3(viewMatrix));
-            float intoSun=max(0.,dot(dir,normalize(vec3(sunSlope.x,1.,sunSlope.y))));
-            float reach=smoothstep(24.,332.,path);
-            float low=exp(-.053*max(0.,.68*surfacePos.y+.32*cameraPosition.y-6.));
-            float bank=.72+.15*sin(dot(surfacePos.xz,vec2(.027,-.011)))+.13*sin(surfacePos.z*.065);
-            opticalDepth+=reach*(.052+.164*low*bank);
-            // The short line of sight across the dry crown is clearer
-            // than the same distance down through the trees.
-            float high=smoothstep(16.,32.,min(cameraPosition.y,surfacePos.y));
-            opticalDepth-=.000233*high*min(127.,path);
-            air+=vec3(.36,.243,.134)*pow(intoSun,4.)*(.34+.66*sunThrough);
-            }
-
-            vec3 transmission=exp(-opticalDepth*vec3(.87,1.,1.26));
-            gl_FragColor.rgb=mix(air,gl_FragColor.rgb,transmission);
+            vec4 mist=${normal?'vHaze':'haze(surfacePos,vViewPosition,sunThrough,fogColor,fogDensity)'};
+            vec3 transmission=exp(-mist.w*vec3(.87,1.,1.26));
+            gl_FragColor.rgb=mix(mist.rgb,gl_FragColor.rgb,transmission);
           #endif
           if(probeRange) gl_FragColor.a=1.+1./max(.25,length(vViewPosition));
         `)
