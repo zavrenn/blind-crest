@@ -183,3 +183,61 @@ export function branchRange(renderer,scene,camera,g){
   g.setDrawRange(0,counts[Math.min(counts.length-1,Math.floor(.61*cmPerPixel))])
 }
 
+// Test each crown against the helmet view, then send matching leaf
+// meshes in one draw. Keep the original placements for reflections,
+// dynamic shadows and the static lighting survey.
+export function canopies(scene){
+  const group=new T.Group(),pool=new Map(),sources=[]
+  const frustum=new T.Frustum(),view=new T.Matrix4()
+  scene.add(group)
+  group.visible=false
+  function add(tree){
+    const g=tree.geometry
+    let mesh=pool.get(g)
+    if(!mesh||mesh.count===mesh.instanceMatrix.count){
+      const previous=mesh
+      mesh=new T.InstancedMesh(g,tree.material,previous?previous.count*2:32)
+      mesh.instanceMatrix.setUsage(T.StreamDrawUsage)
+      mesh.receiveShadow=tree.receiveShadow
+      mesh.frustumCulled=false
+      mesh.boundingSphere=new T.Sphere()
+      mesh.count=previous?.count??0
+      if(previous){
+        mesh.instanceMatrix.array.set(previous.instanceMatrix.array)
+        group.remove(previous)
+        previous.dispose()
+      }
+      pool.set(g,mesh)
+      group.add(mesh)
+    }
+    // Frustum tests already ran per placement. Three only uses this
+    // centre to sort opaque draws against the other scenery.
+    if(!mesh.count)mesh.boundingSphere.center.copy(tree.position)
+    mesh.setMatrixAt(mesh.count++,tree.matrixWorld)
+  }
+  return {
+    begin(world,camera){
+      camera.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      for(const mesh of group.children)mesh.count=0
+      for(const tree of world.children){
+        const g=tree.geometry
+        if(!tree.visible||!g.userData.shared||g.userData.branches)continue
+        sources.push(tree)
+        tree.visible=false
+        if(camera.layers.test(tree.layers)&&tree.intersectsFrustum(frustum))add(tree)
+      }
+      for(const mesh of group.children){
+        mesh.visible=mesh.count>0
+        if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
+      }
+      group.visible=true
+    },
+    end(){
+      group.visible=false
+      for(const tree of sources)tree.visible=true
+      sources.length=0
+    }
+  }
+}
+

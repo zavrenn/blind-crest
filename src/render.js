@@ -5,6 +5,7 @@ import { smooth, point, heading } from './track.js'
 
 import {slip,ridingPose,GRID_TIME,LIGHTS} from './race.js'
 import {visibility} from './horizon.js'
+import {canopies} from './trees.js'
 import {screenGlass,residue} from './cowling.js'
 import {bikeShadows,cockpitShadow,riderLights} from './contact.js'
 import {probeRange,sunFilter,cloudLight,survey,lightCourse} from './daylight.js'
@@ -112,6 +113,7 @@ export function cameraRig(canvas,maps) {
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const scene = new T.Scene()
+  const trees=canopies(scene)
   scene.fog = new T.FogExp2(0xadc8e7,.00068)
   const camera = new T.PerspectiveCamera(61,1,.046,6200)
   // Window panes sample the moving environment probe. Keep them out
@@ -765,8 +767,10 @@ export function cameraRig(canvas,maps) {
     capture(renderer,scene,camera.position,race.elapsed,dt)
     probeRange.value=false
     mark?.('scenery')
+    trees.begin(world,camera)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)
+    trees.end()
     mark?.('air and shade')
     renderer.setRenderTarget(exposed)
     darken.material.uniforms.vehicle.value=false

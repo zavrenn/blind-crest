@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Batch,shareStaticBuffers} from '../src/geometry.js'
-import {tree,branchRange} from '../src/trees.js'
+import {tree,branchRange,canopies} from '../src/trees.js'
 import {fixToParent,group,mesh,weld} from '../src/model.js'
 import {distantFittings} from '../src/fittings.js'
 
@@ -82,6 +82,49 @@ test('a shared tree retains the trunk and restores every twig on approach',()=>{
   assert.ok(draw(80,true)<medium)
   assert.equal(draw(950),counts.at(-1))
   assert.equal(draw(12),g.index.count)
+})
+
+test('canopies keep the original transforms and visibility after buffer growth and view changes',()=>{
+  const scene=new T.Scene(),world=new T.Group()
+  const g=new T.BoxGeometry(),material=new T.MeshLambertMaterial()
+  g.userData.shared=true
+  for(let i=0;i<82;i++){
+    const mesh=new T.Mesh(g,material)
+    mesh.position.set(i-38,0,i===0?100:i<12?-38:-760)
+    mesh.rotation.y=i*.046
+    mesh.scale.z=1.28
+    if(i%3===0)mesh.layers.set(4)
+    mesh.visible=i!==61
+    world.add(mesh)
+  }
+  world.updateMatrixWorld()
+  const trees=canopies(scene)
+  const camera=new T.PerspectiveCamera(61,2,.05,1800)
+  const before=world.children.map(m=>m.visible)
+  for(const [layer,angle] of [[4,0],[0,0],[4,Math.PI],[4,0]]){
+    camera.rotation.y=angle
+    camera.layers.set(layer)
+    camera.updateMatrixWorld()
+    const f=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const expected=new Map(),actual=new Map()
+    for(const m of world.children){
+      if(!m.visible||!m.layers.test(camera.layers)||!m.intersectsFrustum(f))continue
+      expected.set(m.position.x,m.matrixWorld.elements.map(Math.fround))
+    }
+    trees.begin(world,camera)
+    scene.traverseVisible(m=>{
+      if(!m.isInstancedMesh)return
+      for(let i=0;i<m.count;i++){
+        const matrix=new T.Matrix4()
+        m.getMatrixAt(i,matrix)
+        const x=matrix.elements[12]
+        actual.set(x,matrix.elements)
+      }
+    })
+    assert.deepEqual(actual,expected)
+    trees.end()
+    assert.deepEqual(world.children.map(m=>m.visible),before)
+  }
 })
 
 test('only identical static attributes share storage across separate draws',()=>{
