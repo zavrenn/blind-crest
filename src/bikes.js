@@ -1,4 +1,4 @@
-import {slip,ridingStyle} from './race.js'
+import {slip,ridingStyle,LIGHTS} from './race.js'
 import {shadowCasters,riderLights} from './contact.js'
 import {bakeOcclusion} from './occlusion.js'
 import {cockpit} from './cockpit.js'
@@ -17,7 +17,7 @@ const colours={
 
 // The suspension solves wheel travel from the height of the frame above
 // the road. Use the same placement for the initial bake and every frame.
-function pose(root,machine,animate,b,other,race){
+function pose(root,machine,animate,b,other,race,pixels=0,eye){
   Object.assign(b,other,ridingStyle(other,race))
   b.air=b.wheelLift
   b.heave+=b.ripple
@@ -25,7 +25,13 @@ function pose(root,machine,animate,b,other,race){
   root.position.set(...point(b.s,b.x,b.air))
   root.rotation.set(b.pitch,-heading(b.s)-Math.atan2(b.vx,b.v)-slip(other),-b.lean,'YXZ')
   machine.update(b)
-  machine.contacts.slider.copy(animate(b))
+  // A five-millimetre fold drops below half a pixel at 100 px/m.
+  // Keep the player's full suit for the exterior shot and its initial
+  // light bake. Only the moving silhouette remains in helmet view.
+  const shadow=other===race.player&&(!race.standing||race.time>=-LIGHTS)
+  const scale=eye?pixels/root.position.distanceTo(eye):Infinity
+  const step=!eye?1:shadow?2:scale<25?4:scale<100?2:1
+  machine.contacts.slider.copy(animate(b,step))
 }
 
 export async function motorcycles(scene,bike,maps,renderer,race){
@@ -54,8 +60,9 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     models.push({root,machine,animate,chassis})
     contacts.push(machine.contacts)
   }
-  return r=>{
+  return (r,camera)=>{
     ride(r.player)
+    const pixels=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
     for(let i=0;i<models.length;i++){
       const other=r.rivals[i]??r.player
       const {root,machine,animate,chassis}=models[i]
@@ -63,7 +70,7 @@ export async function motorcycles(scene,bike,maps,renderer,race){
       // Hide it only after the lighting pass.
       root.visible=other.s<r.player.s+570&&other.s>r.player.s-6
       if(!root.visible)continue
-      pose(root,machine,animate,chassis,other,r)
+      pose(root,machine,animate,chassis,other,r,pixels,camera.position)
     }
     return contacts
   }

@@ -61,7 +61,7 @@ export function clipRange(mesh,visible,fixed=false,trim=null){
   return f=>{
     if(!visible(f))return false
     const view=fixed?f:localView(f,mesh.matrixWorld)
-    if(!fixed&&!view.intersectsBox(g.boundingBox))return false
+    if(!fixed&&!view.intersectsBox(mesh.geometry.boundingBox))return false
     if(!split)return true
     let first=trim?.start??0
     let last=(trim?Math.min(trim.end,spans.length):spans.length)-1

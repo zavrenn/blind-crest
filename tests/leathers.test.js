@@ -3,6 +3,33 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {limb} from '../src/leathers.js'
 
+test('distant and shadow suits use the same folds, pose, seams and baked light',()=>{
+  const frame=new T.Group()
+  for(const kind of ['arm','leg']){
+    const bend=limb(frame,new T.MeshStandardMaterial(),-1,kind)
+    const skin=frame.children.at(-1),full=skin.geometry
+    const light=Uint8Array.from({length:full.attributes.position.count},(_,i)=>i%251)
+    full.setAttribute('skyAccess',new T.BufferAttribute(light,1,true))
+    const pose=step=>bend([-.14,1.15,.04],[-.34,.77,.03],[-.3,.85,-.4],new T.Matrix4(),step)
+    pose(1)
+    for(const step of [2,4,1,4]){
+      pose(step)
+      const g=skin.geometry
+      assert.equal(g.index.count,full.index.count/(step*step))
+      assert.ok(g.boundingBox&&!g.boundingBox.isEmpty())
+      const {position,normal,skyAccess,uv}=g.attributes
+      assert.ok(normal.array.every(Number.isFinite))
+      for(let i=0;i<position.count;i++){
+        const k=Math.round(uv.getY(i)*112)*45+Math.round(uv.getX(i)*44)
+        assert.equal(skyAccess.array[i],light[k])
+        for(let j=0;j<3;j++)assert.equal(position.array[3*i+j],full.attributes.position.array[3*k+j])
+      }
+    }
+    pose(1)
+    assert.equal(skin.geometry,full)
+  }
+})
+
 test('deformed sleeves and legs keep the original smooth normals and closed seam',()=>{
   const frame=new T.Group(),material=new T.MeshStandardMaterial()
   for(const [kind,root,joint,end] of [

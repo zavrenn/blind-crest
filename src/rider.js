@@ -475,7 +475,7 @@ export function racer(frame,m) {
   }
   const local=new T.Vector3(),slider=new T.Vector3(),jacket=new T.Matrix4()
   const vertical=new T.Vector3(0,0,1),toNeck=new T.Quaternion()
-  return b=>{
+  return (b,clothStep=1)=>{
     // Bring the knee in as the line opens. Hold the shoulders to the
     // inside a little longer while standing the bike up onto the tyre.
     const ahead=b.s+.71*b.v
@@ -616,7 +616,7 @@ export function racer(frame,m) {
       // The road still needs the slider position when the rival is
       // hidden. The suit has no history and can resume on any pose.
       if(!frame.parent.visible)continue
-      legSkin(hip,kn,ankle)
+      legSkin(hip,kn,ankle,null,clothStep)
       const shoulder=local.copy(off.position).applyMatrix4(jacket).toArray()
       // The outside shoulder reaches around the rib cage as the rider leans.
       shoulder[0]+=i*(.104*outside+.003*breath+.003*tone)
@@ -633,7 +633,7 @@ export function racer(frame,m) {
       el[1]+=b.reachOut*(.86+inside)-.016*(i>0?b.brake:0)*tone
       limbsIK.bend(shoulder,el,hand,.324,.37)
       limbsIK.clearKnee(el,knee.position)
-      armSkin(shoulder,el,hand,jacket)
+      armSkin(shoulder,el,hand,jacket,clothStep)
       const dz=el[2]-hand[2],dx=el[0]-hand[0]
       gauntlet.rotation.set(Math.atan2(hand[1]-el[1],dz),Math.atan2(dx,dz),-i*.224,'YXZ')
       lever.rotation.y=i>0?-.159*b.brake:.158*(1-b.clutch)

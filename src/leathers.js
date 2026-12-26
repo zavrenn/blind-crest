@@ -418,14 +418,33 @@ export function limb(frame,material,side,kind) {
     rows[k].points.set([(w+raise)*cos,(d+raise)*sin,slack*cos,slack*sin],4*j)
     b.vertex([0,t,0],[1,1,1],u,v)
   })
-  const pos=g.attributes.position,vertices=pos.array
-  pos.setUsage(T.StreamDrawUsage)
-  g.attributes.normal.setUsage(T.StreamDrawUsage)
-  mesh(frame,g,material)
+  const skin=mesh(frame,g,material)
+  // Sample the same pattern and UV seam at each scale. Only deform the
+  // vertices in use, keeping every joint on the live skeleton.
+  function moving(geometry){
+    geometry.attributes.position.setUsage(T.StreamDrawUsage)
+    geometry.attributes.normal.setUsage(T.StreamDrawUsage)
+    return geometry
+  }
+  const levels=[null,moving(g)]
+  function garment(step){
+    const shape=grid(n/step,h/step,(b,u,v)=>b.vertex([0,0,0],[1,1,1],u,v))
+    const light=g.attributes.skyAccess
+    if(light){
+      const sky=new Uint8Array(shape.attributes.position.count)
+      let i=0
+      for(let y=0;y<=h;y+=step)for(let x=0;x<=n;x+=step)sky[i++]=light.array[y*(n+1)+x]
+      shape.setAttribute('skyAccess',new T.BufferAttribute(sky,1,true))
+    }
+    return moving(shape)
+  }
   const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),radial=new T.Vector3(),bin=new T.Vector3(),q=new T.Vector3()
   const axis=new T.Vector3(),inside=new T.Vector3(),out=new T.Vector3()
   const seam=new T.Vector3(),top=new T.Vector3(),back=new T.Vector3()
-  return (root,hinge,end,jacket)=>{
+  return (root,hinge,end,jacket,step=1)=>{
+    const geometry=levels[step]??=garment(step)
+    skin.geometry=geometry
+    const pos=geometry.attributes.position,vertices=pos.array
     if(!leg){
       // Sew the top of each sleeve into the jacket. The armhole stays
       // on the rib cage while the deltoid follows the moving upper arm.
@@ -444,7 +463,8 @@ export function limb(frame,material,side,kind) {
     axis.copy(a).normalize()
     inside.copy(b).addScaledVector(axis,-axis.dot(b)).normalize()
     let j=0
-    for(const {t,points} of rows){
+    for(let row=0;row<=h;row+=step){
+      const {t,points}=rows[row]
       const r=t-1,along=r*(r<0?upper:lower)
       if(leg){
         d.copy(a).lerp(b,smooth(.744,1.256,t)).normalize()
@@ -481,7 +501,7 @@ export function limb(frame,material,side,kind) {
       const padX=shell*radial.dot(out),padY=shell*bin.dot(out)
       const rx=radial.x,ry=radial.y,rz=radial.z,bx=bin.x,by=bin.y,bz=bin.z
       const qx=q.x,qy=q.y,qz=q.z
-      for(let k=0;k<points.length;k+=4){
+      for(let k=0;k<points.length;k+=4*step){
         const x=points[k]+bunch*points[k+2],y=points[k+1]+bunch*points[k+3]
         const pad=Math.max(0,x*padX+y*padY)*14
         vertices[j++]=qx+x*rx+y*bx+out.x*pad
@@ -490,7 +510,7 @@ export function limb(frame,material,side,kind) {
       }
     }
     pos.needsUpdate=true
-    updateNormals(g,n)
+    updateNormals(geometry,n/step)
   }
 }
 

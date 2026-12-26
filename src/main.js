@@ -408,7 +408,7 @@ async function main(){
   })
   function draw(frame,warmup=false){
     tester?.mark('pose')
-    const contacts=machines(frame)
+    const contacts=machines(frame,camera)
     tester?.mark('stream')
     updateCourse(frame,contacts,warmup)
     scatter(frame,camera)
