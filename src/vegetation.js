@@ -9,17 +9,22 @@ import {landPoint} from './terrain.js'
 
 // A gust travels inland. Stem bases stay planted and seed heads lean
 // further than leaves. The same wave reaches the gorse a little later.
-function bend(material,clock,flex,rooted=true){
+export function bend(material,clock,flex,rooted=true){
   material.userData.sway=[flex,rooted]
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+'-sway-'+flex
+  // Ivy and crowns share the instanced program from the first frame.
+  // Changing the stiffness or anchor should not compile a new shader.
+  const wake=flex>=.1
+  material.customProgramCacheKey=()=>key+(wake?'-wake':'-sway')
   material.onBeforeCompile=function(shader,renderer){
     compile.call(this,shader,renderer)
     shader.uniforms.windTime=clock
     // A short pressure pulse runs down the verge behind each bike.
     // Only the soft grasses bend appreciably in the slipstream.
-    if(flex>=.1)shader.uniforms.wakes=clock.wakes
-    shader.vertexShader='uniform float windTime; uniform vec4 wakes[4];\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+    if(wake)shader.uniforms.wakes=clock.wakes
+    shader.uniforms.flex={value:flex}
+    shader.uniforms.rooted={value:rooted}
+    shader.vertexShader='uniform float windTime,flex; uniform bool rooted; uniform vec4 wakes[4];\n'+shader.vertexShader.replace('#include <uv_vertex>',`
       #include <uv_vertex>
       mat4 placement=modelMatrix;
       #ifdef USE_INSTANCING
@@ -30,9 +35,9 @@ function bend(material,clock,flex,rooted=true){
       #include <color_vertex>
       // Nearby crowns share soil and exposure but vary in leaf age.
       // Anchor both the larger patches and individual tints in world space.
-      vec2 patchAt=${rooted?'(placement*vec4(position,1.)).xz':'placement[3].xz'};
+      vec2 patchAt=rooted?(placement*vec4(position,1.)).xz:placement[3].xz;
       float growth=.57*sin(dot(patchAt,vec2(.037,.061)))+.43*sin(dot(patchAt,vec2(.117,-.051)));
-      float warmth=${rooted?'sin(dot(patchAt,vec2(.45,.32)))':'sin(dot(patchAt,vec2(1.37,2.61)))'};
+      float warmth=sin(dot(patchAt,rooted?vec2(.45,.32):vec2(1.37,2.61)));
       vColor.rgb*=vec3(1.+.21*warmth,1.+.049*warmth,1.-.18*warmth)*(1.+.18*growth);
     `)
     shader.vertexShader=shader.vertexShader
@@ -43,10 +48,10 @@ function bend(material,clock,flex,rooted=true){
       float phase=.93*front+1.53*sin(.43*field.y+.114*front);
       float breeze=.58+.3*sin(phase)+.21*sin(front*2.08+.35*phase);
       float flutter=.114*sin(dot(field,vec2(4.9,3.7))-windTime*11.4+phase);
-      float weight=${rooted?'fract(uv.y*2.)':'1.'};
-      float travel=${flex.toFixed(3)}*weight*weight*(breeze+flutter);
+      float weight=rooted?fract(uv.y*2.):1.;
+      float travel=flex*weight*weight*(breeze+flutter);
       transformed+=inverse(mat3(placement))*vec3(.84*travel,-.31*travel*abs(breeze),.53*travel);
-      ${flex<.1?'':`
+      ${!wake?'':`
       vec2 gust=vec2(0.);
       for(int i=0;i<4;i++){
         vec2 delta=field-wakes[i].xy;

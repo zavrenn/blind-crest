@@ -5,6 +5,7 @@ import {Batch,shareStaticBuffers} from '../src/geometry.js'
 import {tree,branchRange,canopies} from '../src/trees.js'
 import {fixToParent,group,mesh,weld} from '../src/model.js'
 import {distantFittings} from '../src/fittings.js'
+import {bend} from '../src/vegetation.js'
 
 test('distant mounts retain baked light, move with the joint and leave mapped surfaces alone',async()=>{
   const fork=new T.Group(),metal=new T.MeshStandardMaterial({color:0x446688,roughness:.25})
@@ -82,6 +83,26 @@ test('a shared tree retains the trunk and restores every twig on approach',()=>{
   assert.ok(draw(80,true)<medium)
   assert.equal(draw(950),counts.at(-1))
   assert.equal(draw(12),g.index.count)
+})
+
+test('ivy and crowns use one wind program with independent movement in colour and shadow',()=>{
+  const clock={value:0,wakes:{value:[]}}
+  for(const depth of [false,true]){
+    function wind(flex,rooted){
+      const mat=depth?new T.MeshDepthMaterial():new T.MeshLambertMaterial()
+      bend(mat,clock,flex,rooted)
+      const shader={uniforms:{},vertexShader:T.ShaderLib[depth?'depth':'lambert'].vertexShader}
+      mat.onBeforeCompile(shader)
+      assert.equal(shader.uniforms.flex.value,flex)
+      assert.equal(shader.uniforms.rooted.value,rooted)
+      assert.equal(shader.uniforms.windTime,clock)
+      return {key:mat.customProgramCacheKey(),source:shader.vertexShader}
+    }
+    const crown=wind(.032,false)
+    assert.deepEqual(wind(.035,true),crown)
+    assert.deepEqual(wind(.052,true),crown)
+    assert.notEqual(wind(.105,true).key,crown.key)
+  }
 })
 
 test('canopies keep the original transforms and visibility after buffer growth and view changes',()=>{
