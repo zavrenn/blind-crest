@@ -117,6 +117,8 @@ test('practice only previews targets inside the gates, including at handover',()
 
 test('the HUD counts down to turn-in and then to the apex with matching speed targets',()=>{
   const hairpin=guidance({s:39350,v:45,lean:0,brake:0}).preview
+  assert.equal(cornerTarget(hairpin,hairpin.turn-121).distance,'120 m')
+  assert.equal(cornerTarget(hairpin,hairpin.turn-81).distance,'85 m')
   assert.deepEqual(cornerTarget(hairpin,39400),{apex:false,distance:'30 m',speed:'65'})
   assert.deepEqual(cornerTarget(hairpin,39428),{apex:true,distance:'35 m',speed:'35'})
   assert.deepEqual(cornerTarget(hairpin,39455),{apex:true,distance:'5 m',speed:'35'})

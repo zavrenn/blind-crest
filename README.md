@@ -60,7 +60,9 @@ The HUD shows your position, elapsed time and gap to the rider ahead. When you l
 
 Open **Assists** before a race or while paused to choose the map, corner preview, recommended speeds, braking, turn-in, acceleration, speed and gear, and proximity warnings independently. H hides the HUD without changing your saved choices.
 
-The distance and recommended speed refer to turn-in until you enter the bend, then to the apex. The cues use the simulated racing line and your current approach speed. A single white chevron warns of a rider closing quickly on that side. Two chevrons mean a bike is alongside.
+The distance, recommended speed and lime ring on the map point to the same place. Aim for **Entry** speed at turn-in, then **Apex** speed at the tightest part of the bend. The arrow lights up when it’s time to turn. A smaller arrow previews the next bend in a sequence.
+
+**Brake soon** gives advance notice. When **Brake** appears, a longer white bar means stronger braking is needed. A single white chevron warns of a rider closing on that side. Two lime chevrons mean a bike is alongside.
 
 ## Riding the opening section
 

@@ -1,4 +1,4 @@
-import {FINISH,curvature} from './track.js'
+import {FINISH,clamp,curvature} from './track.js'
 import {drawMini} from './course-map.js'
 import {practiceGates} from './practice.js'
 import {gateGuidance,guidance} from './course/guidance.js'
@@ -12,7 +12,7 @@ const arrows=[
 function direction(corner,svg){
   const type=corner.angle>2.65?3:corner.angle>1.74?2:corner.angle>.75?1:0
   svg.firstElementChild.setAttribute('d',arrows[type])
-  svg.style.transform='scaleX('+corner.side+')'
+  svg.style.setProperty('--side',corner.side)
   const shape=type===3?'Hairpin ':type===2?'Tight ':type===0&&corner.entry>=40?'Fast ':''
   return shape+(corner.side<0?'left':'right')
 }
@@ -24,7 +24,10 @@ export function cornerTarget(corner,s){
   if(s>=corner.apex)return {distance:'Exit'}
   const apex=s>=corner.turn
   const metres=(apex?corner.apex:corner.turn)-s
-  return {apex,distance:5*Math.ceil(metres/5)+' m',speed:speedText(corner,apex)}
+  // Slow the count at speed. Keep the last five metres visible until
+  // the rider actually crosses the target.
+  const distance=metres>100?10*Math.round(metres/10):5*Math.ceil(metres/5)
+  return {apex,distance:distance+' m',speed:speedText(corner,apex)}
 }
 
 export function assistSettings(dialog){
@@ -121,7 +124,7 @@ export function createHUD(root,assist){
   const finish=find('.finish')
   const left=find('.left'),right=find('.right')
   const mini=find('.mini'),map=find('canvas'),preview=find('.preview')
-  const sign=find('.preview svg'),bend=find('.bend')
+  const icon=find('.direction'),sign=find('.direction svg'),bend=find('.bend')
   const linked=find('.linked'),thenSign=find('.linked svg'),thenSpeed=find('.linked b')
   const name=find('.bend b'),distance=find('.bend span'),entry=find('.entry')
   const stage=find('.entry span'),targetSpeed=find('.entry b')
@@ -137,9 +140,10 @@ export function createHUD(root,assist){
     if(node.textContent!==value)node.textContent=value
   }
   function proximity(node,side,alongside,closing){
+    const state=alongside?'alongside':closing?'closing':''
     node.toggleAttribute('hidden',!assist.traffic)
-    const state=assist.traffic&&(alongside?'alongside':closing?'closing':'')
-    node.classList.toggle('near',!!state)
+    if(!assist.traffic)return
+    if(node.ariaHidden!==String(!state))node.ariaHidden=String(!state)
     if(!state||node.dataset.state===state)return
     node.dataset.state=state
     node.setAttribute('aria-label','Rider '+state+' on the '+side)
@@ -173,9 +177,9 @@ export function createHUD(root,assist){
     const g=race.time<0?gateGuidance(at,to):guidance(p,previous,to)
     previous=g
     const corner=g.preview
-    progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'
+    progress.style.transform='scaleX('+clamp((p.s-from)/(to-from))+')'
     finish.hidden=!race.event||to-p.s>500||!!corner||!assist.preview
-    if(!finish.hidden)text(finish,'Finish  '+5*Math.ceil((to-p.s)/5)+' m')
+    if(!finish.hidden)text(finish,'FINISH  '+Math.max(0,5*Math.ceil((to-p.s)/5))+' m')
     instruments.hidden=!assist.instruments
     text(speed,String(Math.round(p.v*3.6)))
     text(gear,String(p.gear))
@@ -183,6 +187,8 @@ export function createHUD(root,assist){
     if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers,to)
     const aim=corner&&cornerTarget(corner,at.s)
     const showEntry=assist.entry&&aim?.speed
+    const turning=assist.turn&&g.turn
+    const turnLabel=g.turn<0?'Turn left':'Turn right'
     preview.hidden=!corner||!assist.preview&&!showEntry
     if(!preview.hidden){
       if(lastCorner!==corner){
@@ -196,13 +202,15 @@ export function createHUD(root,assist){
         lastLink=g.linked
       }
       thenSpeed.hidden=!assist.entry
-      sign.toggleAttribute('hidden',!assist.preview)
+      icon.hidden=!assist.preview
+      preview.classList.toggle('turning',!!turning)
       bend.hidden=!assist.preview
       entry.hidden=!showEntry
-      text(name,aim.apex?(corner.side<0?'Left apex':'Right apex'):turnName)
+      const apexLabel=corner.side<0?'Left apex':'Right apex'
+      text(name,aim.apex&&!showEntry?apexLabel:turning?turnLabel:turnName)
       text(distance,aim.distance)
       if(showEntry){
-        text(stage,aim.apex?(assist.preview?'TARGET':'APEX'):'ENTRY')
+        text(stage,aim.apex?'Apex':'Entry')
         text(targetSpeed,aim.speed)
       }
     }
@@ -212,8 +220,10 @@ export function createHUD(root,assist){
       text(slow,g.prepare?'Brake soon':'Brake')
       slow.style.setProperty('--pressure',Math.round(g.pressure*100)+'%')
     }
-    tip.hidden=!assist.turn||!g.turn
-    if(!tip.hidden)text(tip,g.turn<0?'Turn left':'Turn right')
+    // When the corner is visible, light its arrow in place. Standalone
+    // turn-in guidance still works with either preview assist disabled.
+    tip.hidden=!turning||assist.preview&&!!corner
+    if(!tip.hidden)text(tip,turnLabel)
     drive.hidden=!assist.drive||!g.accelerate
   }
 }
