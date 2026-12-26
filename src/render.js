@@ -20,27 +20,28 @@ function nearFirst(a,b){
   return (a.z>.92)-(b.z>.92)||a.renderOrder-b.renderOrder||a.material.id-b.material.id||a.z-b.z||a.id-b.id
 }
 
-// Each half includes one long road view and one verge. Initialise all
-// six faces together before sampling, including after any discontinuity.
-export function captureFaces(renderer,scene,probe,reset){
+// The small local probes alternate halves. The road probe captures
+// two faces at a time, with at least one horizontal view in each pair.
+// Initialise all six together, including after any discontinuity.
+export function captureFaces(renderer,scene,probe,reset,stride=2){
   if(reset||probe.coordinateSystem!==renderer.coordinateSystem){
     probe.update(renderer,scene)
     return
   }
   const target=probe.renderTarget,first=probe.userData.nextFace??0
   probe.updateMatrixWorld()
-  for(let face=first;face<6;face+=2){
+  for(let face=first;face<6;face+=stride){
     // Rebuild the mip chain only after the last render.
-    target.texture.mipmapsAutoUpdate=face>=4
+    target.texture.mipmapsAutoUpdate=face+stride>=6
     renderer.setRenderTarget(target,face)
     renderer.render(scene,probe.children[face])
   }
-  probe.userData.nextFace=1-first
+  probe.userData.nextFace=(first+1)%stride
 }
 
 // The eye can move between captures even on the grid.
 export function exteriorProbe(probe,shifts){
-  const origins=[new T.Vector3(),new T.Vector3()]
+  const origins=shifts.map(()=>new T.Vector3())
   let previous=-Infinity
   return (renderer,scene,eye,time,dt)=>{
     const distance=eye.distanceToSquared(probe.position)
@@ -52,10 +53,10 @@ export function exteriorProbe(probe,shifts){
     }else if(distance>.13**2||time-previous>=.046){
       probe.position.copy(eye)
       origins[probe.userData.nextFace??0].copy(eye)
-      captureFaces(renderer,scene,probe,false)
+      captureFaces(renderer,scene,probe,false,origins.length)
       previous=time
     }
-    for(let i=0;i<2;i++)shifts[i].subVectors(eye,origins[i])
+    for(let i=0;i<origins.length;i++)shifts[i].subVectors(eye,origins[i])
   }
 }
 

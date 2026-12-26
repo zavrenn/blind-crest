@@ -30,7 +30,7 @@ export const skyProjection=`
   }`
 export const shutter=1/408
 export const shutterPath={value:new T.Vector3()}
-export const probeShift={value:[new T.Vector3(),new T.Vector3()]}
+export const probeShift={value:Array.from({length:3},()=>new T.Vector3())}
 export const sunlight=4.52/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
@@ -43,22 +43,23 @@ export const overStem={value:new T.Vector3()}
 const reflectionSpan=Math.max(1,1/(120*shutter))
 export const exteriorReflection=`
 uniform vec3 shutterPath;
-uniform vec3 probeShift[2];
+uniform vec3 probeShift[3];
 vec3 exterior(vec3 ray,float lod){
   // A curved surface can reflect many texels into a single pixel even
   // on polished paint. Combine that footprint with the material lobe.
   float scale=.5*float(textureSize(surroundings,0).x);
   vec3 dx=dFdx(ray)*scale,dy=dFdy(ray)*scale;
   lod=.5*log2(exp2(2.*lod)+max(dot(dx,dx),dot(dy,dy)));
-  // The positive and negative cube faces alternate. Blend the capture
+  // Pairs are +X/-Y, -X/+Z and +Y/-Z. Blend the capture
   // origins over the seams, then project back to the earlier eye using
   // the low-frequency depth. Limit the shift for thin foreground poles.
   vec3 weights=ray*ray;
   weights*=weights;
   weights*=weights;
   weights*=weights;
-  float positive=.5+.5*dot(weights,sign(ray))/dot(weights,vec3(1.));
-  vec3 shift=mix(probeShift[1],probeShift[0],positive);
+  weights/=dot(weights,vec3(1.));
+  vec3 pos=weights*step(vec3(0.),ray),neg=weights-pos;
+  vec3 shift=probeShift[0]*(pos.x+neg.y)+probeShift[1]*(neg.x+pos.z)+probeShift[2]*(pos.y+neg.z);
   float around=textureLod(surroundings,ray,max(lod,3.5)).a;
   vec3 offset=shift*max(0.,around-1.);
   ray=normalize(ray+offset*inversesqrt(1.+5.*dot(offset,offset)));
