@@ -1,8 +1,34 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {SunLight} from 'three/addons/lights/SunLight.js'
 import {bikeShadows,riderLights} from '../src/contact.js'
 import {newRace} from '../src/race.js'
+import {skyDir} from '../src/model.js'
+import {shadowsCover} from '../src/render.js'
+
+test('cached sun cascades cover forward travel and expire on a turn or a practice jump',()=>{
+  const camera=new T.PerspectiveCamera(58,2,.046,6200)
+  const capture=camera.clone(),sun=new SunLight()
+  sun.position.copy(skyDir)
+  sun.shadow.mapSize.set(4096,4096)
+  sun.shadow.camera.far=91
+  sun.updateMatrixWorld()
+  capture.zoom=.91
+  capture.position.set(0,0,-3.2).addScaledVector(skyDir,-8)
+  capture.updateProjectionMatrix()
+  capture.updateMatrixWorld()
+  sun.shadow.updateMatrices(sun,capture)
+  assert.ok(shadowsCover(sun.shadow,camera))
+  camera.position.z=-6
+  camera.rotation.y=.16
+  assert.ok(shadowsCover(sun.shadow,camera))
+  camera.rotation.y=1.1
+  assert.ok(!shadowsCover(sun.shadow,camera))
+  camera.rotation.y=0
+  camera.position.z=-50
+  assert.ok(!shadowsCover(sun.shadow,camera))
+})
 
 test('only isolated shadows with subpixel pose changes can follow a cached projection',()=>{
   const scene=new T.Scene(),bike=new T.Group(),race=newRace()

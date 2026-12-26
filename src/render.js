@@ -14,6 +14,26 @@ import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,s
 
 const ahead = new T.Vector3()
 
+// Each orthographic shadow volume must still contain the moving eye
+// and the four far corners of its slice of the helmet view. The first
+// split is the SunLight mean of the linear and logarithmic midpoints.
+const corner=new T.Vector3()
+export function shadowsCover(shadow,camera){
+  const {position,quaternion,near}=camera
+  const lens=camera.projectionMatrix.elements,far=shadow.camera.far
+  for(let i=0;i<2;i++){
+    const volume=shadow.getFrustum(i)
+    if(!volume.containsPoint(position))return false
+    const z=i?far:.25*(near+far)+.5*Math.sqrt(near*far)
+    const w=z/lens[0],h=z/lens[5]
+    for(let k=0;k<4;k++){
+      corner.set(k%2?w:-w,k<2?h:-h,-z).applyQuaternion(quaternion).add(position)
+      if(!volume.containsPoint(corner))return false
+    }
+  }
+  return true
+}
+
 // The local probes sit among the bars and bodywork. Fill the depth
 // of the nearest opaque surfaces before shading the machines behind.
 function nearFirst(a,b){
@@ -778,14 +798,17 @@ export function cameraRig(canvas,maps) {
     helmet.translateY(.036)
     scene.updateMatrixWorld()
 
-    // Leave a guard band around the eye frustum so the world-space
-    // shadows remain valid between captures, including at full lean.
+    // Keep the faster refresh for wind and spectators at low speed.
+    // The helmet can leave the guard band first in a sharp turn.
     bike.visible=helmet.visible=false
     mark?.('sun')
     renderer.shadowMap.autoUpdate=false
-    if(dt<=0||race.elapsed-lastSun>=.067||race.elapsed<lastSun||sunView.aspect!==camera.aspect||
-      sunView.position.distanceToSquared(camera.position)>3.6**2||Math.abs(sunView.quaternion.dot(camera.quaternion))<.9996){
-      sunView.position.copy(camera.position).addScaledVector(ahead,Math.min(1.5,b.v*.03))
+    const sunInterval=.067+.029*smooth(19,41,b.v)
+    if(dt<=0||race.elapsed-lastSun>=sunInterval||race.elapsed<lastSun||sunView.aspect!==camera.aspect||
+      !shadowsCover(sun.shadow,camera)){
+      // Centre the capture on the next few metres of travel. Move its
+      // depth range towards the road without shifting the sun's texels.
+      sunView.position.copy(camera.position).addScaledVector(ahead,Math.min(3.2,b.v*.05)).addScaledVector(skyDir,-8)
       sunView.quaternion.copy(camera.quaternion)
       sunView.fov=camera.fov
       sunView.aspect=camera.aspect
