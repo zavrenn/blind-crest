@@ -24,9 +24,9 @@ export function buildSection(from,{heights,finishes}){
     meshes.push({name,attributes,index:geometry.index.array,box:geometry.boundingBox,sphere:geometry.boundingSphere,
       detailCount:geometry.userData.detailCount,leaves:geometry.userData.leaves,blocks:terrainBounds(geometry)})
   },nextPlot(){
-    // Avoid large synchronous transfers on dense terraces. Leave
-    // room for another complete house below 4 MiB per attribute.
-    if(batch.trim.vertices.length<3*192000)return
+    // Keep successive plot uploads near 5 MiB, allowing the last
+    // house in a terrace batch to finish without splitting its faces.
+    if(batch.trim.vertices.length<3*128000)return
     finish('trim',batch.trim)
     batch.trim=new Batch()
   }}
