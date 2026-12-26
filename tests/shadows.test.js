@@ -19,6 +19,13 @@ test('only isolated shadows with subpixel pose changes can follow a cached proje
     domElement:{height:1080},
     setRenderTarget(atlas){
       assert.ok(atlas.scissorTest&&atlas.scissor.equals(atlas.viewport))
+      const {x,y,z,w}=atlas.viewport
+      const tile=riderLights.find(light=>{
+        const centre=light.riderTile.value
+        return centre.x*4096===x+z/2&&centre.y*4096===y+w/2
+      })
+      assert.equal(z,tile.riderTile.value.z*2048)
+      assert.equal(w,z)
     },
     render(){
       renders.push(field.map(root=>root.visible))
@@ -34,6 +41,7 @@ test('only isolated shadows with subpixel pose changes can follow a cached proje
     return renders.length
   }
   assert.equal(frame(),4)
+  assert.deepEqual(riderLights.map(light=>light.riderTile.value.z),[.125,.125,1,1])
   assert.deepEqual(renders[0],[true,false,false,false])
   assert.deepEqual(renders[3],[false,false,true,true])
   const centre=()=>field[0].position.clone().applyMatrix4(riderLights[0].riderLight.value)
@@ -52,4 +60,10 @@ test('only isolated shadows with subpixel pose changes can follow a cached proje
   assert.equal(frame(),3)
   race.elapsed=0
   assert.equal(frame(),4)
+  // Crossing a texel density boundary must redraw even a settled pose.
+  for(const [distance,scale] of [[29,.25],[14,.5],[6,1]]){
+    field[0].position.z=-distance
+    assert.equal(frame(),3)
+    assert.equal(riderLights[0].riderTile.value.z,scale)
+  }
 })

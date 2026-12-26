@@ -39,16 +39,16 @@ function asphalt(maps) {
     shader.skyNormal='vNormal'
     shader.uniforms.shadowDisk={value:shadowDisk}
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
-    shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec2 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; attribute vec2 trajectory; varying vec2 pathWear; varying vec3 service;\n`+shader.vertexShader.replace(
+    shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec3 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; attribute vec2 trajectory; varying vec2 pathWear; varying vec3 service;\n`+shader.vertexShader.replace(
       '#include <project_vertex>',`
         #include <project_vertex>
         service=crossing;pathWear=trajectory;
         vec4 world=modelMatrix*vec4(transformed,1.);
-        for(int i=0;i<${count};i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i],.5);
+        for(int i=0;i<${count};i++)rays[i]=(lights[i]*world).xyz*vec3(.25,.25,.5)+vec3(tiles[i].xy,.5);
       `)
     shader.fragmentShader=`uniform highp sampler2DShadow motorDepth; varying vec2 pathWear;
       uniform vec2 shadowDisk;
-      varying vec3 rays[${count}]; uniform vec2 tiles[${count}];
+      varying vec3 rays[${count}]; uniform vec3 tiles[${count}];
       varying vec3 service;
       uniform sampler2D broad, patches;
       uniform vec4 riders[${count}],treads[${count}];
@@ -488,8 +488,9 @@ function asphalt(maps) {
         // carry the moving silhouette through the exposure, including
         // where a tyre and the shadow of the wall overlap.
         float movingLight=1.;
-        if(all(lessThan(abs(rayToBike.xy-tiles[i]),vec2(.246)))){
-          vec3 q=vec3(rayToBike.xy,min(.999,rayToBike.z-.001));
+        // Leave the filter radius plus half a texel on the smallest tile.
+        if(all(lessThan(abs(rayToBike.xy-tiles[i].xy),vec2(.245)))){
+          vec3 q=vec3(mix(tiles[i].xy,rayToBike.xy,tiles[i].z),min(.999,rayToBike.z-.001));
           // Grow the penumbra during flight, but retain a crisp edge at
           // the contact patch. Each bike occupies one quadrant of the atlas.
           float penumbra=max(.00055,rayToBike.z*shadowDisk.x+shadowDisk.y);
@@ -497,7 +498,7 @@ function asphalt(maps) {
           // Integrate the projected pixel too, especially where a
           // grazing view compresses the shadow into just a few rows.
           vec2 disc=vec2(.5)*penumbra;
-          vec2 radiusUV=min(vec2(.004),sqrt(disc*disc+pixelRadius*pixelRadius));
+          vec2 radiusUV=tiles[i].z*min(vec2(.004),sqrt(disc*disc+pixelRadius*pixelRadius));
           float angle=interleavedGradientNoise(gl_FragCoord.xy)*PI2;
           movingLight=0.;
           for(int j=0;j<16;j++){

@@ -65,7 +65,7 @@ export const riderLights=Array.from({length:count},(_,i)=>({
   riderLight:{value:new T.Matrix4()},
   roadGap:{value:0},
   riderTravel:{value:new T.Vector3()},
-  riderTile:{value:new T.Vector2(i%2?.25:.75,(i===0||i===3)?.25:.75)},
+  riderTile:{value:new T.Vector3(i%2?.25:.75,(i===0||i===3)?.25:.75,1)},
   overTank:{value:new T.Vector3()},bodywork:{value:null}
 }))
 const depth=new T.DepthTexture(4096,4096,T.FloatType)
@@ -79,7 +79,7 @@ sun.layers.set(5)
 const mask=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false})
 const target=new T.Vector3()
 const handTravel={value:new T.Vector3()}
-function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index){
+function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index,scale=1){
   target.set(0,y,z).applyQuaternion(object.quaternion).add(object.position)
   sun.position.copy(target).addScaledVector(direction,lightDistance)
   sun.zoom=1/radius
@@ -87,7 +87,8 @@ function drawTile(renderer,scene,direction,object,matrix,y,z,radius,index){
   sun.updateProjectionMatrix()
   sun.updateMatrixWorld()
   matrix.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse)
-  atlas.viewport.set((index%2)*2048,(index>>1)*2048,2048,2048)
+  const size=2048*scale,pad=(2048-size)/2
+  atlas.viewport.set((index%2)*2048+pad,(index>>1)*2048+pad,size,size)
   atlas.scissor.copy(atlas.viewport)
   atlas.scissorTest=true
   renderer.setRenderTarget(atlas)
@@ -110,7 +111,7 @@ export function bikeShadows(renderer,scene,bike,field,direction,race,shutter,cam
   const focal=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
   const visible=field.map(root=>root.visible)
   for(const [i,rival] of field.entries()){
-    const {riderLight,riderTravel,roadGap}=riderLights[i]
+    const {riderLight,riderTravel,riderTile,roadGap}=riderLights[i]
     const b=race.rivals[i]??race.player
     roadGap.value=b.wheelLift
     riderTravel.value.set(0,0,-b.v*shutter).applyQuaternion(rival.quaternion)
@@ -128,13 +129,17 @@ export function bikeShadows(renderer,scene,bike,field,direction,race,shutter,cam
       if(j!==i&&field[j].visible)shared=true
     }
     const pixels=focal/camera.position.distanceTo(rival.position)
-    if(!shared&&b!==race.player&&settled(last,rival,b,race.elapsed-last.time,pixels)){
+    // Reserve full resolution for the cockpit, our own silhouette and
+    // close passes. Keep distant texels below a third of a screen pixel.
+    const scale=b===race.player||pixels>124?1:pixels>62?.5:pixels>31?.25:.125
+    if(!shared&&b!==race.player&&scale===riderTile.value.z&&settled(last,rival,b,race.elapsed-last.time,pixels)){
       // Reproject the cached silhouette with the live chassis. Release
       // it as soon as the pose change is large enough to resolve.
       riderLight.value.multiplyMatrices(last.local,inverse.copy(rival.matrixWorld).invert())
       continue
     }
-    drawTile(renderer,scene,direction,rival,riderLight.value,.683,0,riderRadius,(i+1)%count)
+    riderTile.value.z=scale
+    drawTile(renderer,scene,direction,rival,riderLight.value,.683,0,riderRadius,(i+1)%count,scale)
     last.time=shared?-Infinity:race.elapsed
     last.local.multiplyMatrices(riderLight.value,rival.matrixWorld)
     last.orientation.copy(rival.quaternion)
@@ -208,15 +213,16 @@ export function sunShadows(moving){
 export function shadeBikes(shader,light=riderLights[0]){
   const {riderLight,riderTravel,riderTile}=light
   Object.assign(shader.uniforms,{motorDepth:bikeDepth.motorDepth,riderLight,riderTravel,riderTile,handTravel,stemLight:{value:chaser}})
-  shader.vertexShader='uniform mat4 riderLight,stemLight; uniform vec2 riderTile; varying vec3 localLight;\n'+shader.vertexShader.replace(
+  shader.vertexShader='uniform mat4 riderLight,stemLight; uniform vec3 riderTile; varying vec3 localLight;\n'+shader.vertexShader.replace(
     '#include <project_vertex>',`
       #include <project_vertex>
       vec3 n=normalize(transformedNormal*mat3(viewMatrix));
       vec3 p=(modelMatrix*vec4(transformed,1.)).xyz;
       vec3 front=(stemLight*vec4(p+.00132*n,1.)).xyz;
       bool mount=max(max(abs(front.x),abs(front.y)),abs(front.z)*2.87)<.997;
-      vec3 q=mount?front:(riderLight*vec4(p+.00235*n,1.)).xyz;
-      localLight=q*vec3(.25,.25,.5)+vec3(mount?vec2(.25):riderTile,.499897);
+      float scale=mount?1.:riderTile.z;
+      vec3 q=mount?front:(riderLight*vec4(p+.00235*n/scale,1.)).xyz;
+      localLight=q*vec3(vec2(.25*scale),.5)+vec3(mount?vec2(.25):riderTile.xy,.499897);
     `)
   shader.fragmentShader=`uniform highp sampler2DShadow motorDepth;
     uniform vec3 handTravel,riderTravel;
