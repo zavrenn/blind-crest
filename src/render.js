@@ -220,8 +220,14 @@ export function cameraRig(canvas,maps) {
   depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
   sun.shadow.map=new T.WebGLRenderTarget(atlasSize.x,atlasSize.y,{format:T.RedFormat,depthTexture})
   const diffuse=new T.HemisphereLight(0xb6d5ff,0xe5c29a,.874)
-  sun.layers.enable(3)
-  sun.layers.enable(7)
+  // Keep the same lights in every view of this scene. The depth passes
+  // ignore them, but a change in light count makes Three.js recheck the
+  // shader program for every lit material on the next colour pass.
+  for(const light of [sun,diffuse]){
+    light.layers.enable(3) // local reflections
+    light.layers.enable(5) // bike shadows
+    light.layers.enable(7) // sun cascades
+  }
   const drivingLayers=camera.layers.mask
   sun.shadow.camera.layers.mask=drivingLayers
   // Reserve the sun cascades for the environment. The four moving
@@ -229,7 +235,6 @@ export function cameraRig(canvas,maps) {
   const sunView=camera.clone()
   sunView.layers.set(7)
   let lastSun=-Infinity
-  diffuse.layers.enable(3)
   scene.add(sun,diffuse)
 
   // Sample the road, trees, sunlit walls and sky as the bikes pass them.
