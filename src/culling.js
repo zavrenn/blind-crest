@@ -1,5 +1,11 @@
 import * as T from 'three'
 
+// Road sections are groups. Loose leaves live directly under the world
+// and still need the distance and horizon tests in every camera.
+export function courseSurfaces(world){
+  return world.userData.surfaces??=world.children.flatMap(o=>o.isGroup?o.children:o)
+}
+
 // Pull the six camera planes into chassis space once per view. The
 // support corner of each box stays tight even at full lean. Only the
 // sign of a plane distance is used, so no normalisation is necessary.

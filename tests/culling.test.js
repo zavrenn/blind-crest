@@ -1,8 +1,22 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {clipRange,terrainBounds} from '../src/culling.js'
+import {clipRange,courseSurfaces,terrainBounds} from '../src/culling.js'
 import {visibility} from '../src/horizon.js'
+
+test('the visibility list covers grouped scenery and loose leaves without pulling in depth passes',()=>{
+  const world=new T.Group(),section=new T.Group(),wall=new T.Mesh()
+  const leaves=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),2)
+  wall.add(new T.Mesh())
+  section.add(wall)
+  world.add(section,leaves)
+  const surfaces=courseSurfaces(world)
+  assert.deepEqual(surfaces,[wall,leaves])
+  assert.equal(courseSurfaces(world),surfaces)
+  world.remove(section)
+  world.userData.surfaces=null
+  assert.deepEqual(courseSurfaces(world),[leaves])
+})
 
 test('shared tree placements cull independently and keep the same branch range',()=>{
   const world=new T.Group(),g=new T.BoxGeometry(1,16,1)

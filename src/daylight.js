@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {skyDir,skyProjection} from './model.js'
 import {terrainDepth} from './contact.js'
+import {courseSurfaces} from './culling.js'
 
 // A vertical survey of the course, in metres. The second channel holds
 // the cloud cover projected onto the sea-level plane along the sun rays.
@@ -87,7 +88,7 @@ export function survey(renderer,sky){
     cache.set(part,mesh)
     return mesh
   }
-  function* draw(parts,camera,target,mark){
+  function* draw(world,parts,camera,target,mark){
     let i=0
     const ground=camera===light
     while(i<parts.length){
@@ -99,7 +100,7 @@ export function survey(renderer,sky){
       while(i<parts.length&&scene.children.length<64&&indices<1800000){
         const part=parts[i++]
         // A section at the rear can leave the stream during the bake.
-        if(!part.parent)continue
+        if(part.parent!==world&&part.parent?.parent!==world)continue
         scene.add(proxy(part))
         indices+=part.geometry.index?.count??0
       }
@@ -125,7 +126,7 @@ export function survey(renderer,sky){
     light.position.copy(skyDir).multiplyScalar(3100).add(centre)
     light.lookAt(centre)
     light.updateMatrixWorld()
-    for(const part of world.children){
+    for(const part of courseSurfaces(world)){
       const m=part.material
       if(part.isInstancedMesh||m.transparent||m.isShaderMaterial)continue
       parts.push(part)
@@ -141,9 +142,9 @@ export function survey(renderer,sky){
     light.far=-bounds.min.z+1
     light.updateProjectionMatrix()
     const map=maps[back]
-    yield* draw(parts,overhead,map.sky,mark)
+    yield* draw(world,parts,overhead,map.sky,mark)
     yield
-    yield* draw(solid,light,map.land,mark)
+    yield* draw(world,solid,light,map.land,mark)
     const uv=toMap.value
     uv.z=.5-overhead.position.x*uv.x
     uv.w=.5-overhead.position.z*uv.y

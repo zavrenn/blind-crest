@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {clipRange} from './culling.js'
+import {clipRange,courseSurfaces} from './culling.js'
 
 // A roofline alone cannot hide a rider from a view through a gate.
 // A solid wall triangle can if the entire rider fits behind its face
@@ -88,7 +88,7 @@ export function visibility(world){
   }
   const parts=[],blocksPerRun=6
   world.updateMatrixWorld()
-  for(const obj of world.children){
+  for(const obj of courseSurfaces(world)){
     if(cache.has(obj)){
       parts.push(cache.get(obj))
       continue

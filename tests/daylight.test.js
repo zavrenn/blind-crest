@@ -57,3 +57,26 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
   const uv=sunFilter.toMap.value
   assert.ok(Math.abs(eye.z*uv.y+uv.w-.5)<1e-6)
 })
+
+test('a survey cannot bring back buffers from a section removed between batches',()=>{
+  const world=new T.Group(),first=new T.Group(),last=new T.Group(),eye=new T.Vector3()
+  const shape=new T.BoxGeometry(),retired=new T.BoxGeometry()
+  shape.computeBoundingBox()
+  retired.computeBoundingBox()
+  world.add(first,last)
+  for(let i=0;i<65;i++)first.add(new T.Mesh(shape))
+  last.add(new T.Mesh(retired))
+  let count=0
+  const light=survey({
+    setRenderTarget(){},
+    render(scene){count+=scene.children.filter(m=>m.geometry===retired).length}
+  },new T.Texture())
+  light(world,eye,0)
+  assert.equal(count,2)
+  eye.z=200
+  light(world,eye,.02)
+  world.remove(last)
+  world.userData.surfaces=null
+  for(let i=0;i<5;i++)light(world,eye,.02)
+  assert.equal(count,2)
+})

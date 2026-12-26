@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {color,vec,TAU} from './geometry.js'
 import {rng,mix} from './track.js'
+import {courseSurfaces} from './culling.js'
 
 const up=new T.Vector3(0,1,0),eye=new T.Vector3()
 const offset=(az,length,rise)=>new T.Vector3(Math.cos(az)*length,rise,Math.sin(az)*length)
@@ -220,7 +221,7 @@ export function canopies(scene){
       camera.updateMatrixWorld()
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       for(const mesh of group.children)mesh.count=0
-      for(const tree of world.children){
+      for(const tree of courseSurfaces(world)){
         const g=tree.geometry
         if(!tree.visible||!g.userData.shared||g.userData.branches)continue
         sources.push(tree)

@@ -30,6 +30,9 @@ export function buildSection(from,{heights,finishes}){
   audience(section,batch,from,to,heights)
   for(const [name,b] of Object.entries(batch)){
     const geometry=b.geometry()
+    // Painted fittings only use the vertex colour. Their many small
+    // faces would otherwise carry a second, unused coordinate buffer.
+    if(name==='trim')geometry?.deleteAttribute('uv')
     if(b.heights&&geometry)geometry.setAttribute('wallHeight',new T.Float32BufferAttribute(b.heights,1))
     section.add(name,geometry)
   }

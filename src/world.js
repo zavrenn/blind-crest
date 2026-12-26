@@ -39,9 +39,13 @@ function lookAhead(survey){
     }
   }
   return {
+    get upcoming(){return ready.get(wanted[0])},
     prepare(ids){
       wanted=ids
-      for(const id of ready.keys())if(!wanted.includes(id))ready.delete(id)
+      for(const [id,data] of ready)if(!wanted.includes(id)){
+        for(const part of data.meshes)part.mesh?.geometry.dispose()
+        ready.delete(id)
+      }
       request()
     },
     async prime(ids){
@@ -77,6 +81,32 @@ function assemble(part,materials){
   return mesh
 }
 
+// A zero-length draw binds the real index and vertex buffers without
+// shading the mesh. Send the next worker result one mesh at a time,
+// before the first visible frame or a lighting pass needs the section.
+export function stageSection(renderer,materials){
+  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+  const camera=new T.OrthographicCamera()
+  const proxy=new T.Mesh(undefined,new T.MeshDepthMaterial())
+  proxy.frustumCulled=false
+  return data=>{
+    if(!data)return
+    const part=data.meshes.find(p=>!p.mesh)
+    if(!part)return
+    part.mesh=assemble(part,materials)
+    const g=part.mesh.geometry
+    proxy.geometry=g
+    g.setDrawRange(0,0)
+    const last=renderer.getRenderTarget()
+    renderer.setRenderTarget(target)
+    try{renderer.render(proxy,camera)}
+    finally{
+      renderer.setRenderTarget(last)
+      g.setDrawRange(0,Infinity)
+    }
+  }
+}
+
 export async function mountainCourse(world,moving,maps,frontages,renderer){
   const meeting=raceDay()
   const trees=vegetation(maps,renderer)
@@ -84,17 +114,17 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   const road=landscape(maps,hills.cover),town=village(maps,frontages),crowd=spectators()
   const materials={...town,...crowd,...meeting,...road,...trees.materials}
   const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
+  const stage=stageSection(renderer,materials)
   const sections=new Map()
   world.userData.revision=0
   function build(from){
     const section=new T.Group()
     const {meshes:parts,ridges,marshal,grove}=stream.take(from)
-    for(const part of parts)section.add(assemble(part,materials))
+    for(const part of parts)section.add(part.mesh??assemble(part,materials))
     const wave=marshal&&chequeredFlag(section,marshal.grip,marshal.s)
     trees.build(section,grove)
-    const meshes=section.children.slice()
-    for(const obj of meshes)world.add(obj)
-    sections.set(from,{meshes,ridges,wave})
+    world.add(section)
+    sections.set(from,{section,ridges,wave})
   }
   let centre=-Infinity
   function windowAt(s){
@@ -113,19 +143,19 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   function load(s){
     hills.update(s)
     const next=Math.floor(s/size)*size
-    if(next===centre)return
+    if(next===centre)return stage(stream.upcoming)
     centre=next
     const keep=windowAt(s)
-    for(const [id,{meshes}] of sections){
+    for(const [id,{section}] of sections){
       if(keep.has(id))continue
-      for(const obj of meshes){
-        world.remove(obj)
-        if(!obj.geometry.userData.shared)obj.geometry.dispose()
-      }
+      world.remove(section)
+      for(const obj of section.children)if(!obj.geometry.userData.shared)obj.geometry.dispose()
       sections.delete(id)
     }
     for(const id of keep)if(!sections.has(id))build(id)
     stream.prepare([station(centre+14*size),station(centre+15*size)])
+    // Discard the old visibility list as a unit with the section.
+    world.userData.surfaces=null
     world.userData.ridges=Array.from(sections.values()).flatMap(part=>part.ridges)
     world.userData.revision++
   }

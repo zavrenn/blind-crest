@@ -8,6 +8,7 @@ import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain} f
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
+import {stageSection} from '../src/world.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
@@ -89,6 +90,34 @@ function transfer(from){
   assert.ok(data.meshes.every(m=>!m.index.byteLength&&m.attributes.every(([,a])=>!a.byteLength)))
   return packet
 }
+
+test('preparing the next sector binds one mesh per frame without exposing a partial draw',()=>{
+  const data=transfer(1280),original={},seen=[]
+  const renderer={
+    target:original,
+    getRenderTarget(){return this.target},
+    setRenderTarget(target){this.target=target},
+    render({geometry}){
+      assert.notEqual(this.target,original)
+      assert.equal(geometry.drawRange.count,0)
+      seen.push(geometry)
+    }
+  }
+  const stage=stageSection(renderer,{})
+  stage()
+  for(const [i,part] of data.meshes.entries()){
+    stage(data)
+    assert.equal(seen.length,i+1)
+    const g=part.mesh.geometry
+    assert.equal(g,seen[i])
+    assert.equal(g.index.array,part.index)
+    assert.equal(g.drawRange.count,Infinity)
+    assert.equal(renderer.target,original)
+    if(part.name==='trim')assert.ok(!g.hasAttribute('uv'))
+  }
+  stage(data)
+  assert.equal(seen.length,data.meshes.length)
+})
 
 test('the pit boards end on the exit post and the lettering spans complete bays',()=>{
   const {meshes}=transfer(160)
