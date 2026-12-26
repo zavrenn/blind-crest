@@ -190,7 +190,11 @@ export function wall(section,side,start,end,high){
         const half=x=>Math.sign(x)*Math.abs(x)**shape*rand(.891,1.108)
         arc.push([half(Math.cos(a)),half(Math.sin(a))])
       }
-      for(let band=0;band<4;band++){
+      // The continuous wall core hides the backs of bedded stones.
+      // Keep the exposed ends and upper courses in the round. Consume
+      // the same quarry variations so the face of every stone is fixed.
+      const enclosed=!endFace&&high+.12<.93*top(s)
+      for(let band=0;band<(enclosed?3:4);band++){
         const base=startIndex+1+band*count
         for(let j=0;j<count;j++){
           const [f,h]=arc[j]
@@ -203,8 +207,12 @@ export function wall(section,side,start,end,high){
           else b.index.push(a-count,a,c,a-count,c,c-count)
         }
       }
-      const rear=startIndex+1+count*3
-      for(let j=1;j<count-1;j++)b.index.push(rear,rear+j+1,rear+j)
+      if(enclosed){
+        for(let j=0;j<count*3;j++)random()
+      }else{
+        const rear=startIndex+1+count*3
+        for(let j=1;j<count-1;j++)b.index.push(rear,rear+j+1,rear+j)
+      }
       prev=next
     }
   }
