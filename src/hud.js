@@ -8,6 +8,14 @@ const arrows=[
   'M10 41V20Q10 8 21 8Q27 8 31 14L39 26 M26 23L39 26L41 13',
   'M10 41V19A13 13 0 0 1 36 19V35 M27 26L36 35L45 26'
 ]
+function direction(corner,svg){
+  const type=corner.angle>2.65?3:corner.angle>1.74?2:corner.angle>.75?1:0
+  svg.firstElementChild.setAttribute('d',arrows[type])
+  svg.style.transform='scaleX('+corner.side+')'
+  const shape=type===3?'Hairpin ':type===2?'Tight ':type===0&&corner.entry>=40?'Fast ':''
+  return shape+(corner.side<0?'left':'right')
+}
+const speedText=corner=>String(5*Math.round(corner.entry*3.6/5))
 export function assistSettings(dialog){
   const values={}
   for(const box of dialog.querySelectorAll('input')){
@@ -54,14 +62,16 @@ export function raceTiming(race){
     const front=leading?p:next,back=leading?next:p
     const {at}=marks.get(front)
     const m=Math.floor(back.s)
-    // The rolling grid or a development seek can precede our first mark.
-    let gap=(front.s-back.s)/Math.max(1,front.v)
-    if(front.s>back.s&&Number.isFinite(at[m])){
+    // On the grid no rider has passed the other bike's position yet.
+    // Keep the interval in metres until the first shared timing mark.
+    const metres=!Number.isFinite(at[m])
+    let gap=front.s-back.s
+    if(gap>0&&!metres){
       const end=front.s>=m+1?at[m+1]:time
       const fraction=(back.s-m)/Math.min(1,front.s-m)
       gap=time-at[m]-(end-at[m])*fraction
     }
-    return {number:next.number,leading,gap:Math.max(0,gap),left,right}
+    return {number:next.number,leading,gap:Math.max(0,gap),metres,left,right}
   }
 }
 
@@ -73,15 +83,16 @@ export function clockText(seconds){
 export function createHUD(root,assist){
   const find=selector=>root.querySelector(selector)
   const position=find('.position'),place=find('.place'),total=find('.total')
-  const target=find('.target'),gap=find('.interval')
+  const target=find('.target'),gap=find('.interval'),unit=find('.unit')
   const clock=find('.seconds'),fraction=find('.fraction')
   const left=find('.left'),right=find('.right')
   const mini=find('.mini'),map=find('canvas'),preview=find('.preview')
-  const sign=find('.preview svg'),arrow=find('.preview path'),bend=find('.bend')
+  const sign=find('.preview svg'),bend=find('.bend')
+  const linked=find('.linked'),thenSign=find('.linked svg'),thenSpeed=find('.linked b')
   const name=find('.bend b'),distance=find('.bend span'),entry=find('.entry'),targetSpeed=find('.entry b')
   const slow=find('.slow'),tip=find('.tip'),drive=find('.drive')
   const instruments=find('.instruments'),speed=find('.speed'),gear=find('.gear'),progress=find('.progress')
-  let current,sample,lastCorner,mapWidth
+  let current,sample,lastCorner,lastLink,mapWidth,markers
   // The map follows the viewport. Measuring it after changing the race
   // clock would force a synchronous layout on every display frame.
   new ResizeObserver(([entry])=>{
@@ -93,6 +104,7 @@ export function createHUD(root,assist){
   return (race,history)=>{
     if(current!==race){
       current=race
+      markers=undefined
       sample=history??raceTiming(race)
       position.hidden=!!race.practice
       text(total,'/ '+race.riders.length)
@@ -103,7 +115,8 @@ export function createHUD(root,assist){
       text(place,String(race.player.position))
       text(target,'#'+info.number+(info.leading?' behind':' ahead'))
       if(target.dataset.number!==String(info.number))target.dataset.number=info.number
-      text(gap,info.gap.toFixed(3))
+      text(gap,info.gap.toFixed(info.metres?1:3))
+      text(unit,info.metres?'m':'s')
     }
     const time=clockText(race.time-(race.gateTime??0))
     text(clock,time.slice(0,-4))
@@ -117,18 +130,22 @@ export function createHUD(root,assist){
     text(speed,String(Math.round(p.v*3.6)))
     text(gear,String(p.gear))
     mini.hidden=!assist.map
-    if(assist.map)drawMini(map,race,assist.preview&&corner,mapWidth)
+    if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers)
     const showEntry=assist.entry&&corner&&p.s<=corner.apex
     preview.hidden=!corner||!assist.preview&&!showEntry
     if(!preview.hidden){
       if(lastCorner!==corner){
-        const type=corner.angle>2.65?3:corner.angle>1.74?2:corner.angle>.75?1:0
-        text(name,['Fast ','','Tight ','Hairpin '][type]+(corner.side<0?'left':'right'))
-        arrow.setAttribute('d',arrows[type])
-        sign.style.transform='scaleX('+corner.side+')'
-        text(targetSpeed,String(5*Math.round(corner.entry*3.6/5)))
+        text(name,direction(corner,sign))
+        text(targetSpeed,speedText(corner))
         lastCorner=corner
       }
+      linked.hidden=!assist.preview||!g.linked
+      if(!linked.hidden&&lastLink!==g.linked){
+        thenSign.setAttribute('aria-label',direction(g.linked,thenSign))
+        text(thenSpeed,speedText(g.linked))
+        lastLink=g.linked
+      }
+      thenSpeed.hidden=!assist.entry
       sign.toggleAttribute('hidden',!assist.preview)
       bend.hidden=!assist.preview
       entry.hidden=!showEntry

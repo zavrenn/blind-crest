@@ -2,12 +2,27 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {referenceLap} from '../src/review.js'
 import {clockText,raceTiming} from '../src/hud.js'
-import {newRace,rollingStart,rollIn,step,referenceInput} from '../src/race.js'
+import {newRace,standingStart,rollingStart,rollIn,step,referenceInput} from '../src/race.js'
 
 test('the race clock carries rounded milliseconds into the next minute',()=>{
   assert.equal(clockText(-.5),'0:00.000')
   assert.equal(clockText(6.0123),'0:06.012')
   assert.equal(clockText(59.9998),'1:00.000')
+})
+
+test('the standing grid reports physical separation until there is a measured time interval',()=>{
+  const r=standingStart(),read=raceTiming(r)
+  const grid=read()
+  assert.equal(grid.metres,true)
+  assert.equal(grid.number,8)
+  assert.equal(grid.gap,r.rivals[1].s-r.player.s)
+  r.time=0
+  read()
+  r.time=1
+  for(const b of r.riders)b.s+=5
+  const moving=read()
+  assert.equal(moving.metres,false)
+  assert.ok(Math.abs(moving.gap-grid.gap/5)<1e-6)
 })
 
 test('the gap uses the time the next rider passed our position, even if we stop',()=>{

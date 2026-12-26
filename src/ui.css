@@ -236,11 +236,15 @@ body[data-pad] #skip kbd::before{content:'A';font-size:14px}
 }
 .preview{gap:.7em;padding:.48em .84em;min-height:3.35em}
 .preview svg{width:2.13em;height:2.13em;stroke:#e0ff34;stroke-linecap:round;stroke-linejoin:round;stroke-width:5.2;fill:none}
-.bend,.entry{display:grid;gap:.18em;line-height:1;transform:skew(10deg)}
+.bend,.entry,.linked{display:grid;gap:.18em;line-height:1;transform:skew(10deg)}
 .bend{min-width:5.45em}
-.bend b,.entry span{font-size:max(10px,.7em);letter-spacing:.085em;color:#d6dee5}
+.bend b,.entry span,.linked span{font-size:max(10px,.7em);letter-spacing:.085em;color:#d6dee5}
 .bend span,.entry b{font-size:1.37em;font-weight:900}
-.bend:not([hidden])+.entry{border-left:1px solid #ffffff40;padding-left:.83em}
+.bend:not([hidden])+.entry,.linked{border-left:1px solid #ffffff40;padding-left:.83em}
+.linked{grid-template-columns:auto auto;align-items:center;column-gap:.32em}
+.linked span{grid-column:1/-1}
+.linked svg{width:1.32em;height:1.32em;stroke:white}
+.linked b{grid-column:2;font-size:1.09em}
 .entry b{color:#e0ff34}
 .entry b::after{content:' km/h';color:white;font-size:.47em}
 .signals{display:flex;gap:.27em;font-size:.9em;letter-spacing:.055em}

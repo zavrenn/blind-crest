@@ -65,11 +65,52 @@ function dot(c,x,y,color,r=5){
   c.stroke()
 }
 
-export function drawMini(canvas,race,corner,width){
+// Keep the measured position at the end of each leader. Move only
+// overlapping symbols, sharing the displacement between the two bikes.
+export function miniMarkers(race,{locate,zoom},previous){
+  const markers=[]
+  const dt=race.time-previous?.time
+  const keep=dt>=0&&dt<.18?Math.exp(-12*dt):0
+  for(const b of race.rivals){
+    if(Math.abs(b.s-race.player.s)*zoom>230)continue
+    const [x,y]=locate(b.s,b.x)
+    const old=keep&&previous.markers.find(m=>m.number===b.number)
+    // Relax only the leaders. The road, bikes and camera follow the
+    // current simulation tick even when a group is tightly packed.
+    const u=old?x+keep*(old.u-old.x):x,v=old?y+keep*(old.v-old.y):y
+    markers.push({number:b.number,x,y,u,v})
+  }
+  for(let pass=0;pass<8;pass++){
+    let moved=false
+    for(let i=0;i<markers.length;i++){
+      const a=markers[i]
+      for(let j=0;j<i;j++){
+        const b=markers[j],dx=a.u-b.u,dy=a.v-b.v
+        const d=Math.hypot(dx,dy)
+        if(d>=13)continue
+        const scale=.5*(13-d)/(d||1)
+        const x=d?dx*scale:6.5,y=dy*scale
+        a.u+=x;a.v+=y;b.u-=x;b.v-=y
+        moved=true
+      }
+      // The player's arrow is longer along the direction of travel.
+      const x=a.u-100,y=a.v-134,d=Math.hypot(x/17,y/23)
+      if(d>=1)continue
+      a.u=100+(d?x/d:17)
+      a.v=134+(d?y/d:0)
+      moved=true
+    }
+    if(!moved)break
+  }
+  return {markers,time:race.time}
+}
+
+export function drawMini(canvas,race,corner,width,previous){
   const c=context(canvas,200,width),p=race.player
-  const {zoom,locate}=ridingMap(p)
+  const view=ridingMap(p),{zoom,locate}=view
   const before=new Path2D(),after=new Path2D(),bend=new Path2D()
-  after.moveTo(100,134)
+  const join=locate(p.s)
+  after.moveTo(...join)
   const range=230/zoom
   const start=Math.floor((p.s-range)/4)*4
   for(let s=start;s<p.s+range;s+=4){
@@ -78,34 +119,26 @@ export function drawMini(canvas,race,corner,width){
     else after.lineTo(x,y)
     if(corner&&s>=corner.turn&&s<=corner.exit)bend.lineTo(x,y)
   }
-  before.lineTo(100,134)
+  before.lineTo(...join)
   stroke(c,before,ink,9)
   stroke(c,after,ink,9)
   stroke(c,before,'#80909d',5)
   stroke(c,after,'#fff',5)
   if(corner)stroke(c,bend,paint[0],5)
-  // The rider dots stay on the surveyed surface. Short leaders separate
-  // close opponents whose gaps project to less than a marker diameter.
-  const lanes=[-Infinity,-Infinity]
-  for(const b of race.rivals){
-    if(Math.abs(b.s-p.s)>range)continue
-    const [x,y]=locate(b.s,b.x)
-    if(Math.abs(x-100)<16&&Math.abs(y-134)<23){
-      const side=b.x<p.x?-1:1,lane=side<0?0:1
-      const at=Math.max(lanes[lane]+13,y)
-      lanes[lane]=at
-      const marker=100+side*24
-      const stem=new Path2D()
-      stem.moveTo(x,y);stem.lineTo(marker,at)
-      stroke(c,stem,ink,4)
-      stroke(c,stem,paint[b.number],2)
-      dot(c,marker,at,paint[b.number])
-    }else dot(c,x,y,paint[b.number])
+  const layout=miniMarkers(race,view,previous),{markers}=layout
+  for(const {x,y,u,v,number} of markers){
+    if((x-u)**2+(y-v)**2<25)continue
+    const stem=new Path2D()
+    stem.moveTo(x,y);stem.lineTo(u,v)
+    stroke(c,stem,ink,4)
+    stroke(c,stem,paint[number],2)
   }
+  for(const {u,v,number} of markers)dot(c,u,v,paint[number])
   const arrow=new Path2D('M100 120 L109 144 L100 140 L91 144 Z')
   stroke(c,arrow,ink,5)
   c.fillStyle=paint[0]
   c.fill(arrow)
+  return layout
 }
 
 export function drawCourse(canvas,race,section){

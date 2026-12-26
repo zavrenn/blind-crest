@@ -48,7 +48,8 @@ export function cornerIndex(s){
 // Include approach grade, control response and the grip spent on lean.
 export function guidance(p){
   const {s,v}=p,i=cornerIndex(s)
-  let corner=corners[i],brakeFor,margin=Infinity
+  const current=corners[i]
+  let brakeFor,margin=Infinity
   for(let j=i;j<corners.length;j++){
     const c=corners[j]
     if(c.turn>s+600)break
@@ -57,22 +58,33 @@ export function guidance(p){
     const decel=11.65+9.81*slope-2.1*smooth(.47,1,Math.abs(p.lean))
     for(const target of [c.turn,c.apex]){
       const limit=target===c.turn?c.entry:c.minimum
-      if(target<s||v<limit+1.2||s>c.turn&&v<limit*1.3)continue
+      // The apex can be much slower than the entry. A rider already
+      // following the speed profile shouldn't get a second brake call
+      // halfway through rolling the bike onto its side.
+      if(target<s||v<limit+1.2||s>c.turn&&v<Math.max(limit*1.3,pace(s)))continue
       const room=target-s-(v*v-limit*limit)/(2*decel)-v*.32
       if(room<margin){brakeFor=c;margin=room}
     }
   }
   const brake=brakeFor&&margin<=v*.14*p.brake&&!p.air
+  const prepare=!brake&&!!brakeFor&&s<brakeFor.turn&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air
+  // Read linked bends as a pair. Hand off at the first apex so the
+  // rider has time to change direction while still on the exit line.
+  const next=corners[i+1]
+  const reach=Math.max(185,v*7.3)
+  const handoff=next&&s>=current.apex&&next.turn-s<reach
+  const corner=handoff?next:current
+  const following=corners[i+(handoff?2:1)]
   const turning=corner&&s>=corner.turn-v*.32&&s<corner.apex
-  if(brakeFor&&margin<v*.9&&!turning)corner=brakeFor
   const distance=corner?corner.turn-s:Infinity
-  const preview=distance<Math.max(185,v*7.3)&&corner
-  const opening=corner&&s>=corner.apex&&s<corner.exit&&pace(s+v*.4)>pace(s)
-  const accelerate=opening&&!p.air&&!brake&&margin>v*.8&&p.brake<.2&&
+  const preview=distance<reach&&corner
+  const linked=preview&&following&&following.turn-corner.apex<following.entry*2.4&&
+    distance<Math.max(65,corner.entry*3.4)&&following
+  const opening=current&&s>=current.apex&&s<current.exit&&pace(s+v*.4)>pace(s)
+  const accelerate=opening&&!turning&&!p.air&&!brake&&!prepare&&margin>v*1.2&&p.brake<.2&&
     Math.abs(p.lean)<1&&p.scrub<.45&&v<pace(s+v*.35)*.97&&p.gas<.85&&
     Math.abs(p.x+.55*p.vx)<width(s+.55*v)-.65
   const turn=turning&&v>2&&!p.air
-  return {preview,distance,brake:!!brake,turn:turn?corner.side:0,accelerate:!!accelerate,
-    prepare:!brake&&!!brakeFor&&s<brakeFor.turn&&margin<v*1.2&&margin>0&&v>8&&p.brake<.15&&!p.air,
+  return {preview,linked,distance,prepare,brake:!!brake,turn:turn?corner.side:0,accelerate:!!accelerate,
     pressure:brake?clamp(.28-margin/Math.max(5,v*.65)):0}
 }

@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {corners,guidance} from '../src/course/guidance.js'
-import {mapPoint,nearestStation,ridingMap} from '../src/course-map.js'
-import {practiceStart,rollIn,step} from '../src/race.js'
+import {mapPoint,miniMarkers,nearestStation,ridingMap} from '../src/course-map.js'
+import {gridTo,practiceStart,referenceInput,rollIn,standingStart,step} from '../src/race.js'
 import {FINISH} from '../src/track.js'
 
 test('the rotating map holds the bike at the origin and projects lateral offsets across the course',()=>{
@@ -16,6 +16,27 @@ test('the rotating map holds the bike at the origin and projects lateral offsets
   const view=(v,vx=0)=>ridingMap({s:0,x:0,v,vx})
   assert.ok(view(10).zoom>view(45).zoom&&view(45).zoom>view(80).zoom)
   assert.ok(view(45,4).locate(5)[0]<view(45).locate(5)[0])
+})
+
+test('the pack stays legible through the launch and first passes without swapping marker positions',()=>{
+  const race=standingStart()
+  gridTo(race,0,1)
+  let previous
+  while(race.player.s<650){
+    const view=ridingMap(race.player)
+    const layout=miniMarkers(race,view,previous)
+    assert.equal(layout.markers.length,3)
+    for(const [i,a] of layout.markers.entries()){
+      const b=race.rivals[i]
+      assert.deepEqual([a.x,a.y],view.locate(b.s,b.x))
+      assert.ok(Math.hypot((a.u-100)/17,(a.v-134)/23)>.99)
+      for(const m of layout.markers.slice(i+1))assert.ok(Math.hypot(a.u-m.u,a.v-m.v)>12)
+      const old=previous?.markers[i]
+      if(old)assert.ok(Math.hypot(a.u-old.u,a.v-old.v)<3)
+    }
+    previous=layout
+    for(let j=0;j<6;j++)step(race,referenceInput(race,.94))
+  }
 })
 
 test('the full map follows the survey, including the hairpin and final approach',()=>{
@@ -52,6 +73,24 @@ test('braking responds to actual approach speed and waits for tyre contact',()=>
   assert.equal(guidance(exit).accelerate,true)
   assert.equal(guidance({...exit,scrub:.9}).accelerate,false)
   assert.equal(guidance({...exit,x:-4,vx:-4}).accelerate,false)
+})
+
+test('linked bends are visible before the first apex and take over in riding order',()=>{
+  for(let i=1;i<corners.length;i++){
+    const a=corners[i-1],b=corners[i]
+    const p={v:b.entry,lean:.3,brake:0,x:0,vx:0,scrub:0,gas:0}
+    const notice=guidance({...p,s:b.turn-1.5*b.entry})
+    assert.ok(notice.preview===b||notice.linked===b,'missing preview at '+b.turn)
+    if(b.turn-a.apex>=b.entry*2.4)continue
+    const approaching=guidance({...p,s:a.apex-1})
+    assert.equal(approaching.preview,a)
+    assert.equal(approaching.linked,b)
+    for(let s=a.apex;s<=b.turn;s++){
+      const cue=guidance({...p,s})
+      assert.equal(cue.preview,b)
+      if(cue.turn||cue.brake||cue.prepare)assert.ok(!cue.accelerate)
+    }
+  }
 })
 
 test('a successful practice run gets a single warning, brake, turn and exit in order',()=>{

@@ -37,7 +37,7 @@
   <div id="hud" role="group" aria-label="Race HUD">
     <div class="position">
       <div class="rank" aria-label="Position"><strong class="place"></strong><span class="total"></span></div>
-      <div class="split"><span class="target"></span><span><b class="interval"></b> s</span></div>
+      <div class="split"><span class="target"></span><span><b class="interval"></b> <span class="unit"></span></span></div>
     </div>
     <div class="clock" role="timer" aria-label="Elapsed time">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
@@ -51,6 +51,7 @@
         <svg viewBox="0 0 48 48" aria-hidden="true"><path/></svg>
         <div class="bend"><b></b><span></span></div>
         <div class="entry"><span>ENTRY</span><b></b></div>
+        <div class="linked" hidden><span>Then</span><svg viewBox="0 0 48 48" role="img"><path/></svg><b></b></div>
       </div>
       <div class="signals"><b class="slow" hidden></b><b class="tip" hidden></b><b class="drive" hidden>Accelerate</b></div>
     </div>
