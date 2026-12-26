@@ -4,13 +4,45 @@ import {readFileSync} from 'node:fs'
 import {roadCoordinates} from '../src/course/survey.js'
 import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance} from '../src/track.js'
 import {houseSite} from '../src/village.js'
-import {terrainHeight,landCover,ground,landPoint,fieldElevation} from '../src/terrain.js'
+import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
+
+test('terrain arrives a tile at a time before the rider needs it, including after a practice jump',()=>{
+  const live=new Set()
+  let builds=0
+  const update=streamTerrain({
+    add:tile=>live.add(tile.key),
+    remove:tile=>live.delete(tile.key)
+  },(i,j)=>{
+    builds++
+    return {key:i+j*32,traverse(){}}
+  })
+  function check(s){
+    const [east,,south]=point(s)
+    const x=Math.floor((east+15360)/1024),z=Math.floor((south+22528)/1024)
+    for(let i=x-5;i<=x+5;i++)for(let j=z-5;j<=z+5;j++){
+      if(i>=0&&i<26&&j>=0&&j<28)assert.ok(live.has(i+j*32),'missing tile at '+s)
+    }
+    assert.ok(live.size<=144)
+  }
+  update(0)
+  check(0)
+  for(let s=5;s<FINISH;s+=5){
+    builds=0
+    update(s)
+    assert.ok(builds<=1)
+    if(s%50===0)check(s)
+  }
+  for(const s of [2800,44400,21000,62]){
+    update(s)
+    check(s)
+  }
+})
 
 test('the land cover grid lines up with the height map from northwest to southeast',async()=>{
   const file=readFileSync(new URL('../public/landcover.bin',import.meta.url))

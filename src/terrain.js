@@ -234,6 +234,47 @@ export function fieldColours(shader,cover){
   `+shader.fragmentShader
 }
 
+const span=32,wavelength=span*step
+
+// The helmet can see five tiles in any direction. Begin the next row
+// another quarter tile (256 m) out, one mesh per frame. A jump into
+// practice needs the entire new view before the first frame is shown.
+export function streamTerrain(scene,tile){
+  const tiles=new Map(),pending=[]
+  let previous=-Infinity,left,right,top,bottom
+  return s=>{
+    const [east,,south]=position(s,0,0)
+    const x=(east-west)/wavelength,z=(south-north)/wavelength
+    const l=Math.floor(x-5.25),r=Math.floor(x+5.25)
+    const t=Math.floor(z-5.25),b=Math.floor(z+5.25)
+    const jump=Math.abs(previous-s)>128
+    previous=s
+    if(left!==l||right!==r||top!==t||bottom!==b){
+      left=l;right=r;top=t;bottom=b
+      pending.length=0
+      const keep=new Set()
+      for(let i=l;i<=r;i++)for(let j=t;j<=b;j++){
+        if(i<0||j<0||(i+1)*span>=columns||(j+1)*span>=rows)continue
+        const key=i+j*columns
+        keep.add(key)
+        if(!tiles.has(key))pending.push({i,j,key})
+      }
+      for(const [key,obj] of tiles)if(!keep.has(key)){
+        scene.remove(obj)
+        obj.traverse(part=>part.geometry.dispose())
+        tiles.delete(key)
+      }
+    }
+    while(pending.length){
+      const {i,j,key}=pending.pop()
+      const mesh=tile(i,j)
+      scene.add(mesh)
+      tiles.set(key,mesh)
+      if(!jump)break
+    }
+  }
+}
+
 export async function terrain(scene,maps,clock,branches){
   const [response,cover,fields]=await Promise.all([
     fetch('/terrain.bin'),fetch('/landcover.bin').then(landCover),fetch('/pasture.bin').then(fieldRows)
@@ -261,8 +302,6 @@ export async function terrain(scene,maps,clock,branches){
     `)
   }
   const height=fieldElevation(heights)
-  const tiles=new Map(),span=32
-  const wavelength=span*step
   function tile(col,row){
     const mesh=new T.Mesh(grid(span,span,(b,u,v,j,i)=>{
       const a=col*span+j,c=(row+1)*span-i
@@ -279,27 +318,8 @@ export async function terrain(scene,maps,clock,branches){
       mesh.add(hedge)
     }
     mesh.matrixAutoUpdate=false
-    scene.add(mesh)
     return mesh
   }
   scene.add(ocean(clock,maps.sky))
-  let last=-1
-  function update(eye){
-    const x=Math.floor((eye.x-west)/wavelength),z=Math.floor((eye.z-north)/wavelength)
-    if(x+z*columns===last)return
-    last=x+z*columns
-    const keep=new Set()
-    for(let a=x-5;a<=x+5;a++)for(let b=z-5;b<=z+5;b++){
-      if(a<0||b<0||(a+1)*span>=columns||(b+1)*span>=rows)continue
-      const key=a+b*columns
-      keep.add(key)
-      if(!tiles.has(key))tiles.set(key,tile(a,b))
-    }
-    for(const [key,obj] of tiles)if(!keep.has(key)){
-      scene.remove(obj)
-      obj.traverse(part=>part.geometry.dispose())
-      tiles.delete(key)
-    }
-  }
-  return {heights,cover,update}
+  return {heights,cover,update:streamTerrain(scene,tile)}
 }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {FINISH,station,point} from './track.js'
+import {FINISH,station} from './track.js'
 import {terrain} from './terrain.js'
 import {landscape} from './landscape.js'
 import {village} from './village.js'
@@ -85,7 +85,6 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   const materials={...town,...crowd,...meeting,...road,...trees.materials}
   const stream=lookAhead({finishes:Object.keys(town),heights:hills.heights})
   const sections=new Map()
-  const eye=new T.Vector3()
   world.userData.revision=0
   function build(from){
     const section=new T.Group()
@@ -112,7 +111,7 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     if(missing.length)return stream.prime(missing)
   }
   function load(s){
-    hills.update(eye.fromArray(point(s)))
+    hills.update(s)
     const next=Math.floor(s/size)*size
     if(next===centre)return
     centre=next
