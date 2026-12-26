@@ -877,14 +877,28 @@ export function step(race, input, dt=STEP) {
   race.offTime=outside>0?race.offTime+dt*p.verge:0
   const margin=urban(p.s)?.17:.85
   if(outside>margin||race.offTime>.9||outside>-1.57&&hitsRoadside(race,outside))race.result='Off course'
-  if(start>=CREST&&start<TURN_IN&&input.brake>.12)race.brakeAt??=start
-  if(start<TURN_IN&&p.s>=TURN_IN)race.entrySpeed=speed+(p.v-speed)*(TURN_IN-start)/(p.s-start)
-  if(race.section&&start<race.section.from&&p.s>=race.section.from){
-    race.gateTime=race.time-dt*(p.s-race.section.from)/(p.s-start)
+  if(race.section){
+    const {from,to}=race.section
+    if(start<from&&p.s>=from){
+      race.gateTime=race.time-dt*(p.s-from)/(p.s-start)
+      race.gateSpeed=speed+(p.v-speed)*(from-start)/(p.s-start)
+    }
+    // Measure the same turn-in used by the HUD, even if the rider
+    // switches previews off. Ignore any bends in the flying run-up.
+    const c=corners[cornerIndex(start)]
+    if(c&&c.turn>=from&&c.turn<to&&start<c.turn&&p.s>=c.turn){
+      const v=speed+(p.v-speed)*(c.turn-start)/(p.s-start)
+      race.lastEntry={corner:c,speed:v}
+      if(!race.tightest||c.entry<race.tightest.corner.entry)race.tightest=race.lastEntry
+    }
+  }else{
+    if(start>=CREST&&start<TURN_IN&&input.brake>.12)race.brakeAt??=start
+    if(start<TURN_IN&&p.s>=TURN_IN)race.entrySpeed=speed+(p.v-speed)*(TURN_IN-start)/(p.s-start)
   }
   const end=race.section?.to??BEND_EXIT
   if(race.practice&&p.s>=end&&!race.result){
     race.practiceTime=race.time-dt*(p.s-end)/(p.s-start)-(race.gateTime??0)
+    if(race.section)race.exitSpeed=speed+(p.v-speed)*(end-start)/(p.s-start)
     race.result=race.section?'Section clear':'Bend clear'
   }
   if(p.finish&&!race.result)classify(race,dt)

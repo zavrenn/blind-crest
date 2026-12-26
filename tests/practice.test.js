@@ -97,3 +97,27 @@ test('invalid or reversed practice gates cannot start the simulation',()=>{
     assert.throws(()=>practiceStart({from,to}),RangeError)
   }
 })
+
+test('section feedback uses the measured corner entry, excluding the run-up and roll-out',()=>{
+  function run(from,to,input=referenceInput){
+    const r=practiceStart({from,to})
+    rollIn(r,1)
+    while(!r.result&&r.time<50)step(r,input(r))
+    return r
+  }
+  const clean=run(39000,40200)
+  assert.equal(clean.result,'Section clear')
+  assert.equal(clean.tightest.corner.turn,39428)
+  assert.notEqual(clean.lastEntry,clean.tightest)
+  const report=braking(clean)
+  assert.equal(report,'Left at 39.428 km   /   Entry '+Math.round(clean.tightest.speed*3.6)+' km/h   /   Target 65 km/h')
+  for(let i=0;i<180;i++)rollOut(clean)
+  assert.equal(braking(clean),report)
+  const missed=run(39396,39480,()=>open)
+  assert.equal(missed.result,'Off course')
+  assert.match(feedback(missed),/m into the section.*Brake earlier for the left/)
+  assert.match(braking(missed),/39\.428 km.*Target 65 km\/h/)
+  const midCorner=run(39448,39471)
+  assert.equal(midCorner.lastEntry,undefined)
+  assert.match(braking(midCorner),/^Start \d+ km\/h.*Finish \d+ km\/h$/)
+})

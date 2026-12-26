@@ -15,7 +15,7 @@ function direction(corner,svg){
   const shape=type===3?'Hairpin ':type===2?'Tight ':type===0&&corner.entry>=40?'Fast ':''
   return shape+(corner.side<0?'left':'right')
 }
-const speedText=corner=>String(5*Math.round(corner.entry*3.6/5))
+export const speedText=corner=>String(5*Math.round(corner.entry*3.6/5))
 export function assistSettings(dialog){
   const values={}
   for(const box of dialog.querySelectorAll('input')){

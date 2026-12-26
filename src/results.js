@@ -1,5 +1,5 @@
 import {boards,CREST,BEND_EXIT,TURN_IN} from './track.js'
-import {clockText} from './hud.js'
+import {clockText,speedText} from './hud.js'
 
 const session=new Map()
 
@@ -30,6 +30,18 @@ export function feedback(r){
     const split=Math.abs(r.gap).toFixed(3)
     return clockText(p.finish)+'   /   '+split+' s '+(p.position===1?'ahead of':'behind')+' No. '+r.gapTo
   }
+  if(r.section){
+    const distance=Math.max(0,Math.floor(p.s-r.section.from))+' m into the section   /   '
+    if(r.result==='Contact')return distance+'Leave a bike’s width before pulling alongside.'
+    if(r.lastEntry&&p.s<=r.lastEntry.corner.exit){
+      const {corner,speed}=r.lastEntry
+      const side=corner.side>0?'right':'left'
+      if(speed>corner.entry+2)return distance+'Brake earlier for the '+side+'.'
+      if(p.x*corner.side>0)return distance+'Leave more room at the inside edge.'
+      if(p.s<corner.apex)return distance+'Hold the '+side+' a little longer.'
+    }
+    return distance+'Leave more room on the '+(p.x>0?'right.':'left.')
+  }
   const bend=p.s>CREST&&p.s<=BEND_EXIT+1
   const advice=r.result==='Contact'?'Leave a bike’s width before pulling alongside.':
     bend&&p.s>boards[1]&&(!r.brakeAt||r.brakeAt>=boards[1])?'Brake between the 300 and 250 boards.':
@@ -40,6 +52,16 @@ export function feedback(r){
 }
 
 export function braking(r){
+  if(r.section){
+    const entry=r.practiceTime?r.tightest:r.lastEntry
+    if(entry&&(r.practiceTime||r.player.s<=entry.corner.exit)){
+      const {corner,speed}=entry
+      const turn=(corner.side>0?'Right':'Left')+' at '+(corner.turn/1000).toFixed(3)+' km'
+      return turn+'   /   Entry '+Math.round(speed*3.6)+' km/h   /   Target '+speedText(corner)+' km/h'
+    }
+    if(!r.practiceTime)return ''
+    return 'Start '+Math.round(r.gateSpeed*3.6)+' km/h   /   Finish '+Math.round(r.exitSpeed*3.6)+' km/h'
+  }
   if(r.player.s>BEND_EXIT+1)return ''
   const details=[]
   if(r.brakeAt){
