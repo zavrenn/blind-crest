@@ -88,7 +88,10 @@ export async function textures() {
       const tex=await loader.loadAsync('/textures/'+name+(key.endsWith('Alpha')?'.png':'.jpg'))
       if(!key.endsWith('N') && key!=='relief') tex.colorSpace=T.SRGBColorSpace
       tex.wrapS=tex.wrapT=T.RepeatWrapping
-      tex.anisotropy=12
+      // Turf blends many independently rotated and warped layers.
+      // Long filter footprints on these noise samples blur neighbouring
+      // clumps together. Keep the longer filter on roads and masonry.
+      tex.anisotropy=['grass','lawn','field','cliff'].includes(key)?4:12
       maps[key]=tex
     }
   }))
