@@ -4,6 +4,7 @@ import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, 
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
 import {rollTyres} from './tyres.js'
+import {fullCourse} from './events.js'
 
 export const STEP = 1/180
 const G = 9.81
@@ -53,13 +54,13 @@ export function rollingStart(){
 
 export const GRID_TIME=8
 export const LIGHTS=3
-export function standingStart(){
-  function grid(number,s,x){
-    return {...bike(s,x,0),number,lungs:number,gear:1,rpm:1650,gas:0,power:0,clutch:0,launching:1,
+export function standingStart(event=fullCourse){
+  function grid(number,lead,x){
+    return {...bike(event.from+lead,x,0),number,lungs:number,gear:1,rpm:1650,gas:0,power:0,clutch:0,launching:1,
       posture:.72,tuck:0,foot:1,passSide:0,passTarget:-1,yieldTime:0}
   }
   const r=fieldState(grid(0,0,-.45),[grid(27,4.3,-2.22),grid(8,2.15,1.96),grid(64,7.1,.48)])
-  Object.assign(r,{standing:true,time:-GRID_TIME,look:0,following:0})
+  Object.assign(r,{event,standing:true,time:-GRID_TIME,look:0,following:0})
   helmet(r,0)
   return r
 }
@@ -381,7 +382,7 @@ function suspension(height,speed){
   return Math.max(0,G-rate*height+15000*stop*stop-(damping+1500*stop)*speed)
 }
 
-function travel(b,time,dt,rival=false) {
+function travel(b,race,dt,rival=false) {
   const s=b.s
   const speed=Math.sqrt(Math.max(0,b.v*b.v-b.vx*b.vx))
   // Station already includes the climb. Only the vertical component
@@ -389,7 +390,8 @@ function travel(b,time,dt,rival=false) {
   const rise=grade(s,b.x)
   const horizontal=b.flight>0?Math.sqrt(Math.max(0,speed*speed-b.vy*b.vy)):speed/Math.hypot(1,rise)
   b.s+=horizontal*Math.hypot(1,rise)*dt/Math.max(.25,1-curvature(s)*b.x)
-  if(!b.finish && b.s>=FINISH) b.finish=time+dt*(FINISH-s)/(b.s-s)
+  const finish=race.event?.to??FINISH
+  if(!b.finish && b.s>=finish) b.finish=race.time+dt*(finish-s)/(b.s-s)
   const road=surfaceY(b.s,b.x)
   const slope=grade(b.s,b.x,b.vx/Math.max(1,horizontal))
   const vertical=horizontal*slope
@@ -616,7 +618,8 @@ function entryLine(b,field,style,unload,dt){
 
 // Read a common snapshot before anyone accelerates or steers. The
 // selected side stays locked through overlap to prevent weaving.
-function plan(b,field,dt) {
+function plan(b,race,dt) {
+  const field=race.riders
   const style=styles[b.number],s=b.s
   const {gas,brake}=driveAt(b,style.pace)
   let braking=brake,throttle=gas
@@ -638,7 +641,8 @@ function plan(b,field,dt) {
   }
   const grid=b.number===27?-1.15:b.number===8?1.39:.42
   const path=centre+style.bias+entryLine(b,field,style,unload,dt)
-  let offset=path+(grid-path)*smooth(197,31,s)
+  const distance=s-(race.event?.from??0)
+  let offset=path+(grid-path)*smooth(197,31,distance)
   // Check over the shoulder before crossing back towards the crown.
   // Hold the current side for a closing rider on the exit straight.
   for(const o of field){
@@ -670,7 +674,7 @@ function plan(b,field,dt) {
     const urgency=smooth(3,12,closing)
     const converge=Math.max(0,closing)+Math.max(urgency,o.brake)*clamp(b.accel-o.accel,0,9)*.52
     const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency+.4*hazard)
-    const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&s>185
+    const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&distance>185
     if(!attack&&!committed&&gap>=1.6&&!follow)continue
     const path=o.x+centre-racingLine(o.s)+clamp(.32*(o.vx-o.v*lineSlope(o.s)),-.65,.65)
     const t=clamp((gap-1)/Math.max(1,closing),.22,.8+.6*smooth(9,29,closing))
@@ -756,12 +760,12 @@ function plan(b,field,dt) {
   b.draft=draftFor(b,field)
 }
 
-function ride(b,time,dt){
+function ride(b,race,dt){
   const rival=b.number!==0
-  const holding=rival&&b.launching&&time<styles[b.number].reaction
+  const holding=rival&&b.launching&&race.time<styles[b.number].reaction
   engine(b,holding?styles[b.number].launch:b.drive,b.stop,b.draft,dt,rival,holding)
   steer(b,b.line,dt)
-  travel(b,time,dt,rival)
+  travel(b,race,dt,rival)
 }
 
 // The helmet follows the sprung frame. Share the hang-off position
@@ -859,7 +863,7 @@ export function step(race, input, dt=STEP) {
   for(const b of field)b.lastS=b.s
   for(const b of race.rivals){
     if(b.finish)coast(b,field)
-    else plan(b,field,dt)
+    else plan(b,race,dt)
   }
   p.draft=draftFor(p,field)
   engine(p,input.gas,input.brake,p.draft,dt)
@@ -873,8 +877,8 @@ export function step(race, input, dt=STEP) {
   race.effort=damp(race.effort,effort,effort?12:6,dt)
   const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
   steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
-  travel(p,race.time,dt)
-  for(const b of race.rivals)ride(b,race.time,dt)
+  travel(p,race,dt)
+  for(const b of race.rivals)ride(b,race,dt)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   interactions(race)
@@ -1032,12 +1036,12 @@ export function rollOut(race,dt=STEP){
   for(const b of field){
     b.lastS=b.s
     if(!b.finish&&!race.practice){
-      plan(b,field,dt)
+      plan(b,race,dt)
       continue
     }
     coast(b,field)
   }
-  for(const b of field)ride(b,race.time,dt)
+  for(const b of field)ride(b,race,dt)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   interactions(race)

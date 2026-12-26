@@ -1,11 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {standingStart,gridTo,step,referenceInput,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
+import {standingStart,gridTo,step,rollOut,referenceInput,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
 import {FINISH,width} from '../src/track.js'
+import {events,sprints,sectors,fullCourse} from '../src/events.js'
 
 const full={gas:1,brake:0,steer:0}
-function lights(gas=1){
-  const r=standingStart()
+function lights(gas=1,event){
+  const r=standingStart(event)
   gridTo(r,-LIGHTS,gas)
   gridTo(r,0,gas)
   return r
@@ -61,10 +62,34 @@ test('light throttle can pull away, stop and launch again without stalling',()=>
   assert.ok(p.v>12&&p.foot===0)
 })
 
-test('all four riders complete a close race from rest on the same timing signal',()=>{
-  const r=lights()
+test('six consecutive sprints cover the lap once and pair up into three sectors',()=>{
+  assert.equal(new Set(events.map(e=>e.id)).size,10)
+  assert.equal(sprints.length,6)
+  assert.equal(sectors.length,3)
+  assert.equal(sprints[0].name,'Bray Hill')
+  assert.equal(standingStart().event,fullCourse)
+  assert.equal(fullCourse.id,'standing')
+  for(const series of [sprints,sectors,[fullCourse]]){
+    let end=0
+    for(const e of series){
+      assert.equal(e.from,end)
+      assert.ok(e.to>e.from)
+      end=e.to
+    }
+    assert.equal(end,FINISH)
+  }
+  for(const [i,e] of sectors.entries()){
+    assert.equal(e.from,sprints[i*2].from)
+    assert.equal(e.to,sprints[i*2+1].to)
+  }
+})
+
+for(const event of events)test(event.name+' races four riders from rest to the timing line',()=>{
+  const r=lights(1,event)
+  assert.equal(r.player.s,event.from)
+  assert.ok(r.riders.every(b=>!b.v&&b.s>=event.from&&Math.abs(b.x)<width(b.s)-1))
   let passes=0
-  while(!r.result&&r.time<1200){
+  while(!r.result&&r.time<event.seconds+20){
     const place=r.player.position
     step(r,referenceInput(r,.94))
     if(place!==r.player.position)passes++
@@ -72,7 +97,14 @@ test('all four riders complete a close race from rest on the same timing signal'
     assert.ok(r.riders.every(b=>Math.abs(b.x)<width(b.s)))
   }
   assert.ok(passes>1)
-  assert.ok(r.player.s>=FINISH)
+  assert.ok(r.player.s>=event.to&&r.player.s<event.to+1)
+  assert.ok(r.player.finish<=r.time&&r.player.finish>r.time-STEP)
   assert.equal(r.standings.length,4)
-  assert.ok(r.standings.every(({time},i)=>time>960&&time<1140&&(!i||time>=r.standings[i-1].time)))
+  const [min,max]=event===fullCourse?[960,1140]:sectors.includes(event)?[300,480]:[120,240]
+  assert.ok(r.standings.every(({time},i)=>time>=min&&time<=max&&(!i||time>=r.standings[i-1].time)))
+  assert.ok(Math.abs(r.player.finish-event.seconds)<3)
+  const order=structuredClone(r.standings)
+  for(let i=0;i<4/STEP;i++)rollOut(r)
+  assert.deepEqual(r.standings,order)
+  for(const b of r.riders)assert.deepEqual(order[b.position-1],{number:b.number,time:b.finish})
 })
