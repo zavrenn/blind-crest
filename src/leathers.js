@@ -325,15 +325,22 @@ function updateNormals(g,segments){
   for(let row=0;row<p.length-stride;row+=stride){
     const below=row+stride
     n[below]=n[below+1]=n[below+2]=0
+    // Carry the right edge into the next cell. Both triangles share AC,
+    // so only two new positions and three edge vectors are needed.
+    let ax=p[row],ay=p[row+1],az=p[row+2]
+    let dx=p[below],dy=p[below+1],dz=p[below+2]
     for(let a=row;a<below-3;a+=3){
       const b=a+3,d=a+stride,c=d+3
-      const ax=p[c]-p[b],ay=p[c+1]-p[b+1],az=p[c+2]-p[b+2]
-      const bx=p[a]-p[b],by=p[a+1]-p[b+1],bz=p[a+2]-p[b+2]
-      const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx
+      const bx=p[b],by=p[b+1],bz=p[b+2]
+      const cx=p[c],cy=p[c+1],cz=p[c+2]
+      const abX=ax-bx,abY=ay-by,abZ=az-bz
+      const acX=ax-cx,acY=ay-cy,acZ=az-cz
+      const dcX=dx-cx,dcY=dy-cy,dcZ=dz-cz
+      const x=abY*acZ-abZ*acY,y=abZ*acX-abX*acZ,z=abX*acY-abY*acX
+      const u=dcY*acZ-dcZ*acY,v=dcZ*acX-dcX*acZ,w=dcX*acY-dcY*acX
+      ax=bx;ay=by;az=bz
+      dx=cx;dy=cy;dz=cz
       n[b]+=x;n[b+1]+=y;n[b+2]+=z
-      const dx=p[d]-p[c],dy=p[d+1]-p[c+1],dz=p[d+2]-p[c+2]
-      const cx=p[a]-p[c],cy=p[a+1]-p[c+1],cz=p[a+2]-p[c+2]
-      const u=dy*cz-dz*cy,v=dz*cx-dx*cz,w=dx*cy-dy*cx
       n[a]=Math.fround(n[a]+x)+u
       n[a+1]=Math.fround(n[a+1]+y)+v
       n[a+2]=Math.fround(n[a+2]+z)+w
