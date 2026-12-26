@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {newRace,practiceStart,rollIn,step,STEP} from '../src/race.js'
 import {rollingRadius,rollTyres,tyreDrop} from '../src/tyres.js'
 import {disturb,leaves,perches,wakeState} from '../src/wake.js'
+import {cleared,mountain,paved,width,wooded} from '../src/track.js'
 
 test('tyres flatten under load, roll faster at lean and keep their spin in flight',()=>{
   const b=newRace().player
@@ -59,6 +60,23 @@ test('only a passing bike close to a leaf sets it in motion, once per bike',()=>
   disturb(r,STEP)
   assert.equal(gusts.length,2)
   assert.equal(gusts[1].side,1)
+})
+
+test('woodland drifts stay on the road and can be disturbed after a late practice start',()=>{
+  const drifts=leaves.filter(l=>l.s>1800)
+  assert.ok(drifts.some(l=>l.s>55000))
+  for(const {s,x} of drifts){
+    const side=Math.sign(x)
+    assert.ok(Math.abs(x)<width(s)&&wooded(s,side))
+    assert.ok(!mountain(s)&&!paved(s,side)&&!cleared(s,side))
+  }
+  const leaf=drifts.at(-1),{s,x}=leaf
+  const b={s:s+.1,lastS:s-.1,x,v:56,vx:0,wheelLift:0,nextSite:0,landed:0}
+  const race={elapsed:1,wakes:wakeState(),riders:[b]}
+  disturb(race,STEP)
+  assert.equal(race.wakes.gusts[leaves.indexOf(leaf)].length,1)
+  assert.equal(race.wakes.gusts[0],undefined)
+  assert.deepEqual(race.wakes.launch,[])
 })
 
 test('landing dust requires a loaded, slipping rear tyre and quickly settles',()=>{

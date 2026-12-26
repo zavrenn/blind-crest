@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
+import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
@@ -171,31 +171,6 @@ const avenues=[
   [30254,30349,-1],[30336,30448,1],[30490,30568],[30718,30755,1],[30782,30872],[31082,31240,-1],[31239,31315,-1],[31321,31434],
   [32744,32772,-1],[32789,32844,-1],[32860,32936,-1],[32954,33084,-1]
 ]
-const clearings=[
-  [558,593,1],[584,689,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
-  [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1],
-  [12883,13038,-1],[13248,13355,-1],[13265,13407,1],[14208,14324,-1],
-  [14349,14397,-1],[14649,14733,1],[15534,15663,1],[15889,15961,-1],[15973,16093,1],
-  [16262,16372,-1],[16302,16436,1],[16652,17295],[17462,17556,-1],
-  [17670,17736,-1],[17998,18758,1],[18474,18676,-1],[19162,19274],[19448,19621,-1],
-  [20216,20392,-1],[20447,20602],[20813,20919,-1],[21100,21340,1],[21415,21630,1],
-  [22262,22523],[22667,22866,1],[22898,23173],[22741,22802,-1],
-  [23187,23258],[23269,23367],[23374,23445],[23450,23554,1],[23510,23611,-1],[23661,23761,1],
-  [23835,23945,-1],[23885,23955,1],[24029,24090,1],[24137,24558,-1],
-  [24238,24358,1],[24391,24588,1],[24576,24595,-1],[24606,24621,-1],
-  [24613,24754,1],[24678,24739,-1],[24786,24853,1],[24833,24852,-1],
-  [24955,24986,-1],[24995,25039,1],[25205,25340,-1],[25349,25418,-1],[25509,25585,1],
-  [25837,25987,-1],[25872,26058,1],[26036,26059,-1],[26121,26201,1],
-  [26289,26317,1],[26347,26377,-1],[26392,26585,-1],[26386,26611,1],
-  [26790,26845,-1],[26974,27017,-1],[27051,27091,-1],[27042,27385,1],[27134,27384,-1],
-  [27423,27465,1],[27486,27571,-1],[27496,27582,1],[27600,27832,-1],[27626,27843,1],
-  [27903,27925,1],[27977,28149,1],[27998,28011,-1],[28054,28152,-1],
-  [28244,28367,-1],[28409,28710,-1],[28453,28754,1],
-  [28799,28980,1],[28809,28848,-1],[29089,29167,-1],[29113,29141,1],[29326,29358,-1],[29353,29431,1],
-  [29483,29531,1],[29591,30398,-1],[29674,29718,1],[29772,29799,1],
-  [30259,30336,1],[30401,30480,-1],[30568,30762],[30762,30782,-1],[30876,31078],[31078,31113,1],
-  [31113,31321,1],[31221,31242,-1],[31423,31444,-1],[31444,32744],[32744,33084,1],[33084,34412]
-]
 const roadsideTypes=12,woodlandTypes=6
 
 // Build the verge with the road on the worker. The shared tree models
@@ -231,7 +206,7 @@ export function planting(section,from,to,heights){
     // entrances open and keep foliage away from pit lane and the tower.
     for(let s=from+rand()*3;s<to;){
       const forest=wooded(s,side)
-      const clearing=within(clearings,s)
+      const clearing=cleared(s,side)
       const pits=(s<253||s>60600)&&side<0
       const cemetery=side>0&&s>116&&s<369
       const dense=forest||cemetery||within(avenues,s)
@@ -777,7 +752,7 @@ export function planting(section,from,to,heights){
     // The woodland edge is staggered. Leave space for the lower branches
     // on both arms of a hairpin and keep them out of adjoining buildings.
     for(let s=from+6*seed();s<to;s+=4+seed()*7){
-      if(mountain(s)||within(clearings,s))continue
+      if(mountain(s)||cleared(s,side))continue
       const forest=wooded(s,side)
       if(!forest&&!within(avenues,s))continue
       const reach=bankReach(s,side)-width(s)
@@ -826,7 +801,7 @@ export function planting(section,from,to,heights){
       const pasture=s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.124),.84+rand()*.78,(.51+.48*rand())*(pasture?.39:1),tint,4)
       if(mountain(s))clump(scrub,field(s,1.8+rand()*Math.min(10,reach-1.8),-.23),1.77,.67+rand(),dark,4)
-      else if(wooded(s,side)&&!within(clearings,s)){
+      else if(wooded(s,side)&&!cleared(s,side)){
         const shrub=Math.min(reach,5+rand()*11)
         if(clear(s,shrub,1.8))clump(leaves,field(s,shrub,-.27),3.5,2.28+rand()*2,green,4)
       }

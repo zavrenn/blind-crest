@@ -1,4 +1,4 @@
-import {rng,smooth,width} from './track.js'
+import {FINISH,cleared,junctionClearance,mountain,paved,rng,smooth,urban,width,wooded} from './track.js'
 
 // Seed the loose material once. Riders traverse a sorted list of sites,
 // so even a missed display frame records each passing wheel exactly once.
@@ -53,6 +53,19 @@ function scatterLeaves(){
   scatter(1471,19,-1,29,1.72)
   scatter(1708,22,1,33,1.49)
   while(colors.length<leaves.length)colors.push(palette[Math.floor(rand()*palette.length)])
+  // Small drifts below wooded banks. Most leaves stay in the gutter,
+  // with a few blown into the path of a passing tyre.
+  for(let s=1800;s<FINISH-20;s+=20){
+    if(mountain(s)||urban(s))continue
+    const side=rand()<.5?-1:1
+    if(!wooded(s,side)||paved(s,side)||cleared(s,side)||rand()>.17)continue
+    const span=6+10*rand(),start=s+(20-span)*rand()
+    if([start,start+span/2,start+span].some(at=>cleared(at,side)||paved(at,side)||junctionClearance(at,side,0)<3))continue
+    scatter(start,span,side,6+Math.floor(19*rand()),.37+rand()*.62)
+    scatter(start,span,side,3+Math.floor(6*rand()),.45*width(start)+1.1*rand())
+    while(colors.length<leaves.length)colors.push(rand()<.42?0x7a7837:palette[Math.floor(rand()*palette.length)])
+    s+=160
+  }
   return leaves.map((leaf,i)=>({...leaf,color:colors[i],blade:i>=grass&&i<oaks}))
 }
 export const leaves=scatterLeaves()
