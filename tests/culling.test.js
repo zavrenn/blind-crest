@@ -170,6 +170,18 @@ test('only opaque walls covering the whole distant rider can block a sightline',
   assert.ok(!query({offset:14})(0,110))
 })
 
+test('a two-point roofline covers the middle of its span and leaves the edges open',()=>{
+  const world=new T.Group(),eye=new T.Vector3(0,1,0)
+  world.userData.ridges=[new Float32Array([-10,5,50,10,5,50])]
+  const blocked=visibility(world)(eye)
+  const rider={x:0,y:3,z:200,r:1.82}
+  assert.ok(blocked(rider,eye))
+  assert.ok(!blocked({...rider,x:40},eye))
+  assert.ok(!blocked({...rider,x:-40},eye))
+  assert.ok(!blocked({...rider,y:20},eye))
+  assert.ok(!blocked({...rider,z:36},eye))
+})
+
 test('a rider is hidden only while its entire silhouette stays below the crest',()=>{
   const world=new T.Group()
   world.userData.ridges=[new Float32Array([-50,5,75,-25,5,75,25,5,75,50,5,75])]

@@ -53,10 +53,9 @@ function surfaceClip(obj,box,trim){
 const cache=new WeakMap()
 export function visibility(world){
   const samples=2048, scale=samples/(2*Math.PI)
-  const horizons=Array.from({length:7},()=>new Float32Array(samples))
-  // All distance bands end on whole metres. Rounding up selects the
-  // same band without taking a logarithm for every skyline interval.
-  const bands=Uint8Array.from({length:3901},(_,d)=>Math.max(0,Math.ceil(Math.log2(d/64))))
+  // Batches within 142 m stay active for the sun and the road probe.
+  // More distant objects can use ridges out to 128, 256 or 512 m.
+  const horizons=Array.from({length:3},()=>new Float32Array(samples))
   // The skyline needs only the angular cell, not a continuous angle.
   // Fold to one octant. Each lookup interval spans at most one boundary,
   // so testing that boundary recovers the original cell at full precision.
@@ -82,7 +81,7 @@ export function visibility(world){
     const dx=x-eye.x,dz=z-eye.z,d=Math.sqrt(dx*dx+dz*dz)
     const close=d-r
     if(close<142)return false
-    const h=horizons[Math.min(6,Math.floor(Math.log2(close/64)))]
+    const h=horizons[close<256?0:close<512?1:2]
     const slope=(y-eye.y)/(y>eye.y?close:d+r)
     const mid=Math.atan2(dx,dz)*scale,id=Math.floor(mid)
     if(h[id&(samples-1)]<slope)return false
@@ -141,6 +140,9 @@ export function visibility(world){
   return (eye,focal=1080)=>{
     for(const buffer of horizons)buffer.fill(-Infinity)
     for(const row of rows){
+      // Omitting a distant row can only leave extra surfaces visible.
+      const rx=row[0]-eye.x,rz=row[2]-eye.z
+      if(rx*rx+rz*rz>512**2)continue
       let j=0,first=0,low=0,far=0,lastSlope=0,lastDistance=0
       for(let k=0;k<row.length;k+=3){
         const x=row[k]-eye.x,z=row[k+2]-eye.z
@@ -156,8 +158,10 @@ export function visibility(world){
           // Start the first cell at a boundary and finish the last one
           // at a boundary too. Never extrapolate past the ends of a row.
           const change=n>j?1:-1
-          if(k>3&&far<bands.length-1&&far>3&&Math.abs(n-j)<samples*.19){
-            const h=horizons[bands[Math.ceil(far)]]
+          // A roof above the eye can cover whole cells on its very
+          // first edge, even when the ridge has only two vertices.
+          if((k>3||low>0)&&far<=512&&far>3&&Math.abs(n-j)<samples*.19){
+            const h=horizons[far<=128?0:far<=256?1:2]
             for(let i=j+change;i!==n;i+=change){
               const id=i&(samples-1)
               if(h[id]<low)h[id]=low
