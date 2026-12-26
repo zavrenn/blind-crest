@@ -77,10 +77,10 @@ function dash(bike,m,renderer) {
   // WebGL reads back the painted canvas each time a digit changes.
   const lcd=canvasMap(720,300,()=>{},{willReadFrequently:true})
   const ctx=lcd.image.getContext('2d')
-  // The cover is bonded to the LCD. Its outer surface reflects the
-  // passing sky, independently of the contrast of the digits beneath.
-  const display=finish(0x394242,.177,.012,{map:lcd,emissive:0xd6e3db,emissiveMap:lcd,
-    emissiveIntensity:.339,specularIntensity:.846,ior:1.49,clearcoat:.724,clearcoatRoughness:.175})
+  // A bonded anti-glare cover spreads the sun across the curved lens
+  // while the transflective panel keeps the digits legible in daylight.
+  const display=finish(0x394242,.326,0,{map:lcd,emissive:0xd6e3db,emissiveMap:lcd,
+    emissiveIntensity:.414,specularIntensity:.15,ior:1.49,clearcoat:.085,clearcoatRoughness:.338})
   const face=new T.ShapeGeometry(gaugeShape(65,30,3),32)
   const uv=face.attributes.uv
   // A shallow crown on the moulded lens catches a band of reflected sky.
