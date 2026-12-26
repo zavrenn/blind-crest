@@ -331,15 +331,18 @@ export function cameraRig(canvas,maps) {
   // Occlusion belongs to the object being exposed. Apply it before opening
   // the shutter so stone seams, leaf edges and the verge smear with the road.
   const lens={value:new T.Vector2()},invSize={value:new T.Vector2()}
-  const darken=new T.Mesh(quad,new T.ShaderMaterial({
-    uniforms:{planes,lens,invSize,vehicle:{value:false},zMap:{value:target.depthTexture},source:{value:target.texture},
-      ...sunFilter,eye:{value:camera.matrixWorld},sunAtlas:{value:null},
+  // Both layers read the same multisampled target in turn. Compile their
+  // separate occlusion spirals with fixed sample counts.
+  const sunAtlas={value:null}
+  const shade=vehicle=>new T.Mesh(quad,new T.ShaderMaterial({
+    uniforms:{planes,lens,invSize,zMap:{value:target.depthTexture},source:{value:target.texture},
+      ...sunFilter,eye:{value:camera.matrixWorld},sunAtlas,
       nearLight:{value:sun.shadow.getMatrix(0)},farLight:{value:sun.shadow.getMatrix(1)}},
     vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`uniform highp sampler2D zMap,source;
     ${cloudLight}
     uniform highp sampler2DShadow sunAtlas;
-    uniform bool vehicle;
+    const bool vehicle=${vehicle};
     uniform mat4 eye,nearLight,farLight;
     uniform vec2 lens,invSize,planes;
     varying vec2 v;
@@ -408,7 +411,7 @@ export function cameraRig(canvas,maps) {
       vec2 stepSize=1./(pixel*z);
       vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
       float sum=0.;
-      int taps=vehicle?42:28;
+      const int taps=${vehicle?42:28};
       // Walk every other point of the scenery spiral first. An open
       // road sees no occlusion across the disk. Finish the full disk
       // at contacts and on the small, closely spaced moving parts.
@@ -445,7 +448,8 @@ export function cameraRig(canvas,maps) {
       gl_FragColor=vec4(scatterAir(c.rgb*ao,z,seed),c.a);
     }`
   }))
-  darken.frustumCulled=false
+  const sceneryShade=shade(false),bikeShade=shade(true)
+  sceneryShade.frustumCulled=bikeShade.frustumCulled=false
   const scatter=`
     vec3 scatter(vec2 uv,float lod){
       vec2 d=.626/vec2(textureSize(glare,int(lod)));
@@ -860,9 +864,8 @@ export function cameraRig(canvas,maps) {
     trees.end()
     mark?.('air and shade')
     renderer.setRenderTarget(exposed)
-    darken.material.uniforms.vehicle.value=false
-    darken.material.uniforms.sunAtlas.value=sun.shadow.map.depthTexture
-    renderer.render(darken,screen)
+    sunAtlas.value=sun.shadow.map.depthTexture
+    renderer.render(sceneryShade,screen)
     moving.visible=world.visible=false
     bike.visible=!exterior
     mark?.('cockpit')
@@ -954,8 +957,7 @@ export function cameraRig(canvas,maps) {
     mark?.('bike shade')
     moving.visible=world.visible=sky.visible=true
     renderer.setRenderTarget(riders)
-    darken.material.uniforms.vehicle.value=true
-    renderer.render(darken,screen)
+    renderer.render(bikeShade,screen)
     mark?.('glass')
     renderer.setRenderTarget(shield)
     for(const {root,glass,mount} of fairings){
