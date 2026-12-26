@@ -151,9 +151,11 @@ export function cameraRig(canvas,maps) {
           texture2D(sky,uv+span*vec2(-1.,1.)).rgb+texture2D(sky,uv-span*vec2(-1.,1.)).rgb);
         vec3 cloud=mix(max(vec3(0.),mix(raw,soft,-.141)),bank,.57*(1.-smoothstep(.019,.082,d.y)));
         cloud*=2.61/max(2.61,max(max(cloud.r,cloud.g),cloud.b));
-        // Thin high cloud strands above the cumulus layer.
-        vec2 high=vec2(uv.x*.699+.098,uv.y*1.471+.178*uv.x-.328);
-        high.y+=.015*sin(27.*high.x+1.5*high.y)+.003*sin(26.*high.y);
+        // The cirrus must wrap after a full turn of the panorama.
+        // Shear the strands periodically to keep both edges continuous.
+        vec2 high=vec2(uv.x+.2485,uv.y*1.471-.417)
+          +vec2(.048,-.0283)*sin(6.2831853*uv.x);
+        high.y+=.015*sin(25.132741*high.x+1.5*high.y-.48)+.003*sin(26.*high.y);
         float cirrus=smoothstep(.237,.853,texture2D(sky,high).g)*smoothstep(.042,.168,d.y)*(1.-smoothstep(.732,.851,high.y));
         float lum=dot(cloud,vec3(.24,.71,.05));
         float mist=mix(.127,.0,smoothstep(.0,.273,d.y));
