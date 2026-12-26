@@ -342,16 +342,19 @@ export function cameraRig(canvas,maps) {
       if(depth<.00006)return rgb;
       float through=sunshine(eye[3].xyz+.5*ray);
       float lit=0.;
+      // Both cascades are orthographic. Project the start and the
+      // direction once, then walk each line in atlas space.
+      vec3 a=(nearLight*eye[3]).xyz,b=(farLight*eye[3]).xyz;
+      vec3 da=mat3(nearLight)*ray,db=mat3(farLight)*ray;
       // Each step can cross into a different shadow cascade. Emit fixed
       // comparisons so the driver never needs gradients inside the loop.
       #pragma unroll_loop_start
       for(int i=0;i<12;i++){
         {
           float f=(float(UNROLLED_LOOP_INDEX)+seed)/12.;
-          vec4 p=vec4(eye[3].xyz+f*ray,1.);
           // The 91 m shadow range splits at 23.8 m with a short overlap.
-          vec4 q=f*min(z,74.)<22.?nearLight*p:farLight*p;
-          lit+=textureLod(sunAtlas,q.xyz,0.);
+          vec3 q=f*min(z,74.)<22.?a+f*da:b+f*db;
+          lit+=textureLod(sunAtlas,q,0.);
         }
       }
       #pragma unroll_loop_end
@@ -375,18 +378,34 @@ export function cameraRig(canvas,maps) {
       // parts. The baked visibility already covers deep engine cavities.
       float closeRadius=clamp(.013*z,.019,.073);
       if(vehicle)radius=min(radius,.29);
-      vec2 stepSize=lens/z;
+      // The disk lives on the pixel grid. Offset the centre ray in
+      // view space instead of unprojecting a screen position per tap.
+      vec2 pixel=invSize/lens;
+      vec3 ray=unproject(uv,1.);
+      vec2 stepSize=1./(pixel*z);
       vec2 dir=vec2(cos(seed*6.283),sin(seed*6.283));
       float sum=0.;
       int taps=vehicle?42:28;
+      // Walk every other point of the scenery spiral first. An open
+      // road sees no occlusion across the disk. Finish the full disk
+      // at contacts and on the small, closely spaced moving parts.
+      mat2 turn=mat2(-.73737,-.67549,.67549,-.73737);
+      vec2 odd=turn*dir;
+      mat2 rotation=vehicle?turn:turn*turn;
       for(int i=0;i<taps;i++){
+        if(!vehicle&&i==14){
+          if(sum==0.)return 1.;
+          dir=odd;
+        }
         float span=vehicle&&i%2==1?closeRadius:radius;
-        float t=(float(i)+.7)/float(taps);
-        vec2 q=uv+floor(dir*stepSize*span*(.035+t*t)/invSize+.5)*invSize;
-        vec3 d=unproject(q,depthAt(q))-pos;
+        int index=vehicle?i:(i<14?i*2:i*2-27);
+        float t=(float(index)+.7)/float(taps);
+        vec2 offset=floor(dir*stepSize*span*(.035+t*t)+.5);
+        float depth=depthAt(uv+offset*invSize);
+        vec3 d=ray*(depth-z)+vec3(offset*pixel*depth,0.);
         float lengthD=length(d);
         sum+=max(0.,dot(normal,d)/max(lengthD,.0001)-.065)*(1.-smoothstep(.12,1.,lengthD/span));
-        dir=mat2(-.73737,-.67549,.67549,-.73737)*dir;
+        dir=rotation*dir;
       }
       return vehicle?max(.38,1.-sum*.061):max(.28,1.-sum*.104);
     }
