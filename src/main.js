@@ -230,13 +230,15 @@ function signal(n){
   audioEngine.signal(n===0,race)
 }
 function launchDash(b){
-  const rpm=String(Math.round(b.rpm/10)*10)
+  // Match the cockpit's 100 rpm steps on the 10,000 rpm launch scale.
+  const hundreds=Math.round(b.rpm/100)
+  const rpm=String(100*hundreds)
   if(readout.textContent!==rpm){
     readout.textContent=rpm
     revs.setAttribute('aria-valuenow',rpm)
-    revBand.style.width=b.rpm/150+'%'
+    revBand.style.width=hundreds+'%'
   }
-  throttle.style.transform='scaleX('+b.gas+')'
+  throttle.style.setProperty('--gas',Math.round(b.gas*100)+'%')
 }
 const nextFrame=()=>new Promise(requestAnimationFrame)
 async function setRun(next,state){
@@ -583,9 +585,9 @@ async function main(){
       dirty=true
     }
     if(dirty){
-      if(mode==='countdown'&&race.standing)launchDash(race.player)
       if(mode==='play'||mode==='countdown')updateHUD(race)
       const frame=mode==='play'||mode==='countdown'||coasting?interpolate():race
+      if(mode==='countdown'&&frame.standing)launchDash(frame.player)
       draw(frame)
       tester?.report(dt)
       dirty=false
