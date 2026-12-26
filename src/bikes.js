@@ -48,11 +48,9 @@ export async function motorcycles(scene,bike,maps,renderer,race){
     const animate=racer(machine.frame,m)
     const chassis={}
     pose(root,machine,animate,chassis,b,race)
-    if(b!==race.player){
-      lightBike(root,riderLights[i])
-      await bakeOcclusion(renderer,root)
-    }
-    shadowCasters(root,b===race.player)
+    lightBike(root,riderLights[i])
+    await bakeOcclusion(renderer,root)
+    shadowCasters(root)
     models.push({root,machine,animate,chassis})
     contacts.push(machine.contacts)
   }

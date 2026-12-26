@@ -37,7 +37,9 @@ test('bend timing stops at the exit and reports actual brake and turn-in data',(
   assert.ok(r.player.s>=BEND_EXIT&&r.player.s<BEND_EXIT+.5)
   assert.ok(r.practiceTime>13&&r.practiceTime<=r.time&&r.time-r.practiceTime<STEP)
   assert.ok(r.brakeAt>=1840&&r.brakeAt<1840.5)
-  assert.match(braking(r),/25 m after.*95 km\/h/)
+  const speed=Math.round(r.entrySpeed*3.6)
+  assert.ok(Math.abs(speed-95)<=1)
+  assert.equal(braking(r),'Braked 25 m after the 300 board   /   '+speed+' km/h at turn-in')
   const time=r.practiceTime
   for(let i=0;i<180;i++)rollOut(r)
   assert.equal(r.practiceTime,time)

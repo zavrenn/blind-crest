@@ -2,7 +2,7 @@
 
 [Play in your browser](https://blind-crest.zavrenn.workers.dev/) · [MIT license](LICENSE)
 
-Race No. 27, No. 8 and No. 64 around the 60.72 km Isle of Man TT Mountain Course. The rolling start takes you past the Grandstand at about 225 km/h. A lap takes roughly 17–18 minutes at race pace.
+Race No. 27, No. 8 and No. 64 around the 60.72 km Isle of Man TT Mountain Course. All four riders start from rest at the Grandstand. A lap takes roughly 17–18 minutes at race pace.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 
 | Keyboard | Action |
 | --- | --- |
-| Enter or Space | Start or resume |
+| Enter or Space | Start, skip the grid introduction or resume |
 | W or ↑ | Start and hold the throttle |
 | S or ↓ | Brake |
 | A / D or ← / → | Steer left or right |
@@ -28,9 +28,9 @@ Open [the local game](http://127.0.0.1:5188/). All game assets are served locall
 | B | Start or retry the selected section, initially Quarterbridge |
 | H | Show or hide the race HUD |
 | Escape or P | Pause or resume |
-| R | Return to the rolling start |
+| R | Return to the starting grid |
 
-**Gamepad** — Use the left stick or D-pad to steer, RT for throttle and LT for braking. Press A to start, X to practice, Y to reset, Menu to pause or resume, and View to toggle the HUD. Disconnecting the active gamepad pauses the race.
+**Gamepad** — Use the left stick or D-pad to steer, RT for throttle and LT for braking. Press A to start or skip the intro, X to practice, Y to reset, Menu to pause or resume, and View to toggle the HUD. Disconnecting the active gamepad pauses the race.
 
 **Touch** — Hold Gas or Brake and steer with the arrows. Slide your thumb between them for smaller corrections. Landscape orientation gives the widest view. With the HUD off, the controls still respond in the same places, including pause at the upper right.
 
@@ -40,7 +40,7 @@ Open **Assists** before a race or while paused to choose the map, corner preview
 
 ## Riding the opening section
 
-Hold the throttle down Bray Hill and leave room to land after Ago’s Leap. On the approach to Quarterbridge, brake between the **300** and **250** boards. Aim for about 75 km/h, hold right as the road turns and accelerate as it opens up.
+Hold the throttle as the red lights come on. The clutch feeds in automatically at green. Stay on the throttle down Bray Hill and leave room to land after Ago’s Leap. On the approach to Quarterbridge, brake between the **300** and **250** boards. Aim for about 75 km/h, hold right as the road turns and accelerate as it opens up.
 
 Press **B** from the start screen to practice Quarterbridge. The run starts at speed on the approach and ends as you exit the corner.
 

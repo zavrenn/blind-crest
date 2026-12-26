@@ -498,7 +498,10 @@ export function cockpit(bike,m,renderer) {
         hand.rotation.x=-b.gas*.268+b.brake*.12-.191*reach
         lever.rotation.y=-b.brake*.19
         squeeze()
-      }else hand.rotation.x=-.205+.068*b.brake+.077*reach
+      }else{
+        hand.rotation.x=-.205+.068*b.brake+.077*reach+.044*(1-b.clutch)
+        lever.rotation.y=.17*(1-b.clutch)
+      }
     }
   }
 }

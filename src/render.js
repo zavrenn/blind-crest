@@ -3,7 +3,7 @@ import { SunLight } from 'three/addons/lights/SunLight.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { smooth, point, heading } from './track.js'
 
-import {slip,ridingPose} from './race.js'
+import {slip,ridingPose,GRID_TIME,LIGHTS} from './race.js'
 import {visibility} from './horizon.js'
 import {screenGlass,residue} from './cowling.js'
 import {bikeShadows,cockpitShadow,bakeTerrain,riderLights} from './contact.js'
@@ -164,7 +164,7 @@ export function cameraRig(canvas,maps) {
     type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const field=new T.Frustum(),view=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.62)
-  const fairings=riderLights.slice(0,-1).map(light=>{
+  const fairings=riderLights.map(light=>{
     const map=new T.WebGLCubeRenderTarget(192,{
       type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
     })
@@ -603,6 +603,7 @@ export function cameraRig(canvas,maps) {
   scene.add(bike,moving)
   const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
   const lastEye=new T.Vector3(),vibration=new T.Euler(0,0,0,'YXZ')
+  const dolly=new T.Vector3(),helmetView=new T.Quaternion()
   renderer.initTexture(residue(11,true))
   function render(race,mark) {
     mark?.('visibility')
@@ -623,6 +624,18 @@ export function cameraRig(canvas,maps) {
     vibration.set(kick-.112*b.chin+.0027*b.flutter,.0046*b.flutter-.016*(b.shoulders-b.hips),
       .0024*b.flutter-.021*b.shouldersV+.008*b.drivePulse)
     camera.quaternion.multiply(delta.setFromEuler(vibration))
+    // Sweep along the grid at tail height, crane up over the rider's
+    // shoulder and settle onto the live helmet transform before lights.
+    const exterior=race.standing&&race.time< -LIGHTS-1.15
+    if(race.standing&&race.time< -LIGHTS){
+      const t=smooth(-GRID_TIME-.64,-LIGHTS,race.time)
+      const rise=smooth(.21,.8,t)
+      dolly.set(...point(s-2.95+3.85*t,b.x+2.82*(1-t)+.5*Math.sin(t*Math.PI),.81+1.16*rise))
+      camera.position.lerp(dolly,1-smooth(.88,1,t))
+      helmetView.copy(camera.quaternion)
+      camera.lookAt(...point(s+1.65+3.6*t,b.x+.25,.86))
+      camera.quaternion.slerp(helmetView,smooth(.37,.97,t))
+    }
     pane.material.uniforms.grime.value=residue(11,b.struck>=.5)
     sky.position.copy(camera.position)
 
@@ -693,8 +706,8 @@ export function cameraRig(canvas,maps) {
     mark?.('shadows')
     bikeShadows(renderer,scene,bike,pack.children,skyDir,race,shutter)
     moving.visible=world.visible=true
-    pack.children[fairings.length].visible=false
-    helmet.visible=true
+    pack.children.at(-1).visible=!!exterior
+    helmet.visible=!exterior
     pack.visible=false
     mark?.('world cube')
     probe.position.copy(camera.position)
@@ -709,9 +722,9 @@ export function cameraRig(canvas,maps) {
     darken.material.uniforms.sunAtlas.value=sun.shadow.map.depthTexture
     renderer.render(darken,screen)
     moving.visible=world.visible=false
-    bike.visible=true
+    bike.visible=!exterior
     mark?.('cockpit')
-    cockpitShadow(renderer,scene,bike,skyDir)
+    if(!exterior)cockpitShadow(renderer,scene,bike,skyDir)
     bodywork.value=controls.value=reflections.texture
     overTank.value.set(10000,10000,10000)
     overStem.value.set(10000,10000,10000)
@@ -725,7 +738,7 @@ export function cameraRig(canvas,maps) {
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
     // The stem and the controls travel together. Reproject from the
     // current mount between captures, refreshing immediately after a seek.
-    if(dt<=0||race.elapsed-lastStem>=1/45||race.elapsed<lastStem){
+    if(!exterior&&(dt<=0||race.elapsed-lastStem>=1/45||race.elapsed<lastStem)){
       stemProbe.update(renderer,scene)
       lastStem=race.elapsed
     }
@@ -761,7 +774,7 @@ export function cameraRig(canvas,maps) {
         for(const other of fairings){
           other.root.visible=other.visible&&other.camera.position.distanceTo(f.camera.position)<reach
         }
-        bike.visible=helmet.visible=f.distance<reach
+        bike.visible=helmet.visible=!exterior&&f.distance<reach
         f.camera.update(renderer,scene)
         f.last=race.elapsed
       }
@@ -770,7 +783,7 @@ export function cameraRig(canvas,maps) {
         bodywork.value=f.map.texture
       }
     }
-    bike.visible=helmet.visible=true
+    bike.visible=helmet.visible=!exterior
     overTank.value.set(-10000,0,0)
     for(const {light,map,camera,active,root,visible,hidden,last} of fairings){
       root.visible=visible&&!hidden
@@ -780,8 +793,10 @@ export function cameraRig(canvas,maps) {
         if(map.texture===bodywork.value)overTank.value.copy(camera.position)
       }else light.overTank.value.set(-10000,0,0)
     }
-    overStem.value.copy(stemProbe.position)
-    controls.value=cockpitMap.texture
+    if(!exterior){
+      overStem.value.copy(stemProbe.position)
+      controls.value=cockpitMap.texture
+    }
     renderer.setOpaqueSort(null)
     scene.background=null
     // Clear only colour. The original per-sample depths still hide
@@ -805,6 +820,7 @@ export function cameraRig(canvas,maps) {
       glass.matrix.copy(mount.matrixWorld)
       glass.matrixWorldNeedsUpdate=true
     }
+    pane.visible=!exterior
     pane.position.copy(bike.position)
     pane.quaternion.copy(bike.quaternion)
     renderer.render(visor,camera)

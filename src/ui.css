@@ -218,8 +218,18 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
 .gear{font-size:1.8em;background:#e0ff34;color:#10150e;padding:.18em .34em;text-shadow:none;border-radius:2px}
 .instruments span,.entry b::after{font:bold .67em Arial;text-transform:uppercase;letter-spacing:.03em}
 .nav{position:fixed;top:var(--hud-top);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:.33em;white-space:nowrap}
-body.play #countdown[data-count="0"]:not([hidden])+#hud .nav{animation:show-cue .68s both}
+body.play #countdown[data-count="0"]:not([hidden])~#hud .nav{animation:show-cue .68s both}
 @keyframes show-cue{0%,82%{opacity:0}100%{opacity:1}}
+#skip{position:fixed;right:var(--hud-right);bottom:var(--hud-top)}
+body[data-pad] #skip kbd{font-size:0}
+body[data-pad] #skip kbd::before{content:'A';font-size:14px}
+#countdown.grid{background:none}
+#countdown.grid .signal{top:10%;gap:1vmin;font-size:15px}
+#countdown.grid .lights{font-size:clamp(18px,3.3vmin,42px);gap:.6em}
+#countdown.grid .throttle{top:calc(10% + 4.8vmin);bottom:auto;background:#0b111ad4;padding:.6em 1em;border-radius:3px}
+#countdown.grid #count:empty{display:none}
+#countdown.grid[data-count="0"] #count{font-size:clamp(26px,5vmin,68px)}
+@media(any-pointer:coarse){#skip{bottom:calc(var(--pad) + var(--bottom) + 16px)}}
 .preview,.signals b{
   background:linear-gradient(110deg,#080d14f2,#091019ce);box-shadow:0 2px 12px #0002;
   border-radius:2px;transform:skew(-10deg);display:flex;align-items:center;text-transform:uppercase

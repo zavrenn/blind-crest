@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 // The sun sees a rigid assembly as one silhouette, regardless of how
 // many different finishes it has. Keep both sidedness and every triangle.
 // Each hinge still moves independently, as do the arms and legs of the suit.
-export function shadowCasters(root,shadowOnly=false){
+export function shadowCasters(root){
   root.updateWorldMatrix(true,true)
   const groups=[]
   root.traverse(o=>{
@@ -53,9 +53,6 @@ export function shadowCasters(root,shadowOnly=false){
       shell.layers.set(5)
       shell.intersectsFrustum=clipRange(shell,f=>f.intersectsObject(shell))
       group.add(shell)
-    }
-    if(shadowOnly)for(const o of [...group.children]){
-      if(o.isMesh&&!o.castShadow&&!o.children.length)group.remove(o)
     }
   }
 }

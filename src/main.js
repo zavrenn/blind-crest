@@ -2,7 +2,7 @@ import * as T from 'three'
 import {cameraRig, textures} from './render.js'
 import {lightCourse} from './daylight.js'
 import {shareStaticBuffers} from './geometry.js'
-import {newRace, rollingStart, practiceStart, rollIn, rollOut, step, STEP} from './race.js'
+import {newRace, standingStart, practiceStart, gridTo, rollIn, rollOut, step, STEP, GRID_TIME, LIGHTS} from './race.js'
 import {personalBest,feedback,braking} from './results.js'
 import {mountainCourse} from './world.js'
 import {debris} from './debris.js'
@@ -22,7 +22,7 @@ const input={gas:0,brake:0,steer:0}
 const held=new Map()
 const arrows=document.querySelectorAll('#touch button')
 let pad, padIndex=-1, usingPad=false
-let race=rollingStart(),mode='loading',dirty=true,then=0,bank=0,coasting=false
+let race=standingStart(),mode='loading',dirty=true,then=0,bank=0,coasting=false
 // Present a pose between the last two 180 Hz physics ticks. A high-refresh
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
@@ -33,6 +33,7 @@ function remember(){
 }
 function interpolate(){
   pose.wakes=race.wakes
+  pose.standing=race.standing
   const t=bank/STEP
   for(const k of poseKeys)pose[k]=previous[k]+t*(race[k]-previous[k])
   for(const [i,b] of race.riders.entries()){
@@ -47,6 +48,7 @@ const frontages=[]
 const audioEngine=audio(frontages)
 const progress=$('progress')
 const countdown=$('#countdown')
+const skip=$('#skip')
 const count=$('#count')
 const coach=$('#coach')
 const cue=$('#coach span')
@@ -125,6 +127,7 @@ function changeMode(state,time=performance.now()) {
   coach.hidden=!race.practice||(mode!=='play'&&mode!=='countdown')
   if(!coach.hidden)practiceDistance()
   countdown.hidden=true
+  skip.hidden=true
   $('#result').hidden=mode!=='paused'&&mode!=='end'
   if(mode!=='play'&&mode!=='countdown') {
     held.clear()
@@ -141,7 +144,7 @@ function changeMode(state,time=performance.now()) {
     $('h1').textContent=race.result||'Paused'
     $('#result p').textContent=paused?pauseHelp():feedback(race)
     showStandings(race.standings)
-    const record=race.section?'section:'+race.section.from+'-'+race.section.to:race.practice?'bend':'race'
+    const record=race.section?'section:'+race.section.from+'-'+race.section.to:race.practice?'bend':'standing'
     $('#record').textContent=coasting&&!tester?personalBest(record,race.practiceTime??race.player.finish):''
     $('#telemetry').textContent=paused||coasting&&!race.practice?'':braking(race)
     $('#next').textContent=paused?'Resume':race.practice?'Retry':'Race again'
@@ -152,10 +155,10 @@ function changeMode(state,time=performance.now()) {
   dirty=true
   then=time
 }
-function reset(){if(mode!=='loading')setRun(rollingStart(),false)}
+function reset(){if(mode!=='loading')setRun(standingStart(),false)}
 function signal(n){
   countdown.dataset.count=n
-  count.textContent=n||'GO!'
+  count.textContent=n?(race.standing?'':n):'GO!'
   countdown.hidden=false
   audioEngine.signal(n===0,race)
 }
@@ -177,21 +180,34 @@ async function setRun(next,play){
   }
   if(!play)return changeMode('ready')
   changeMode('countdown')
-  const seconds=race.practice?2:3
-  signal(seconds)
+  const seconds=race.practice?2:GRID_TIME
+  countdown.classList.toggle('grid',!!race.standing)
+  if(race.standing){
+    countdown.dataset.count=seconds
+    skip.hidden=false
+    audioEngine.start()
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return skipIntro()
+  }else signal(seconds)
   then=performance.now()+seconds*1000
 }
+function skipIntro(){
+  if(mode!=='countdown'||skip.hidden)return
+  then=performance.now()+LIGHTS*1000
+  updateLights(then-LIGHTS*1000)
+}
+skip.onclick=skipIntro
 function start(practice=false){
   if(mode==='ready'||mode==='end'||practice){
     audioEngine.unlock()
-    setRun(practice?practiceStart(selected):rollingStart(),true)
+    setRun(practice?practiceStart(selected):standingStart(),true)
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')
   }
 }
 function launch(){
-  start(mode==='end'&&race.practice)
+  if(mode==='countdown')skipIntro()
+  else start(mode==='end'&&race.practice)
 }
 function practiceBend(){
   if(mode==='ready'||mode==='paused'||mode==='end'||mode==='play'&&race.practice){
@@ -203,7 +219,14 @@ function practiceBend(){
 // During the countdown, then is the time of the green light. Use that
 // instant as the origin for physics on both input and display frames.
 function updateLights(now){
-  if(race.time<0&&then-now<1000){
+  if(race.standing){
+    readControls(held,pad,input)
+    bank=gridTo(race,(now-then)/1000,input.gas,remember)
+    dirty=true
+    audioEngine.update(race)
+    if(then-now>LIGHTS*1000)return
+    skip.hidden=true
+  }else if(race.time<0&&then-now<1000){
     bank=rollIn(race,1+(now-then)/1000,remember)
     dirty=true
     audioEngine.update(race)
@@ -277,7 +300,7 @@ function pollController(){
     usePad(false)
     return
   }
-  const go=pad.start&&!prev?.start||pad.gas>.15&&!(prev?.gas>.15)
+  const go=pad.start&&!prev?.start||mode!=='countdown'&&pad.gas>.15&&!(prev?.gas>.15)
   const practice=pad.practice&&!prev?.practice
   const menu=pad.pause&&!prev?.pause
   const restart=pad.reset&&!prev?.reset
@@ -372,7 +395,7 @@ async function main(){
   const scatter=debris(world,moving)
   const animals=wildlife(moving)
   world.name='terrain'
-  const machines=await motorcycles(scene,bike,maps,renderer,race)
+  const machines=await motorcycles(scene,bike,maps,renderer,previous)
   await next(90)
   shareStaticBuffers(scene)
   lightCourse(scene)

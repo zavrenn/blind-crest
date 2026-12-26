@@ -14,7 +14,7 @@ const cruiseSpeed=81
 
 function bike(s, x,v=62) {
   // Begin with the suspension settled into the rolling start.
-  const thrust=521/v, dive=thrust*.0043
+  const thrust=v?521/v:0, dive=thrust*.0043
   return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
@@ -27,17 +27,14 @@ function bike(s, x,v=62) {
     forkPulse:0, forkPulseV:0, drivePulse:0, drivePulseV:0, struck:0, nextSite:0,
     patchFront:.515-dive*9.6, patchRear:.485+dive*9.6, frontRatio:1, rearRatio:1, frontArc:0, rearArc:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
-    frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0 }
+    frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0,
+    clutch:1,launching:0,foot:0 }
 }
 function entrant(number,lead,x,v){
   return {...bike(-30.764+lead,x,v),number,lungs:number,passSide:0,passTarget:-1,yieldTime:0}
 }
 
-// The last second of the lights eases from a still into half a second
-// of riding. The approach is under power with the field on their lines.
-export function rollingStart() {
-  const player=bike(-30.764,-.34,60.409)
-  const rivals=[entrant(27,3.374,-1.21,61.737),entrant(8,6.56,1.36,58.68),entrant(64,14.5,.44,60.7)]
+function fieldState(player,rivals) {
   const race={time:-.5,elapsed:0,wakes:wakeState(),player,rival:rivals[0],rivals,riders:[player,...rivals],
     pressure:0, effort:0, offTime:0,
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
@@ -45,6 +42,54 @@ export function rollingStart() {
   rank(race.riders)
   helmet(race,0)
   return race
+}
+
+// Flying starts remain useful for practice and reproducible frame checks.
+export function rollingStart(){
+  return fieldState(bike(-30.764,-.34,60.409),[
+    entrant(27,3.374,-1.21,61.737),entrant(8,6.56,1.36,58.68),entrant(64,14.5,.44,60.7)])
+}
+
+export const GRID_TIME=8
+export const LIGHTS=3
+export function standingStart(){
+  function grid(number,s,x){
+    return {...bike(s,x,0),number,lungs:number,gear:1,rpm:1650,gas:0,power:0,clutch:0,launching:1,
+      posture:.72,tuck:0,foot:1,passSide:0,passTarget:-1,yieldTime:0}
+  }
+  const r=fieldState(grid(0,0,-.45),[grid(27,4.3,-2.22),grid(8,2.15,1.96),grid(64,7.1,.48)])
+  Object.assign(r,{standing:true,time:-GRID_TIME,look:0,following:0})
+  helmet(r,0)
+  return r
+}
+
+// With the clutch pulled in, free revs and the weight shift onto the
+// bars are independent of wheel speed. No wheel turns before the signal.
+export function gridTo(race,target,gas,beforeStep){
+  target=clamp(target,race.time,0)
+  while(race.time+STEP<=target+1e-9){
+    if(race.time+2*STEP>target+1e-9)beforeStep?.()
+    race.time+=STEP
+    for(const b of race.riders){
+      const style=styles[b.number],t=race.time
+      const set=smooth(-3.6,-.7,t+(style?.prepare??0)*3)
+      const blip=style?Math.max(0,Math.sin((t+style.shift)*4.3+b.number))**4:0
+      const throttle=style?.launch??gas
+      const request=style?(.12+.54*blip)*(1-set)+throttle*set:gas
+      b.gas=damp(b.gas,request,10,STEP)
+      b.power=.43*b.gas
+      const idle=1650+55*Math.sin(21*t+b.number)
+      b.rpm=damp(b.rpm,idle+8060*b.gas,10,STEP)
+      spring(b,'posture',.72-.62*set-.08*b.gas,1.24,.92,STEP)
+      spring(b,'tuck',.59*set,1.3,.93,STEP)
+      spring(b,'dive',.005*b.postureV-.004*set,3.5,.75,STEP)
+      b.frontLoad=.515-9.6*b.dive
+      b.lastS=b.s
+    }
+    follow(race,STEP)
+  }
+  if(target===0)race.time=0
+  return Math.max(0,target-race.time)
 }
 
 const approach={gas:1,brake:0,steer:0}
@@ -127,7 +172,7 @@ function dragFor(b,draft=0){
   return (.001075-.000459*deepTuck(b)-draft*.000074)*b.v*b.v+.25
 }
 
-function engine(b, gas, brake, draft, dt, rival=false) {
+function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   b.gas = damp(b.gas,gas*(1-brake),gas>b.gas?11:15,dt)
   b.brake = damp(b.brake,brake,12,dt)
   b.cut = Math.max(0,b.cut-dt)
@@ -154,7 +199,18 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   // Unload the dogs, then feed torque back through the driveline.
   const shift=smooth(.006,.035,b.cut)*smooth(.067,.045,b.cut)
   b.power=b.gas*limit*(1-shift)
-  const engineForce=b.power*drive - 1.5*(1-b.gas)
+  // Feed in clutch torque as the driven plate catches the crank. At
+  // launch rpm the grip limit moves rearward with suspension transfer.
+  if(contact&&b.v<3.5)b.launching=1
+  if(b.launching){
+    const bite=smooth(1650,3500,b.rpm)
+    const target=Math.max(smooth(2.5,5,b.v),bite*smooth(0,.15,b.gas))
+    b.clutch=holding?0:damp(b.clutch,target,6.4,dt)
+    b.foot=1-smooth(.25,5.7,b.v)
+    if(b.v>21){b.launching=0;b.clutch=1}
+  }
+  const engineDrag=1.5*(1-b.gas)*smooth(3.5,6,b.v)
+  const engineForce=b.clutch*(b.power*drive-engineDrag)
   // The fork and shock carry the pitch couple. Express the load on each
   // axle in units of bike + rider weight. Only the rear can drive.
   const rear=b.load-b.frontLoad
@@ -178,6 +234,7 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   b.thrust=force-resistance
   b.cornerGrip=Math.sqrt(Math.max(0,grip*grip-force*force))
   b.accel = b.thrust-drag-G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
+  const previousSpeed=b.v
   b.v = Math.max(0,b.v+b.accel*dt)
 
   // Tyre speeds in metres per second at the tread. In flight the
@@ -190,7 +247,9 @@ function engine(b, gas, brake, draft, dt, rival=false) {
     // speed than the free front wheel after a landing or a gear change.
     const excess=clamp((request-force)/8,-1,1)
     const rearSlip=speed*(spin*.017+excess*.044)
-    b.rearSpeed=damp(b.rearSpeed,b.v+rearSlip,36,dt)
+    // Relax slip relative to the road. Filtering absolute wheel speed
+    // makes a powered tyre roll more slowly than the bike on launch.
+    b.rearSpeed=Math.max(0,b.v+damp(b.rearSpeed-previousSpeed,rearSlip,36,dt))
     const scrub=Math.hypot(force,lateral)/Math.max(.1,grip)
     b.scrub=damp(b.scrub,smooth(.72,1.14,scrub)*smooth(0,.45,b.load),27,dt)
   }else {
@@ -201,13 +260,14 @@ function engine(b, gas, brake, draft, dt, rival=false) {
   }
   // The front can still be free while the rear is driving.
   if(b.frontLoad>0){
-    b.frontSpeed=damp(b.frontSpeed,b.v+Math.min(0,spin)*speed*.034,48,dt)
+    b.frontSpeed=Math.max(0,b.v+damp(b.frontSpeed-previousSpeed,Math.min(0,spin)*speed*.034,48,dt))
   }else{
     const front=Math.max(0,b.frontSpeed-(.45+132*b.brake)*dt)
     b.pitchV+=.0038*(front-b.frontSpeed)
     b.frontSpeed=front
   }
-  b.rpm=damp(b.rpm,Math.max(1650,14000*b.rearSpeed/vmax[b.gear]),29,dt)
+  const launchRevs=b.launching?(8060-1150*b.clutch)*b.gas:0
+  b.rpm=damp(b.rpm,Math.max(1650+launchRevs,14000*b.rearSpeed/vmax[b.gear]),29,dt)
   b.frontRoll-=b.frontSpeed*dt
   b.rearRoll-=b.rearSpeed*dt
 }
@@ -216,9 +276,11 @@ function engine(b, gas, brake, draft, dt, rival=false) {
 function steer(b, sideSpeed, dt) {
   const {s,v,x,vx}=b
   const k=curvature(s),g=G*Math.cos(b.pitch)
-  const across=clamp(vx/Math.max(.01,v),-.45,.45),forward=Math.sqrt(1-across*across)
+  // At walking pace the tyres resist crossfall and the rider balances
+  // the bike. Do not amplify a tiny lateral velocity into a launch yaw.
+  const across=clamp(vx/Math.max(4,v),-.45,.45),forward=Math.sqrt(1-across*across)
   const demand=v*v*forward*k/Math.max(.25,1-k*x)
-  const gravityAssist=-G*bank(s,x)
+  const gravityAssist=-G*bank(s,x)*smooth(0,5,v)
   // Read the line ahead, allowing time for countersteer and roll. At
   // the apex the inside bike needs more lean than the bike running wide.
   const lead=.29
@@ -403,7 +465,8 @@ function travel(b,time,dt,rival=false) {
   spring(b,'surge',b.air?0:clamp(-.0047*b.accel,-.035,.055),2.67,.73,dt)
   const upright=(.74*b.brake+.26*smooth(1.9,9,-b.accel))*smooth(2,13,b.v)*smooth(.05,.42,b.load)
   spring(b,'posture',upright,upright>b.posture?1.52:.97,.96,dt)
-  spring(b,'tuck',smooth(.24,.94,b.gas)*smooth(16,46,b.v)*(1-.71*b.brace),1.15,.93,dt)
+  const launch=b.launching?.59*smooth(21,8,b.v)*b.gas:0
+  spring(b,'tuck',launch+smooth(.24,.94,b.gas)*smooth(16,46,b.v)*(1-.71*b.brace),1.15,.93,dt)
 
   // Shift across the saddle in anticipation of the coming load. Average
   // the bend over a length of road so a kink doesn't snap the hips over.
@@ -441,9 +504,9 @@ function tow(gap,dx){
 }
 
 const styles={
-  27:{pull:77,prepare:.11,shift:1.61,pace:.94,bias:-.26,space:1.08,cover:.31},
-  8:{pull:56,prepare:.155,shift:1.46,pace:.937,bias:.37,space:1.22,cover:.19},
-  64:{pull:66,prepare:.085,shift:1.78,pace:.935,bias:.07,space:1.02,cover:.39}
+  27:{pull:77,prepare:.11,shift:1.61,pace:.94,bias:-.26,space:1.08,cover:.31,launch:.91,reaction:.145},
+  8:{pull:56,prepare:.155,shift:1.46,pace:.937,bias:.37,space:1.22,cover:.19,launch:.78,reaction:.193},
+  64:{pull:66,prepare:.085,shift:1.78,pace:.935,bias:.07,space:1.02,cover:.39,launch:.97,reaction:.122}
 }
 
 // Balance drive and braking around the speed profile. Ease off before
@@ -640,7 +703,8 @@ function plan(b,field,dt) {
 
 function ride(b,time,dt){
   const rival=b.number!==0
-  engine(b,b.drive,b.stop,b.draft,dt,rival)
+  const holding=rival&&b.launching&&time<styles[b.number].reaction
+  engine(b,holding?styles[b.number].launch:b.drive,b.stop,b.draft,dt,rival,holding)
   steer(b,b.line,dt)
   travel(b,time,dt,rival)
 }
@@ -730,6 +794,7 @@ function hitsRoadside(race,outside) {
 
 export function step(race, input, dt=STEP) {
   if(race.result) return
+  if(race.standing&&race.time<0)return gridTo(race,race.time+dt,input.gas)
   const p=race.player
   const start=p.s, speed=p.v
   const field=race.riders
@@ -745,7 +810,7 @@ export function step(race, input, dt=STEP) {
   const effort=steeringEffort(p)
   race.pressure=damp(race.pressure,input.steer,10,dt)
   race.effort=damp(race.effort,effort,effort?12:6,dt)
-  const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))
+  const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
   steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
   travel(p,race.time,dt)
   for(const b of race.rivals)ride(b,race.time,dt)

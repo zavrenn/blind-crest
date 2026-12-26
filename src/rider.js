@@ -567,6 +567,16 @@ export function racer(frame,m) {
       ankle[1]=.4+.124*Math.cos(pivot)+.104*Math.sin(pivot)+.123*open*(1-open)-.292*drop
       ankle[2]=.288+.104*Math.cos(pivot)-.124*Math.sin(pivot)-(.18+.069*open)*drop+.173*sweep
       foot.rotation.set(-.176-pivot-.136*drop-.129*sweep,-.396*open+.266*sweep,-.078*open)
+      // The left boot supports the stationary machine. Keep the sole on
+      // the local road plane as the fork settles, then lift onto the peg.
+      if(i<0&&b.foot){
+        const planted=b.foot,lift=4*planted*(1-planted)
+        ankle[0]-=.116*planted+.067*lift
+        ankle[2]+=-.14*planted+.088*lift
+        const ground=(.122-up*frame.position.y-planeX*ankle[0]-planeZ*ankle[2])/planeY
+        ankle[1]+=(ground-ankle[1])*planted
+        foot.rotation.set(-.176+.09*planted-.29*lift,.16*planted,0)
+      }
       foot.position.set(...ankle)
       const tuck=1-smooth(.01,.517,leg)
       const hip=[i*(.107-.012*tuck)+hips.position.x,.025+hips.position.y-.006*tuck,hips.position.z+.014*tuck]
@@ -626,7 +636,7 @@ export function racer(frame,m) {
       armSkin(shoulder,el,hand,jacket)
       const dz=el[2]-hand[2],dx=el[0]-hand[0]
       gauntlet.rotation.set(Math.atan2(hand[1]-el[1],dz),Math.atan2(dx,dz),-i*.224,'YXZ')
-      if(i>0)lever.rotation.y=-.159*b.brake
+      lever.rotation.y=i>0?-.159*b.brake:.158*(1-b.clutch)
     }
     return slider
   }
