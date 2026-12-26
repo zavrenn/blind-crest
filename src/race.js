@@ -814,11 +814,11 @@ export function ridingPose(race) {
   const across=Math.abs(b.hips)
   const lift=smooth(.015,.51,across)*(1-smooth(.49,.92,across))*(1-.656*tuck)
   const x=(.244+.116*room)*hang+.109*reach+.118*race.look+.016*race.lift+race.sway+.79*race.buffet
-  const y=1.248-.04*b.tuck-.051*low+.046*race.following+race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod+.102*b.posture-.016*race.lift-.024*b.brace
+  const y=1.248-.04*b.tuck-.051*low+.046*race.following+.44*race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod+.102*b.posture-.016*race.lift-.024*b.brace
     +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.043*lift*(1-b.posture)-.068*Math.abs(race.look)
   const forward=.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
-  const z=-.038-.023*b.tuck-.028*low+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.69*b.surge
-  const chin=.089*race.lift-.055*race.following-.38*b.nod-.021*b.posture
+  const z=-.038-.023*b.tuck-.028*low+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.52*b.surge+race.head
+  const chin=.089*race.lift-.055*race.following-.38*b.nod+.43*race.head+.014*b.posture
   return {x,y,z,roll,hang,forward,chin}
 }
 
@@ -846,7 +846,7 @@ function helmet(r,dt){
   // Raise the gaze as the inside shoulder drops. The helmet banks
   // further in a sustained hang-off than in a quick line correction.
   const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive-steady
-    +.032*Math.abs(r.look)+.143*r.look*hang+.046*hang*hang-.17*b.surge+.035*b.posture
+    +.032*Math.abs(r.look)+.143*r.look*hang+.046*hang*hang
   const roll=-.235*b.lean-(.055+.14*Math.abs(hang))*hang+.049*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
@@ -1013,6 +1013,7 @@ function contact(race,p,o,pair){
       const first=!(race.contacts&pair)
       if(p===race.player&&!race.result&&(caught||(!endOn&&impact>5)))race.result='Contact'
       else {
+        const speed=p.v,lateral=p.vx
         if(endOn){
           const rear=diff>0?p:o, front=diff>0?o:p
           rear.s=front.s-2.05
@@ -1036,7 +1037,13 @@ function contact(race,p,o,pair){
             o.v=Math.max(0,o.v-loss)
           }
         }
-        if(p===race.player&&first)race.bump=Math.max(race.bump,.06+.22*clamp(impact/5))
+        if(p===race.player&&first){
+          // The helmet lags the change in chassis velocity. The arms
+          // and neck take up the impulse in the same axes as riding.
+          race.headV+=.18*(p.v-speed)
+          race.swayV-=.16*(p.vx-lateral)
+          race.bump=Math.max(race.bump,.06+.22*clamp(impact/5))
+        }
         return true
       }
     }
@@ -1197,8 +1204,8 @@ function follow(race,dt){
   const wake=smooth(13,2,diff)*smooth(1,2,diff)*smooth(1.49,.434,Math.abs(dx))
   const gust=Math.sin(.217*p.s+1.61*Math.sin(.084*p.s))+.637*Math.cos(.387*p.s+.76*Math.sin(.158*p.s))
   spring(race,'buffet',(.007-.0028*deepTuck(p)+.006*wake)*(p.v/72)**2*gust,3.39,.762,dt)
-  // Fore-aft weight transfer through the arms. Vertical response is
-  // already in the frame, shoulders and neck shared by the riders.
-  spring(race,'head',p.air?0:.0039*p.accel,2.37,.91,dt)
+  // The neck yields fore and aft as the rider loads the bars. In
+  // flight the rider and bike accelerate together under gravity.
+  spring(race,'head',p.air?0:.0022*p.accel,2.37,.91,dt)
   helmet(race,dt)
 }

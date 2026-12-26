@@ -458,6 +458,22 @@ test('a brush beside the rear wheel does not change longitudinal position',()=>{
   assert.ok(r.rival.vx<clean.rival.vx)
 })
 
+test('the helmet lags a glancing impact in the direction opposite the shove',()=>{
+  for(const side of [-1,1]){
+    const r=newRace(),p=r.player
+    Object.assign(r.rival,{s:p.s+.05,x:p.x-side*.805,v:p.v,vx:0,lean:p.lean})
+    p.vx=-side*3
+    const clear=structuredClone(r)
+    clear.rival.s+=5
+    step(clear,open)
+    step(r,open)
+    assert.ok(r.bump>0&&side*(p.vx-clear.player.vx)>0)
+    assert.ok(side*(r.swayV-clear.swayV)<0)
+    assert.ok(r.headV<clear.headV)
+    assert.ok(Math.abs(r.sway-clear.sway)<.002)
+  }
+})
+
 test('a glancing pass at the braking boards costs speed without ending the race',()=>{
   const r=newRace(),p=r.player,o=r.rival
   place(p,1852,-1,70,-.25)

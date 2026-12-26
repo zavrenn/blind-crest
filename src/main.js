@@ -43,7 +43,7 @@ let race=standingStart(races.current),mode='loading',dirty=true,then=0,bank=0,co
 // display can otherwise alternate between one and two steps of travel.
 const previous=newRace(), pose=newRace()
 let gridOffset=0
-const poseKeys=['elapsed','head','buffet','reach','lift','following','look','bump','time','sight','horizon','tilt','sway']
+const poseKeys=['elapsed','head','buffet','reach','lift','following','look','time','sight','horizon','tilt','sway']
 function remember(){
   for(const [i,b] of race.riders.entries())Object.assign(previous.riders[i],b)
   for(const k of poseKeys)previous[k]=race[k]

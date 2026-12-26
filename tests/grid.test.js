@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {standingStart,gridTo,onGridCamera,step,rollOut,referenceInput,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
+import {standingStart,gridTo,onGridCamera,step,rollOut,referenceInput,ridingPose,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
 import {FINISH,width} from '../src/track.js'
 import {events,sprints,sectors,fullCourse} from '../src/events.js'
 import {recordRace} from '../src/replay.js'
@@ -65,6 +65,22 @@ test('the launch loads the rear tyre, returns boots to the pegs and rewards prel
   assert.ok(r.player.v>30&&r.player.v<40)
   assert.ok(r.player.gear===2&&r.player.clutch===1)
   assert.ok(rear>.75&&slip>.16)
+})
+
+test('the helmet settles back on launch and moves forward before the rider sits up',()=>{
+  const r=lights(),grid=ridingPose(r)
+  for(let i=0;i<.4/STEP;i++)step(r,full)
+  const launch=ridingPose(r)
+  assert.ok(launch.z>grid.z+.02&&Math.abs(launch.y-grid.y)<.015)
+
+  while(r.time<3&&!r.result)step(r,full)
+  const drive=ridingPose(r),brake={gas:0,brake:1,steer:0}
+  for(let i=0;i<.2/STEP;i++)step(r,brake)
+  const entry=ridingPose(r)
+  assert.ok(entry.z<drive.z-.015&&entry.chin<drive.chin)
+  for(let i=0;i<.6/STEP;i++)step(r,brake)
+  const braced=ridingPose(r)
+  assert.ok(braced.y>entry.y+.04&&braced.z>entry.z)
 })
 
 test('light throttle can pull away, stop and launch again without stalling',()=>{

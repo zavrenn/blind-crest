@@ -753,21 +753,20 @@ export function cameraRig(canvas,maps) {
   // the first frame after a practice restart.
   function aim(race) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
-    const judder=race.bump*.03*Math.sin(s*1.22)
     const pitch=b.pitch+b.dive+b.rock
     bike.position.set(...point(s,b.x,b.air+b.heave+b.ripple))
     const {roll,x,y,z}=ridingPose(race)
     bike.rotation.set(pitch,-a-slip(b),-roll,'YXZ')
-    camera.position.set(x+.004*b.flutter,y+.28*b.weight-.016*b.bend+.003*b.breath,z+.048*b.bend)
+    camera.position.set(x+.0025*b.flutter,y+.28*b.weight-.016*b.bend+.003*b.breath,z+.048*b.bend)
     camera.position.applyQuaternion(bike.quaternion).add(bike.position)
-    camera.rotation.set(race.horizon+.21*b.rock+judder,
+    camera.rotation.set(race.horizon,
       race.sight-heading(s)-.47*race.buffet,
-      race.tilt-judder+.674*race.buffet,'YXZ')
-    // The fork transmits a different impulse from the seat. Resolve
-    // this small rotation in helmet axes, including at full lean.
-    const kick=.017*(b.forkPulse-b.drivePulse)+.29*b.rock
-    vibration.set(kick-.112*b.chin+.0027*b.flutter,.0046*b.flutter-.016*(b.shoulders-b.hips),
-      .0024*b.flutter-.021*b.shouldersV+.008*b.drivePulse)
+      race.tilt+.674*race.buffet,'YXZ')
+    // Resolve the difference between fork and seat movement once in
+    // helmet axes. On landing the shoulders compress before the neck.
+    const kick=.013*(b.forkPulse-b.drivePulse)+.18*b.rock-.31*(b.flex-b.nod)
+    vibration.set(kick-.112*b.chin,.0021*b.flutter-.016*(b.shoulders-b.hips),
+      .0016*b.flutter-.021*b.shouldersV)
     camera.quaternion.multiply(delta.setFromEuler(vibration))
     // Track in beside the rider, then cut to the helmet while there's
     // still time to check the instruments before the first red.
