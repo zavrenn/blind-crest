@@ -97,9 +97,13 @@ export function visibility(world){
     const whole=bound(box)
     // The shadow cascades and six reflection views share these static
     // bounds. Roadside strips are much longer than they are wide.
-    const boxLimit=box.expandByScalar(obj.geometry.hasAttribute('joint')?1.25:.014)
+    const flex=obj.material.userData.sway?.[0]??0
+    const boxLimit=box.expandByScalar(obj.geometry.hasAttribute('joint')?1.25:.014+flex*2)
     const trim={start:0,end:Infinity}
-    if(!obj.geometry.userData.shared)obj.intersectsFrustum=clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
+    // A shared tree has one set of indices but a distinct, fixed world
+    // box for every placement. Only a draw may change its index range.
+    obj.intersectsFrustum=obj.geometry.userData.shared?f=>f.intersectsBox(boxLimit):
+      clipRange(obj,f=>f.intersectsObject(obj)&&f.intersectsBox(boxLimit),true,trim)
     obj.matrixAutoUpdate=false
     obj.matrixWorldAutoUpdate=false
     // Fill depth from the nearby road, banks, walls and buildings first.

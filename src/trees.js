@@ -2,7 +2,7 @@ import * as T from 'three'
 import {color,vec,TAU} from './geometry.js'
 import {rng,mix} from './track.js'
 
-const up=new T.Vector3(0,1,0)
+const up=new T.Vector3(0,1,0),eye=new T.Vector3()
 const offset=(az,length,rise)=>new T.Vector3(Math.cos(az)*length,rise,Math.sin(az)*length)
 
 // Keep the annual rings perpendicular to the local grain as it changes
@@ -33,6 +33,14 @@ function branch(batch,path,radii,segments,tint,seed){
 
 export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
   const rand=rng(7939+Math.abs(p[2]*7617)|0)
+  // Put the thickest limbs first. Drawing a shorter prefix can then
+  // omit subpixel twigs without replacing the trunk or leaf canopy.
+  const bands=Array.from({length:32},()=>[])
+  function bough(path,radii,segments,tint,seed){
+    const diameter=2.34*Math.max(...radii)
+    wood.index=bands[Math.min(31,Math.floor(diameter*100))]
+    branch(wood,path,radii,segments,tint,seed)
+  }
   const range=(a,b)=>mix(a,b,rand())
   const noise=()=>rand()*2-1
   const stem=color(0xf6f4ef).multiplyScalar(range(.82,1.583))
@@ -62,7 +70,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
   const root=trunk[0].clone().lerp(trunk[1],.427).add(offset(angle+2.,.532*radius,0))
   trunk.splice(1,0,root)
   rings.splice(1,0,radius*1.129)
-  branch(wood,trunk,rings,13,stem,angle)
+  bough(trunk,rings,13,stem,angle)
 
   const growth=range(.68,1.07)*(pruned?1:.93)
   const green=color(0xebe2b4).lerp(color(0x9fc3b2),range(0,.93))
@@ -116,7 +124,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
       path.push(path[i-1].clone().add(delta))
       rings.push(radius*(1-t*.885)*range(.824,1.086))
     }
-    branch(wood,path,rings,level===0?9:level===1?6:4,stem,rand()*4)
+    bough(path,rings,level===0?9:level===1?6:4,stem,rand()*4)
     const tip=path.at(-1)
     if(level===2){
       const length=Math.min(h*.137,range(1.07,1.504))
@@ -154,6 +162,24 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
       limb(trunk[j+2],angle+1.67+j*2.17,h*range(.33,.593),h*range(.018,.119),radius*range(.39,.527),0)
     }
   }
-  return {trunk,rings}
+  const counts=new Uint32Array(bands.length)
+  wood.index=[]
+  for(let i=bands.length-1;i>=0;i--){
+    for(const index of bands[i])wood.index.push(index)
+    counts[i]=wood.index.length
+  }
+  return {trunk,rings,counts}
+}
+
+// Shared geometry can appear in many views and at different scales in
+// one frame. Select the prefix at draw time, after frustum culling.
+export function branchRange(renderer,scene,camera,g){
+  const scale=Math.max(this.scale.x,this.scale.y,this.scale.z)
+  const near=camera.isPerspectiveCamera?
+    Math.max(0,eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(this.position)-this.userData.extent):1
+  const height=renderer.getRenderTarget()?.height??renderer.domElement.height
+  const cmPerPixel=200*near/(height*Math.abs(camera.projectionMatrix.elements[5])*scale)
+  const counts=g.userData.branches
+  g.setDrawRange(0,counts[Math.min(counts.length-1,Math.floor(.61*cmPerPixel))])
 }
 

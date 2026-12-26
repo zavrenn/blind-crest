@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
 import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
-import {tree} from './trees.js'
+import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
 import {botany} from './botany.js'
 import {landPoint} from './terrain.js'
@@ -20,6 +20,16 @@ function bend(material,clock,flex,rooted=true){
     // Only the soft grasses bend appreciably in the slipstream.
     if(flex>=.1)shader.uniforms.wakes=clock.wakes
     shader.vertexShader='uniform float windTime; uniform vec4 wakes[4];\n'+shader.vertexShader
+    if(!material.isMeshDepthMaterial)shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+      #include <color_vertex>
+      // Nearby crowns share soil and exposure but vary in leaf age.
+      // Anchor both the larger patches and individual tints in world space.
+      vec2 patchAt=${rooted?'(modelMatrix*vec4(position,1.)).xz':'modelMatrix[3].xz'};
+      float growth=.57*sin(dot(patchAt,vec2(.037,.061)))+.43*sin(dot(patchAt,vec2(.117,-.051)));
+      float warmth=${rooted?'sin(dot(patchAt,vec2(.45,.32)))':'sin(dot(patchAt,vec2(1.37,2.61)))'};
+      vColor.rgb*=vec3(1.+.21*warmth,1.+.049*warmth,1.-.18*warmth)*(1.+.18*growth);
+    `)
+    shader.vertexShader=shader.vertexShader
     .replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 field=(modelMatrix*vec4(position,1.)).xz;
@@ -853,6 +863,7 @@ function specimens(bark,oak,hedge){
     }
     const sample=new T.Group()
     wood.add(sample,bark)
+    sample.children[0].geometry.userData.branches=stem.counts
     crown.add(sample,oak)
     if(pruned)ivy(stem,i+144).add(sample,hedge)
     for(const mesh of sample.children){
@@ -862,6 +873,10 @@ function specimens(bark,oak,hedge){
     types.push(sample.children)
   }
   return types
+}
+
+function branchShadow(renderer,object,view,light,geometry){
+  branchRange.call(this,renderer,null,light,geometry)
 }
 
 export function vegetation(maps,renderer){
@@ -878,13 +893,21 @@ export function vegetation(maps,renderer){
   const shadows=new Map()
   function build(scene,trees){
     for(const {variant,position,shape,scale,angle,ivy,bare} of trees){
+      const breadth=shape*(1+.121*Math.sin(position[0]*.32+position[2]*.71))
       for(const type of models[variant]){
         if(type.material===hedge&&!ivy||type.material===oak&&bare)continue
         const mesh=new T.Mesh(type.geometry,type.material)
         mesh.castShadow=mesh.receiveShadow=true
         mesh.position.set(...position)
-        mesh.scale.set(shape,scale,shape)
+        mesh.scale.set(shape,scale,breadth)
         mesh.rotation.y=angle
+        if(type.material===bark){
+          const g=mesh.geometry
+          if(!g.boundingSphere)g.computeBoundingSphere()
+          mesh.userData.extent=(g.boundingSphere.center.length()+g.boundingSphere.radius)*Math.max(shape,scale,breadth)
+          mesh.onBeforeRender=branchRange
+          mesh.onBeforeShadow=branchShadow
+        }
         scene.add(mesh)
       }
     }

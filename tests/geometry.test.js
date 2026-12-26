@@ -1,7 +1,36 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {shareStaticBuffers} from '../src/geometry.js'
+import {Batch,shareStaticBuffers} from '../src/geometry.js'
+import {tree,branchRange} from '../src/trees.js'
+
+test('a shared tree retains the trunk and restores every twig on approach',()=>{
+  const wood=new Batch(),leaves=new Batch()
+  const {counts}=tree(wood,leaves,[0,0,0],10,true)
+  const g=wood.geometry()
+  g.userData.branches=counts
+  const trunk=new T.Mesh(g)
+  trunk.userData.extent=18
+  assert.equal(counts[0],g.index.count)
+  assert.ok(counts.at(-1)>0)
+  assert.ok(counts.every((n,i)=>n%3===0&&(!i||n<=counts[i-1])))
+  const camera=new T.PerspectiveCamera(65,1,.1,5000)
+  const probe=new T.CubeCamera(.1,5000,new T.WebGLCubeRenderTarget(256))
+  function draw(s,reflection=false){
+    const view=reflection?probe:camera
+    view.position.z=s
+    view.updateMatrixWorld()
+    const renderer={getRenderTarget:()=>({height:reflection?256:1080})}
+    branchRange.call(trunk,renderer,null,reflection?probe.children[0]:camera,g)
+    return g.drawRange.count
+  }
+  assert.equal(draw(12),g.index.count)
+  const medium=draw(80)
+  assert.ok(medium<g.index.count&&medium>counts.at(-1))
+  assert.ok(draw(80,true)<medium)
+  assert.equal(draw(950),counts.at(-1))
+  assert.equal(draw(12),g.index.count)
+})
 
 test('only identical static attributes share storage across separate draws',()=>{
   const root=new T.Group()

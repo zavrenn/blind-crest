@@ -4,6 +4,26 @@ import * as T from 'three'
 import {clipRange,terrainBounds} from '../src/culling.js'
 import {visibility} from '../src/horizon.js'
 
+test('shared tree placements cull independently and keep the same branch range',()=>{
+  const world=new T.Group(),g=new T.BoxGeometry(1,16,1)
+  g.userData.shared=true
+  g.setDrawRange(0,12)
+  world.userData.ridges=[]
+  for(const x of [0,9]){
+    const tree=new T.Mesh(g)
+    tree.position.set(x,0,-5)
+    world.add(tree)
+  }
+  const camera=new T.PerspectiveCamera(90,1,.1,50)
+  const view=new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
+  visibility(world)(new T.Vector3())
+  const [near,side]=world.children
+  assert.ok(view.intersectsObject(side))
+  assert.ok(near.intersectsFrustum(view))
+  assert.ok(!side.intersectsFrustum(view))
+  assert.equal(g.drawRange.count,12)
+})
+
 test('a leaning part is culled by its actual orientation even when the world box overlaps',()=>{
   const camera=new T.PerspectiveCamera(90,1,.1,15)
   const view=new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix)
