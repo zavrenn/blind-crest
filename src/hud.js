@@ -81,7 +81,12 @@ export function createHUD(root,assist){
   const name=find('.bend b'),distance=find('.bend span'),entry=find('.entry'),targetSpeed=find('.entry b')
   const slow=find('.slow'),tip=find('.tip'),drive=find('.drive')
   const instruments=find('.instruments'),speed=find('.speed'),gear=find('.gear'),progress=find('.progress')
-  let current,sample,lastCorner
+  let current,sample,lastCorner,mapWidth
+  // The map follows the viewport. Measuring it after changing the race
+  // clock would force a synchronous layout on every display frame.
+  new ResizeObserver(([entry])=>{
+    if(entry.contentRect.width)mapWidth=entry.contentRect.width
+  }).observe(map)
   function text(node,value){
     if(node.textContent!==value)node.textContent=value
   }
@@ -112,7 +117,7 @@ export function createHUD(root,assist){
     text(speed,String(Math.round(p.v*3.6)))
     text(gear,String(p.gear))
     mini.hidden=!assist.map
-    if(assist.map)drawMini(map,race,assist.preview&&corner)
+    if(assist.map)drawMini(map,race,assist.preview&&corner,mapWidth)
     const showEntry=assist.entry&&corner&&p.s<=corner.apex
     preview.hidden=!corner||!assist.preview&&!showEntry
     if(!preview.hidden){

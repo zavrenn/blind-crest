@@ -41,8 +41,8 @@ export function ridingMap(p){
   return {zoom,locate}
 }
 
-function context(canvas,size){
-  const pixels=Math.round((canvas.clientWidth||size)*devicePixelRatio)
+function context(canvas,size,width){
+  const pixels=Math.round((width||canvas.clientWidth||size)*devicePixelRatio)
   if(canvas.width!==pixels)canvas.width=canvas.height=pixels
   const c=canvas.getContext('2d')
   c.setTransform(pixels/size,0,0,pixels/size,0,0)
@@ -65,8 +65,8 @@ function dot(c,x,y,color,r=5){
   c.stroke()
 }
 
-export function drawMini(canvas,race,corner){
-  const c=context(canvas,200),p=race.player
+export function drawMini(canvas,race,corner,width){
+  const c=context(canvas,200,width),p=race.player
   const {zoom,locate}=ridingMap(p)
   const before=new Path2D(),after=new Path2D(),bend=new Path2D()
   after.moveTo(100,134)
