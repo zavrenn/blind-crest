@@ -390,7 +390,7 @@ for(const b of arrows){
 T.DefaultLoadingManager.onProgress=(_,done,total)=>progress.value=67*done/total
 async function main(){
   const maps=await textures()
-  const {scene,renderer,compile,render,bike,camera,moving}=cameraRig($('#game'),maps)
+  const {scene,renderer,compile,aim,render,bike,camera,moving}=cameraRig($('#game'),maps)
   const next=async value=>{progress.value=value;await new Promise(requestAnimationFrame)}
   await next(71)
   const world=new T.Group()
@@ -398,7 +398,7 @@ async function main(){
   const {update:updateCourse,prepare}=await mountainCourse(world,moving,maps,frontages,renderer)
   prepareCourse=prepare
   await next(82)
-  const scatter=debris(world,moving)
+  const scatter=debris(moving)
   const animals=wildlife(moving)
   world.name='terrain'
   const machines=await motorcycles(scene,bike,maps,renderer,previous)
@@ -406,6 +406,7 @@ async function main(){
   await compile()
   function draw(frame,warmup=false){
     tester?.mark?.('pose')
+    aim(frame)
     const contacts=machines(frame,camera)
     tester?.mark?.('stream')
     updateCourse(frame,contacts,warmup)
@@ -419,10 +420,14 @@ async function main(){
   const preview=newRace()
   const leads=preview.rivals.map(b=>b.s-preview.player.s)
   preview.time=-1 // reset the exposure history for the actual start
+  // Place the pack beyond 50 px/m for the first view to warm both
+  // sets of indices before a rival first opens a gap.
+  let gap=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]/50
   for(const s of [548,321,156,17,0]){
     preview.player.s=s
-    for(const [i,b] of preview.rivals.entries())b.s=s+leads[i]
+    for(const [i,b] of preview.rivals.entries())b.s=s+gap+leads[i]
     draw(preview,true)
+    gap=0
     await next(progress.value+1.8)
   }
   changeMode('ready')

@@ -697,8 +697,9 @@ export function cameraRig(canvas,maps) {
       if(program)obj.renderOrder=program.id
     })
   }
-  function render(race,mark) {
-    mark?.('camera')
+  // Choose bike and rider detail from the current eye, including on
+  // the first frame after a practice restart.
+  function aim(race) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
     const judder=race.bump*.03*Math.sin(s*1.22)
     const pitch=b.pitch+b.dive+b.rock
@@ -718,7 +719,6 @@ export function cameraRig(canvas,maps) {
     camera.quaternion.multiply(delta.setFromEuler(vibration))
     // Sweep along the grid at tail height, crane up over the rider's
     // shoulder and settle onto the live helmet transform before lights.
-    const exterior=race.standing&&race.time< -LIGHTS-1.15
     if(race.standing&&race.time< -LIGHTS){
       const t=smooth(-GRID_TIME-.64,-LIGHTS,race.time)
       const rise=smooth(.21,.8,t)
@@ -728,10 +728,13 @@ export function cameraRig(canvas,maps) {
       camera.lookAt(...point(s+1.65+3.6*t,b.x+.25,.86))
       camera.quaternion.slerp(helmetView,smooth(.37,.97,t))
     }
+    ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
+  }
+  function render(race,mark) {
+    mark?.('camera')
+    const b=race.player,exterior=race.standing&&race.time< -LIGHTS-1.15
     pane.material.uniforms.grime.value=residue(11,b.struck>=.5)
     sky.position.copy(camera.position)
-
-    ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
     shutterPath.value.copy(ahead).multiplyScalar(b.v*shutter)
     const dt=race.time-previousTime
     const omega=pass.uniforms.rotation.value
@@ -943,5 +946,5 @@ export function cameraRig(canvas,maps) {
     renderer.setRenderTarget(null)
     renderer.render(develop,screen)
   }
-  return {renderer,scene,camera,bike,compile,render,moving}
+  return {renderer,scene,camera,bike,compile,aim,render,moving}
 }

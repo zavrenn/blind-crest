@@ -3,7 +3,7 @@ import {grid,canvasMap} from './geometry.js'
 import {point,rng,roadRelief,smooth,width,grade,bank,heading} from './track.js'
 import {leaves} from './wake.js'
 
-function roadsideLeaves(world){
+function roadsideLeaves(moving){
   // A folded oak leaf. Slightly stagger the lobes on either side
   // of the midrib. The thin edge dries first.
   const fleck=rng(2332)
@@ -19,8 +19,7 @@ function roadsideLeaves(world){
   })
   const material=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.89})
   const pose=new T.Object3D()
-  // Keep each patch in its own bounds. The horizon, cascades and cube
-  // faces can discard distant patches without drawing every leaf.
+  // Bound each patch separately for the eye, cascades and cube faces.
   const patches=new Map()
   for(const [i,leaf] of leaves.entries()){
     const key=Math.floor(leaf.s/64)
@@ -69,11 +68,16 @@ function roadsideLeaves(world){
     move(0,[])
     mesh.computeBoundingBox();mesh.boundingBox.expandByScalar(14)
     mesh.computeBoundingSphere();mesh.boundingSphere.radius+=14
-    world.add(mesh)
-    return move
+    moving.add(mesh)
+    return (r,eye)=>{
+      // Even the longest leaf is smaller than a pixel at this distance.
+      mesh.visible=mesh.boundingSphere.distanceToPoint(eye)<300
+      if(mesh.visible)move(r.elapsed,r.wakes.gusts)
+      else last=null
+    }
   }
   const groups=Array.from(patches.values(),patch)
-  return r=>{for(const group of groups)group(r.elapsed,r.wakes.gusts)}
+  return (r,eye)=>{for(const group of groups)group(r,eye)}
 }
 
 function cloud(moving,map,sunlit){
@@ -113,7 +117,7 @@ function cloud(moving,map,sunlit){
   }
 }
 
-export function debris(world,moving){
+export function debris(moving){
   const rand=rng(369)
   const map=canvasMap(128,128,c=>{
     // A wisp breaks up as it spreads across the tarmac.
@@ -124,10 +128,10 @@ export function debris(world,moving){
       c.fillStyle=g;c.fillRect(0,0,128,128)
     }
   })
-  const move=roadsideLeaves(world)
+  const move=roadsideLeaves(moving)
   const verge=cloud(moving,map,false),tyre=cloud(moving,map,true)
   return (race,camera,warmup)=>{
-    move(race)
+    move(race,camera.position)
     verge(race,camera,warmup)
     tyre(race,camera,warmup)
   }
