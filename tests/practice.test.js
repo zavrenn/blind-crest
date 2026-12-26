@@ -4,6 +4,7 @@ import {newRace,practiceStart,referenceInput,rollIn,rollOut,step,STEP} from '../
 import {BEND_EXIT,FINISH} from '../src/track.js'
 import {braking,feedback,personalBest} from '../src/results.js'
 import {gateGuidance} from '../src/course/guidance.js'
+import {practiceGates} from '../src/practice.js'
 
 const open={gas:1,brake:0,steer:0}
 const corner=(p,marker=1840)=>({
@@ -23,6 +24,8 @@ test('a practice retry restores all four bikes exactly as they arrive in a full 
   rollIn(r,1)
   assert.deepEqual(r.gate,r.player)
   assert.equal(Math.floor(r.gate.s),1608)
+  assert.deepEqual(practiceGates(r),{from:Math.floor(r.gate.s),to:BEND_EXIT})
+  assert.equal(practiceGates(race),undefined)
   while(race.player.s<r.player.s&&!race.result)step(race,open)
   for(const key of ['player','rival','riders','head','lift','horizon','pressure','sight'])assert.deepEqual(r[key],race[key])
   const missed=practice(()=>open)
@@ -76,6 +79,7 @@ test('custom timing gates work across jumps, a hairpin, the mountain and the fin
   for(const from of [0,1254,27644,39458,44010,FINISH-150,FINISH-1]){
     const to=Math.min(FINISH,from+185),section={from,to}
     const r=practiceStart(section)
+    assert.deepEqual(practiceGates(r),section)
     rollIn(r,1)
     assert.ok(r.player.s>=from&&r.player.s<from+.55)
     assert.ok(r.gateTime<=1e-8&&r.gateTime>=-STEP)

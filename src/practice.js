@@ -1,8 +1,15 @@
 import {FINISH,BEND_EXIT,clamp} from './track.js'
 import {drawCourse,nearestStation} from './course-map.js'
 
+const quarterbridge={from:1608,to:BEND_EXIT}
+// The original braking drill keeps its own approach and timing record.
+// Give it the same map, distance and progress display as a custom run.
+export function practiceGates(race){
+  return race.section??(race.practice?quarterbridge:undefined)
+}
+
 const presets=[
-  ['Quarterbridge',1608,BEND_EXIT],
+  ['Quarterbridge',quarterbridge.from,quarterbridge.to],
   ['Bray Hill',0,1570],
   ['Braddan Bridge',2380,3100],
   ['Glen Helen',11900,14000],
@@ -54,7 +61,7 @@ export function practicePicker(dialog,ride){
     e.preventDefault()
     if(!section)return
     dialog.close()
-    ride(section.from===presets[0][1]&&section.to===BEND_EXIT?undefined:section)
+    ride(section.from===quarterbridge.from&&section.to===quarterbridge.to?undefined:section)
   }
   form.querySelector('.secondary').onclick=()=>dialog.close()
   addEventListener('resize',()=>{if(dialog.open)update()})

@@ -115,7 +115,21 @@ export function miniMarkers(race,{locate,zoom},previous){
   return {markers,time:race.time}
 }
 
-export function drawMini(canvas,race,corner,width,previous){
+// Lay the timing stripe across the road, even when the rider sees it
+// around a bend. The markers and player arrow remain in front of it.
+function timingLine(c,locate,s){
+  const [x,y]=locate(s),[a,b]=locate(s,1)
+  c.save()
+  c.translate(x,y)
+  c.rotate(Math.atan2(b-y,a-x))
+  c.fillStyle=ink
+  c.fillRect(-13.5,-5.5,27,11)
+  c.fillStyle='#fff'
+  for(let i=0;i<6;i++)c.fillRect(i*4-12,i%2?0:-4,4,4)
+  c.restore()
+}
+
+export function drawMini(canvas,race,corner,width,previous,finish=LENGTH){
   const c=context(canvas,200,width),p=race.player
   const view=ridingMap(p),{zoom,locate}=view
   const before=new Path2D(),after=new Path2D(),bend=new Path2D()
@@ -135,6 +149,7 @@ export function drawMini(canvas,race,corner,width,previous){
   stroke(c,before,'#80909d',5)
   stroke(c,after,'#fff',5)
   if(corner)stroke(c,bend,paint[0],5)
+  if(finish-p.s<range)timingLine(c,locate,finish)
   const layout=miniMarkers(race,view,previous),{markers}=layout
   for(const {x,y,u,v,number} of markers){
     if((x-u)**2+(y-v)**2<25)continue

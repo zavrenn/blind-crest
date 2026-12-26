@@ -1,5 +1,6 @@
 import {FINISH} from './track.js'
 import {drawMini} from './course-map.js'
+import {practiceGates} from './practice.js'
 import {gateGuidance,guidance} from './course/guidance.js'
 
 const arrows=[
@@ -157,13 +158,14 @@ export function createHUD(root,assist){
     const g=race.time<0?gateGuidance(at):guidance(p,previous)
     previous=g
     const corner=g.preview
-    const from=race.section?.from??0,to=race.section?.to??FINISH
+    const gates=practiceGates(race)
+    const from=gates?.from??0,to=gates?.to??FINISH
     progress.style.transform='scaleX('+Math.max(0,(p.s-from)/(to-from))+')'
     instruments.hidden=!assist.instruments
     text(speed,String(Math.round(p.v*3.6)))
     text(gear,String(p.gear))
     mini.hidden=!assist.map
-    if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers)
+    if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers,to)
     const aim=corner&&cornerTarget(corner,at.s)
     const showEntry=assist.entry&&aim?.speed
     preview.hidden=!corner||!assist.preview&&!showEntry

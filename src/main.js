@@ -8,10 +8,10 @@ import {wildlife} from './wildlife.js'
 import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
 import {keyMap,readControls,readPad,touchSteer,padDialog} from './controls.js'
-import {FINISH,BEND_EXIT} from './track.js'
+import {FINISH} from './track.js'
 import {clockText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
-import {practicePicker,sectionLabel} from './practice.js'
+import {practiceGates,practicePicker,sectionLabel} from './practice.js'
 
 const $=s=>document.querySelector(s)
 const input={gas:0,brake:0,steer:0}
@@ -82,7 +82,7 @@ hudToggle.onclick=()=>{
 }
 function practiceDistance(){
   const at=mode==='countdown'?race.gate:race.player
-  const metres=Math.max(0,Math.ceil((race.section?.to??BEND_EXIT)-at.s))
+  const metres=Math.max(0,Math.ceil(practiceGates(race).to-at.s))
   const tip=(metres>=1000?(metres/1000).toFixed(2)+' km':metres+' m')+' left'
   if(cue.textContent!==tip)cue.textContent=tip
 }
@@ -137,7 +137,7 @@ function changeMode(state,time=performance.now()) {
     const paused=mode==='paused'
     if(paused){
       $('#overview .map-caption span').textContent=(Math.max(0,race.player.s)/1000).toFixed(2)+' / '+(FINISH/1000).toFixed(2)+' km'
-      drawCourse($('#overview canvas'),race,race.section)
+      drawCourse($('#overview canvas'),race,practiceGates(race))
     }
     $('#event-name').textContent=race.section?sectionLabel(race.section):race.practice?'QUARTERBRIDGE':'BLIND CREST'
     $('h1').textContent=race.result||'Paused'
@@ -361,7 +361,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>key(e.code,null,e.timeStamp))
 addEventListener('blur',()=>{if(!tester)pause()})
 addEventListener('resize',()=>{
-  if(mode==='paused')drawCourse($('#overview canvas'),race,race.section)
+  if(mode==='paused')drawCourse($('#overview canvas'),race,practiceGates(race))
   dirty=true
 })
 $('#launch').onclick=$('#next').onclick=launch
