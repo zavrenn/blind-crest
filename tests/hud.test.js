@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {referenceLap} from '../src/review.js'
+import {referenceLap,review} from '../src/review.js'
+import {sprints} from '../src/events.js'
 import {clockText,raceTiming} from '../src/hud.js'
 import {newRace,standingStart,rollingStart,rollIn,step,referenceInput} from '../src/race.js'
 
@@ -133,6 +134,41 @@ test('the grid benchmark replays from rest with the requested pace',()=>{
   assert.ok(frame.riders.every(b=>!b.v&&!b.clutch))
   while(frame.player.s<410)step(frame,referenceInput(frame,.94))
   assert.deepEqual(seek(410).frame,frame)
+})
+
+test('benchmark playback waits for scenery at the requested grid and the latest jump',async t=>{
+  let keydown
+  globalThis.location={search:'?test=0&race=sprint-1&bench=14&cpu'}
+  globalThis.document={createElement:()=>({setAttribute(){}}),body:{append(){}}}
+  globalThis.addEventListener=(_,listener)=>keydown=listener
+  t.after(()=>{
+    delete globalThis.location
+    delete globalThis.document
+    delete globalThis.addEventListener
+  })
+  let race=standingStart(sprints[2])
+  const pending=[],modes=[]
+  const started=review(()=>race,({frame})=>{
+    race=frame
+    return new Promise(resolve=>pending.push(resolve))
+  },state=>modes.push(state),{getContext:()=>({})})
+  assert.equal(race.event.id,sprints[0].id)
+  assert.equal(race.player.s,0)
+  assert.deepEqual(modes,[])
+  pending.shift()()
+  await started
+  assert.deepEqual(modes,['play'])
+
+  keydown({key:'9'})
+  keydown({key:'0'})
+  pending.shift()()
+  await Promise.resolve()
+  keydown({key:'g'})
+  assert.deepEqual(modes,['play'])
+  pending.shift()()
+  await Promise.resolve()
+  keydown({key:'g'})
+  assert.deepEqual(modes,['play','play'])
 })
 
 test('seeking backward and forward preserves the live gap and rider history',()=>{

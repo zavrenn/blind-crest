@@ -248,7 +248,9 @@ async function setRun(next,state){
   race=next
   bank=0
   const pending=prepareCourse(race.player.s)
-  if(pending){
+  // On first load the animation loop hasn't started yet.
+  if(mode==='loading')await pending
+  else if(pending){
     changeMode('staging')
     dirty=false
     await pending
@@ -560,16 +562,16 @@ async function main(){
     gap=0
     await next(progress.value+1.8)
   }
-  await prepareCourse(race.player.s)
-  changeMode('ready')
   if(import.meta.env.DEV && location.search.includes('test')){
-    tester=(await import('./review.js')).review(()=>race,({frame,timing})=>{
+    // A review can start far from the saved grid. Give the scenery worker
+    // only the requested position, just as for a practice jump or replay.
+    const {review}=await import('./review.js')
+    tester=await review(()=>race,({frame,timing})=>{
       recording=playback=undefined
-      race=frame
-      bank=0
-      updateHUD(race,timing)
+      updateHUD(frame,timing)
+      return setRun(frame,'inspect')
     },changeMode,renderer)
-  }
+  }else await setRun(race,'ready')
   let lastFrame=then
   const animate=now=>{
     const dt=Math.max(0,(now-lastFrame)/1000)

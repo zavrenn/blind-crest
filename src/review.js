@@ -23,7 +23,7 @@ export function referenceLap(grid=false,pace,event=fullCourse){
   }
 }
 
-export function review(get,restore,mode,renderer){
+export async function review(get,restore,mode,renderer){
   const hud=document.createElement('pre')
   hud.style='position:fixed;left:3px;top:0;color:white;background:#000b;z-index:10;font:12px monospace;margin:0;padding:4px;'
   document.body.append(hud)
@@ -37,11 +37,15 @@ export function review(get,restore,mode,renderer){
   }
   const event=events.find(e=>e.id===params.get('race'))
   const replay=referenceLap(params.has('grid')||!!event,pace,event)
-  function seek(s){
+  let seeking
+  async function seek(s){
     auto=true
-    restore(replay(s))
-    mode('inspect')
+    const target=replay(s)
+    seeking=target
+    await restore(target)
+    if(seeking===target)seeking=null
   }
+  await seek(Number(params.get('test'))||0)
   const jump=document.createElement('input')
   jump.type='number'
   jump.min=event?.from??0
@@ -60,6 +64,8 @@ export function review(get,restore,mode,renderer){
   addEventListener('keydown',e=>{
     if(e.key.match(/^[0-9]$/)) seek(checkpoints[Number(e.key)])
     if(e.key==='['||e.key===']')seek(Math.max(0,get().player.s+(e.key===']'?4:-4)))
+    if(e.key==='r'||e.key==='w')auto=false
+    if(seeking)return
     if(e.key==='j'){
       e.preventDefault()
       mode('inspect')
@@ -77,9 +83,7 @@ export function review(get,restore,mode,renderer){
       mode('inspect')
     }
     if(e.key==='h')hud.hidden=!hud.hidden
-    if(e.key==='r'||e.key==='w')auto=false
   })
-  seek(Number(params.get('test'))||0)
   const seconds=Number(params.get('bench'))
   let profile
   if(seconds>0){
