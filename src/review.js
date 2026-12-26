@@ -81,7 +81,7 @@ export function review(get,restore,mode,renderer){
   const seconds=Number(params.get('bench'))
   let profile
   if(seconds>0){
-    profile=benchmark(renderer,seconds,()=>mode('inspect'),!params.has('cpu'))
+    profile=benchmark(renderer,seconds,()=>mode('inspect'),!params.has('cpu'),()=>Math.floor(get().player.s))
     mode('play')
   }
   return {drive,begin:dt=>profile?.begin(dt),mark:profile?.mark,get rate(){return rate},report(dt){
@@ -95,13 +95,13 @@ export function review(get,restore,mode,renderer){
 
 // Measure actual display intervals, including section boundaries. Sample
 // GPU passes asynchronously so the profiler never waits for a fence.
-function benchmark(renderer,seconds,stop,profileGpu){
+function benchmark(renderer,seconds,stop,profileGpu,station){
   const panel=document.createElement('pre')
   panel.style='position:fixed;left:3px;bottom:3px;background:#080c11e6;color:white;padding:9px;font:12px monospace;pointer-events:none'
   document.body.append(panel)
   const gl=renderer.getContext(),timer=profileGpu&&gl.getExtension('EXT_disjoint_timer_query_webgl2')
   const pending=[],stages=new Map(),frames=[]
-  let elapsed=0,warmup=12,active,done=false,refresh=0
+  let elapsed=0,warmup=12,active,done=false,refresh=0,stalls=0,worst=0,at=0
   function mark(name){
     if(done||warmup>0||(!active&&name!=='update'))return
     const now=performance.now()
@@ -113,7 +113,10 @@ function benchmark(renderer,seconds,stop,profileGpu){
       }
       const cost=now-start
       row.cpu+=cost
-      row.peak=Math.max(row.peak,cost)
+      if(cost>row.peak){
+        row.peak=cost
+        row.at=station()
+      }
       row.samples++
       row.calls+=renderer.info.render.calls
       row.tris+=renderer.info.render.triangles
@@ -141,6 +144,10 @@ function benchmark(renderer,seconds,stop,profileGpu){
     }
     elapsed+=dt
     frames.push(dt*1000)
+    // This interval belongs to the frame just presented. Record its
+    // location before advancing the physics or seeking to the next one.
+    if(dt>.05)stalls++
+    if(dt>worst){worst=dt;at=station()}
     renderer.info.autoReset=false
     mark('update')
   }
@@ -157,11 +164,12 @@ function benchmark(renderer,seconds,stop,profileGpu){
     const lines=[
       gl.drawingBufferWidth+'×'+gl.drawingBufferHeight+'   '+n+' frames   '+(n/elapsed).toFixed(1)+' FPS',
       'ms  p50 '+percentile(.5)+'  p95 '+percentile(.95)+'  p99 '+percentile(.99)+'  max '+percentile(1),
-      'per pass        calls   kTris     CPU     GPU CPU max    runs'
+      'max at '+at+' m   >50 ms '+stalls+'   geometries '+renderer.info.memory.geometries,
+      'per pass        calls   kTris     CPU     GPU CPU max    runs  peak m'
     ]
     for(const [key,r] of stages){
       const values=[Math.round(r.calls/r.samples),Math.round(r.tris/r.samples/1000),(r.cpu/r.samples).toFixed(2),
-        r.count?(r.gpu/r.count).toFixed(2):'—',r.peak.toFixed(1),r.samples]
+        r.count?(r.gpu/r.count).toFixed(2):'—',r.peak.toFixed(1),r.samples,r.at??'—']
       lines.push(key.padEnd(13)+values.map(v=>String(v).padStart(8)).join(''))
     }
     panel.textContent=lines.join('\n')
