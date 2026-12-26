@@ -199,42 +199,7 @@ export function shadeBikes(shader,light=riderLights[0]){
       'getSunLightInfo( sunLight, directLight );\n directLight.color *= closeShadow();'))
 }
 
-// Reuse the same terrain atlas as the camera advances around the island.
-const hills=new T.Matrix4()
-const relief=new T.DepthTexture(6144,3072,T.UnsignedIntType)
-relief.compareFunction=T.LessEqualCompare
-relief.minFilter=relief.magFilter=T.LinearFilter
-const terrainTarget=new T.WebGLRenderTarget(relief.image.width,relief.image.height,{depthTexture:relief,format:T.RedFormat})
-export function bakeTerrain(renderer,scene,land,direction,eye){
-  const light=new T.OrthographicCamera()
-  light.layers.set(6)
-  light.position.copy(direction).multiplyScalar(3100).add(eye)
-  light.lookAt(eye)
-  light.updateMatrixWorld()
-  const bounds=new T.Box3()
-  for(const part of land.children){
-    if(part.isInstancedMesh||part.material.transparent||part.material.isShaderMaterial||part.material.alphaTest>0)continue
-    part.layers.enable(6)
-    bounds.union(new T.Box3().setFromObject(part).applyMatrix4(light.matrixWorldInverse))
-  }
-  light.left=bounds.min.x-3
-  light.right=bounds.max.x+3
-  light.bottom=bounds.min.y-3
-  light.top=bounds.max.y+3
-  light.near=-bounds.max.z-1
-  light.far=-bounds.min.z+1
-  light.updateProjectionMatrix()
-  hills.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
-  scene.overrideMaterial=mask
-  renderer.shadowMap.autoUpdate=false
-  renderer.setRenderTarget(terrainTarget)
-  renderer.render(scene,light)
-  renderer.setRenderTarget(null)
-  renderer.shadowMap.autoUpdate=true
-  scene.overrideMaterial=null
-}
-
-export const terrainDepth={reliefDepth:{value:relief},terrainMatrix:{value:hills}}
+export const terrainDepth={reliefDepth:{value:null},terrainMatrix:{value:new T.Matrix4()}}
 export function terrainLight(shader){
   Object.assign(shader.uniforms,terrainDepth)
   shader.vertexShader='uniform mat4 terrainMatrix; varying vec3 hillside;\n'+shader.vertexShader.replace(

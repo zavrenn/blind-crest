@@ -6,7 +6,7 @@ import { smooth, point, heading } from './track.js'
 import {slip,ridingPose,GRID_TIME,LIGHTS} from './race.js'
 import {visibility} from './horizon.js'
 import {screenGlass,residue} from './cowling.js'
-import {bikeShadows,cockpitShadow,bakeTerrain,riderLights} from './contact.js'
+import {bikeShadows,cockpitShadow,riderLights} from './contact.js'
 import {probeRange,sunFilter,cloudLight,survey,lightCourse} from './daylight.js'
 import { surroundings,controls,overStem,overTank,bodywork,skyDir,skyProjection,sunlight,shutter,shutterPath,probeShift } from './model.js'
 
@@ -216,7 +216,7 @@ export function cameraRig(canvas,maps) {
   helmet.layers.enable(5)
   scene.add(helmet)
   let world,cull,pack,revision=-1,lastStem=-Infinity
-  const mapCentre=new T.Vector3(Infinity,0,0)
+  const daylight=survey(renderer,maps.sky)
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   // The shield needs depth testing, but only its two colour outputs are sampled.
   const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2,resolveDepthBuffer:false})
@@ -709,17 +709,7 @@ export function cameraRig(canvas,maps) {
       lightCourse(world)
       cull=visibility(world)
     }
-    if(mapCentre.distanceToSquared(camera.position)>235**2){
-      mark?.('sky survey')
-      mapCentre.copy(camera.position)
-      for(const part of world.children){
-        part.visible=true
-        part.geometry.setDrawRange(0,Infinity)
-      }
-      survey(renderer,world,maps.sky,mapCentre)
-      mark?.('terrain sun')
-      bakeTerrain(renderer,scene,world,skyDir,mapCentre)
-    }
+    daylight(world,camera.position,dt,mark)
     mark?.('visibility')
     const obscured=cull(camera.position)
     moving.visible=world.visible=true

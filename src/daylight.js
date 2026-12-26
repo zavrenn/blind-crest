@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {skyDir,skyProjection} from './model.js'
+import {terrainDepth} from './contact.js'
 
 // A vertical survey of the course, in metres. The second channel holds
 // the cloud cover projected onto the sea-level plane along the sun rays.
@@ -23,23 +24,22 @@ export const cloudLight=`
   }
 `
 
-const map=new T.WebGLRenderTarget(2048,4096,{
-    format:T.RGFormat,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+// Build the next pair of static maps in small batches. Never sample an
+// incomplete map or move the projection while the old one is in use.
+export function survey(renderer,sky){
+  const maps=Array.from({length:2},()=>{
+    const depthTexture=new T.DepthTexture(6144,3072,T.UnsignedIntType)
+    depthTexture.compareFunction=T.LessEqualCompare
+    depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
+    return {
+      land:new T.WebGLRenderTarget(6144,3072,{depthTexture,format:T.RedFormat}),
+      sky:new T.WebGLRenderTarget(2048,4096,{
+        format:T.RGFormat,type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+      })
+    }
   })
-const materials=new Map()
-export function survey(renderer,world,sky,eye){
-  const overhead=new T.OrthographicCamera(-span/2,span/2,span,-span,1,1024)
-  overhead.up.set(0,0,-1)
-  const uv=toMap.value
-  uv.z=.5-eye.x*uv.x
-  uv.w=.5-eye.z*uv.y
-  overhead.position.set(eye.x,740,eye.z)
-  overhead.lookAt(overhead.position.x,0,overhead.position.z)
-  const scene=new T.Scene()
-  world.updateMatrixWorld()
-  for(const part of world.children){
-    if(part.isInstancedMesh||part.material.transparent||part.material.isShaderMaterial)continue
-    const cutout=part.material.alphaTest>0?part.material.map:null
+  const materials=new Map(),cache=new WeakMap()
+  function coating(cutout){
     if(!materials.has(cutout))materials.set(cutout,new T.ShaderMaterial({
       side:T.DoubleSide,
       uniforms:{sky:{value:sky},sunSlope,leaves:{value:cutout}},
@@ -65,21 +65,105 @@ export function survey(renderer,world,sky,eye){
           gl_FragColor=vec4(p.y,density,0.,1.);
         }`
     }))
-    const mesh=new T.Mesh(part.geometry,materials.get(cutout))
-    mesh.matrixAutoUpdate=false
-    mesh.matrix.copy(part.matrixWorld)
-    scene.add(mesh)
+    return materials.get(cutout)
   }
-  // Fill the cloud channel over open water without blocking the sky.
-  const base=new T.Mesh(new T.PlaneGeometry(span,span*2),materials.get(null))
+  const overhead=new T.OrthographicCamera(-span/2,span/2,span,-span,1,1024)
+  overhead.up.set(0,0,-1)
+  const light=new T.OrthographicCamera()
+  const mask=new T.MeshDepthMaterial({side:T.DoubleSide,colorWrite:false})
+  const scene=new T.Scene()
+  scene.matrixWorldAutoUpdate=false
+  const base=new T.Mesh(new T.PlaneGeometry(span,span*2),coating(null))
   base.rotation.x=-Math.PI/2
-  base.position.copy(overhead.position).setY(-128)
-  scene.add(base)
-  renderer.setRenderTarget(map)
-  renderer.render(scene,overhead)
-  renderer.setRenderTarget(null)
-  base.geometry.dispose()
-  lightField.value=map.texture
+  function proxy(part){
+    if(cache.has(part))return cache.get(part)
+    const {material,geometry}=part
+    const mesh=new T.Mesh(geometry,coating(material.alphaTest>0?material.map:null))
+    mesh.matrixWorld.copy(part.matrixWorld)
+    // A helmet frustum may have trimmed this batch on the last frame.
+    // Only the trunks, large limbs and canopy register on the survey.
+    const count=geometry.userData.branches?.at(-1)??geometry.index?.count??Infinity
+    mesh.onBeforeRender=()=>geometry.setDrawRange(0,count)
+    cache.set(part,mesh)
+    return mesh
+  }
+  function* draw(parts,camera,target,mark){
+    let i=0
+    const ground=camera===light
+    while(i<parts.length){
+      mark?.(ground?'terrain sun':'sky survey')
+      scene.overrideMaterial=ground?mask:null
+      const first=i===0
+      if(first&&!ground)scene.add(base)
+      let indices=0
+      while(i<parts.length&&scene.children.length<64&&indices<1800000){
+        const part=parts[i++]
+        // A section at the rear can leave the stream during the bake.
+        if(!part.parent)continue
+        scene.add(proxy(part))
+        indices+=part.geometry.index?.count??0
+      }
+      renderer.autoClear=first
+      target.texture.mipmapsAutoUpdate=i===parts.length
+      renderer.setRenderTarget(target)
+      renderer.render(scene,camera)
+      renderer.autoClear=true
+      scene.clear()
+      if(i<parts.length)yield
+    }
+  }
+  const centre=new T.Vector3(Infinity,0,0),box=new T.Box3()
+  let back=0,work
+  function* refresh(world,mark){
+    mark?.('map setup')
+    const parts=[],solid=[],bounds=new T.Box3()
+    // Snap to the cloud mip's ten-metre grid to avoid swimming shadows.
+    overhead.position.set(10*Math.round(centre.x/10),740,10*Math.round(centre.z/10))
+    overhead.lookAt(overhead.position.x,0,overhead.position.z)
+    base.position.copy(overhead.position).setY(-128)
+    base.updateMatrixWorld()
+    light.position.copy(skyDir).multiplyScalar(3100).add(centre)
+    light.lookAt(centre)
+    light.updateMatrixWorld()
+    for(const part of world.children){
+      const m=part.material
+      if(part.isInstancedMesh||m.transparent||m.isShaderMaterial)continue
+      parts.push(part)
+      if(m.alphaTest>0)continue
+      solid.push(part)
+      bounds.union(box.copy(part.geometry.boundingBox).applyMatrix4(part.matrixWorld).applyMatrix4(light.matrixWorldInverse))
+    }
+    light.left=bounds.min.x-3
+    light.right=bounds.max.x+3
+    light.bottom=bounds.min.y-3
+    light.top=bounds.max.y+3
+    light.near=-bounds.max.z-1
+    light.far=-bounds.min.z+1
+    light.updateProjectionMatrix()
+    const map=maps[back]
+    yield* draw(parts,overhead,map.sky,mark)
+    yield
+    yield* draw(solid,light,map.land,mark)
+    const uv=toMap.value
+    uv.z=.5-overhead.position.x*uv.x
+    uv.w=.5-overhead.position.z*uv.y
+    lightField.value=map.sky.texture
+    terrainDepth.reliefDepth.value=map.land.depthTexture
+    terrainDepth.terrainMatrix.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
+    back=1-back
+  }
+  return (world,eye,dt,mark)=>{
+    const distance=centre.distanceToSquared(eye)
+    const jump=distance>330**2||dt<=0&&distance>80**2
+    if(jump||!work&&distance>165**2){
+      centre.copy(eye)
+      work=refresh(world,mark)
+    }
+    if(!work)return
+    do{
+      if(work.next().done){work=null;break}
+    }while(jump)
+  }
 }
 
 const skyVisibility=`

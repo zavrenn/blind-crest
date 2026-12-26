@@ -1,0 +1,59 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {survey,sunFilter} from '../src/daylight.js'
+import {terrainDepth} from '../src/contact.js'
+
+test('a lighting refresh publishes both maps at once and cancels partial work on a seek',()=>{
+  const world=new T.Group(),eye=new T.Vector3(),draws=[]
+  const shape=new T.BoxGeometry()
+  shape.computeBoundingBox()
+  for(let i=0;i<130;i++){
+    const part=new T.Mesh(shape)
+    part.position.z=-i
+    world.add(part)
+  }
+  world.updateMatrixWorld()
+  const renderer={
+    autoClear:true,
+    setRenderTarget(target){this.target=target},
+    render(scene){
+      draws.push({first:this.autoClear,land:!!scene.overrideMaterial,count:scene.children.length})
+      assert.ok(scene.children.length<=64)
+      assert.notEqual(this.target.texture,sunFilter.lightField.value)
+      if(scene.overrideMaterial)assert.notEqual(this.target.depthTexture,terrainDepth.reliefDepth.value)
+    }
+  }
+  const light=survey(renderer,new T.Texture())
+  light(world,eye,0)
+  const original=sunFilter.lightField.value,shadow=terrainDepth.reliefDepth.value
+  const projection=terrainDepth.terrainMatrix.value.clone()
+  assert.ok(original&&shadow)
+  assert.deepEqual(draws.map(d=>d.first),[true,false,false,true,false,false])
+  draws.length=0
+  eye.z=-200
+  for(let i=0;i<5;i++){
+    light(world,eye,.016)
+    assert.equal(draws.length,i+1)
+    assert.equal(sunFilter.lightField.value,original)
+    assert.equal(terrainDepth.reliefDepth.value,shadow)
+    assert.ok(projection.equals(terrainDepth.terrainMatrix.value))
+    assert.equal(renderer.autoClear,true)
+  }
+  light(world,eye,.016)
+  assert.notEqual(sunFilter.lightField.value,original)
+  assert.notEqual(terrainDepth.reliefDepth.value,shadow)
+  assert.equal(draws.filter(d=>d.land).length,3)
+  draws.length=0
+  eye.z=-395
+  light(world,eye,.016)
+  assert.equal(draws.length,1)
+  eye.z=3210
+  light(world,eye,0)
+  assert.equal(draws.length,7)
+  assert.equal(draws[1].first,true)
+  assert.equal(sunFilter.lightField.value,original)
+  assert.equal(terrainDepth.reliefDepth.value,shadow)
+  const uv=sunFilter.toMap.value
+  assert.ok(Math.abs(eye.z*uv.y+uv.w-.5)<1e-6)
+})
