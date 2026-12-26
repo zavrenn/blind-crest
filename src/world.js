@@ -167,7 +167,8 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
   load(0)
   function update(race,contacts,warmup){
     const s=race.player.s
-    if(!warmup)load(s)
+    if(warmup)stage(stream.upcoming)
+    else load(s)
     road.update(race,contacts)
     trees.update(race)
     meeting.time.value=race.elapsed

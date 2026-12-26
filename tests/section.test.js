@@ -169,8 +169,14 @@ test('distant masonry selects just one complete set of faces at the current pixe
 })
 
 test('garden foliage thins in whole leaflets and returns before the reflection range',()=>{
-  const part=transfer(880).meshes.find(p=>p.leaves)
-  assert.equal(part.name,'trim')
+  const plots=transfer(880).meshes.filter(p=>p.name==='trim')
+  assert.ok(plots.length>1)
+  for(const plot of plots){
+    const vertices=plot.attributes.find(([key])=>key==='position')[1].length/3
+    assert.ok(plot.index.every(i=>i<vertices))
+    assert.ok(plot.attributes.every(([,a])=>a.byteLength<4*1024*1024))
+  }
+  const part=plots.find(p=>p.leaves)
   const draw=visibleRange(part),counts=[]
   for(const distance of [125,325,475,850,80]){
     const {start,count}=draw(distance)

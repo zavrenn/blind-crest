@@ -1390,6 +1390,7 @@ export function streets(section,batch,from,to,heights){
   }
   for(const [s,x,length,depth,deg,kind,floors] of buildings){
     if(s<from||s>=to)continue
+    section.nextPlot()
     const angle=deg*Math.PI/180
     if(s===4416.2)continue // shop beneath the filling station canopy
     if(kind===8)continue // the Grandstand has its own pits and seating
@@ -1415,6 +1416,7 @@ export function streets(section,batch,from,to,heights){
       // houses up the slope without bending the row around the road.
       const n=Math.round(length/6.2),span=length/n
       for(let i=0;i<n;i++){
+        section.nextPlot()
         const offset=(i+.5)*span-length*.5
         const u=s+offset*Math.cos(angle),v=x+offset*Math.sin(angle)
         const plot=houseSite(heights,s,x,span,depth,angle,offset)
@@ -1475,6 +1477,7 @@ export function streets(section,batch,from,to,heights){
       cottage(batch,s,x,length-.08,rise,depth,a,kind===6,site)
     }else distantHouse(batch,s,x,length,depth,a,rise,kind,site)
   }
+  section.nextPlot()
   for(const side of [-1,1]){
     for(const [a,b,h] of boundaries(side)){
       const lo=Math.max(a,from),hi=Math.min(b,to)
