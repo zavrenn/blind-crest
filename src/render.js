@@ -3,7 +3,7 @@ import { SunLight } from 'three/addons/lights/SunLight.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { smooth, point, heading } from './track.js'
 
-import {slip,ridingPose,GRID_TIME,LIGHTS} from './race.js'
+import {slip,ridingPose,GRID_TIME,HELMET_AT,onGridCamera} from './race.js'
 import {visibility} from './horizon.js'
 import {canopies} from './trees.js'
 import {screenGlass,residue} from './cowling.js'
@@ -725,7 +725,7 @@ export function cameraRig(canvas,maps) {
   scene.add(bike,moving)
   const turn = new T.Quaternion(),lastOrientation=new T.Quaternion(),delta=new T.Quaternion()
   const lastEye=new T.Vector3(),vibration=new T.Euler(0,0,0,'YXZ')
-  const dolly=new T.Vector3(),helmetView=new T.Quaternion()
+  let wasExterior=false
   renderer.initTexture(residue(11,true))
   async function compile(){
     lightCourse(scene)
@@ -769,26 +769,29 @@ export function cameraRig(canvas,maps) {
     vibration.set(kick-.112*b.chin+.0027*b.flutter,.0046*b.flutter-.016*(b.shoulders-b.hips),
       .0024*b.flutter-.021*b.shouldersV+.008*b.drivePulse)
     camera.quaternion.multiply(delta.setFromEuler(vibration))
-    // Sweep along the grid at tail height, crane up over the rider's
-    // shoulder and settle onto the live helmet transform before lights.
-    if(race.standing&&race.time< -LIGHTS){
-      const t=smooth(-GRID_TIME-.64,-LIGHTS,race.time)
-      const rise=smooth(.21,.8,t)
-      dolly.set(...point(s-2.95+3.85*t,b.x+2.82*(1-t)+.5*Math.sin(t*Math.PI),.81+1.16*rise))
-      camera.position.lerp(dolly,1-smooth(.88,1,t))
-      helmetView.copy(camera.quaternion)
-      camera.lookAt(...point(s+1.65+3.6*t,b.x+.25,.86))
-      camera.quaternion.slerp(helmetView,smooth(.37,.97,t))
+    // Track in beside the rider, then cut to the helmet while there's
+    // still time to check the instruments before the first red.
+    if(onGridCamera(race)){
+      const t=smooth(-GRID_TIME,HELMET_AT+.45,race.time)
+      camera.position.set(...point(s-2.81+1.92*t,b.x+2.78-1.45*t,.81+.51*t))
+      camera.lookAt(...point(s+1.65+.78*t,b.x+.25,.86+.12*t))
+    }else if(race.standing&&race.time<0){
+      const glance=smooth(HELMET_AT,HELMET_AT+.85,race.time)*smooth(-.45,-2.9,race.time)
+      const buzz=(.00038+.00059*b.gas)*smooth(0,-.2,race.time)
+      camera.rotateX(-.084*glance+buzz*Math.sin(b.cycle))
+      camera.rotateZ(.52*buzz*Math.sin(b.cycle+.8))
     }
     ahead.set(Math.sin(a),(b.vy+b.heaveV)/Math.max(1,b.v),-Math.cos(a)).normalize()
   }
   function render(race,mark) {
     mark?.('camera')
-    const b=race.player,exterior=race.standing&&race.time< -LIGHTS-1.15
+    const b=race.player,exterior=!!onGridCamera(race)
     pane.material.uniforms.grime.value=residue(11,b.struck>=.5)
     sky.position.copy(camera.position)
     shutterPath.value.copy(ahead).multiplyScalar(b.v*shutter)
-    const dt=race.time-previousTime
+    // Do not carry motion blur or reflection history across the cut.
+    const dt=exterior===wasExterior?race.time-previousTime:0
+    wasExterior=exterior
     const omega=pass.uniforms.rotation.value
     omega.set(0,0,0)
     if(dt>0&&dt<.095){

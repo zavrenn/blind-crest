@@ -54,10 +54,12 @@ export function rollingStart(){
 
 export const GRID_TIME=8
 export const LIGHTS=3
+export const HELMET_AT=-5.25
+export const onGridCamera=race=>race.standing&&race.time<HELMET_AT
 export function standingStart(event=fullCourse){
   function grid(number,lead,x){
     return {...bike(event.from+lead,x,0),number,lungs:number,gear:1,rpm:1650,gas:0,power:0,clutch:0,launching:1,
-      posture:.72,tuck:0,foot:1,passSide:0,passTarget:-1,yieldTime:0}
+      posture:.72,tuck:0,foot:1,cycle:0,passSide:0,passTarget:-1,yieldTime:0}
   }
   const r=fieldState(grid(0,0,-.45),[grid(27,4.3,-2.22),grid(8,2.15,1.96),grid(64,7.1,.48)])
   Object.assign(r,{event,standing:true,time:-GRID_TIME,look:0,following:0})
@@ -82,6 +84,9 @@ export function gridTo(race,target,gas,beforeStep){
       b.power=.43*b.gas
       const idle=1650+55*Math.sin(21*t+b.number)
       b.rpm=damp(b.rpm,idle+8060*b.gas,10,STEP)
+      // One firing cycle per two crank revolutions. Keep phase continuous
+      // when the rider blips the throttle between display frames.
+      b.cycle+=b.rpm*STEP*Math.PI/60
       spring(b,'posture',.72-.62*set-.08*b.gas,1.24,.92,STEP)
       spring(b,'tuck',.59*set,1.3,.93,STEP)
       spring(b,'dive',.005*b.postureV-.004*set,3.5,.75,STEP)

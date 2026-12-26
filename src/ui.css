@@ -74,10 +74,20 @@ kbd+kbd{margin-left:-.32em}
 .signal{position:absolute;top:var(--hud-top);right:var(--clock-right);display:flex;align-items:center;gap:.7em}
 .lights{display:flex;gap:.46em;padding:.37em .55em;font-size:clamp(14px,2.8vmin,34px);background:linear-gradient(#23262b,#090a0e);border-radius:.4em;box-shadow:0 .12em .45em #0008,inset 0 1px #fff5,inset 0 -2px #000}
 .lights i{width:1em;height:1em;display:block;border-radius:50%;background:#292b31;box-shadow:0 1px #fff4,inset 0 2px 6px #000;position:relative}
-.lights i:first-child,[data-count="2"] i:nth-child(2),[data-count="1"] i,[data-count="0"] i{color:#ff2233;background:radial-gradient(circle at 50% 45%,#ff8271 0%,currentColor 55%,#b5060e 100%);box-shadow:0 0 .5em currentColor,0 0 1.3em #ff14278f}
+.lights i:first-child,[data-count="2"] .lights i:nth-child(2),[data-count="1"] .lights i{color:#ff2233;background:radial-gradient(circle at 50% 45%,#ff8271 0%,currentColor 55%,#b5060e 100%);box-shadow:0 0 .5em currentColor,0 0 1.3em #ff14278f}
 .lights i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(#0004 23%,transparent 30%) 0 0 / .12em .12em}
 #count{font-size:clamp(23px,4.2vmin,54px);line-height:.85;-webkit-text-stroke:.045em;text-shadow:0 .03em .18em #0008}
-.throttle{position:absolute;top:calc(10% + 4.8vmin);left:50%;transform:translateX(-50%);background:#0b111ad4;padding:.6em 1em;border-radius:3px;font-size:clamp(13px,1.1vw,18px);font-weight:bold;text-shadow:0 1px 5px #000;white-space:nowrap}
+#launch-dash{position:absolute;right:calc(var(--hud-right) + .7em);bottom:4vh;width:18em;padding:.7em 1em .8em;background:linear-gradient(110deg,#0c121bf0,#090e16d6);transform:skew(-9deg);border-radius:3px;box-shadow:0 .2em .9em #0004;font-size:clamp(12px,1.78vmin,22px);font-variant-numeric:tabular-nums}
+.rev-line{display:flex;align-items:baseline;gap:.4em;font-size:.83em;font-weight:900;letter-spacing:.04em}
+.rev-line strong{font:900 2.85em/1 'Arial Black',Arial,sans-serif;letter-spacing:-.055em}
+.rev-line span{margin-left:auto;color:#d2dbe3}
+.rev-line .gear{align-self:center;margin-left:.22em}
+.rev-band{height:.86em;background:#ffffff2e;margin:.55em 0 .28em;mask:repeating-linear-gradient(90deg,black 0 1.81%,transparent 1.81% 2.22%)}
+.rev-band i{display:block;height:100%;background:linear-gradient(90deg,#e0ff34 73%,#ffb918 84%,#ff3826 90%);background-size:16em 100%}
+.rev-scale{display:flex;justify-content:space-between;font-size:.67em;font-weight:800;color:#c7cfda;margin-bottom:1em}
+.rev-scale span:last-child{color:#ff726a}
+.throttle{display:flex;align-items:center;gap:.31em;font-size:.85em;font-weight:bold;white-space:nowrap}
+.throttle i{flex:1;height:.38em;margin-left:.5em;background:#e0ff34;transform-origin:left}
 .throttle kbd,.throttle b{margin:0 .2em;background:#e0ff34;border:none;color:#10140a;text-shadow:none}
 .throttle b{display:none;padding:0 .5em;text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){
@@ -88,7 +98,7 @@ kbd+kbd{margin-left:-.32em}
   @keyframes beat{from{scale:1.17}20%,100%{scale:1}}
 }
 #countdown[data-count="0"]{animation:go .68s both}
-#countdown:not(.grid) .throttle,[data-count="0"] .throttle{display:none}
+#countdown:not(.grid) #launch-dash,[data-count="0"] #launch-dash,body[data-clean] #launch-dash{display:none}
 [data-count="0"] .lights i{color:#28ff80;background:radial-gradient(#aaffae,currentColor 65%,#09a64d);box-shadow:0 0 .56em currentColor}
 [data-count="0"] #count{color:#e0ff34;letter-spacing:0;-webkit-text-stroke:.02em;text-shadow:0 .035em .07em #000b,0 0 .24em #0009}
 @keyframes go{0%,55%{opacity:1}100%{opacity:0;visibility:hidden}}
@@ -139,7 +149,7 @@ body:is(.ready,.paused) #tools{display:flex}
 #hud-toggle[aria-pressed=true] span::after{background:#10140a}
 #hud{pointer-events:none;font-variant-numeric:tabular-nums;font-size:clamp(13px,1.25vw,22px)}
 body:not(.play,.countdown) #hud,.countdown #countdown.grid~#hud,.countdown .clock,
-body[data-clean] :is(#hud,#coach),body.play[data-clean] #countdown .signal{display:none}
+body[data-clean] :is(#hud,#coach){display:none}
 .position,.clock{
   position:fixed;top:var(--hud-top);display:flex;align-items:center;
   background:linear-gradient(105deg,#090d14ed,#090d14bc);transform:skewX(-11deg);
@@ -203,7 +213,7 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
   .keys,.throttle kbd{display:none}
   .throttle b{display:inline-grid}
   body{--pad:clamp(55px,10vw,90px);--bottom:max(4vh,env(safe-area-inset-bottom))}
-  .throttle{bottom:calc(var(--bottom) + var(--pad) / 2);transform:translate(-50%,50%)}
+  #launch-dash{bottom:calc(var(--bottom) + var(--pad) + 12px)}
   #touch{position:fixed;bottom:var(--bottom);left:max(3vw,env(safe-area-inset-left));right:max(3vw,env(safe-area-inset-right));gap:1.3vw}
   body:is(.ready,.countdown,.play) #touch{display:flex}
   .play #pause{display:block;position:fixed;right:max(2vw,env(safe-area-inset-right));top:max(2vh,env(safe-area-inset-top));width:44px;height:44px;background:#0004;border-radius:50%;font-size:19px}
@@ -216,7 +226,6 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
   body{--clock-right:calc(var(--hud-right) + 50px)}
 }
 @media(any-pointer:coarse) and (max-width:440px){
-  .throttle{bottom:calc(var(--bottom) + var(--pad) + 3vh);transform:translateX(-50%)}
   .play #pause{right:var(--hud-right);top:calc(var(--hud-top) + 46px)}
 }
 
@@ -244,15 +253,21 @@ body[data-pad] .pad-keys,body[data-pad] .throttle span{display:inline}
 body.play #countdown.grid:not([hidden])~#hud .nav,
 body.play #countdown:not(.grid,[hidden])~#hud .clock{animation:show-cue .68s both}
 @keyframes show-cue{0%,82%{opacity:0}100%{opacity:1}}
-#skip{position:fixed;right:var(--hud-right);bottom:var(--hud-top)}
+#skip{position:fixed;left:var(--hud-left);bottom:var(--hud-top)}
 body[data-pad] #skip kbd{font-size:0}
 body[data-pad] #skip kbd::before{content:'A';font-size:14px}
-#countdown.grid .signal{top:10%;left:50%;right:auto;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:1vmin}
-#countdown.grid[data-count="0"] .signal{transform:translateX(-50%)}
-#countdown.grid .lights{font-size:clamp(18px,3.3vmin,42px);gap:.6em}
-#countdown.grid #count:empty{display:none}
-#countdown.grid[data-count="0"] #count{font-size:clamp(26px,5vmin,68px)}
-@media(any-pointer:coarse){#skip{bottom:calc(var(--pad) + var(--bottom) + 16px)}}
+#countdown.grid .signal{top:5vh;left:50%;right:auto;transform:translateX(-50%);gap:1.45vmin;background:linear-gradient(#202630,#080a0f);border-radius:1vmin;box-shadow:0 .4vmin 1.6vmin #0006;padding:1vmin 1.6vmin}
+#countdown.grid .lights{font-size:clamp(19px,3.9vmin,52px);gap:.5em;padding:.16em .25em;background:#040609;box-shadow:inset 0 1px 3px #000,0 1px 1px #ffffff40}
+#countdown.grid #count{font-size:clamp(26px,5.1vmin,68px);text-align:center;min-width:.86em}
+#countdown.grid[data-count="0"] #count{color:#61ff96}
+@media(max-width:600px){
+  body.play #countdown.grid:not([hidden])~#hud :is(.position,.clock){animation:show-cue .68s both}
+}
+@media(orientation:portrait){
+  #launch-dash{right:50%;transform:translateX(50%) skew(-9deg);width:min(18em,86vw)}
+  #skip{bottom:auto;top:var(--hud-top)}
+}
+@media(any-pointer:coarse) and (orientation:landscape){#skip{bottom:calc(var(--pad) + var(--bottom) + 16px)}}
 .finish,.preview,.signals b{
   background:linear-gradient(110deg,#080d14f2,#091019ce);box-shadow:0 2px 12px #0002;
   border-radius:2px;transform:skew(-10deg);display:flex;align-items:center;text-transform:uppercase

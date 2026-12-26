@@ -99,12 +99,14 @@ function dash(bike,m,renderer) {
   }
   weld(o)
   let last=''
-  return b=>{
-    const rpm=b.rpm/14000
+  return (b,grid)=>{
     const kmh=Math.round(b.v*3.6)
-    const ticks=Math.floor(rpm*38)
-    lamps.forEach((mat,j)=>mat.emissiveIntensity=rpm>.708+j*.049?6.1:.003)
-    const id=[kmh,ticks,b.gear,b.position].join(' ')
+    const ticks=Math.floor((b.rpm-2000)/1000*3)+1
+    // With the clutch held the row marks launch revs. Switch back to
+    // the normal upshift thresholds as the clutch feeds in.
+    lamps.forEach((mat,j)=>mat.emissiveIntensity=b.rpm>(grid?5500+j*800:9912+j*686)?6.1:.003)
+    const revs=grid?100*Math.round(b.rpm/100):0
+    const id=[kmh,ticks,b.gear,b.position,revs].join(' ')
     if(id===last)return
     last=id
     const back=ctx.createLinearGradient(0,0,0,300)
@@ -120,9 +122,14 @@ function dash(bike,m,renderer) {
       ctx.globalAlpha=1
     }
     ctx.fillRect(70,101,580,4)
-    ctx.font='italic bold 188px Arial';ctx.fillText(kmh,66,250)
-    ctx.font='bold 84px Arial';ctx.fillText('P'+b.position,391,192)
-    ctx.font='bold 35px Arial';ctx.fillText('km/h',404,246)
+    if(grid){
+      ctx.font='italic bold 132px Arial';ctx.fillText(revs,70,227)
+      ctx.font='bold 36px Arial';ctx.fillText('RPM',395,222)
+    }else{
+      ctx.font='italic bold 188px Arial';ctx.fillText(kmh,66,250)
+      ctx.font='bold 84px Arial';ctx.fillText('P'+b.position,391,192)
+      ctx.font='bold 35px Arial';ctx.fillText('km/h',404,246)
+    }
     ctx.fillRect(520,116,128,142)
     ctx.font='bold 158px Arial';ctx.fillStyle='#adbea8';ctx.fillText(b.gear,541,241)
     lcd.needsUpdate=true
@@ -483,8 +490,8 @@ export function cockpit(bike,m,renderer) {
   fixToParent(axis)
   weld(barMount)
   weld(bike)
-  return b=>{
-    readout(b)
+  return (b,grid)=>{
+    readout(b,grid)
     // Fork dive follows longitudinal load with the springs' phase lag.
     // In a coordinated turn the free surface banks with the machine.
     const residual=b.lean*.239+.013*b.rollRate

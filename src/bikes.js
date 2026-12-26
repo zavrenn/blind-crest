@@ -1,4 +1,4 @@
-import {slip,ridingStyle,LIGHTS} from './race.js'
+import {slip,ridingStyle,onGridCamera} from './race.js'
 import {shadowCasters,riderLights} from './contact.js'
 import {bakeOcclusion} from './occlusion.js'
 import {cockpit} from './cockpit.js'
@@ -30,7 +30,7 @@ function pose(root,machine,animate,b,other,race,pixels=0,eye){
   // A five-millimetre fold drops below half a pixel at 100 px/m.
   // Keep the player's full suit for the exterior shot and its initial
   // light bake. Only the moving silhouette remains in helmet view.
-  const shadow=!!eye&&other===race.player&&(!race.standing||race.time>=-LIGHTS)
+  const shadow=!!eye&&other===race.player&&!onGridCamera(race)
   const scale=eye?pixels/root.position.distanceTo(eye):Infinity
   const step=shadow?2:scale<25?4:scale<100?2:1
   machine.contacts.slider.copy(animate(b,step,shadow))
@@ -39,7 +39,7 @@ function pose(root,machine,animate,b,other,race,pixels=0,eye){
 
 export async function motorcycles(scene,bike,maps,renderer,race){
   const ride=cockpit(bike,materials(maps),renderer)
-  ride(race.player)
+  ride(race.player,false)
   await bakeOcclusion(renderer,bike)
   shadowCasters(bike,true)
   const pack=group(scene),models=[],contacts=[]
@@ -74,7 +74,7 @@ export async function motorcycles(scene,bike,maps,renderer,race){
   // The new joint assemblies also have matching attributes.
   shareStaticBuffers(pack)
   return (r,camera)=>{
-    ride(r.player)
+    if(!onGridCamera(r))ride(r.player,r.standing&&r.time<0)
     const pixels=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
     for(let i=0;i<models.length;i++){
       const other=r.rivals[i]??r.player

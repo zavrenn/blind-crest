@@ -60,6 +60,11 @@ const frontages=[]
 const audioEngine=audio(frontages)
 const progress=$('progress')
 const countdown=$('#countdown')
+const lamps=$('#countdown .signal')
+const revs=$('.rev-meter')
+const readout=$('.rev-line strong')
+const revBand=$('.rev-band i')
+const throttle=$('.throttle i')
 const skip=$('#skip')
 const replayBar=$('#replay')
 const jump=$('#jump')
@@ -78,7 +83,8 @@ function chooseSection(){
   if(mode==='ready'||race.practice)pick(selected)
   else pick(null,race.player.s)
 }
-const updateHUD=createHUD($('#hud'),assistSettings(assists))
+const aids=assistSettings(assists)
+const updateHUD=createHUD($('#hud'),aids)
 $('#options').onclick=()=>assists.showModal()
 assists.onclose=()=>$('#options').blur()
 const hudToggle=$('#hud-toggle')
@@ -188,9 +194,19 @@ function changeMode(state,time=performance.now()) {
 function reset(){if(mode!=='loading')setRun(standingStart(races.current),'ready')}
 function signal(n){
   countdown.dataset.count=n
-  count.textContent=n?(race.standing?'':n):'GO!'
+  count.textContent=n||'GO!'
+  lamps.hidden=false
   countdown.hidden=false
   audioEngine.signal(n===0,race)
+}
+function launchDash(b){
+  const rpm=String(Math.round(b.rpm/10)*10)
+  if(readout.textContent!==rpm){
+    readout.textContent=rpm
+    revs.setAttribute('aria-valuenow',rpm)
+    revBand.style.width=b.rpm/150+'%'
+  }
+  throttle.style.transform='scaleX('+b.gas+')'
 }
 const nextFrame=()=>new Promise(requestAnimationFrame)
 async function setRun(next,state){
@@ -217,6 +233,10 @@ async function setRun(next,state){
   countdown.classList.toggle('grid',!!race.standing)
   if(race.standing){
     countdown.dataset.count=seconds
+    lamps.hidden=true
+    revs.hidden=!aids.instruments
+    launchDash(race.player)
+    countdown.hidden=false
     skip.hidden=false
     audioEngine.start()
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return skipIntro()
@@ -528,6 +548,7 @@ async function main(){
       dirty=true
     }
     if(dirty){
+      if(mode==='countdown'&&race.standing)launchDash(race.player)
       if(mode==='play'||mode==='countdown')updateHUD(race)
       const frame=mode==='play'||mode==='countdown'||coasting?interpolate():race
       draw(frame)

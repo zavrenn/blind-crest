@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {standingStart,gridTo,step,rollOut,referenceInput,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
+import {standingStart,gridTo,onGridCamera,step,rollOut,referenceInput,GRID_TIME,LIGHTS,STEP} from '../src/race.js'
 import {FINISH,width} from '../src/track.js'
 import {events,sprints,sectors,fullCourse} from '../src/events.js'
 import {recordRace} from '../src/replay.js'
@@ -26,6 +26,21 @@ test('the grid stays still through every red and skipping reaches the same launc
     }
     assert.deepEqual(r,expected)
   }
+})
+
+test('the helmet view gives time to blip and release the throttle before the reds',()=>{
+  const r=standingStart(),p=r.player
+  assert.ok(onGridCamera(r))
+  gridTo(r,-LIGHTS-2,0)
+  assert.ok(!onGridCamera(r))
+  const idle=p.rpm,phase=p.cycle
+  gridTo(r,-LIGHTS-1,1)
+  assert.ok(p.rpm>9500&&p.cycle>phase)
+  assert.equal(p.clutch,0)
+  assert.ok(!p.v&&!p.frontRoll&&!p.rearRoll)
+  gridTo(r,-LIGHTS,0)
+  assert.ok(Math.abs(p.rpm-idle)<150)
+  assert.ok(r.rivals.every(b=>b.rpm>p.rpm))
 })
 
 test('the launch loads the rear tyre, returns boots to the pegs and rewards preloading the engine',()=>{

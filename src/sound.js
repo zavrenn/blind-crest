@@ -315,7 +315,7 @@ export function audio(frontages){
       // Leave space in the mix for the red-light sequence.
       if(!go&&race){
         this.update(race)
-        vary(output.gain,.163,.14)
+        vary(output.gain,race.standing?.31:.163,.14)
       }
       const tone=ctx.createOscillator(), volume=gain(limiter)
       const t=ctx.currentTime, end=t+(go?.34:.14)
