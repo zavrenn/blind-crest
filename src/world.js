@@ -63,7 +63,7 @@ function lookAhead(survey){
 function assemble(part,materials){
   const {name,attributes,index,box,sphere}=part
   const g=new T.BufferGeometry()
-  for(const [key,array,n] of attributes)g.setAttribute(key,new T.BufferAttribute(array,n))
+  for(const [key,array,n,normalized] of attributes)g.setAttribute(key,new T.BufferAttribute(array,n,normalized))
   g.setIndex(new T.BufferAttribute(index,1))
   g.boundingBox=new T.Box3().copy(box)
   g.boundingSphere=new T.Sphere().copy(sphere)

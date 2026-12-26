@@ -9,6 +9,32 @@ import {audience} from './spectators.js'
 
 export const sectionLength=80
 
+// Keep positions and UVs at full precision. Four 16-bit components give
+// an aligned fetch even on GPUs without three-component short formats.
+function attribute(name,key,{array,itemSize,count}){
+  if(key==='normal'){
+    const data=new Int16Array(4*count)
+    for(let i=0,j=0;i<array.length;i+=3,j+=4){
+      data[j]=Math.round(array[i]*32767)
+      data[j+1]=Math.round(array[i+1]*32767)
+      data[j+2]=Math.round(array[i+2]*32767)
+    }
+    return [key,data,4,true]
+  }
+  // Sunlit paint can exceed one. The road carries lane widths here too.
+  if(key==='color'&&name!=='road'&&typeof Float16Array!=='undefined'){
+    const data=new Float16Array(4*count)
+    for(let i=0,j=0;i<array.length;i+=3,j+=4){
+      data[j]=array[i]
+      data[j+1]=array[i+1]
+      data[j+2]=array[i+2]
+      data[j+3]=1
+    }
+    return [key,data,4]
+  }
+  return [key,array,itemSize]
+}
+
 // Keep textures, materials and moving objects on the renderer. The
 // builder produces only the static buffers and bounds of a stretch of road.
 export function buildSection(from,{heights,finishes}){
@@ -20,11 +46,11 @@ export function buildSection(from,{heights,finishes}){
     if(!geometry)return
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
-    const attributes=Object.entries(geometry.attributes).map(([key,a])=>[key,a.array,a.itemSize])
+    const attributes=Object.entries(geometry.attributes).map(([key,a])=>attribute(name,key,a))
     meshes.push({name,attributes,index:geometry.index.array,box:geometry.boundingBox,sphere:geometry.boundingSphere,
       detailCount:geometry.userData.detailCount,leaves:geometry.userData.leaves,blocks:terrainBounds(geometry)})
   },nextPlot(){
-    // Keep successive plot uploads near 5 MiB, allowing the last
+    // Keep successive plot uploads near 4 MiB, allowing the last
     // house in a terrace batch to finish without splitting its faces.
     if(batch.trim.vertices.length<3*128000)return
     finish('trim',batch.trim)

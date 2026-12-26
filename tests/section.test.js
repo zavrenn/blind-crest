@@ -153,6 +153,23 @@ test('preparing the next sector binds one mesh per frame without exposing a part
     assert.equal(g.index.array,part.index)
     assert.equal(g.drawRange.count,part.detailCount??Infinity)
     assert.equal(renderer.target,original)
+    const {position,normal,color}=g.attributes
+    assert.ok(position.array instanceof Float32Array)
+    assert.equal(normal.count,position.count)
+    assert.ok(normal.normalized&&normal.array instanceof Int16Array)
+    const n=new T.Vector3()
+    for(let i=0;i<normal.count;i+=31){
+      const length=n.fromBufferAttribute(normal,i).length()
+      assert.ok(length===0||Math.abs(length-1)<.00003)
+    }
+    if(color){
+      assert.equal(color.count,position.count)
+      if(part.name==='road'||typeof Float16Array==='undefined')assert.ok(color.array instanceof Float32Array)
+      else {
+        assert.ok(color.array instanceof Float16Array)
+        for(let i=0;i<color.count;i+=31)assert.equal(color.getW(i),1)
+      }
+    }
     if(part.name==='trim')assert.ok(!g.hasAttribute('uv'))
   }
   stage(data)
