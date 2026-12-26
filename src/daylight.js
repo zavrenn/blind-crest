@@ -7,7 +7,10 @@ import {courseSurfaces} from './culling.js'
 // the cloud cover projected onto the sea-level plane along the sun rays.
 // The two fields have very different footprints, so filter them separately.
 const span=1280
-const toMap={value:new T.Vector4(1/span,-.5/span,.2,.05)}
+// Measure both the sample and the active survey from the moving eye.
+// This preserves local precision and avoids a driver stall on the first
+// change to an otherwise constant projection shared by every material.
+const toMap={value:new T.Vector4()}
 const sunSlope={value:new T.Vector2(skyDir.x,skyDir.z).divideScalar(skyDir.y)}
 const lightField={value:null}
 // Only the exterior reflection cube needs distance in its alpha channel.
@@ -17,8 +20,12 @@ export const cloudLight=`
   uniform highp sampler2D lightField;
   uniform vec4 toMap;
   uniform vec2 sunSlope;
+  const vec2 mapScale=vec2(1.,-.5)/${span.toFixed(1)};
+  vec2 surveyUV(vec3 p){
+    return .5+((p.xz-toMap.xy)+toMap.zw)*mapScale;
+  }
   float sunshine(vec3 p){
-    vec2 uv=(p.xz-sunSlope*p.y)*toMap.xy+toMap.zw;
+    vec2 uv=surveyUV(p)-sunSlope*p.y*mapScale;
     vec2 edge=min(uv,1.-uv);
     float cover=textureLod(lightField,uv,4.).g;
     return 1.-.816*cover*smoothstep(0.,.05,min(edge.x,edge.y));
@@ -121,6 +128,7 @@ export function survey(renderer,sky){
     }
   }
   const centre=new T.Vector3(Infinity,0,0),box=new T.Box3()
+  const origin=new T.Vector2()
   let back=0,work
   function* refresh(world,mark){
     mark?.('map setup')
@@ -152,9 +160,7 @@ export function survey(renderer,sky){
     yield* draw(world,parts,overhead,map.sky,mark)
     yield
     yield* draw(world,solid,light,map.land,mark)
-    const uv=toMap.value
-    uv.z=.5-overhead.position.x*uv.x
-    uv.w=.5-overhead.position.z*uv.y
+    origin.set(overhead.position.x,overhead.position.z)
     lightField.value=map.sky.texture
     terrainDepth.reliefDepth.value=map.land.depthTexture
     terrainDepth.terrainMatrix.value.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)
@@ -167,10 +173,13 @@ export function survey(renderer,sky){
       centre.copy(eye)
       work=refresh(world,mark)
     }
-    if(!work)return
-    do{
-      if(work.next().done){work=null;break}
-    }while(jump)
+    while(work){
+      if(work.next().done)work=null
+      if(!jump)break
+    }
+    // Subtract the same floating-point eye position used by the shader.
+    const x=Math.fround(eye.x),z=Math.fround(eye.z)
+    toMap.value.set(x,z,x-origin.x,z-origin.y)
   }
 }
 
@@ -179,12 +188,12 @@ const skyVisibility=`
   // above horizontal ground in that direction. Look past the kerb for
   // tall roofs and canopies, and weight the side facing the surface.
   vec2 shelter(vec3 p,vec3 n){
-    vec2 uv=p.xz*toMap.xy+toMap.zw;
+    vec2 uv=surveyUV(p);
     if(any(greaterThan(abs(uv-.5),vec2(.49))))return vec2(0.);
     vec2 d=vec2(1.,0.);
     vec2 sum=vec2(0.);
     for(int i=0;i<8;i++){
-      vec2 stepUV=d*toMap.xy;
+      vec2 stepUV=d*mapScale;
       float nearH=textureLod(lightField,uv+stepUV*1.8,1.).r;
       float farH=textureLod(lightField,uv+stepUV*5.6,2.25).r;
       float h=max(0.,max((nearH-p.y-.22)/1.8,(farH-p.y-.56)/5.6));

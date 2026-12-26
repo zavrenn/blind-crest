@@ -78,7 +78,15 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
     }
   }
   const light=survey(renderer,new T.Texture())
+  function checkOrigin(x,z){
+    const frame=sunFilter.toMap.value
+    assert.equal(frame.x,Math.fround(eye.x))
+    assert.equal(frame.y,Math.fround(eye.z))
+    assert.equal(frame.x-frame.z,x)
+    assert.equal(frame.y-frame.w,z)
+  }
   light(world,eye,0)
+  checkOrigin(0,0)
   const original=sunFilter.lightField.value,shadow=terrainDepth.reliefDepth.value
   const projection=terrainDepth.terrainMatrix.value.clone()
   assert.ok(original&&shadow)
@@ -86,7 +94,9 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
   draws.length=0
   eye.z=-200
   for(let i=0;i<5;i++){
+    eye.x+=.51
     light(world,eye,.016)
+    checkOrigin(0,0)
     assert.equal(draws.length,i+1)
     assert.equal(sunFilter.lightField.value,original)
     assert.equal(terrainDepth.reliefDepth.value,shadow)
@@ -94,6 +104,7 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
     assert.equal(renderer.autoClear,true)
   }
   light(world,eye,.016)
+  checkOrigin(0,-200)
   assert.notEqual(sunFilter.lightField.value,original)
   assert.notEqual(terrainDepth.reliefDepth.value,shadow)
   assert.equal(draws.filter(d=>d.land).length,3)
@@ -103,14 +114,17 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
   eye.z=-395
   light(world,eye,.016)
   assert.equal(draws.length,1)
-  eye.z=3210
+  eye.set(-10238.78,205,-16970.33)
   light(world,eye,0)
   assert.equal(draws.length,7)
   assert.equal(draws[1].first,true)
   assert.equal(sunFilter.lightField.value,original)
   assert.equal(terrainDepth.reliefDepth.value,shadow)
-  const uv=sunFilter.toMap.value
-  assert.ok(Math.abs(eye.z*uv.y+uv.w-.5)<1e-6)
+  checkOrigin(-10240,-16970)
+  eye.z+=13.23
+  light(world,eye,.016)
+  checkOrigin(-10240,-16970)
+  assert.equal(draws.length,7)
 })
 
 test('a survey cannot bring back buffers from a section removed between batches',()=>{
