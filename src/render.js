@@ -150,7 +150,11 @@ export function cameraRig(canvas,maps) {
   sun.layers.enable(7)
   const drivingLayers=camera.layers.mask
   sun.shadow.camera.layers.mask=drivingLayers
-  sun.shadow.camera.layers.enable(5)
+  // Reserve the sun cascades for the environment. The four moving
+  // silhouettes have their own higher resolution atlas every frame.
+  const sunView=camera.clone()
+  sunView.layers.set(7)
+  let lastSun=-Infinity
   diffuse.layers.enable(3)
   scene.add(sun,diffuse)
 
@@ -282,7 +286,7 @@ export function cameraRig(canvas,maps) {
       return vec3((uv-.5)/lens,-1.)*z;
     }
     // Integrate sunlight in the first stretch of air up to the actual
-    // surface. The two shadow cascades include the moving bikes and leaves.
+    // surface. The two shadow cascades include the moving leaves.
     vec3 scatterAir(vec3 rgb,float z,float seed){
       vec3 ray=mat3(eye)*unproject(v,min(z,74.));
       if(length(ray)<3.)return rgb;
@@ -690,16 +694,26 @@ export function cameraRig(canvas,maps) {
     helmet.translateY(.036)
     scene.updateMatrixWorld()
 
-    // Resolve the sun at the current helmet position before taking
-    // reflections. All views share the same moving casters for this frame.
+    // Leave a guard band around the eye frustum so the world-space
+    // shadows remain valid between captures, including at full lean.
     bike.visible=helmet.visible=false
     mark?.('sun')
     renderer.shadowMap.autoUpdate=false
-    renderer.shadowMap.needsUpdate=true
-    camera.layers.set(7)
-    renderer.setRenderTarget(reading)
-    renderer.render(scene,camera)
-    camera.layers.mask=drivingLayers
+    if(dt<=0||race.elapsed-lastSun>=.067||race.elapsed<lastSun||sunView.aspect!==camera.aspect||
+      sunView.position.distanceToSquared(camera.position)>3.6**2||Math.abs(sunView.quaternion.dot(camera.quaternion))<.9996){
+      sunView.position.copy(camera.position).addScaledVector(ahead,Math.min(1.5,b.v*.03))
+      sunView.quaternion.copy(camera.quaternion)
+      sunView.fov=camera.fov
+      sunView.aspect=camera.aspect
+      sunView.zoom=.91
+      sunView.updateProjectionMatrix()
+      pack.visible=false
+      renderer.shadowMap.needsUpdate=true
+      renderer.setRenderTarget(reading)
+      renderer.render(scene,sunView)
+      pack.visible=true
+      lastSun=race.elapsed
+    }
     // The asphalt samples the bikes' depth atlas even in the environment
     // probe. Populate it before the first road draw and keep it in sync.
     moving.visible=world.visible=false
@@ -738,7 +752,8 @@ export function cameraRig(canvas,maps) {
     stemProbe.position.set(0,1.006,-.422).applyQuaternion(bike.quaternion).add(bike.position)
     // The stem and the controls travel together. Reproject from the
     // current mount between captures, refreshing immediately after a seek.
-    if(!exterior&&(dt<=0||race.elapsed-lastStem>=1/45||race.elapsed<lastStem)){
+    const stemInterval=1/(17+13*smooth(.025,.35,Math.abs(b.rollRate)+Math.abs(b.postureV)))
+    if(!exterior&&(dt<=0||race.elapsed-lastStem>=stemInterval||race.elapsed<lastStem)){
       stemProbe.update(renderer,scene)
       lastStem=race.elapsed
     }
@@ -761,7 +776,7 @@ export function cameraRig(canvas,maps) {
       // Share one local capture per frame. A close, rapidly growing
       // reflection has higher priority than a few pixels down the road.
       const age=race.elapsed-f.last
-      const score=age/(.012+.002*f.distance*f.distance)
+      const score=age/(.022+.004*f.distance*f.distance)
       if(score>priority&&score>=1){due=f;priority=score}
     }
     // The corner of a 90° cube face reaches sqrt(3) times the far
