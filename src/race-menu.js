@@ -1,5 +1,5 @@
 import {events,sprints,sectors,fullCourse} from './events.js'
-import {clockText} from './hud.js'
+import {clockText,distanceText} from './hud.js'
 import {drawCourse} from './course-map.js'
 import {bestMillis} from './results.js'
 
@@ -7,7 +7,7 @@ const groups=[sprints,sectors,[fullCourse]]
 const selectionKey='blind-crest:mountain:event'
 const duration=event=>clockText(event.seconds).slice(0,-4)
 const number=event=>String(event.number).padStart(2,'0')
-const distance=event=>((event.to-event.from)/1000).toFixed(2)+' km'
+const distance=event=>distanceText(event.to-event.from)
 
 export function lastEvent(){
   try{

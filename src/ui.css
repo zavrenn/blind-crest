@@ -28,7 +28,9 @@ progress::-webkit-progress-value{background:#def744;transition:width .22s}
 #intro :is(.location,.event-meta) i{width:.18em;height:.92em;background:#e0ff34;transform:skew(-20deg)}
 .route{grid-area:2/1;display:flex;align-items:center;gap:1.6vw;align-self:end;margin-bottom:4vh;filter:drop-shadow(0 2px 6px #0008)}
 .route canvas{width:min(14vw,23vh);aspect-ratio:1;margin-left:-1.5vw}
-.event-meta span{color:#e0ff34}
+.event-meta span:first-child{color:#e0ff34}
+body:not(.preparing) .loading-grid,.preparing .event-meta .field{display:none}
+.ready.preparing #game{opacity:.48}
 #intro .event-meta i{background:#ffffff85}
 .route h2{font:1000 clamp(30px,3.9vw,92px)/1 "Arial Black",Arial,sans-serif;letter-spacing:-.055em;transform:skew(-11deg);margin:.18em 0 .2em -.03em;-webkit-text-stroke:.018em}
 .itinerary{display:flex;align-items:center;gap:.75em;font-size:clamp(14px,1.3vw,30px);font-weight:bold}
@@ -79,6 +81,7 @@ kbd+kbd{margin-left:-.32em}
 .throttle kbd,.throttle b{margin:0 .2em;background:#e0ff34;border:none;color:#10140a;text-shadow:none}
 .throttle b{display:none;padding:0 .5em;text-transform:uppercase}
 @media(prefers-reduced-motion:no-preference){
+  .ready #game{transition:opacity .2s}
   body.countdown #count{animation:beat 1s ease-out 3}
   body.finished #result{animation:finish .84s .23s both}
   @keyframes finish{from{opacity:0}to{opacity:1}}
@@ -443,14 +446,15 @@ body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
   .ready #hud-toggle span::after{display:none}
 }
 @media(any-pointer:coarse){
+  .ready[data-pad] #touch{display:none}
   .ready:not([data-pad]) #intro{padding-bottom:calc(var(--pad) + var(--bottom) + 1vh)}
   .ready:not([data-pad]) #intro footer{position:absolute;bottom:1vh;left:0;width:100%;border:0;justify-content:center}
 }
-@media(orientation:portrait),(any-pointer:coarse),(max-height:420px){
+@media(orientation:portrait),(any-pointer:coarse) and (max-height:730px),(max-height:420px){
   .races.sprints{grid-template-columns:repeat(2,1fr)}
   .races.sprints span,.races small{display:none}
 }
-@media(orientation:landscape) and (any-pointer:coarse),(orientation:landscape) and (max-height:420px){
+@media(orientation:landscape) and (any-pointer:coarse) and (max-height:730px),(orientation:landscape) and (max-height:420px){
   .races{height:30vh}
   .races>*{font-size:clamp(11px,1.55vw,18px);padding:0 .38em;gap:.5em}
 }
@@ -460,9 +464,15 @@ body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
   .ready:not([data-pad]) #intro{--menu:max(280px,40vw)}
   #launch{padding-block:.45em}
 }
-@media(any-pointer:coarse) and (max-height:420px) and (orientation:landscape){
-  .ready{--pad:16vh}
+@media(any-pointer:coarse) and (orientation:landscape){
+  .ready{--pad:min(15vh,10vw,90px)}
+  .selection{gap:min(2vh,28px)}
+  .selection dl{margin:0}
+}
+@media(any-pointer:coarse) and (max-height:540px) and (orientation:landscape){
   .ready #tools{right:3vw}
   .ready #tools button{padding-block:0}
-  .selection dl{margin:0}
+  .selection{gap:1.4vh}
+  .formats button{padding-block:.3em}
+  #launch{padding-block:.4em}
 }

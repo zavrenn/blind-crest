@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 import {lastEvent} from '../src/race-menu.js'
 import {bestMillis,personalBest} from '../src/results.js'
 import {events,sprints,sectors,fullCourse} from '../src/events.js'
+import {distanceText} from '../src/hud.js'
+
+test('the distances shown on the menu add up to the full lap',()=>{
+  for(const format of [sprints,sectors,[fullCourse]]){
+    const metres=format.map(({from,to})=>Math.round(parseFloat(distanceText(to-from))*1000))
+    assert.equal(metres.reduce((sum,m)=>sum+m),fullCourse.to)
+  }
+})
 
 test('race selection and personal bests survive reloads independently',t=>{
   const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')

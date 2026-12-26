@@ -169,12 +169,18 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
     for(let i=-3;i<=13;i++)ids.add(station(next+i*size))
     return ids
   }
-  // A practice jump can replace the whole window. Give the worker the
+  function lookDownCourse(){
+    stream.prepare([station(centre+14*size),station(centre+15*size)])
+  }
+  // A grid or practice jump can replace the whole window. Give the worker the
   // new route before starting the clock, reserving synchronous construction
   // for the initial load and browsers without workers.
   function prepare(s){
     const missing=Array.from(windowAt(s)).filter(id=>!sections.has(id))
     if(missing.length)return stream.prime(missing)
+    // Switching back before a preview finishes leaves the centre unchanged.
+    // Drop the obsolete requests and resume streaming ahead of this grid.
+    lookDownCourse()
   }
   function load(s){
     hills.update(s)
@@ -193,7 +199,7 @@ export async function mountainCourse(world,moving,maps,frontages,renderer){
       sections.delete(id)
     }
     for(const id of keep)if(!sections.has(id))build(id)
-    stream.prepare([station(centre+14*size),station(centre+15*size)])
+    lookDownCourse()
     // Discard the old visibility list as a unit with the section.
     world.userData.surfaces=null
     world.userData.ridges=Array.from(sections.values()).flatMap(part=>part.ridges)

@@ -9,7 +9,7 @@ import {motorcycles} from './bikes.js'
 import {audio} from './sound.js'
 import {keyMap,readControls,readPad,touchSteer,padDialog,padDirection} from './controls.js'
 import {FINISH} from './track.js'
-import {clockText,createHUD,assistSettings} from './hud.js'
+import {clockText,distanceText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
 import {practiceGates,practicePicker,sectionLabel} from './practice.js'
 import {raceMenu} from './race-menu.js'
@@ -25,8 +25,11 @@ let pad, padIndex=-1, usingPad=false,previewId=0
 const races=raceMenu($('#intro'),async event=>{
   // Stay interactive while the scenery worker prepares the selected grid.
   const id=++previewId
-  await prepareCourse(event.from)
+  const pending=prepareCourse(event.from)
+  document.body.classList.toggle('preparing',!!pending)
+  if(pending)await pending
   if(mode!=='ready'||id!==previewId)return
+  document.body.classList.remove('preparing')
   race=standingStart(event)
   dirty=true
 })
@@ -160,7 +163,7 @@ function changeMode(state,time=performance.now()) {
     const paused=mode==='paused'
     if(paused){
       const {from=0,to=FINISH}=race.event??{}
-      $('#overview .map-caption span').textContent=(Math.max(0,race.player.s-from)/1000).toFixed(2)+' / '+((to-from)/1000).toFixed(2)+' km'
+      $('#overview .map-caption span').textContent=(Math.max(0,race.player.s-from)/1000).toFixed(2)+' / '+distanceText(to-from)
       drawCourse($('#overview canvas'),race,race.event??practiceGates(race))
     }
     $('#event-name').textContent=race.section?sectionLabel(race.section):race.practice?'QUARTERBRIDGE':

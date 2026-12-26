@@ -101,6 +101,10 @@ export function clockText(seconds){
   return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 
+export function distanceText(metres){
+  return (metres/1000).toFixed(metres%10?3:2)+' km'
+}
+
 export function createHUD(root,assist){
   const find=selector=>root.querySelector(selector)
   const position=find('.position'),place=find('.place'),total=find('.total')
