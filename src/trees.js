@@ -44,7 +44,10 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
   }
   const range=(a,b)=>mix(a,b,rand())
   const noise=()=>rand()*2-1
-  const stem=color(0xf6f4ef).multiplyScalar(range(.82,1.583))
+  // Cool bark on mature, lichen-covered trunks and warmer young wood.
+  // Nearby stems share an exposure without all carrying the same hue.
+  const age=.5+.31*Math.sin(p[2]*.54)+.19*Math.sin(p[2]*2.71)
+  const stem=color(0xe2d4c5).lerp(color(0xb5d0cb),age).multiplyScalar(range(.98,1.74))
   const radius=h*(broad?range(.0194,.0226):range(.0156,.0261))
   const spread=broad?1.91:range(1.07,1.532)
   // Only the roadside row needs a clear trunk. In a wood the leader

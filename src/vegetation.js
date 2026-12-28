@@ -98,7 +98,8 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   const recess=s=>side<0&&s>32533&&s<32540?1.23*Math.min(1,(32540-s)/3):
     side<0&&s>29532&&s<29541?.89*Math.min(1,(s-29532)/3,(29541-s)/2):0
   const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d+recess(s)),h)
-  const top=s=>high+variation*(.13*Math.sin(.389*s)+.073*Math.sin(1.41*s+side)+.051*Math.sin(3.71*s))
+  const top=s=>high+variation*(.16*Math.sin(.389*s)+.086*Math.sin(1.41*s+side)+.069*Math.sin(3.71*s)
+    +.32*Math.max(0,Math.sin(s*.217+side)+.3*Math.cos(.61*s))**3)
   const n=Math.ceil((hi-lo)/.33)
   const ridge=new Float32Array((n+1)*3)
   const tint=color(0x889c55),shadow=color(0x384624)
@@ -124,10 +125,15 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     last=row
     if(j===n)break
     const size=.55+rand()*.41
-    const shade=leaf.clone().multiplyScalar(.72+.48*rand()+.22*Math.sin(s*.69))
+    const flush=.5+.29*Math.sin(s*.67+side)+.21*Math.sin(s*.18)
+    const shade=leaf.clone().lerp(color(0xe6d289),flush*.67).multiplyScalar(.76+.51*rand()+.27*flush)
     const a=heading(s)-side*Math.PI/2
     for(let y=base;y<h-.37;y+=.51){
-      spray(leaves,pt(s,d-.11,y),size*1.24,Math.min(size,h-y+.04),a+rand()-.5,.12,shade,.48,rand()*4|0,rand)
+      // Stagger the shoots across the face, with longer new growth
+      // spilling out of the unclipped upper branches.
+      const shoot=variation*Math.sin(5.16*s+11.3*y)
+      spray(leaves,pt(s+.13*shoot,d-.13+.088*shoot,y+.163*shoot),size*1.24,
+        Math.min(size,h-y+.04),a+rand()-.5,.12+.093*shoot,shade,.51,rand()*4|0,rand)
     }
     if(side<0&&(s>23828&&s<23877||s>26036&&s<26049)&&Math.sin(s*1.23)+.57*Math.sin(s*.74)>.12){
       const petals=color(Math.cos(s*.53)>.5?0xffca5b:Math.sin(s*1.47)>.2?0xfe7398:0xd74854).multiplyScalar(2.5)
@@ -139,6 +145,13 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     for(let i=0;i<3;i++){
       const u=.28+rand()*.84
       spray(leaves,pt(s,u-.145,h-.42),size,.43+rand()*.26*variation,a+i*2.19,.19,shade,.34,rand()*4|0,rand)
+    }
+    // Thin bramble canes arch out over the clipped face in patches.
+    // Anchor them above the woody core and away from the road edge.
+    if(wild&&flush>.65&&j%2===0&&wallEdge(s,side)-width(s)>.76){
+      const cane=rng(317*side+Math.round(913*s))
+      for(let i=0;i<3;i++)spray(leaves,pt(s,.03,h-.19),.43+.26*cane(),.27+.48*cane(),
+        a+i*1.84,.24,shade,.48,cane()*4|0,cane)
     }
   }
   return ridge
@@ -183,14 +196,14 @@ export function planting(section,from,to,heights){
   const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
   const green=color(0x9faf78),gold=color(0xffde87),dark=color(0x97a799)
   const jitter=()=>2*rand()-1
-  const clump=(batch,p,w,h,shade,n,slope)=>{
+  const clump=(batch,p,w,h,shade,n,slope,bloom=1)=>{
     const a=rand()*TAU
     // Short grass bends over its height, even on a broad patch of bank.
     const reach=batch===grass?Math.min(w,h):w
     for(let i=0;i<n;i++){
       const head=[p[0]+w*.11*jitter(),p[1]+h*.07*jitter(),p[2]+w*.11*jitter()]
       if(slope)head[1]+=(head[0]-p[0])*slope.x+(head[2]-p[2])*slope.z
-      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*reach*.36,shade,batch===grass?.36:.235,rand()*4|0,rand,slope)
+      spray(batch,head,w*(.72+.48*rand()),h*(.84+.35*rand()),a+i*2.19,jitter()*reach*.36,shade,batch===grass?.36:.235,rand()*4*bloom|0,rand,slope)
     }
   }
   const local=buildings.filter(([s])=>s>from-45&&s<to+45)
@@ -796,6 +809,20 @@ export function planting(section,from,to,heights){
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
     }
+    // A narrow mown strip, then wind-combed tussocks and rushes. Use
+    // their own seed so this fringe cannot relocate a tree or a gateway.
+    const verge=rng(32911+from*53+side)
+    if(mountain(from)||mountain(to))for(let s=from+verge()*.31;s<to;s+=.19+.32*verge()){
+      if(!mountain(s)||paved(s,side)||!clear(s,1.4,.8))continue
+      const d=.53+verge()*1.13
+      if(d+.4>bankReach(s,side)-width(s))continue
+      const patch=.5+.27*Math.sin(s*.53+side)+.23*Math.cos(s*.154+1.8*d)
+      const h=.151+(.093+.347*patch)*(d-.36)
+      const tip=green.clone().lerp(gold,.14+.46*patch)
+      const root=field(s,d,-.062),slope=bank(s,d)
+      for(let i=0;i<3;i++)spray(grass,root,.36+.46*verge(),h*(.72+.46*verge()),
+        heading(s)+i*2.09,.09*h,tip,.28,verge()*4|0,verge,slope)
+    }
     if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
       if(s>2804&&s<2850||within(forecourts,s))continue
       // At a switchback the next verge can be just metres away.
@@ -814,14 +841,17 @@ export function planting(section,from,to,heights){
       const pasture=s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       clump(grass,field(s,d,-.14),.84+rand()*.78,(.53+.48*rand())*(pasture?.39:1),tint,4,bank(s,d))
       if(mountain(s)){
-        const offset=1.8+rand()*Math.min(10,reach-1.8)
-        const p=field(s,offset,-.23)
+        const offset=1.8+rand()**1.38*Math.min(25,reach-1.8)
+        if(reach<2.7||!clear(s,offset,1.2))continue
+        const p=field(s,offset,-.136)
         // Sheltered thickets give way to short, dry growth. Carry the
         // change across section boundaries in the bank coordinates.
-        const size=.79+.28*Math.sin(s*.067+side+offset*.21)
-          +.17*Math.sin(.274*s+offset*.63)+.11*Math.cos(s*.483+side)
-        const hue=dark.clone().lerp(gold,.31*(1.35-size))
-        clump(scrub,p,.38+1.43*size,.39+(.41+rand())*size,hue,4,bank(s,offset))
+        const size=.58+.35*Math.sin(s*.067+side+offset*.21)
+          +.25*Math.sin(.274*s+offset*.63)+.18*Math.cos(s*.483+side)
+        if(size<.22)continue
+        const bloom=Math.max(.21,Math.min(1,.41+.46*Math.sin(.094*s+side)+.14*size))
+        const hue=dark.clone().lerp(gold,.21*(1.38-size))
+        clump(scrub,p,.48+1.42*size,.24+(.37+rand()*.78)*size,hue,4,bank(s,offset),bloom)
       }else if(wooded(s,side)&&!cleared(s,side)){
         const shrub=Math.min(reach,5+rand()*11)
         if(clear(s,shrub,1.8))clump(leaves,field(s,shrub,-.27),3.5,2.28+rand()*2,green,4)

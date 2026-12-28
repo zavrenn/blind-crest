@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
-import {point,width,heading,rng,airFences,boards} from './track.js'
-import {roadCoordinates} from './course/survey.js'
+import {point,width,heading,rng,airFences,boards,mountain,junctionClearance,boundaries,buildings} from './track.js'
+import {roadCoordinates,bankReach} from './course/survey.js'
 import {ground,landPoint} from './terrain.js'
 import {landmarks} from './landmarks.js'
 
@@ -631,9 +631,48 @@ export function raceDay(){
   return {time,flag:cloth,flagDepth:depth,print}
 }
 
+// Weathered stock fences on the open moor. Anchor each span to the
+// same two posts even across a streaming boundary. Leave side roads,
+// buildings and existing dry stone enclosures clear.
+export function stockFence(trim,from,to,heights){
+  const wire=color(0x64625c),foot=color(0x43392d)
+  const local=buildings.filter(([s])=>s>=from-40&&s<=to+40)
+  for(const side of [-1,1]){
+    const walls=boundaries(side).filter(([a,b])=>a<to+6&&b>from-6)
+    function post(s){
+      if(!mountain(s)||Math.sin(s*.009+side*1.7)+.57*Math.cos(.022*s)<.14)return
+      const d=4.87+1.34*Math.cos(.043*s+side)+.68*Math.sin(.087*s)
+      const x=side*(width(s)+d)
+      if(bankReach(s,side)<Math.abs(x)+1||junctionClearance(s,side,d)<4||
+        walls.some(([a,b])=>s>a-2&&s<b+2)||
+        local.some(([u,y,w,h])=>Math.abs(u-s)<w/2+4&&Math.abs(y-x)<h/2+4))return
+      const p=landPoint(heights,s,x)
+      return h=>[p[0]+h*.051*Math.sin(s),p[1]+h,p[2]+h*.043*Math.cos(s*.377)]
+    }
+    const pitch=3.2
+    let prev
+    for(let k=Math.ceil(from/pitch)-1;k*pitch<to;k++){
+      const s=k*pitch,next=post(s)
+      if(next&&s>=from){
+        const wood=color(0x948877).multiplyScalar(.71+.33*Math.cos(s*.94))
+        const end=next(1.14+.069*Math.sin(.67*s))
+        trim.line(next(-.32),end,.071,wood,.058,5)
+        trim.line(next(-.32),next(.19),.073,foot,.072,5)
+        trim.line(end,[end[0],end[1]+.026,end[2]],.058,wood,.012,5)
+        if(prev){
+          for(const h of [.28,.57,.84,1.015])trim.line(prev(h),next(h),.006,wire,.006,3)
+          if(k%11===0)trim.line(prev(.06),next(.88),.048,wood,.049,5)
+        }
+      }
+      prev=next
+    }
+  }
+}
+
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new RaceSigns()
   landmarks(batch,from,to)
+  if(mountain(from)||mountain(to))stockFence(batch.trim,from,to,heights)
   if(to>27521&&from<27580){
     for(const [s,x,angle,paint,estate] of [[27525,-8.6,.39,0x3d4050,1],[27527.8,-8.5,.4,0xd9d9db],
       [27530.6,-8.8,.34,0x384a6c,1],[27533.5,-8.4,.22,0x272731],[27537.2,-8.9,.34,0xf1dfb1],

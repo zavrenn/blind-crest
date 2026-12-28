@@ -204,7 +204,7 @@ export function cameraRig(canvas,maps) {
   // and all six reflection views before running the sky shader.
   sky.renderOrder=100
   scene.add(sky)
-  const sun=new SunLight(0xffdfb1,sunlight)
+  const sun=new SunLight(0xffe5c4,sunlight)
   sun.castShadow=true
   sun.shadow.mapSize.set(4096,4096)
   sun.position.copy(skyDir)
@@ -219,7 +219,7 @@ export function cameraRig(canvas,maps) {
   depthTexture.compareFunction=T.LessEqualCompare
   depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
   sun.shadow.map=new T.WebGLRenderTarget(atlasSize.x,atlasSize.y,{format:T.RedFormat,depthTexture})
-  const diffuse=new T.HemisphereLight(0xb6d5ff,0xe5c29a,.874)
+  const diffuse=new T.HemisphereLight(0xc2dcff,0xd2bc9b,.941)
   // Keep the same lights in every view of this scene. The depth passes
   // ignore them, but a change in light count makes Three.js recheck the
   // shader program for every lit material on the next colour pass.
@@ -655,11 +655,13 @@ export function cameraRig(canvas,maps) {
       if(bike.a>0.)c=mix(c,filmic(bike.rgb*(1.-pane.a)*light/bike.a+scatterLight),bike.a);
       // Low-end toe and a small black level retain shape in the fairing.
       // Ease back the chroma before bringing up the deepest shadows.
-      c=pow(c*vec3(1.014,1.,.992),vec3(.49));
+      c=pow(c*vec3(1.003,1.006,.998),vec3(.49));
       float lum=dot(c,vec3(.221,.697,.082));
       float mid=smoothstep(.11,.38,lum)*(1.-smoothstep(.683,.99,lum));
-      c-=mid*(c-lum)*.064;
-      c=vec3(.012,.013,.016)+.987*c*(.748+.282*smoothstep(.055,.514,c));
+      // Let the sensor retain texture under the trees without turning
+      // blue skylight in deep shade into a saturated cast.
+      c-=(c-lum)*(.057*mid+.126*(1.-smoothstep(.09,.37,lum)));
+      c=vec3(.013,.015,.018)+.983*c*(.812+.224*smoothstep(.075,.54,c));
       gl_FragColor=vec4(c,bike.a);
     }`
   })

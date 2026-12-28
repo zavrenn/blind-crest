@@ -57,7 +57,15 @@ function bankHeight(s,x,d){
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
   }
   const side=Math.sign(x)
-  const rise=mountain(s)?0:.061*Math.sin(s*.017+side)
+  if(mountain(s)){
+    // Water cuts a shallow grip below the rough lip of the bank.
+    // Leave the graded surface at the road and the outer join intact.
+    const ditch=1.42+.21*Math.sin(.11*s+side)
+    const drain=smooth(.73,.06,Math.abs(d-ditch))*(.107+.059*Math.cos(.25*s))
+    const hollow=.21*Math.sin(.29*x+.061*s)+.16*Math.cos(.63*x-.13*s)+.073*Math.cos(.47*s+.68*x)
+    return -.047-drain+smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
+  }
+  const rise=.061*Math.sin(s*.017+side)
   const start=d<4&&paved(s,side)?2.31:.25
   const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
   if(x>0&&s>27918&&s<28051){
@@ -219,7 +227,7 @@ export function fieldColours(shader,cover){
   shader.uniforms.landCover={value:cover}
   shader.fragmentShader=`
     uniform sampler2D landCover;
-    vec3 fieldTint(vec2 p,sampler2D grass){
+    vec3 fieldTint(vec2 p,sampler2D grass,float heath){
       vec3 detail=texture2D(grass,p/67.).rgb;
       vec3 drift=texture2D(grass,mat2(.83,.54,-.54,.83)*p/214.).rgb;
       vec2 extent=vec2(${(columns-1)*step}.,${(rows-1)*step}.);
@@ -228,7 +236,13 @@ export function fieldColours(shader,cover){
       vec3 colour=mix(vec3(.28,1.,.207),vec3(1.16,1.,.397),field.r);
       colour=mix(colour,vec3(1.07,1.,.952),smoothstep(.86,.966,field.r));
       colour=mix(vec3(.52,.88,1.26),colour,smoothstep(.03,.115,field.r));
-      float stain=clamp(.614+1.39*detail.g+1.1*drift.r,.65,1.51);
+      // Stands of low heather, rushes and grazed grass follow the
+      // hillside in irregular bands, independent of the terrain grid.
+      float wet=.35*sin(dot(p,vec2(.018,.031))+7.*drift.r)+.65*sin(.071*p.y-.029*p.x+6.*detail.g);
+      float scrub=smoothstep(.139,.296,drift.g+.48*detail.r+.088*wet);
+      vec3 upland=mix(vec3(.48,.89,.281),vec3(.956,.653,.522),scrub);
+      colour=mix(colour,upland,.78*heath*smoothstep(.12,.28,field.r));
+      float stain=clamp(.614+1.39*detail.g+1.1*drift.r+heath*(.163*wet+.51*(detail.g-.15)),.58,1.54);
       return colour*(.177*field.g*stain);
     }
   `+shader.fragmentShader
@@ -321,7 +335,8 @@ export async function terrain(scene,maps,clock,branches){
   mat.onBeforeCompile=shader=>{
     fieldColours(shader,cover)
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      diffuseColor.rgb*=fieldTint(vMapUv*105.,map);
+      float height=cameraPosition.y-(vViewPosition*mat3(viewMatrix)).y;
+      diffuseColor.rgb*=fieldTint(vMapUv*105.,map,smoothstep(176.,318.,height));
     `)
   }
   const height=fieldElevation(heights)
@@ -330,8 +345,8 @@ export async function terrain(scene,maps,clock,branches){
       const a=col*span+j,c=(row+1)*span-i
       const x=west+a*step,z=north+c*step
       const y=bed[c*columns+a]*.1
-      const moor=smooth(215,380,y)
-      const grass=[.97+.15*moor,1.01-.13*moor,.94+.16*moor]
+      const moor=smooth(180,305,y)
+      const grass=[.97+.1*moor,1.01-.01*moor,.94+.14*moor]
       b.vertex([x,y||-.32,z],grass,x/105,z/105)
     }),mat)
     const geometry=fieldGeometry(fields,col,row,west,north,height)

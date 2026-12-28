@@ -9,6 +9,8 @@ import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,te
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
+import {stockFence} from '../src/raceday.js'
+import {Batch} from '../src/geometry.js'
 import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 import {sprints} from '../src/events.js'
@@ -16,6 +18,22 @@ import {chequeredFlag} from '../src/spectators.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
+
+test('mountain fence spans clear the road and meet across streamed sections',()=>{
+  const fence=(a,b)=>{
+    const trim=new Batch()
+    stockFence(trim,a,b,heights)
+    return trim.vertices
+  }
+  const halves=[...fence(44000,44080),...fence(44080,44160)]
+  assert.ok(halves.length>500)
+  const vertices=a=>Array.from({length:a.length/3},(_,i)=>a.slice(i*3,i*3+3).join(',')).sort()
+  assert.deepEqual(vertices(halves),vertices(fence(44000,44160)))
+  for(let i=0;i<halves.length;i+=39){
+    const [s,x]=roadCoordinates(44080,halves[i],halves[i+2])
+    assert.ok(Math.abs(x)>width(s)+2.5)
+  }
+})
 
 test('unseen scenery shaders compile with the streamed vertex layout and stay outside the course',()=>{
   const world=new T.Group(),section=new T.Group()

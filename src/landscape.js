@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
-import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,mountain,wooded,junctionClearance} from './track.js'
+import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,wooded,junctionClearance} from './track.js'
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
 import {bankReach} from './course/survey.js'
@@ -112,7 +112,9 @@ function asphalt(maps) {
       float traffic=noiseRoad(vec2(x*.83,y*.051));
       float gauge=noiseRoad(vec2(y*.035,sign(x)+5.));
       float rut=abs(abs(lane-.496*vColor.g-bend)-.653-.194*gauge);
-      float track=(1.-smoothstep(.037,.398+.071*sin(.166*y)+.194*traffic,rut))*(.357+.956*traffic);
+      // Drivers spread out across the lane on open stretches. Keep the
+      // polishing broken up instead of drawing two continuous mirrors.
+      float track=(1.-smoothstep(.037,.398+.071*sin(.166*y)+.194*traffic,rut))*(.26+.79*traffic);
       float age=noiseRoad(p*vec2(.201,.0146)+.364);
       float wash=noiseRoad(p*vec2(.63,.137));
       float laid=noiseRoad(p*vec2(1.24,.51));
@@ -244,7 +246,7 @@ function asphalt(maps) {
       float fill=(1.-smoothstep(.032,.086,small))*(1.-fracture);
       float sand=mix(wear,mix(small,wear,fill),.255+.538*loose);
       surface=mix(surface,.042+.031*laid+.014*grit,curb);
-      float polished=track*(.763+.613*wash-.431*fresh);
+      float polished=track*(.67+.49*wash-.431*fresh)*(.66+.52*loss);
       // Loss of binder exposes broad, uneven patches of stone. The
       // trafficked strips and younger surface hold the fines longer.
       float openStone=smoothstep(.272,.771,.63*wash+.34*laid+.28*wave+.21*chip-.24*track-.19*fresh-.238);
@@ -264,7 +266,7 @@ function asphalt(maps) {
       // at seams and exposes pale flint on the high spots.
       stone+=clamp(flint-flint.g,-.048,.074)*3.167+vec3(-.017,.009,.063)*fresh;
       stone*=mix(vec3(1.04,1.013,.98),vec3(1.011,1.,.993),smoothstep(944.,1093.,y));
-      vec3 base=stone*surface*grain+vec3(.217,.208,.194)*mica;
+      vec3 base=stone*surface*grain*vec3(.884,.938,.996)+vec3(.193,.194,.202)*mica;
       base+=vec3(.067,.061,.049)*scatter*(.265+.224*rural+.344*openStone)*(1.-.63*fresh);
       // Fine chippings exposed between the worn tracks. Filter away
       // the pale faces once each chip covers less than a photosite.
@@ -319,7 +321,7 @@ function asphalt(maps) {
       base*=1.+(.68*pebble+.28*(salt-.5)*(1.-smoothstep(.61,2.3,scale)))*(1.-.72*fresh);
       float chipBed=clamp(.154+grit*3.93+.492*chip+gritLight+.475*wave,.047,3.13);
       float soil=smoothstep(-.11,.094,-edgeDistance+variation+.068*(chip-.38));
-      vec3 shoulder=mix(vec3(.164,.141,.115),vec3(.146,.106,.063),soil);
+      vec3 shoulder=mix(vec3(.136,.132,.126),vec3(.111,.098,.081),soil);
       base=mix(base,shoulder*chipBed,rubble*(.96-.765*curb));
       base*=1.-.48*vColor.b*(1.-smoothstep(.018,.062,abs(edgeBand)));
       base*=1.-.46*(1.-smoothstep(.009,.052,abs(lipWidth+.036)))*wash;
@@ -450,7 +452,7 @@ function asphalt(maps) {
       diffuseColor.rgb*=base;
       `).replace('#include <color_fragment>','diffuseColor.rgb*=vColor.r;').replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(.711+.201*course-.26*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
+      roughnessFactor=clamp(.731+.18*course-.183*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
       roughnessFactor=mix(max(.31,roughnessFactor-.22*pebble),.365+.13*chip,metal);
       `).replace('#include <normal_fragment_maps>',`
       vec2 nRoad=texture2D(normalMap,grainUv,-.61).xy*2.-1.;
@@ -600,10 +602,10 @@ function roadside(section,heights,side,from,to){
       if(d<0)p[1]-=.14
       if(d>90)p[1]-=smooth(90,119,d)*8
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
-      const heather=mountain(s)
+      const heather=smooth(180,305,p[1])*smooth(.42,4,lateral)
       const dry=side<0&&s>32417&&s<32526?smooth(32417,32426,s)*smooth(32518,32512,s+lateral/2.34)
         *smooth(.52,3,lateral)*smooth(76,56,lateral):0
-      land.vertex(p,[shade*(heather?1.46:.95+dry*.84),shade*(heather?.84:1.06+.18*dry),shade*(.96-.34*dry)],p[0]/13.1,p[2]/13.1)
+      land.vertex(p,[shade*(.95+.12*heather+dry*.84),shade*(1.06-.06*heather+.18*dry),shade*(.96-.34*dry+.12*heather)],p[0]/13.1,p[2]/13.1)
       blend.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0,smooth(6,83,lateral),edge)
       if(s%16===0)row.push(...p)
       if(s===to||i===strips.length-1)continue
@@ -654,7 +656,7 @@ export function landscape(maps,cover){
       rock*=(.493+.654*smoothstep(.064,.277,split))*(.681+.537*smoothstep(.05,.235,seam.g));
       vec3 soil=mix(turf,rock,face*(.87+.125*steep));
       float apronEdge=smoothstep(.27,.83,verge.x+detailN.x*1.74);
-      soil=mix(soil,vec3(.157,.129,.101)*(.31+split*2.94+seam.g*2.411),apronEdge);
+      soil=mix(soil,vec3(.105,.099,.086)*(.31+split*2.94+seam.g*2.411),apronEdge);
       // Wind lines on the moor, with rust-coloured dry patches over the exposed rock.
       vec2 field=vMapUv*mat2(.33,.19,-.13,.71);
       vec3 weather=texture2D(map,field+.21*detailN).rgb;
@@ -663,7 +665,8 @@ export function landscape(maps,cover){
       float grain=clamp(1.+2.05*(turfNoise.g-.173)+.92*(split-.15),.52,1.52);
       // The same gust which bends the tall grasses turns the pale
       // undersides of the shorter blades into the sun.
-      vec2 pos=(cameraPosition-vViewPosition*mat3(viewMatrix)).xz;
+      vec3 groundPos=cameraPosition-vViewPosition*mat3(viewMatrix);
+      vec2 pos=groundPos.xz;
       float front=dot(pos,vec2(.83,.52))-breezeClock*3.7;
       float gust=.93*front+1.53*sin(.43*pos.y+.114*front);
       float streak=texture2D(grass,field*vec2(1.13,4.)+weather.gb*.44).g;
@@ -674,7 +677,13 @@ export function landscape(maps,cover){
       soil*=mix(vec3(1.),mix(vec3(.62,.817,.85),vec3(1.12,1.,.837),patchy)*grain,(1.-face)*(1.-apronEdge)*.87);
       vec3 road=texture2D(tar,pos/3.4).rgb;
       float grassEdge=smoothstep(-.11,.14,verge.z+.57*detailN.x);
-      diffuseColor.rgb*=mix(.71*road,mix(soil,fieldTint(pos,map),verge.y*(1.-.79*face)),grassEdge);
+      // Exposed peat alternates with fresh shoots along the drainage
+      // channels. Carry the same heath patches into the distant hills.
+      float heath=smoothstep(176.,318.,groundPos.y);
+      vec3 pasture=fieldTint(pos,map,heath);
+      soil*=mix(vec3(1.),mix(vec3(.72,.96,.91),vec3(1.15,.82,1.06),patchy),
+        heath*(1.-apronEdge)*(1.-face));
+      diffuseColor.rgb*=mix(.71*road,mix(soil,pasture,verge.y*(1.-.79*face)),grassEdge);
     `).replace('#include <opaque_fragment>',`
       // Diffuse transmission through the tips of grass above shaded slopes.
       outgoingLight+=diffuseColor.rgb*vec3(.167,.163,.113)*(1.-face);
