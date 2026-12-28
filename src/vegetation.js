@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
+import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
@@ -224,6 +224,12 @@ export function planting(section,from,to,heights){
       const n=along.cross(across)
       if(Math.abs(n.y)<.1)return
       return n.multiplyScalar(-1/n.y).clampScalar(-.8,.8)
+    }
+    // Wind from the same direction as the moving grass meets the
+    // uphill face. The downhill lee shelters taller, flowering growth.
+    function exposure(root,slope){
+      const uphill=slope?.83*slope.x+.52*slope.z:0
+      return smooth(224,376,root[1])*(.47+.53*smooth(-.21,.19,uphill))
     }
     const room=(s,x,pad)=>local.every(([u,y,w,h])=>
       Math.abs(u-s)>w/2+pad||Math.abs(y-x)>h/2+pad+.7)
@@ -817,11 +823,11 @@ export function planting(section,from,to,heights){
       const d=.53+verge()*1.13
       if(d+.4>bankReach(s,side)-width(s))continue
       const patch=.5+.27*Math.sin(s*.53+side)+.23*Math.cos(s*.154+1.8*d)
-      const h=.151+(.093+.347*patch)*(d-.36)
-      const tip=green.clone().lerp(gold,.14+.46*patch)
+      const h=.128+(.093+.262*patch)*(d-.36)
+      const tip=green.clone().lerp(gold,.06+.21*patch)
       const root=field(s,d,-.062),slope=bank(s,d)
       for(let i=0;i<3;i++)spray(grass,root,.36+.46*verge(),h*(.72+.46*verge()),
-        heading(s)+i*2.09,.09*h,tip,.28,verge()*4|0,verge,slope)
+        heading(s)+i*2.09,.09*h,tip,.28,verge()*(1.3+patch)|0,verge,slope)
     }
     if(!urban(from)||wooded(from,side))for(let s=from;s<to;s+=.218+rand()*.22){
       if(s>2804&&s<2850||within(forecourts,s))continue
@@ -839,8 +845,10 @@ export function planting(section,from,to,heights){
       if(s>24560&&s<34412&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
-      clump(grass,field(s,d,-.14),.84+rand()*.78,(.53+.48*rand())*(pasture?.39:1),tint,4,bank(s,d))
-      if(mountain(s)){
+      const root=field(s,d,-.14),slope=bank(s,d)
+      const upland=mountain(s),wind=upland?exposure(root,slope):0
+      clump(grass,root,.84+rand()*.78,(.53+.48*rand())*(pasture?.39:1-.48*wind),tint,4,slope,1-.89*wind)
+      if(upland){
         const offset=1.8+rand()**1.38*Math.min(25,reach-1.8)
         if(reach<2.7||!clear(s,offset,1.2))continue
         const p=field(s,offset,-.136)
@@ -849,9 +857,10 @@ export function planting(section,from,to,heights){
         const size=.58+.35*Math.sin(s*.067+side+offset*.21)
           +.25*Math.sin(.274*s+offset*.63)+.18*Math.cos(s*.483+side)
         if(size<.22)continue
-        const bloom=Math.max(.21,Math.min(1,.41+.46*Math.sin(.094*s+side)+.14*size))
+        const incline=bank(s,offset),exposed=exposure(p,incline)
+        const bloom=Math.max(.21,Math.min(1,.41+.46*Math.sin(.094*s+side)+.14*size))*(1-.92*exposed)
         const hue=dark.clone().lerp(gold,.21*(1.38-size))
-        clump(scrub,p,.48+1.42*size,.24+(.37+rand()*.78)*size,hue,4,bank(s,offset),bloom)
+        clump(scrub,p,.48+1.42*size,(.24+(.37+rand()*.78)*size)*(1-.54*exposed),hue,4,incline,bloom)
       }else if(wooded(s,side)&&!cleared(s,side)){
         const shrub=Math.min(reach,5+rand()*11)
         if(clear(s,shrub,1.8))clump(leaves,field(s,shrub,-.27),3.5,2.28+rand()*2,green,4)

@@ -9,7 +9,7 @@ import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,te
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
-import {stockFence,raceFurniture} from '../src/raceday.js'
+import {stockFence,raceFurniture,guidePosts} from '../src/raceday.js'
 import {Batch} from '../src/geometry.js'
 import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
@@ -33,6 +33,26 @@ test('mountain fence spans clear the road and meet across streamed sections',()=
     const [s,x]=roadCoordinates(44080,halves[i],halves[i+2])
     assert.ok(Math.abs(x)>width(s)+2.5)
   }
+})
+
+test('mountain guide posts follow the drop and keep their spacing across a section join',()=>{
+  function markers(from,to){
+    const batch=new Batch()
+    guidePosts(batch,from,to,heights)
+    const posts=new Set()
+    for(let i=0;i<batch.vertices.length;i+=3){
+      const [s,x]=roadCoordinates((from+to)/2,batch.vertices[i],batch.vertices[i+2])
+      const d=Math.abs(x)-width(s)
+      assert.ok(d>1&&d<1.45&&junctionClearance(s,Math.sign(x),d)>3)
+      posts.add(Math.sign(x)*Math.round(s))
+    }
+    return [...posts].sort((a,b)=>a-b)
+  }
+  const run=markers(44480,44640)
+  assert.ok(run.length>5&&run.every(s=>s>0))
+  assert.deepEqual(run,[...markers(44480,44560),...markers(44560,44640)])
+  assert.ok(markers(47840,47920).some(s=>s<0))
+  assert.deepEqual(markers(43040,43120),[])
 })
 
 test('unseen scenery shaders compile with the streamed vertex layout and stay outside the course',()=>{

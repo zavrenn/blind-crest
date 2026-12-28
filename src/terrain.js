@@ -240,7 +240,7 @@ export function fieldColours(shader,cover){
       // hillside in irregular bands, independent of the terrain grid.
       float wet=.35*sin(dot(p,vec2(.018,.031))+7.*drift.r)+.65*sin(.071*p.y-.029*p.x+6.*detail.g);
       float scrub=smoothstep(.139,.296,drift.g+.48*detail.r+.088*wet);
-      vec3 upland=mix(vec3(.48,.89,.281),vec3(.956,.653,.522),scrub);
+      vec3 upland=mix(vec3(.514,.99,.37),vec3(.824,.753,.48),scrub);
       colour=mix(colour,upland,.78*heath*smoothstep(.12,.28,field.r));
       float stain=clamp(.614+1.39*detail.g+1.1*drift.r+heath*(.163*wet+.51*(detail.g-.15)),.58,1.54);
       return colour*(.177*field.g*stain);

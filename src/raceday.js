@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
-import {point,width,heading,rng,airFences,boards,mountain,junctionClearance,boundaries,buildings} from './track.js'
+import {point,width,heading,rng,airFences,boards,mountain,paved,junctionClearance,boundaries,buildings} from './track.js'
 import {roadCoordinates,bankReach} from './course/survey.js'
 import {ground,landPoint} from './terrain.js'
 import {landmarks} from './landmarks.js'
@@ -669,10 +669,54 @@ export function stockFence(trim,from,to,heights){
   }
 }
 
+// Mark the downhill edge of open moor and the outside of sharper bends.
+// Sample well beyond the drainage channel to read the hillside, and use
+// course distance for the spacing so adjacent sections share one rhythm.
+export function guidePosts(trim,from,to,heights){
+  const rubber=color(0x24272a),white=color(0xdeddd6),lens=color(0xb9c3ca)
+  for(const side of [-1,1]){
+    const walls=boundaries(side).filter(([a,b])=>a<to+3&&b>from-3)
+    for(let s=Math.ceil(from/16)*16;s<to;s+=16){
+      const d=1.23+.06*Math.sin(s)
+      if(!mountain(s)||paved(s,side)||junctionClearance(s,side,d)<4||
+        walls.some(([a,b])=>s>a-3&&s<b+3))continue
+      const w=width(s),x=side*(w+d)
+      const [east,y,south]=landPoint(heights,s,x)
+      const drop=y-landPoint(heights,s,side*(w+20))[1]
+      const bend=side*(heading(s+40)-heading(s-40))
+      if(drop<1&&bend>-.21)continue
+      const a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
+      const p=(u,h,z=0)=>[east+cs*u-sn*z,y+h,south+sn*u+cs*z]
+      const top=1.09+.032*Math.cos(s*.71)
+      trim.box(p(0,-.15),.153,.42,.083,a,rubber)
+      trim.box(p(0,.27),.148,top-.58,.078,a,white,steel)
+      // Fit the reflector into the black surround. Overlapping a dark
+      // face makes it flicker in the distance on the approach.
+      const panel=(l,r,b,t,c,z=.04)=>trim.quad(p(l,top+b,z),p(r,top+b,z),p(r,top+t,z),p(l,top+t,z),c)
+      panel(.075,-.075,-.31,-.03,rubber,-.04)
+      panel(-.075,.075,-.31,-.259,rubber)
+      panel(-.075,-.045,-.259,-.057,rubber)
+      panel(-.045,.045,-.259,-.057,side<0?red:lens)
+      panel(.045,.075,-.259,-.057,rubber)
+      panel(-.075,.075,-.057,-.03,rubber)
+      for(const i of [-1,1]){
+        const cap=(u,h)=>p(u*i,top+h,.04*i)
+        trim.quad(cap(.075,-.31),p(.075*i,top-.31,-.04*i),p(.075*i,top-.03,-.04*i),cap(.075,-.03),rubber)
+        trim.quad(cap(-.075,-.03),cap(.075,-.03),cap(.041,0),cap(-.041,0),rubber)
+        trim.quad(cap(.075,-.03),p(.075*i,top-.03,-.04*i),p(.041*i,top,-.04*i),cap(.041,0),rubber)
+      }
+      trim.quad(p(-.041,top,.04),p(.041,top,.04),p(.041,top,-.04),p(-.041,top,-.04),rubber)
+    }
+  }
+}
+
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new RaceSigns()
   landmarks(batch,from,to)
-  if(mountain(from)||mountain(to))stockFence(batch.trim,from,to,heights)
+  if(mountain(from)||mountain(to)){
+    stockFence(batch.trim,from,to,heights)
+    guidePosts(batch.trim,from,to,heights)
+  }
   if(to>27521&&from<27580){
     for(const [s,x,angle,paint,estate] of [[27525,-8.6,.39,0x3d4050,1],[27527.8,-8.5,.4,0xd9d9db],
       [27530.6,-8.8,.34,0x384a6c,1],[27533.5,-8.4,.22,0x272731],[27537.2,-8.9,.34,0xf1dfb1],

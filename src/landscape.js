@@ -266,7 +266,7 @@ function asphalt(maps) {
       // at seams and exposes pale flint on the high spots.
       stone+=clamp(flint-flint.g,-.048,.074)*3.167+vec3(-.017,.009,.063)*fresh;
       stone*=mix(vec3(1.04,1.013,.98),vec3(1.011,1.,.993),smoothstep(944.,1093.,y));
-      vec3 base=stone*surface*grain*vec3(.884,.938,.996)+vec3(.193,.194,.202)*mica;
+      vec3 base=stone*surface*grain*vec3(.758,.876,1.039)+vec3(.193,.194,.202)*mica;
       base+=vec3(.067,.061,.049)*scatter*(.265+.224*rural+.344*openStone)*(1.-.63*fresh);
       // Fine chippings exposed between the worn tracks. Filter away
       // the pale faces once each chip covers less than a photosite.
@@ -421,7 +421,7 @@ function asphalt(maps) {
       float agePaint=mix(.73,.995,coastPaint)*(1.-(.31-.182*coastPaint)*fresh)*(1.-.706*scoured);
       float ink=paint*mix(eroded,1.,.847*coastPaint)*mix(flake,1.,.764*coastPaint)*agePaint*(1.-.86*crossing);
       ink*=1.-finishStep*(.034+.19*track+.133*(1.-eroded));
-      base=mix(base,vec3(.687,.671,.626)*(.534+small*1.197+wear*.977),ink);
+      base=mix(base,vec3(.634,.662,.673)*(.534+small*1.197+wear*.977),ink);
       // The finish stripe has a fresh coat over the older chequers.
       base=mix(base,vec3(.832,.824,.79)*(.82+.58*small+.57*wear),timing*(.78+.17*eroded));
       // The set-back of the pavement follows the actual cottage runs.
@@ -605,7 +605,7 @@ function roadside(section,heights,side,from,to){
       const heather=smooth(180,305,p[1])*smooth(.42,4,lateral)
       const dry=side<0&&s>32417&&s<32526?smooth(32417,32426,s)*smooth(32518,32512,s+lateral/2.34)
         *smooth(.52,3,lateral)*smooth(76,56,lateral):0
-      land.vertex(p,[shade*(.95+.12*heather+dry*.84),shade*(1.06-.06*heather+.18*dry),shade*(.96-.34*dry+.12*heather)],p[0]/13.1,p[2]/13.1)
+      land.vertex(p,[shade*(.95-.08*heather+dry*.84),shade*(1.06+.04*heather+.18*dry),shade*(.96-.34*dry+.1*heather)],p[0]/13.1,p[2]/13.1)
       blend.push(country?smooth(1.14,.13,d)*(.77+.183*Math.sin(s*.74+side)):0,smooth(6,83,lateral),edge)
       if(s%16===0)row.push(...p)
       if(s===to||i===strips.length-1)continue
@@ -681,7 +681,7 @@ export function landscape(maps,cover){
       // channels. Carry the same heath patches into the distant hills.
       float heath=smoothstep(176.,318.,groundPos.y);
       vec3 pasture=fieldTint(pos,map,heath);
-      soil*=mix(vec3(1.),mix(vec3(.72,.96,.91),vec3(1.15,.82,1.06),patchy),
+      soil*=mix(vec3(1.),mix(vec3(.68,1.06,.91),vec3(1.13,.97,1.06),patchy),
         heath*(1.-apronEdge)*(1.-face));
       diffuseColor.rgb*=mix(.71*road,mix(soil,pasture,verge.y*(1.-.79*face)),grassEdge);
     `).replace('#include <opaque_fragment>',`
