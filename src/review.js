@@ -5,8 +5,8 @@ import {events,fullCourse} from './events.js'
 
 // Replay from a point before anyone reached the requested metre.
 // This rebuilds the timing history even if a rival has since finished.
-export function referenceLap(grid=false,pace,event=fullCourse){
-  const first=grid?standingStart(event):newRace()
+export function referenceLap(grid=false,pace,event=fullCourse,options){
+  const first=grid?standingStart(event,options):newRace()
   if(grid)gridTo(first,0,1)
   const saved=[first]
   return distance=>{
@@ -36,7 +36,9 @@ export async function review(get,restore,mode,renderer){
     return referenceInput(get(),pace)
   }
   const event=events.find(e=>e.id===params.get('race'))
-  const replay=referenceLap(params.has('grid')||!!event,pace,event)
+  const replay=referenceLap(params.has('grid')||!!event,pace,event,{
+    rivalPace:Number(params.get('rivals'))||undefined,seed:Number(params.get('seed'))>>>0
+  })
   let seeking
   async function seek(s){
     auto=true
@@ -94,7 +96,10 @@ export async function review(get,restore,mode,renderer){
     const r=get(),p=r.player
     elapsed+=dt;frames++
     if(elapsed>=.55){fps=Math.round(frames/elapsed);elapsed=frames=0}
-    hud.textContent=[Math.floor(p.s)+'m',Math.round(p.v*3.6)+'kph',p.x.toFixed(1)+'x',(r.rival.s-p.s).toFixed(1)+'gap',fps+'fps',rate+'×',r.result].join('  ')
+    const place=p.position===1?2:p.position-1
+    const rival=r.rivals.find(b=>b.position===place)??r.rival
+    const gap='#'+rival.number+' '+(rival.s-p.s).toFixed(1)+'m'
+    hud.textContent=[Math.floor(p.s)+'m',Math.round(p.v*3.6)+'kph',p.x.toFixed(1)+'x',gap,fps+'fps',rate+'×',r.result].join('  ')
     profile?.end(r.result)
   }}
 }

@@ -138,8 +138,9 @@ test('the grid benchmark replays from rest with the requested pace',()=>{
 
 test('benchmark playback waits for scenery at the requested grid and the latest jump',async t=>{
   let keydown
-  globalThis.location={search:'?test=0&race=sprint-1&bench=14&cpu'}
-  globalThis.document={createElement:()=>({setAttribute(){}}),body:{append(){}}}
+  const panels=[]
+  globalThis.location={search:'?test=0&race=sprint-1&rivals=95.7&seed=23241&bench=14&cpu'}
+  globalThis.document={createElement:()=>({setAttribute(){}}),body:{append:node=>panels.push(node)}}
   globalThis.addEventListener=(_,listener)=>keydown=listener
   t.after(()=>{
     delete globalThis.location
@@ -153,11 +154,15 @@ test('benchmark playback waits for scenery at the requested grid and the latest 
     return new Promise(resolve=>pending.push(resolve))
   },state=>modes.push(state),{getContext:()=>({})})
   assert.equal(race.event.id,sprints[0].id)
+  assert.equal(race.rivalPace,95.7)
+  assert.equal(race.seed,23241)
   assert.equal(race.player.s,0)
   assert.deepEqual(modes,[])
   pending.shift()()
-  await started
+  const inspection=await started
   assert.deepEqual(modes,['play'])
+  inspection.report(1/60)
+  assert.match(panels[0].textContent,/#8 2\.1m/)
 
   keydown({key:'9'})
   keydown({key:'0'})
