@@ -54,6 +54,10 @@ On touchscreens, hold **Gas** or **Brake** and slide between the arrows to steer
 
 Open **Assists** before a race or while paused (**RB** on gamepad) to choose which cues appear.
 
+**Line assist** helps you follow the bends and leave room alongside. Switch it off for direct lean control from the next race or practice start. Hold the stick at the lean you want, or tap **Q/E** for small changes. Release to bring the bike upright. Allow time for the front wheel to steer briefly outward as you start a turn.
+
+Braking deep into a bend can push the front wide. Ease the brake as you lean in. If the rear steps out under power, ease the throttle and give the tyre time to grip again.
+
 - **Entry** gives the target speed at turn-in. **Apex** gives the speed at the tightest point.
 - A longer white bar calls for harder braking.
 - One white chevron warns of a closing rider. Two lime chevrons mean a bike is alongside.

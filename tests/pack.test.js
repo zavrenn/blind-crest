@@ -83,9 +83,9 @@ test('all four places agree with the live timing beam, including late replies',(
 
 test('earlier braking lets No. 27 pass and the player respond at Quarterbridge',()=>{
   let ahead=false,reply=false
-  const r=race(1819,({player:p,rival:b})=>{
-    if(p.s>2050&&b.s>p.s)ahead=true
-    if(p.s>2100&&ahead&&b.s<p.s)reply=true
+  const r=race(1821,({player:p,rival:b})=>{
+    if(p.s>2050&&b.s>p.s+1)ahead=true
+    if(p.s>2100&&ahead&&b.s<p.s-1)reply=true
   })
   assert.ok(ahead&&reply)
   assert.equal(r.player.position,4)

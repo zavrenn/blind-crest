@@ -373,7 +373,7 @@ h2{margin:0 0 .67em;font-size:23px;font-weight:900;font-style:italic;letter-spac
 dialog label{display:flex;align-items:center;justify-content:space-between;padding:.66em 0;border-top:1px solid #fff2;font-size:15px;font-weight:bold;cursor:pointer}
 dialog input{width:19px;height:19px;accent-color:#e0ff34;cursor:pointer}
 #assists select{font:inherit;color:#e0ff34;background:#1c2734;border:1px solid #ffffff42;border-radius:3px;padding:.4em .6em;cursor:pointer}
-#pace-help{font-size:13px;line-height:1.4;margin:0 0 1em;color:#becad6}
+#pace-help,#line-help{font-size:13px;line-height:1.4;margin:0 0 1em;color:#becad6}
 dialog button{background:#e0ff34;color:#11170b;width:100%;padding:1em;margin-top:1em;border-radius:3px}
 .pad-tip,body:not([data-pad]) :is(#choose,#options) kbd,body[data-pad] .map-tip{display:none}
 body[data-pad] .pad-tip{display:block;font-size:13px;text-align:center;color:#bcc6d3;line-height:1.55;margin:.5em 0 0}

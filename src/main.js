@@ -318,7 +318,9 @@ function start(practice=false){
     audioEngine.unlock()
     const event=mode==='end'?race.event:races.current
     const grid={rivalPace:rivals.pace,seed:Math.floor(Math.random()*2**32)}
-    setRun(practice?practiceStart(selected):standingStart(event,grid),'countdown')
+    const next=practice?practiceStart(selected):standingStart(event,grid)
+    next.directLean=!aids.line
+    setRun(next,'countdown')
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')

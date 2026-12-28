@@ -1,6 +1,8 @@
 import {SplineCurve,Vector2} from 'three'
 import {bank,clamp,damp,smooth} from './track.js'
 
+export const halfBase=.706
+
 // Round the shoulder of the force curve, reaching the limit with zero slope.
 export function tyreForce(request,limit){
   const margin=.13*limit
@@ -49,8 +51,27 @@ export function tyreForces(b,request,lateral,dt){
   const r=rearGrip*(1-.15*b.rearSlide*Math.max(smooth(.96,1.19,Math.abs(rs)*load),rearLoss))
   const fx=tyreForce(fork,f*Math.sqrt(Math.max(.16,1-fs*fs)))
   const rx=tyreForce(drive,r*Math.sqrt(Math.max(.16,1-rs*rs)))
-  b.cornerGrip=Math.sqrt(Math.max(0,f*f-fx*fx))+Math.sqrt(Math.max(0,r*r-rx*rx))
+  b.frontCorner=Math.sqrt(Math.max(0,f*f-fx*fx))
+  b.rearCorner=Math.sqrt(Math.max(0,r*r-rx*rx))
+  b.cornerGrip=b.frontCorner+b.rearCorner
   return {force:fx+rx,grip:frontGrip+rearGrip,front:fx/Math.max(.1,f),rear:rx/Math.max(.1,r),excess:drive-rx}
+}
+
+// A sliding tyre loses both camber thrust and cornering stiffness.
+function sideForce(camber,slip,slide){
+  return camber*(1-.36*slide)+56*(1-.72*slide)*slip
+}
+
+// Yaw carries the contact patches sideways in opposite directions.
+// The front can steer into the skid while the rear follows the chassis.
+export function corneringForce(b,camber,steerAngle,counter){
+  if(!b.load)return 0
+  const share=b.frontLoad/b.load
+  const rotation=halfBase*b.yawV/Math.max(5,b.v)
+  const catchAngle=(b.bar-steerAngle)*smooth(0,.03,Math.abs(b.yaw))
+  const front=sideForce(camber,b.yaw-rotation+catchAngle,b.frontSlide)
+  const rear=sideForce(camber,b.yaw+rotation,b.rearSlide)
+  return tyreForce(front*share-counter,b.frontCorner)+tyreForce(rear*(1-share),b.rearCorner)
 }
 
 // Compression in metres under the load borne by one axle, expressed

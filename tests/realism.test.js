@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace,practiceStart,referenceInput,rollIn,step,STEP} from '../src/race.js'
-import {rollingRadius,rollTyres,tyreDrop,tyreForces} from '../src/tyres.js'
+import {corneringForce,rollingRadius,rollTyres,tyreDrop,tyreForces} from '../src/tyres.js'
 import {disturb,leaves,perches,wakeState} from '../src/wake.js'
 import {cleared,mountain,paved,width,wooded} from '../src/track.js'
 
@@ -19,6 +19,68 @@ test('the tyre on grass loses grip independently and the other still carries loa
   assert.equal(road.force,enter.force)
   assert.ok(leave.force<.4*road.force)
   assert.ok(enter.cornerGrip<road.cornerGrip&&leave.cornerGrip<road.cornerGrip)
+})
+
+test('spare front grip cannot cover a sliding rear and the catch steers the bike',()=>{
+  const b=newRace().player
+  Object.assign(b,{load:1,frontLoad:.5,v:30,frontSpeed:30,rearSpeed:30,bar:0,yaw:0,yawV:0})
+  tyreForces(b,0,10,STEP)
+  assert.equal(corneringForce(b,10,0,0),10)
+  b.rearEdge=1
+  for(let i=0;i<36;i++)tyreForces(b,0,10,STEP)
+  assert.ok(b.cornerGrip>10)
+  assert.ok(corneringForce(b,10,0,0)<=5+b.rearCorner)
+  b.yaw=.05
+  const turning=corneringForce(b,10,0,0)
+  b.bar=-.04
+  const caught=corneringForce(b,10,0,0)
+  assert.ok(caught<turning-.8)
+  b.yaw=-b.yaw
+  b.bar=-b.bar
+  assert.equal(corneringForce(b,-10,0,0),-caught)
+  b.load=b.frontLoad=0
+  assert.equal(corneringForce(b,10,0,1),0)
+})
+
+test('direct lean countersteers both ways, holds the requested angle and releases to upright',()=>{
+  const start=newRace()
+  start.directLean=true
+  Object.assign(start.player,{lean:0,rollRate:0,bar:0,x:0,vx:0})
+  for(const side of [-1,1]){
+    const straight=structuredClone(start),r=structuredClone(start),p=r.player
+    for(let i=1;i<=170;i++){
+      step(straight,{gas:1,brake:0,steer:0})
+      step(r,{gas:1,brake:0,steer:i<=90?side*.3:0})
+      assert.equal(straight.player.lean,0)
+      if(i===14){
+        assert.ok(side*p.bar<0&&side*p.rollRate>0)
+        assert.ok(side*(p.vx-straight.player.vx)<-.08)
+      }
+      if(i===90){
+        assert.ok(side*p.bar>0&&side*p.lean>.3&&side*p.lean<.33)
+        assert.ok(side*(p.vx-straight.player.vx)>.7)
+      }
+    }
+    assert.equal(r.result,'')
+    assert.ok(Math.abs(p.lean)<.03)
+    assert.ok(side*(p.x-straight.player.x)>.65)
+  }
+})
+
+test('direct control takes over a flying start at the same lean on slow and fast displays',()=>{
+  const section={from:2115,to:2260}
+  const start=practiceStart(section)
+  rollIn(start,1)
+  for(const fps of [24,144]){
+    const r=practiceStart(section)
+    r.directLean=true
+    for(let i=1;i<=fps;i++)rollIn(r,i/fps)
+    assert.deepEqual(r.player,start.player)
+    assert.ok(r.pressure>.7&&r.pressure<.8)
+    for(let i=0;i<86;i++)step(r,{gas:.16,brake:0,steer:0})
+    assert.ok(r.player.lean<.16&&r.player.lean>0)
+    assert.equal(r.result,'')
+  }
 })
 
 test('excess drive steps the rear out and trail braking overloads the front progressively',()=>{

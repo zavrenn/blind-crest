@@ -28,6 +28,23 @@ test('the grid stays still through every red and skipping reaches the same launc
   }
 })
 
+test('a replay preserves direct steering and the resulting path from the green light',()=>{
+  const r=lights()
+  r.directLean=true
+  const recording=recordRace(r)
+  for(let i=0;i<540;i++){
+    const controls={...full,steer:i>=260&&i<312?-.3:0}
+    recording.record(controls)
+    step(r,controls)
+  }
+  assert.equal(r.result,'')
+  const replay=recording.play()
+  let controls
+  while((controls=replay.drive()))step(replay.race,controls)
+  assert.equal(replay.race.directLean,true)
+  assert.deepEqual(replay.race.player,r.player)
+})
+
 test('the helmet view gives time to blip and release the throttle before the reds',()=>{
   const r=standingStart(),p=r.player
   assert.ok(onGridCamera(r))

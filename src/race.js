@@ -3,14 +3,14 @@ import {corners,cornerIndex} from './course/guidance.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
-import {rollTyres,tyreForce,tyreForces} from './tyres.js'
+import {corneringForce,halfBase,rollTyres,tyreForces} from './tyres.js'
 import {fullCourse} from './events.js'
 
 export const STEP = 1/180
 const G = 9.81
+const maxLean=Math.atan(17.8/G)
 // Suspension extension from laden ride height, in metres.
 export const SAG = .035
-const halfBase = .706
 const vmax = [0, 30, 42, 54, 65, 76, TOP_SPEED]
 const cruiseSpeed=81
 
@@ -22,7 +22,7 @@ function bike(s, x,v=62) {
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
-    frontSlide:0, rearSlide:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
+    frontSlide:0, rearSlide:0, frontCorner:0, rearCorner:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
     ripple:0, rippleV:0, rock:0, rockV:0, draft:0, check:0, checkV:0,
     tension:0, breath:0, lungs:0, weight:0, weightV:0, bend:0, bendV:0, reachOut:0, reachOutV:0,
@@ -133,7 +133,11 @@ export function rollIn(race,seconds,beforeStep){
     if(race.time+STEP*2>target+1e-9)beforeStep?.()
     step(race,race.section?referenceInput(race):approach)
   }
-  if(t===1)race.time=0
+  if(t===1){
+    race.time=0
+    // Start direct control at the lean carried through the gate.
+    if(race.directLean)race.pressure=clamp(race.player.lean/maxLean,-1,1)
+  }
   return Math.max(0,target-race.time)
 }
 
@@ -299,15 +303,8 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   b.rearRoll-=b.rearSpeed*dt
 }
 
-// Start rolling in time to meet the next bend on the chosen line.
-function steer(b, sideSpeed, dt) {
+function guidedLean(b,sideSpeed,g,gravityAssist){
   const {s,v,x,vx}=b
-  const k=curvature(s),g=G*Math.cos(b.pitch)
-  // At walking pace the tyres resist crossfall and the rider balances
-  // the bike. Do not amplify a tiny lateral velocity into a launch yaw.
-  const across=clamp(vx/Math.max(4,v),-.45,.45),forward=Math.sqrt(1-across*across)
-  const demand=v*v*forward*k/Math.max(.25,1-k*x)
-  const gravityAssist=-G*bank(s,x)*smooth(0,5,v)
   // Read the line ahead, allowing time for countersteer and roll. At
   // the apex the inside bike needs more lean than the bike running wide.
   const lead=.29
@@ -325,7 +322,21 @@ function steer(b, sideSpeed, dt) {
   const aim=clamp(speed*speed*bend/(1-bend*error)+correction-gravityAssist,-17.8,17.8)
   // Ease excessive lean as a loaded front starts to push. Rolling
   // off the brake restores turning room before the rider tips in again.
-  const lean=Math.atan(aim/g)*smooth(0,7,v)*(1-.081*b.frontSlide)
+  return Math.atan(aim/g)*(1-.081*b.frontSlide)
+}
+
+function steer(b,input,dt,direct=false){
+  const {s,v,x,vx}=b
+  const k=curvature(s),g=G*Math.cos(b.pitch)
+  // At walking pace the tyres resist crossfall and the rider balances
+  // the bike. Do not amplify a tiny lateral velocity into a launch yaw.
+  const across=clamp(vx/Math.max(4,v),-.45,.45),forward=Math.sqrt(1-across*across)
+  const demand=v*v*forward*k/Math.max(.25,1-k*x)
+  const gravityAssist=-G*bank(s,x)*smooth(0,5,v)
+  // The front patch moves out from under the rider to start a roll.
+  // Account for that motion when judging where the bike is headed.
+  const lever=.21*smooth(3,13,v)
+  const lean=(direct?input*maxLean:guidedLean(b,input-lever*b.rollRate,g,gravityAssist))*smooth(0,7,v)
   const rate=2.24-.72*smooth(33,69,v)
   const request=rate*Math.tanh((lean-b.lean)*6.7/rate)
   const limit=Math.min(20,9.8+2.6*Math.max(0,b.rollRate*(b.rollRate-request)))
@@ -335,17 +346,20 @@ function steer(b, sideSpeed, dt) {
   // Lateral stiffness falls more slowly than normal load. Even a lightly
   // loaded tyre can still arrest a roll as the road falls away on exit.
   const authority=smooth(0,.47,b.load)*Math.sqrt(clamp(b.frontLoad/.11))*(1-.56*b.frontSlide)
-  if(!b.air)b.rollRate+=torque*authority*dt
+  const rollAccel=torque*authority
+  if(!b.air)b.rollRate+=rollAccel*dt
   else b.rollRate*=Math.exp(-2.78*dt)
   b.lean=clamp(b.lean+b.rollRate*dt,-1.096,1.096)
-  const steerAngle=1.41*g*Math.tan(b.lean)/Math.max(80,v*v)
+  const camber=g*Math.tan(b.lean)
+  const steerAngle=2*halfBase*camber/Math.max(80,v*v)
   // The tail steps out under power. Align the bars with the direction
   // of travel and let yaw inertia carry through the catch.
   const drift=Math.sin(b.lean)*(.126*b.rearSlide-.079*b.frontSlide)
-  spring(b,'yaw',drift*smooth(0,.43,b.load),2.56,.73,dt)
-  b.bar=damp(b.bar,b.air?0:steerAngle-.71*b.yaw-torque*authority*1.21/Math.max(430,v*v),26,dt)
+  if(b.air)b.yaw+=b.yawV*dt
+  else spring(b,'yaw',drift*smooth(0,.43,b.load),2.56,.73,dt)
+  b.bar=damp(b.bar,b.air?0:steerAngle-.71*b.yaw-rollAccel*1.21/Math.max(430,v*v),26,dt)
   // In free flight only the road turns. The bike keeps its heading.
-  const lateral=b.air?0:tyreForce(g*Math.tan(b.lean),b.cornerGrip)+gravityAssist
+  const lateral=b.air?0:corneringForce(b,camber,steerAngle,lever*rollAccel)+gravityAssist
   b.vx+=((lateral-demand)*forward+across*b.accel)*dt
   b.vx=clamp(b.vx,-v*.37,v*.37)
   b.x+=b.vx*dt
@@ -1084,16 +1098,18 @@ export function step(race, input, dt=STEP) {
   }
   p.draft=draftFor(p,field)
   engine(p,input.gas,input.brake,p.draft,dt)
-  // A light touch chooses a line on the straights. Sustained cornering
-  // takes deliberate pressure, leaving the entry and exit to the rider.
-  const effort=steeringEffort(p)
   // Ease out of a hard push without delaying small trims or reversals.
   const reverse=race.pressure*input.steer<0
   const release=reverse?0:smooth(0,.5,Math.abs(race.pressure)-Math.abs(input.steer))
   race.pressure=damp(race.pressure,input.steer,19-6*release,dt)
-  race.effort=damp(race.effort,effort,effort?12:6,dt)
-  const adjust=clamp((assistedLine(p,race.rivals)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
-  steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
+  // Keep the flying lead-in on the same line until the rider takes over.
+  if(race.directLean&&race.time>=0)steer(p,race.pressure,dt,true)
+  else{
+    const effort=steeringEffort(p)
+    race.effort=damp(race.effort,effort,effort?12:6,dt)
+    const adjust=clamp((assistedLine(p,race.rivals)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
+    steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
+  }
   travel(p,race,dt)
   for(const b of race.rivals)ride(b,race,dt)
   race.time+=dt
