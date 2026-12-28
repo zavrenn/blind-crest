@@ -360,6 +360,23 @@ test('a yielding rider leaves fairing clearance through a narrowing left under b
   assert.ok(alongside&&p.s>=20600&&p.s>b.s)
 })
 
+test('a late outside pass leaves No. 64 room through a tightening right',()=>{
+  const r=standingStart(sprints[4],{rivalPace:95.7,seed:23241})
+  const p=r.player,inside=r.rivals.find(b=>b.number===64)
+  gridTo(r,0,1)
+  let alongside=false
+  while(!r.result&&p.s<42100&&r.time<25){
+    step(r,referenceInput(r,.96))
+    assert.equal(r.contacts,0)
+    if(p.s>41990&&Math.abs(p.s-inside.s)<.6){
+      assert.ok(inside.x-p.x>.89)
+      alongside=true
+    }
+    assert.ok(Math.abs(inside.x)<width(inside.s)-.45)
+  }
+  assert.ok(alongside&&p.s>=42100&&p.s>inside.s)
+})
+
 test('a momentary overlap or a touch does not earn a pass',()=>{
   const r=newRace(),a=r.rival
   r.time=5

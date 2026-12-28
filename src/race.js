@@ -620,8 +620,12 @@ function assistedLine(p,rivals){
     const gap=o.s-p.s
     if(Math.abs(gap)>5||side*(o.x-p.x)<.3)continue
     const overlap=smooth(4.6,1.5,Math.abs(gap+.6*(o.v-p.v)))
+    // Set up wide before outbraking a rider on the inside. Once
+    // alongside, leave the rider in control of the exit line.
+    const approach=smooth(.1,.4,Math.min(p.brake,o.brake))*smooth(1,2,p.v-o.v)
+    const space=1.38+.78*approach*smooth(0,1.65,gap)
     const room=side*(o.x-racingLine(o.s))
-    leave=Math.max(leave,overlap*clamp(1.38-room,0,.95))
+    leave=Math.max(leave,overlap*clamp(space-room,0,.95))
   }
   return line-side*leave*smooth(3,9,Math.abs(bend))
 }
@@ -833,7 +837,8 @@ function plan(b,race,dt) {
     // The normal line can pinch a trailing front wheel as both bikes
     // roll across the road. Use the kerb margin before they overlap.
     if(hold&&gap>2.05&&closing>0){
-      const squeeze=smooth(1.12,.38,side*(dx+.42*(b.vx-o.vx)))
+      const inside=(side>0?insideRight:insideLeft)-side*path+passingMargin
+      const squeeze=Math.max(smooth(1.12,.38,side*(dx+.42*(b.vx-o.vx))),smooth(1.24,.76,inside))
       reserve=Math.max(reserve,squeeze*smooth(3.7+.6*closing,2.05,gap))
     }
     const room=side*(offset-path)
