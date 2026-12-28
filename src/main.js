@@ -613,8 +613,10 @@ async function main(){
       dirty=true
     }
     if(dirty){
-      if(mode==='play'||mode==='countdown')updateHUD(race,undefined,targets)
       const frame=mode==='play'||mode==='countdown'||coasting?interpolate():race
+      // Show the speed on the rendered dash while keeping the clock
+      // and gaps on the simulation's timing history.
+      if(mode==='play'||mode==='countdown')updateHUD(race,undefined,targets,frame.player.v)
       if(mode==='countdown'&&frame.standing)launchDash(frame.player)
       draw(frame)
       tester?.report(dt)

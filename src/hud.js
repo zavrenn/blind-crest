@@ -149,7 +149,7 @@ export function createHUD(root,assist){
     node.dataset.state=state
     node.setAttribute('aria-label','Rider '+state+' on the '+side)
   }
-  return (race,history,targets=[])=>{
+  return (race,history,targets=[],displaySpeed=race.player.v)=>{
     if(current!==race){
       current=race
       markers=undefined
@@ -198,7 +198,7 @@ export function createHUD(root,assist){
     finish.hidden=!race.event||to-p.s>500||!!corner||!assist.preview
     if(!finish.hidden)text(finish,'FINISH  '+Math.max(0,5*Math.ceil((to-p.s)/5))+' m')
     instruments.hidden=!assist.instruments
-    text(speed,String(Math.round(p.v*3.6)))
+    text(speed,String(Math.round(displaySpeed*3.6)))
     text(gear,String(p.gear))
     mini.hidden=!assist.map
     if(assist.map)markers=drawMini(map,race,assist.preview&&corner,mapWidth,markers,to)

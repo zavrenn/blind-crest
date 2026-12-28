@@ -175,9 +175,9 @@ body:is(.ready,.paused) #tools{display:flex}
 #hud-toggle span::after{content:"";width:.85em;height:.85em;background:white;border-radius:50%}
 #hud-toggle[aria-pressed=true] span{background:#e0ff34;justify-content:flex-end}
 #hud-toggle[aria-pressed=true] span::after{background:#10140a}
+#hud,#countdown{--accent:#e0ff34}
 #hud{
   --panel:linear-gradient(108deg,#0d151ff5,#080e17df);
-  --accent:#e0ff34;
   pointer-events:none;font-variant-numeric:tabular-nums;font-size:clamp(13px,min(1.28vw,2.1vh),25px)
 }
 body:not(.play,.countdown) #hud,.countdown #countdown.grid~#hud,.countdown .clock,
