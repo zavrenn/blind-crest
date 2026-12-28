@@ -926,18 +926,30 @@ export function ridingPose(race) {
   const bankAngle=Math.abs(b.lean)
   const tuck=smooth(54,72,b.v)*(1-smooth(.61,.906,bankAngle))
   const roll=b.lean-(.327-.079*tuck)*b.hips
-  const hang=(.66*b.shoulders+.34*b.hips)*(1-.399*tuck)
+  // At full throttle keep the head in the bubble through shallow kinks.
+  // Let the shoulders come across as drive eases or the bank steepens.
+  const sheltered=tuck*(.76+.24*b.tuck)
+  const hang=(.66*b.shoulders+.34*b.hips)*(1-.526*sheltered)
   const room=smooth(.996,1.529,width(b.s)-Math.abs(b.x))
   // Keep sight over the inside edge of the screen when the rival
   // is outside our line. Stay up as the bike tips beneath the rider.
   const outside=smooth(.016,.147,-race.look*Math.sign(hang))
   const reach=hang*outside*(.53+.47*room)
   const across=Math.abs(b.hips)
-  const lift=smooth(.015,.51,across)*(1-smooth(.49,.92,across))*(1-.656*tuck)
+  const lift=smooth(.015,.51,across)*(1-smooth(.49,.92,across))*(1-.883*sheltered)
+  // Fold forward from the hips under drive. The shoulders reach over
+  // the tank after the chin comes down. Braking opens the torso again.
+  const speed=smooth(15,53,b.v)
+  const fold=speed*b.tuck*(1-hang*hang)
   const x=(.244+.116*room)*hang+.109*reach+.118*race.look+.016*race.lift+race.sway+.79*race.buffet
-  const y=1.248-.04*b.tuck-.051*low+.046*race.following+.44*race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod+.102*b.posture-.016*race.lift-.024*b.brace
+  const height=1.248-.04*b.tuck-.051*low-.044*fold+(.102+.132*speed)*b.posture
+    +.046*race.following+.44*race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod-.016*race.lift-.024*b.brace
     +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.043*lift*(1-b.posture)-.068*Math.abs(race.look)
-  const forward=.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
+  // Ease onto the tank pad at the bottom of the stroke, leaving room
+  // between the eye and chin guard even under a heavy compression.
+  const gap=height-1.148
+  const y=height+.5*(Math.sqrt(gap*gap+.014**2)-gap)
+  const forward=.076*fold+.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
   const z=-.038-.023*b.tuck-.028*low+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.52*b.surge+race.head
   const chin=.089*race.lift-.055*race.following-.38*b.nod+.43*race.head+.014*b.posture
   return {x,y,z,roll,hang,forward,chin}
@@ -964,10 +976,11 @@ function helmet(r,dt){
   // The neck resists a sudden change of pitch while the fork dives or
   // rebounds. The eyes follow a sustained change in gradient normally.
   const steady=clamp(.022*b.pitchV+.012*b.diveV,-.014,.014)
-  // Raise the gaze as the inside shoulder drops. The helmet banks
-  // further in a sustained hang-off than in a quick line correction.
-  const pitch=.57*b.pitch+.43*slope-.246+chin+hill+.16*b.dive-steady
+  // At speed, look down the road through the bubble. Keep the closer
+  // sightline for the launch and tight, low-speed turns.
+  const pitch=.57*b.pitch+.43*slope-.246+.113*smooth(6,43,b.v)+chin+hill+.16*b.dive-steady
     +.032*Math.abs(r.look)+.143*r.look*hang+.046*hang*hang
+  // The helmet banks further in a sustained hang-off than in a quick line correction.
   const roll=-.235*b.lean-(.055+.14*Math.abs(hang))*hang+.049*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll

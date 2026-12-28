@@ -7,6 +7,42 @@ import {finish,fixToParent,group,lightBike,mesh,weld} from '../src/model.js'
 import {compactShadows,distantFittings} from '../src/fittings.js'
 import {shadowCasters} from '../src/contact.js'
 import {bend} from '../src/vegetation.js'
+import {screenPoint} from '../src/cowling.js'
+import {newRace,referenceInput,ridingPose,step,STEP} from '../src/race.js'
+
+test('the helmet looks through the screen at speed and over it on the brakes',()=>{
+  const r=newRace(),b=r.player
+  const [,crown,lip]=screenPoint(.5,1)
+  function approach(s){
+    while(b.s<s&&!r.result&&r.time<40){
+      const before=ridingPose(r)
+      step(r,referenceInput(r,.94))
+      const after=ridingPose(r)
+      assert.ok(Math.abs(after.y-before.y)<.8*STEP,'head height jumped')
+      assert.ok(after.y>1.14,'chin guard reached the tank')
+    }
+    assert.ok(b.s>=s)
+    const eye=ridingPose(r)
+    const rim=Math.atan2(crown-eye.y,eye.z-lip)+b.pitch+b.dive-r.horizon
+    return {...eye,rim}
+  }
+  const tucked=approach(1650)
+  assert.ok(b.v>70&&tucked.rim>.18&&tucked.rim<.36)
+  assert.ok(b.pitch-r.horizon>.08&&b.pitch-r.horizon<.18,'look along the road')
+  const upright=approach(1900)
+  assert.ok(b.brake>.3&&upright.rim<-.14)
+  assert.ok(upright.y>tucked.y+.18&&upright.z>tucked.z+.07)
+})
+
+test('the windscreen arches clear of the tucked rider and returns to both mounting ears',()=>{
+  for(const side of [-1,1]){
+    const shoulder=screenPoint(.5+.2*side,1)
+    assert.ok(shoulder[1]>1.19)
+    const u=side>0?1:0
+    const top=new T.Vector3(...screenPoint(u,1))
+    assert.ok(top.distanceTo(new T.Vector3(...screenPoint(u,0)))<.002)
+  }
+})
 
 test('cockpit masks follow the exact panel without occluding through glass or cutouts',()=>{
   const root=new T.Group(),g=new T.SphereGeometry(.3,72,32)

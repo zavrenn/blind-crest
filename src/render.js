@@ -562,7 +562,6 @@ export function cameraRig(canvas,maps) {
       vec2 offset=distortion.xy;
       // A highlight on the round return is often narrower than one
       // photosite. Resolve the image over the lens aperture before ISP.
-      const float samples=29.;
       vec2 pixel=invSize*2.;
       float edge=max(textureLod(windshield,uv+pixel,0.).a,textureLod(windshield,uv-pixel,0.).a);
       if(pane.a>0. || edge>0. || textureLod(windshield,uv+vec2(pixel.x,-pixel.y),0.).a>0. ||
@@ -570,15 +569,19 @@ export function cameraRig(canvas,maps) {
         float remote=max(distortion.z,max(textureLod(warp,uv+pixel,0.).z,textureLod(warp,uv-pixel,0.).z));
         // Limit distant glints to the width of a pixel.
         vec2 coc=mix(.00241*lens,min(.00055*lens,1.15*invSize),smoothstep(.01,.26,remote));
+        // The windscreen fills much of the view in a tuck. Bilinear
+        // footprints overlap on a small disc, so only use the dense
+        // pattern when the projected aperture spans more than five pixels.
+        int samples=coc.y>2.5*invSize.y?29:12;
         vec2 d=vec2(.851,.526)*coc;
-        for(int i=0;i<29;i++){
-          vec2 p=uv+d*sqrt((float(i)+.4)/samples);
+        for(int i=0;i<samples;i++){
+          vec2 p=uv+d*sqrt((float(i)+.4)/float(samples));
           pane+=textureLod(windshield,p,0.);
           offset+=textureLod(warp,p,0.).xy;
           d=mat2(-.73737,-.67549,.67549,-.73737)*d;
         }
-        offset/=samples+1.;
-        pane/=samples+1.;
+        offset/=float(samples+1);
+        pane/=float(samples+1);
       }
       uv+=offset*lens;
       float z=textureLod(zMap,uv,0.).x;

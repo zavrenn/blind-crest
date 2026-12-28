@@ -4,13 +4,15 @@ import {rng} from './track.js'
 import {cloudLight,sunFilter} from './daylight.js'
 import {mesh,tube,bar,finish,surroundings,controls,overStem,probeReflection,exteriorReflection,shutterPath,probeShift} from './model.js'
 
-// Radius tightens at the shoulders. The top and bottom rails meet at
-// the mounting ears, where the screen overlaps the painted glass fibre.
-function arc(u,v){
+// A broad crown leaves sight through the screen in a fast kink. Taper
+// to the mounting ears without moving the return or the fasteners.
+export const screenHeight=1.216
+const rise=r=>.001+(1-r*r)*(screenHeight-.869+.131*r*r)
+export function screenPoint(u,v){
   const t=2*u-1,r=Math.abs(t)
   const y=.868+.114*r*r-.013*Math.sin(3.14*r)**2-.017*Math.exp(-(((r-.31)/.084)**2))
   const z=-.689+.182*r**1.92+.07*(r*r-r**5)
-  const crown=1.074-.091*t*t
+  const crown=.868+.114*r*r+rise(r)
   // The mould turns outwards at the base and sweeps back to the lip.
   const depth=.126*(v-v**5)*(.54+2.11*r**8)*(1-r*r)
   return [.262*t,y+(crown-y)*v,z+(-.56+.053*t*t-z)*v-depth]
@@ -87,22 +89,27 @@ export function screenGlass(depth,direction){
   const pane=new T.Mesh(grid(180,64,(b,u,v)=>{
     const r=Math.abs(2*u-1),drop=Math.min(1,v/.144)
     const t=Math.max(0,(v-.144)/.856)
-    const p=arc(u,t)
+    const p=screenPoint(u,t)
     // Clear tabs overlap the mounting rail, with a small rounded
     // return on the camera side of each rubber grommet.
     const reach=(1-drop)*(.003+.001*r*r+.008*Math.exp(-(((r-.916)/.064)**2)))
     p[1]-=reach
     p[2]+=reach*(.421+.56*drop)+.0038*(1-drop*drop)
-    b.vertex(p,[1,1,1],u,t-reach/Math.max(.036,.206-.205*r*r))
+    // Carry the local height into the shader to keep the lip and seat
+    // the same physical thickness across the curved sheet.
+    b.vertex(p,[rise(r)+.007,0,0],u,t-reach/Math.max(.036,rise(r)))
   }),new T.ShaderMaterial({
     side:T.DoubleSide,
     uniforms:{...sunFilter,roadDepth:{value:depth},grime:{value:residue(11)},surroundings,controls,overStem,shutterPath,probeShift,toSun:{value:direction}},
-    vertexShader:`varying vec3 eye,face;
+    vertexShader:`attribute vec3 color;
+      varying vec3 eye,face;
+      varying float span;
       varying vec2 st;
       void main(){
         face=mat3(modelMatrix)*normal;
         vec4 p=modelViewMatrix*vec4(position,1.);
         eye=p.xyz*mat3(viewMatrix);
+        span=color.r;
         st=uv;
         gl_Position=projectionMatrix*p;
       }`,
@@ -113,6 +120,7 @@ export function screenGlass(depth,direction){
       layout(location=1) out highp vec4 deflection;
       uniform highp sampler2D roadDepth,grime;
       varying vec3 eye,face;
+      varying float span;
       varying vec2 st;
       void main(){
         ivec2 p=ivec2(gl_FragCoord.xy);
@@ -120,7 +128,6 @@ export function screenGlass(depth,direction){
         vec3 ray=normalize(eye);
         vec3 n=faceforward(normalize(face),ray,normalize(face));
         float x=st.x*2.-1.;
-        float span=.213-.205*x*x;
         float delta=(1.-st.y)*span;
         // A rounded bead has a finite projected thickness even where the
         // sheet turns almost edge-on at the fasteners.
@@ -131,7 +138,7 @@ export function screenGlass(depth,direction){
         vec4 dust=texture2D(grime,q);
         // Trace the offset between the two faces of a 3.2 mm bubble.
         // The polished, thicker edge turns the rays towards the road.
-        float rolled=1.-smoothstep(.0007,.0117,delta);
+        float rolled=1.-smoothstep(.0005,.0058,delta);
         float mount=smoothstep(.34,.864,abs(x));
         float apron=1.-smoothstep(-.001,.0023,base);
         float seat=1.-smoothstep(.001,.009+.007*mount,base)*(1.-.711*apron);
@@ -162,9 +169,9 @@ export function screenGlass(depth,direction){
         vec3 hardware=nearby(controls,rel,refl,street,1.68,.211);
         hardware/=1.+hardware*.48;
         float f=pow(1.-clamp(abs(dot(lensN,ray)),0.,1.),3.23);
-        float glint=exp(-pow(abs(delta-.00316)*698.,2.));
-        float rim=1.-smoothstep(.0058,.0094,delta);
-        float rollR=exp(-pow(abs(delta-.00751)*1212.,2.));
+        float glint=exp(-pow(abs(delta-.00185)*1012.,2.));
+        float rim=1.-smoothstep(.0023,.0047,delta);
+        float rollR=exp(-pow(abs(delta-.00413)*1540.,2.));
         float blur=1.+37.*dot(fwidth(refl),fwidth(refl));
         float light=sunshine(cameraPosition+eye)*smoothstep(.394,1.56,exterior(toSun,1.8).g);
         float sun=light*pow(max(0.,dot(refl,toSun)),267./blur)/blur;
@@ -173,8 +180,8 @@ export function screenGlass(depth,direction){
         vec3 second=reflect(ray,normalize(outN+.006*across));
         vec3 reflection=mix(street,exterior(second,1.92),.374);
         vec3 transmitted=mix(reflection,hardware,.547+.31*mount);
-        float alpha=.335+.347*f+.047*pow(max(st.y,0.),5.);
-        vec3 col=vec3(.014,.014,.013)+transmitted*(.073+.166*mount+.304*f)+1.88*sun;
+        float alpha=.21+.424*f+.036*pow(max(st.y,0.),5.);
+        vec3 col=vec3(.012,.014,.016)+transmitted*(.065+.155*mount+.304*f)+1.88*sun;
         vec3 edges=vec3(.015,.016,.018)+transmitted*.09+street*.018+glint*(.068+street*.547+hardware*.983)+rollR*.041;
         edges+=vec3(.262,.243,.216)*max(0.,hardware.r-hardware.b);
         col=mix(col,edges,rim*.954);
@@ -200,9 +207,11 @@ export function screenGlass(depth,direction){
         // nearer the lip remain visible in ambient skylight.
         float incidence=light*abs(dot(n,toSun));
         float flash=light*pow(max(0.,dot(refl,toSun)),18.);
-        float mark=min(1.,dust.a*(.872+1.13*incidence+.922*flash));
+        // A shallow scuff scatters only a fraction of the light that an
+        // opaque insect strike does. Keep the central sightline clear.
+        float mark=dust.a*(.24+.43*dust.a+.14*mount);
         float sky=textureLod(surroundings,vec3(0.,1.,0.),5.1).g;
-        vec3 grit=dust.rgb*(.192+.231*min(sky,1.2)+1.43*incidence+1.69*flash);
+        vec3 grit=dust.rgb*(.123+.15*min(sky,1.2)+.39*incidence+.87*flash);
         // Fine abrasion scatters the solar reflection over a wider angle
         // than the undamaged acrylic. It disappears as the sun is occluded.
         col+=vec3(1.,.91,.74)*flash*(.062+.32*dust.a);
@@ -216,18 +225,18 @@ export function screenGlass(depth,direction){
   // Polished return. A half-round section turns towards the cockpit at
   // the shoulders, where the acrylic is thick enough to take the bolts.
   const lip=new T.Mesh(grid(384,36,(b,u,v)=>{
-    const at=t=>new T.Vector3(...arc(Math.max(0,Math.min(1,t)),1))
+    const at=t=>new T.Vector3(...screenPoint(Math.max(0,Math.min(1,t)),1))
     const along=at(u+.001).sub(at(u-.001)).normalize()
-    const up=at(u).sub(new T.Vector3(...arc(u,.62))).normalize()
+    const up=at(u).sub(new T.Vector3(...screenPoint(u,.62))).normalize()
     const across=along.clone().cross(up).normalize()
     up.crossVectors(across,along)
     const r=Math.abs(u*2-1),a=TAU*v
-    const radius=(.0032+.00665*r**6)
+    const radius=.0017+.00665*r**6
     const q=at(u).addScaledVector(up,radius*(Math.cos(a)-.67)).addScaledVector(across,radius*.88*Math.sin(a))
     b.vertex(q.toArray(),along.toArray(),u,v)
   }),new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:pane.material.uniforms,
-    vertexShader:'attribute vec3 color; varying vec3 beadAxis;\n'+pane.material.vertexShader.replace(
+    vertexShader:'varying vec3 beadAxis;\n'+pane.material.vertexShader.replace(
       'face=mat3(modelMatrix)*normal;','face=mat3(modelMatrix)*normal; beadAxis=mat3(modelMatrix)*color;'),
     fragmentShader:cloudLight+`uniform highp samplerCube surroundings,controls;
       ${exteriorReflection}
@@ -269,7 +278,7 @@ export function screenGlass(depth,direction){
         c+=vec3(1.,.954,.893)*sun*5.12;
         c+=vec3(.042,.041,.033)*max(0.,n.y);
         vec2 bend=vec2(mat3(viewMatrix)*inner);
-        deflection=vec4(bend*.025,0.,1.);
+        deflection=vec4(bend*.008,0.,1.);
         gl_FragColor=vec4(c,.694+.188*f+.068*t*t);
       }`
   }))
@@ -280,19 +289,19 @@ export function screenGlass(depth,direction){
 
 export function fairing(bike,m,weave) {
   const rail=(side,u,v)=>{
-    const p=arc(.5+side*.5*u,0)
+    const p=screenPoint(.5+side*.5*u,0)
     const x=side*(.262*u+.016*(1-v)*u)
     return [x,p[1]-(.136-.009*u**6)*(1-v),p[2]-.056*(1-v)]
   }
   const resin=finish(0x0f1013,.341,.3,{side:T.DoubleSide,clearcoat:.35,clearcoatRoughness:.237})
   const grommet=finish(0x34363a,.356,.63)
-  const lines=Array.from({length:91},(_,j)=>arc(j/90,0))
+  const lines=Array.from({length:91},(_,j)=>screenPoint(j/90,0))
   tube(bike,resin,lines,.004,12)
   for(const i of [-1,1]){
     // Tinted mounting flange and the exposed, clear return around the ear.
     const flange=(u,v)=>{
       const h=(.008+.029*u*u+.012*Math.sin(1.81*Math.PI*u)**2)*Math.min(1.,Math.sqrt(10*(1-u)))
-      const q=arc(.5+i*.5*u,v*Math.min(.71,h/(.204-.197*u*u)))
+      const q=screenPoint(.5+i*.5*u,v*Math.min(.71,h/(rise(u)+.006)))
       q[2]-=.006+.002*Math.sin(v*Math.PI)
       return q
     }
@@ -306,7 +315,7 @@ export function fairing(bike,m,weave) {
     // above the lever. Both edges meet the screen rail and fold forward
     // beneath the grip. Keep the clearance through full steering travel.
     const curve=points=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-    const path=curve([arc(.5+.5*i,0),
+    const path=curve([screenPoint(.5+.5*i,0),
       [i*.281,.969,-.507],[i*.323,.945,-.512],[i*.351,.928,-.517],
       [i*.378,.901,-.516],[i*.388,.881,-.518],[i*.393,.855,-.523],
       [i*.391,.828,-.532],[i*.378,.802,-.547],
@@ -340,7 +349,7 @@ export function fairing(bike,m,weave) {
     tube(bike,resin,Array.from({length:19},(_,j)=>wingAt(.76+.24*j/18,0)),.0046,18)
     tube(bike,resin,Array.from({length:48},(_,j)=>wingAt(j/47,1)),.0032)
     for(const [u,r] of [[.274,.0044],[.584,.0045],[.923,.0087]]){
-      const [x,y,z]=arc(.5+i*.5*u,.012)
+      const [x,y,z]=screenPoint(.5+i*.5*u,.012)
       bar(bike,m.black,[x,y-.008,z-.009],[x,y,z],r*1.43,r*1.02)
       bar(bike,grommet,[x,y-.004,z],[x,y+.004,z+.004],r*1.21,r)
       bar(bike,m.steel,[x,y+.002,z+.0025],[x,y+.0038,z+.0045],r*1.178,r*1.107)

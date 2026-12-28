@@ -2,7 +2,7 @@ import * as T from 'three'
 import {smooth,rng} from './track.js'
 import {canvasMap,grid,vec} from './geometry.js'
 import {cloudLight,sunFilter} from './daylight.js'
-import {residue} from './cowling.js'
+import {residue,screenHeight} from './cowling.js'
 import {mesh,bar,box,finish,tube,loft,ring,surroundings,bodywork as tankProbe,overTank,skyDir,group,weld,shutterPath,probeShift,exteriorReflection,probeReflection} from './model.js'
 
 // Interpolating a net of section curves lets neighbouring laminates share a
@@ -263,6 +263,7 @@ function nose(frame,m,trim,inside){
     roadWear(c,1024,640,m.number+12,746)
   })
   const bib=finish(0xe1e3e1,.392,.182,{map:plate,side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.166,...varnish})
+  const rise=m.number===11?screenHeight-.829:.372
   const glassPoint=(u,v)=>{
     const t=(u-.5)*Math.PI
     const a=Math.cos(t),s=Math.sin(t)
@@ -272,7 +273,7 @@ function nose(frame,m,trim,inside){
     // Bow the shoulders of the bubble away from the rider. The bottom
     // flange and mounting holes retain their original positions.
     const arch=a*(1-a)*smooth(.32,1,v)
-    const y=1.013-.184*a+v*(.044+.328*a)+.042*curve*a-.006*rake+.072*arch
+    const y=1.013-.184*a+v*(.044*(1-a)+rise*a)+.042*curve*a-.006*rake+.072*arch
     const z=-.52-.413*a+v*(.036+.281*a)-.045*curve*a-.007*rake+.077*arch
     return [x,y,z]
   }
