@@ -1,5 +1,57 @@
 import {SplineCurve,Vector2} from 'three'
-import {bank,damp,smooth} from './track.js'
+import {bank,clamp,damp,smooth} from './track.js'
+
+// Round the shoulder of the force curve, reaching the limit with zero slope.
+export function tyreForce(request,limit){
+  const margin=.13*limit
+  const t=margin>0?Math.max(0,1-Math.abs(Math.abs(request)-limit)/margin):0
+  return clamp(request,-limit,limit)-Math.sign(request)*.25*margin*t*t
+}
+
+// Combined slip builds over a length of tread plus a short carcass delay.
+// Once sliding, the tyre takes longer to settle onto the road again.
+function slide(previous,load,camber,force,peak,v,dt){
+  const use=Math.sqrt(camber*camber+(force/Math.max(.1,peak))**2)
+  const target=smooth(.94,1.34,use)*smooth(.035,.32,load)*smooth(1,7,v)
+  const time=(target>previous?.025:.089)+.46/Math.max(6,v)
+  return damp(previous,target,1/time,dt)
+}
+
+// Work in acceleration per unit of bike + rider mass. Each contact
+// patch can spend only its own normal load on drive, braking and turning.
+export function tyreForces(b,request,lateral,dt){
+  const front=b.frontLoad, rear=b.load-front
+  const share=b.load?front/b.load:0
+  const grip=b.load**.88
+  // Crossing a soft edge costs the leading tyre its grip a wheelbase
+  // before the trailing tyre. On re-entry the rear is still on grass.
+  const frontLimit=grip*(17.8-11.4*b.frontEdge),rearLimit=grip*(17.8-11.4*b.rearEdge)
+  const frontGrip=frontLimit*share,rearGrip=rearLimit*(1-share)
+  // Hydraulic braking favours the front as the fork takes the load.
+  // Closed-throttle engine braking stays at the rear.
+  const bias=share*(1+.37*(1-share))*smooth(0,.24,b.brake)
+  const fork=Math.min(0,request)*bias,drive=request-fork
+  const fs=lateral/Math.max(.1,frontLimit),rs=lateral/Math.max(.1,rearLimit)
+  // A briefly unloaded carcass transmits little camber thrust over a
+  // crest. Wheelspin can still break the rear loose on the way down.
+  const load=Math.min(1,b.load)
+  b.frontSlide=slide(b.frontSlide,front,fs*load,fork,frontGrip,b.v,dt)
+  b.rearSlide=slide(b.rearSlide,rear,rs*load,drive,rearGrip,b.v,dt)
+
+  // Beyond peak slip both axes lose force. Preserve some braking
+  // at deep lean at the cost of running wide on the front.
+  // A short pulse of excess torque can wind up the tyre without
+  // sustained sliding. Base the fall-off on tread speed at the road.
+  const speed=Math.max(5,b.v)
+  const frontLoss=smooth(.028,.082,Math.abs(b.frontSpeed-b.v)/speed)
+  const rearLoss=smooth(.034,.092,Math.abs(b.rearSpeed-b.v)/speed)
+  const f=frontGrip*(1-.17*b.frontSlide*Math.max(smooth(.96,1.19,Math.abs(fs)*load),frontLoss))
+  const r=rearGrip*(1-.15*b.rearSlide*Math.max(smooth(.96,1.19,Math.abs(rs)*load),rearLoss))
+  const fx=tyreForce(fork,f*Math.sqrt(Math.max(.16,1-fs*fs)))
+  const rx=tyreForce(drive,r*Math.sqrt(Math.max(.16,1-rs*rs)))
+  b.cornerGrip=Math.sqrt(Math.max(0,f*f-fx*fx))+Math.sqrt(Math.max(0,r*r-rx*rx))
+  return {force:fx+rx,grip:frontGrip+rearGrip,front:fx/Math.max(.1,f),rear:rx/Math.max(.1,r),excess:drive-rx}
+}
 
 // Compression in metres under the load borne by one axle, expressed
 // as a fraction of total bike and rider weight. Unload over the last

@@ -3,7 +3,7 @@ import {corners,cornerIndex} from './course/guidance.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
-import {rollTyres} from './tyres.js'
+import {rollTyres,tyreForce,tyreForces} from './tyres.js'
 import {fullCourse} from './events.js'
 
 export const STEP = 1/180
@@ -22,6 +22,7 @@ function bike(s, x,v=62) {
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
+    frontSlide:0, rearSlide:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
     ripple:0, rippleV:0, rock:0, rockV:0, draft:0, check:0, checkV:0,
     tension:0, breath:0, lungs:0, weight:0, weightV:0, bend:0, bendV:0, reachOut:0, reachOutV:0,
@@ -240,31 +241,16 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   }
   const engineDrag=1.5*(1-b.gas)*smooth(3.5,6,b.v)
   const engineForce=b.clutch*(b.power*drive-engineDrag)
-  // The fork and shock carry the pitch couple. Express the load on each
-  // axle in units of bike + rider weight. Only the rear can drive.
-  const rear=b.load-b.frontLoad
-  // A loaded tyre gains grip a little slower than it gains normal force.
-  // Spend the same friction budget on braking, acceleration and turning.
-  // Leave steering authority for a rider trail braking into a corner.
-  // Loose ground reduces the shared tyre budget. Rolling resistance
-  // still costs speed under power, but cannot slow a bike in flight.
+  // Soft ground adds rolling resistance only while in contact.
   const loose=contact?b.verge:0
   const resistance=loose*(1.4+.04*b.v)*smooth(0,6,b.v)
-  const grip=(17.8-11.4*loose)*b.load**.88
   const lateral=G*Math.tan(b.lean)
-  const available=Math.sqrt(Math.max(.16*grip*grip,grip*grip-lateral*lateral))
-  const driveGrip=available*rear/Math.max(.001,b.load)
   const request=engineForce-(12.1-drag-1.5)*b.brake
   // At walking pace the brakes can also hold against a downhill grade.
   const gravity=G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
-  const braking=Math.min(available,Math.max(0,b.v/dt-drag-gravity-resistance))
-  // Round the last part of the drive curve as the contact patch
-  // starts sliding. Meet the grip ceiling with zero slope.
-  const margin=.13*driveGrip
-  const transition=margin>0?Math.max(0,1-Math.abs(request-driveGrip)/margin):0
-  const force=clamp(request,-braking,driveGrip)-.25*margin*transition*transition
+  const braking=Math.max(0,b.v/dt-drag-gravity-resistance)
+  const {force,grip,front,rear,excess}=tyreForces(b,Math.max(-braking,request),lateral,dt)
   b.thrust=force-resistance
-  b.cornerGrip=Math.sqrt(Math.max(0,grip*grip-force*force))
   b.accel = Math.max(-b.v/dt,b.thrust-drag-gravity)
   const previousSpeed=b.v
   b.v = Math.max(0,b.v+b.accel*dt)
@@ -272,18 +258,17 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   // Tyre speeds in metres per second at the tread. In flight the
   // motor only has to spin the rear wheel and driveline. The opposite
   // torque raises the nose under power and lowers it on the brakes.
-  const spin=force/Math.max(.1,force>0?driveGrip:available)
   const speed=Math.min(b.v,58)
   if(contact){
     // Slip builds under torque. The rear takes longer to regain road
     // speed than the free front wheel after a landing or a gear change.
-    const excess=clamp((request-force)/8,-1,1)
-    const rearSlip=speed*(spin*.017+excess*.044)
+    const rearSlip=speed*(rear*(.017+.054*b.rearSlide)+clamp(excess/8,-1,1)*.044)
     // Relax slip relative to the road. Filtering absolute wheel speed
     // makes a powered tyre roll more slowly than the bike on launch.
     b.rearSpeed=Math.max(0,b.v+damp(b.rearSpeed-previousSpeed,rearSlip,36,dt))
     const scrub=Math.hypot(force,lateral)/Math.max(.1,grip)
-    b.scrub=damp(b.scrub,smooth(.72,1.14,scrub)*smooth(0,.45,b.load),27,dt)
+    const noise=Math.max(smooth(.72,1.14,scrub),b.frontSlide,b.rearSlide)
+    b.scrub=damp(b.scrub,noise*smooth(0,.45,b.load),27,dt)
   }else {
     b.scrub=0
     const rear=Math.max(0,b.rearSpeed+(engineForce*7.6-14*b.brake-.43)*dt)
@@ -292,7 +277,7 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   }
   // The front can still be free while the rear is driving.
   if(b.frontLoad>0){
-    b.frontSpeed=Math.max(0,b.v+damp(b.frontSpeed-previousSpeed,Math.min(0,spin)*speed*.034,48,dt))
+    b.frontSpeed=Math.max(0,b.v+damp(b.frontSpeed-previousSpeed,front*speed*(.034+.07*b.frontSlide),48,dt))
   }else{
     const front=Math.max(0,b.frontSpeed-(.45+132*b.brake)*dt)
     b.pitchV+=.0038*(front-b.frontSpeed)
@@ -328,7 +313,9 @@ function steer(b, sideSpeed, dt) {
   const change=(target-vx-leadOut*mismatch)*3.1
   const correction=b.number?clamp(change,-7,7):5.4*Math.tanh(change/5.4)
   const aim=clamp(speed*speed*bend/(1-bend*error)+correction-gravityAssist,-17.8,17.8)
-  const lean=Math.atan(aim/g)*smooth(0,7,v)
+  // Ease excessive lean as a loaded front starts to push. Rolling
+  // off the brake restores turning room before the rider tips in again.
+  const lean=Math.atan(aim/g)*smooth(0,7,v)*(1-.081*b.frontSlide)
   const rate=2.24-.72*smooth(33,69,v)
   const request=rate*Math.tanh((lean-b.lean)*6.7/rate)
   const limit=Math.min(20,9.8+2.6*Math.max(0,b.rollRate*(b.rollRate-request)))
@@ -337,14 +324,18 @@ function steer(b, sideSpeed, dt) {
   // a rise can still steer, but lifting it leaves only roll inertia.
   // Lateral stiffness falls more slowly than normal load. Even a lightly
   // loaded tyre can still arrest a roll as the road falls away on exit.
-  const authority=smooth(0,.47,b.load)*Math.sqrt(clamp(b.frontLoad/.11))
+  const authority=smooth(0,.47,b.load)*Math.sqrt(clamp(b.frontLoad/.11))*(1-.56*b.frontSlide)
   if(!b.air)b.rollRate+=torque*authority*dt
   else b.rollRate*=Math.exp(-2.78*dt)
   b.lean=clamp(b.lean+b.rollRate*dt,-1.096,1.096)
   const steerAngle=1.41*g*Math.tan(b.lean)/Math.max(80,v*v)
-  b.bar=damp(b.bar,b.air?0:steerAngle-torque*authority*1.21/Math.max(430,v*v),26,dt)
+  // The tail steps out under power. Align the bars with the direction
+  // of travel and let yaw inertia carry through the catch.
+  const drift=Math.sin(b.lean)*(.126*b.rearSlide-.079*b.frontSlide)
+  spring(b,'yaw',drift*smooth(0,.43,b.load),2.56,.73,dt)
+  b.bar=damp(b.bar,b.air?0:steerAngle-.71*b.yaw-torque*authority*1.21/Math.max(430,v*v),26,dt)
   // In free flight only the road turns. The bike keeps its heading.
-  const lateral=b.air?0:clamp(g*Math.tan(b.lean),-b.cornerGrip,b.cornerGrip)+gravityAssist
+  const lateral=b.air?0:tyreForce(g*Math.tan(b.lean),b.cornerGrip)+gravityAssist
   b.vx+=((lateral-demand)*forward+across*b.accel)*dt
   b.vx=clamp(b.vx,-v*.37,v*.37)
   b.x+=b.vx*dt
@@ -355,7 +346,7 @@ function steer(b, sideSpeed, dt) {
 // before the tyres break traction. The effect fades as they unload.
 export function slip(b) {
   const lateral=Math.tan(b.lean)
-  return lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.load)
+  return b.yaw+lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.load)
 }
 
 // Sample the broken edge separately at each axle. Both tyres cross
@@ -383,6 +374,8 @@ function roadInput(b,dt){
   const dx=halfBase*b.vx/Math.max(1,b.v)
   const touch=smooth(.033,.66,b.load)
   const frontEdge=verge(b.s+halfBase,b.x+dx),rearEdge=verge(b.s-halfBase,b.x-dx)
+  b.frontEdge=frontEdge
+  b.rearEdge=rearEdge
   b.verge=b.load?(frontEdge*b.frontLoad+rearEdge*(b.load-b.frontLoad))/b.load:0
   const front=b.frontLoad>0?relief(b.s+halfBase,b.x+dx,frontEdge)*touch:0
   const rear=b.load>b.frontLoad?relief(b.s-halfBase,b.x-dx,rearEdge)*touch:0
@@ -530,10 +523,12 @@ function travel(b,race,dt,rival=false) {
   spring(b,'hips',seat,Math.abs(seat)>Math.abs(b.hips)?(style?.shift??1.61):1.18,.96,dt)
   // The shoulders trail the hips, then stay inside as the bike comes
   // up underneath the rider. Eyes look further through the corner.
-  const shoulder=.69*b.hips+.31*Math.sin(b.lean)-.037*b.rollRate
+  // Stay over the front contact patch as the rear moves out. The
+  // pelvis follows the saddle while the shoulders resist its rotation.
+  const shoulder=.69*b.hips+.31*Math.sin(b.lean)-.037*b.rollRate-.43*b.yaw-.052*b.yawV
   spring(b,'shoulders',shoulder,2.03,.92,dt)
   const exit=clamp(heading(b.s+b.v*1.55)-heading(b.s),-1.04,1.04)
-  spring(b,'gaze',exit+.071*expected+.032*b.rollRate,1.83,.9,dt)
+  spring(b,'gaze',exit+.071*expected+.032*b.rollRate-b.yaw,1.83,.9,dt)
   // Shoulders keep moving as the suspension takes the load. The
   // helmet follows through the neck, independently of wheel travel.
   const buzz=roadInput(b,dt)
@@ -735,7 +730,10 @@ function plan(b,race,dt) {
     // we have to start moving across. Ordinary tows stay local.
     const hazard=smooth(14,34,closing)
     if(o===b||gap<=(holding?-5.8:-2.05)||gap>=26+hazard*Math.max(0,2.1*closing-24))continue
-    const overlap=gap<2.05
+    // Clear the rear wheel by a margin before easing back into line.
+    // A few centimetres of slip should not trigger a braking check
+    // while both riders are still holding separate lanes.
+    const overlap=gap<2.05||holding&&gap<2.38&&Math.abs(dx)>1&&closing>-.75
     const committed=holding&&(overlap||closing>=-.15&&gap<7)
     // At a high closing rate, start rolling away before the leader
     // finishes slowing. A last-second bar input cannot move the bike.
@@ -888,7 +886,7 @@ function helmet(r,dt){
   // the bend even at full lean or when another bike is alongside.
   const turn=heading(s+.55*b.v)-heading(s)
   const direction=Math.atan2(b.vx,Math.max(4,b.v))
-  const yaw=-direction-.33*turn-.09*(1+b.posture)*b.gaze-.79*r.look
+  const yaw=-direction-.33*turn-.09*(1+b.posture)*b.gaze-.79*r.look-.29*b.yaw
   const slope=Math.atan2(surfaceY(s+v*14+9,b.x)-surfaceY(s+v*14-9,b.x),18)
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
   // The neck resists a sudden change of pitch while the fork dives or
@@ -903,7 +901,7 @@ function helmet(r,dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
     return
   }
-  spring(r,'sway',-.034*b.rollRate,2.18,.92,dt)
+  spring(r,'sway',-.034*b.rollRate-.027*b.yawV,2.18,.92,dt)
   spring(r,'sight',yaw,1.79,.97,dt)
   spring(r,'horizon',pitch,2.27,.86,dt)
   spring(r,'tilt',roll,1.74,.93,dt)
@@ -1160,12 +1158,13 @@ function riderResponse(b,race,dt){
   const righting=b.rollRate*b.lean<0?smooth(0,.56,Math.abs(b.rollRate)*turn):0
   const transfer=clamp(Math.abs(b.hipsV)*.71),impact=clamp(b.load-1,-1,2)
   // Grip tightens quickly, then eases over a longer exhalation.
-  const load=clamp(.79*braking+.28*Math.abs(b.shoulders)+.46*b.brace+
+  const catchLoad=clamp(.63*Math.abs(b.yawV)+.47*b.frontSlide)
+  const load=clamp(.79*braking+.28*Math.abs(b.shoulders)+.46*b.brace+catchLoad+
     .7*Math.max(0,impact-.07)+.17*Math.abs(b.rollRate)+.048*Math.abs(b.accel))
   b.tension=damp(b.tension,load,load>b.tension?13:4,dt)
   b.lungs+=dt*(2.72+.98*b.tension+.22*Math.sin(b.lungs*.42))
   b.breath=(.46*Math.sin(b.lungs)-.068*Math.sin(2*b.lungs))*(1-.49*b.tension)
-  spring(b,'weight',.013*transfer+.007*braking-.004*impact,4.1,.81,dt)
+  spring(b,'weight',.013*transfer+.007*braking-.004*impact+.014*catchLoad,4.1,.81,dt)
   spring(b,'bend',back*(.38+.69*braking+.37*turn)+.031*righting
     -.045*transfer-.033*impact+.36*b.surge+.019*b.cut/.067,3.45,.74,dt)
   const support=braking*(1-.42*turn)
@@ -1254,7 +1253,8 @@ function follow(race,dt){
   // Pressure scales with airspeed squared. The neck filters the gusts.
   const wake=smooth(13,2,diff)*smooth(1,2,diff)*smooth(1.49,.434,Math.abs(dx))
   const gust=Math.sin(.217*p.s+1.61*Math.sin(.084*p.s))+.637*Math.cos(.387*p.s+.76*Math.sin(.158*p.s))
-  spring(race,'buffet',(.007-.0028*deepTuck(p)+.006*wake)*(p.v/72)**2*gust,3.39,.762,dt)
+  const exposed=smooth(.08,.59,Math.abs(p.shoulders)+.37*p.posture+.46*Math.abs(race.look))
+  spring(race,'buffet',(.007-.0028*deepTuck(p)+.006*wake+.005*exposed)*(p.v/72)**2*gust,3.39,.762,dt)
   // The neck yields fore and aft as the rider loads the bars. In
   // flight the rider and bike accelerate together under gravity.
   spring(race,'head',p.air?0:.0022*p.accel,2.37,.91,dt)

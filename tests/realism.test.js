@@ -1,9 +1,66 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace,practiceStart,rollIn,step,STEP} from '../src/race.js'
-import {rollingRadius,rollTyres,tyreDrop} from '../src/tyres.js'
+import {newRace,practiceStart,referenceInput,rollIn,step,STEP} from '../src/race.js'
+import {rollingRadius,rollTyres,tyreDrop,tyreForces} from '../src/tyres.js'
 import {disturb,leaves,perches,wakeState} from '../src/wake.js'
 import {cleared,mountain,paved,width,wooded} from '../src/track.js'
+
+test('the tyre on grass loses grip independently and the other still carries load',()=>{
+  const b=newRace().player
+  const sample=(frontEdge,rearEdge)=>{
+    const tyre={...b,frontEdge,rearEdge,frontLoad:.5,load:1}
+    let force
+    for(let i=0;i<54;i++)force=tyreForces(tyre,6,10,STEP).force
+    return {...tyre,force}
+  }
+  const road=sample(0,0),enter=sample(1,0),leave=sample(0,1)
+  assert.ok(enter.frontSlide>.96&&enter.rearSlide<.02)
+  assert.ok(leave.frontSlide<.02&&leave.rearSlide>.96)
+  assert.equal(road.force,enter.force)
+  assert.ok(leave.force<.4*road.force)
+  assert.ok(enter.cornerGrip<road.cornerGrip&&leave.cornerGrip<road.cornerGrip)
+})
+
+test('excess drive steps the rear out and trail braking overloads the front progressively',()=>{
+  const base=newRace()
+  while(base.player.s<2115&&!base.result)step(base,referenceInput(base,.94))
+  assert.equal(base.result,'')
+  for(const brake of [0,1]){
+    const r=structuredClone(base),b=r.player
+    Object.assign(b,{lean:.994,gas:1-brake,brake,frontLoad:brake?.71:.5,gear:1,cut:0,rpm:12000})
+    const near=brake?'frontSlide':'rearSlide',far=brake?'rearSlide':'frontSlide'
+    const apply={gas:1-brake,brake,steer:1}
+    step(r,apply)
+    const first=b[near]
+    for(let i=1;i<15;i++)step(r,apply)
+    assert.ok(first>0&&first<b[near]&&b[near]>.19&&b[far]<.02)
+    assert.ok(brake?b.frontSpeed<b.v-.3:b.rearSpeed>b.v+.45)
+    const turn=b.cornerGrip
+    for(let i=0;i<20;i++)step(r,apply)
+    const yaw=Math.abs(b.yaw)
+    assert.ok(brake?b.yaw<-.006:b.yaw>.035)
+    const release={gas:.18,brake:0,steer:1}
+    step(r,release)
+    assert.ok(Math.abs(b.yaw)>.95*yaw&&b[near]>.08)
+    for(let i=0;i<108;i++)step(r,release)
+    assert.ok(b[near]<.01&&Math.abs(b.yaw)<.001&&b.cornerGrip>turn)
+    assert.equal(r.result,'')
+  }
+})
+
+test('a sustained slide costs more grip than a brief torque pulse',()=>{
+  const b=newRace().player
+  Object.assign(b,{frontLoad:.5,load:1,v:30,frontSpeed:30,rearSpeed:30})
+  const onset=tyreForces(b,12,11,STEP)
+  b.rearSpeed=33.2
+  let sustained
+  for(let i=0;i<50;i++)sustained=tyreForces(b,12,11,STEP)
+  assert.ok(sustained.force<.9*onset.force)
+  assert.ok(b.rearSlide>.98&&b.frontSlide===0)
+  b.frontLoad=b.load=0
+  assert.equal(tyreForces(b,12,11,STEP).force,0)
+  assert.equal(b.cornerGrip,0)
+})
 
 test('tyres flatten under load, roll faster at lean and keep their spin in flight',()=>{
   const b=newRace().player
