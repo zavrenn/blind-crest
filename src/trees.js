@@ -184,12 +184,13 @@ export function branchRange(renderer,scene,camera,g){
   g.setDrawRange(0,counts[Math.min(counts.length-1,Math.floor(.61*cmPerPixel))])
 }
 
-// Test each crown against the helmet view, then send matching leaf
-// meshes in one draw. Keep the original placements for reflections,
-// dynamic shadows and the static lighting survey.
+// Test each crown against the current view, then send matching leaf
+// meshes in one draw. Keep the original placements for dynamic shadows
+// and the static lighting survey.
 export function canopies(scene){
   const group=new T.Group(),pool=new Map(),sources=[]
   const frustum=new T.Frustum(),view=new T.Matrix4()
+  let surfaces,crowns
   scene.add(group)
   group.visible=false
   function add(tree){
@@ -221,9 +222,12 @@ export function canopies(scene){
       camera.updateMatrixWorld()
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       for(const mesh of group.children)mesh.count=0
-      for(const tree of courseSurfaces(world)){
-        const g=tree.geometry
-        if(!tree.visible||!g.userData.shared||g.userData.branches)continue
+      if(surfaces!==courseSurfaces(world)){
+        surfaces=courseSurfaces(world)
+        crowns=surfaces.filter(({geometry:g})=>g.userData.shared&&!g.userData.branches)
+      }
+      for(const tree of crowns){
+        if(!tree.visible)continue
         sources.push(tree)
         tree.visible=false
         if(camera.layers.test(tree.layers)&&tree.intersectsFrustum(frustum))add(tree)

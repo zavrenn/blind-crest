@@ -243,6 +243,14 @@ export function cameraRig(canvas,maps) {
   })
   const probe=new T.CubeCamera(.09,5200,reflections)
   const capture=exteriorProbe(probe,probeShift.value)
+  // The helmet and road reflections share their eye, but each cube
+  // face has a different frustum. Batch only its visible crowns.
+  scene.onBeforeRender=(renderer,scene,view)=>{
+    if(view.parent===probe)trees.begin(world,view)
+  }
+  scene.onAfterRender=(renderer,scene,view)=>{
+    if(view.parent===probe)trees.end()
+  }
   surroundings.value=reflections.texture
   const cockpitMap=new T.WebGLCubeRenderTarget(256,{
     type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
@@ -838,7 +846,7 @@ export function cameraRig(canvas,maps) {
     }
     daylight(world,camera.position,dt,mark)
     mark?.('visibility')
-    const obscured=cull(camera.position,.5*target.height*camera.projectionMatrix.elements[5])
+    const obscured=cull(camera.position,.5*target.height*camera.projectionMatrix.elements[5],moving)
     moving.visible=world.visible=true
     helmet.position.copy(camera.position)
     helmet.quaternion.copy(camera.quaternion)

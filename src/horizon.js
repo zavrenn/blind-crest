@@ -137,7 +137,8 @@ export function visibility(world){
   const obscured=(bounds,eye)=>hidden(bounds,eye)||behindWall(bounds,eye)
   const rows=world.userData.ridges
   const runSize=blocksPerRun*terrainStride
-  return (eye,focal=1080)=>{
+  return (eye,focal=1080,terrain)=>{
+    terrain?.userData.sightline(hidden,eye)
     for(const buffer of horizons)buffer.fill(-Infinity)
     for(const row of rows){
       // Omitting a distant row can only leave extra surfaces visible.
@@ -186,7 +187,9 @@ export function visibility(world){
     for(const {obj,depth,whole,runs,trim,reflect} of parts){
       const dx=whole.x-eye.x,dz=whole.z-eye.z
       const near=dx*dx+dz*dz<(142+whole.r)**2
-      if(depth)depth.visible=near
+      // The continuous bed already masks what lies behind a wall.
+      // Only draw the individual stones twice at close range.
+      if(depth)depth.visible=near&&(!obj.geometry.userData.detailCount||dx*dx+dz*dz<(28+whole.r)**2)
       // At 142 m a texel on a 256 px cube face spans over a metre.
       // The terrain and sky still fill every face out to the horizon.
       // Both layers remain visible to the eye and the shadow cascades.

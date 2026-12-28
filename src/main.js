@@ -552,14 +552,14 @@ async function main(){
   const preview=newRace()
   const leads=preview.rivals.map(b=>b.s-preview.player.s)
   preview.time=-1 // reset the exposure history for the actual start
-  // Place the pack beyond 50 px/m for the first view to warm both
-  // sets of indices before a rival first opens a gap.
-  let gap=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]/50
+  // Warm the distant, intermediate and close sets before the start.
+  const focal=.5*renderer.domElement.height*camera.projectionMatrix.elements[5]
+  let gap=focal/50
   for(const s of [548,321,156,17,0]){
     preview.player.s=s
     for(const [i,b] of preview.rivals.entries())b.s=s+gap+leads[i]
     draw(preview,true)
-    gap=0
+    gap=s===548?focal/210:0
     await next(progress.value+1.8)
   }
   if(import.meta.env.DEV && location.search.includes('test')){

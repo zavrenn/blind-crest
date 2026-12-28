@@ -437,14 +437,14 @@ export function limb(frame,material,side,kind) {
     geometry.attributes.normal.setUsage(T.StreamDrawUsage)
     return geometry
   }
-  const levels=[null,moving(g)]
-  function garment(step){
-    const shape=grid(n/step,h/step,(b,u,v)=>b.vertex([0,0,0],[1,1,1],u,v))
+  const levels={1:{1:moving(g)},2:{},4:{}}
+  function garment(step,around){
+    const shape=grid(n/around,h/step,(b,u,v)=>b.vertex([0,0,0],[1,1,1],u,v))
     const light=g.attributes.skyAccess
     if(light){
       const sky=new Uint8Array(shape.attributes.position.count)
       let i=0
-      for(let y=0;y<=h;y+=step)for(let x=0;x<=n;x+=step)sky[i++]=light.array[y*(n+1)+x]
+      for(let y=0;y<=h;y+=step)for(let x=0;x<=n;x+=around)sky[i++]=light.array[y*(n+1)+x]
       shape.setAttribute('skyAccess',new T.BufferAttribute(sky,1,true))
     }
     return moving(shape)
@@ -452,8 +452,8 @@ export function limb(frame,material,side,kind) {
   const a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),radial=new T.Vector3(),bin=new T.Vector3(),q=new T.Vector3()
   const axis=new T.Vector3(),inside=new T.Vector3(),out=new T.Vector3()
   const seam=new T.Vector3(),top=new T.Vector3(),back=new T.Vector3()
-  return (root,hinge,end,jacket,step=1,shadow=false)=>{
-    const geometry=levels[step]??=garment(step)
+  return (root,hinge,end,jacket,step=1,shadow=false,around=step)=>{
+    const geometry=levels[step][around]??=garment(step,around)
     skin.geometry=geometry
     const pos=geometry.attributes.position,vertices=pos.array
     if(!leg){
@@ -514,7 +514,7 @@ export function limb(frame,material,side,kind) {
       if(leg){
         // The leg has no elbow padding or loose panels. Its binormal
         // stays in the YZ plane for the entire bend.
-        for(let k=0;k<points.length;k+=4*step){
+        for(let k=0;k<points.length;k+=4*around){
           const x=points[k],y=points[k+1]
           vertices[j++]=qx+x*rx
           vertices[j++]=qy+x*ry+y*by
@@ -524,7 +524,7 @@ export function limb(frame,material,side,kind) {
       }
       const shell=Math.abs(along)>=inset?0:.032*(1-(along/inset)**2)**3
       const padX=shell*radial.dot(out),padY=shell*bin.dot(out)
-      for(let k=0;k<points.length;k+=4*step){
+      for(let k=0;k<points.length;k+=4*around){
         const x=points[k]+bunch*points[k+2],y=points[k+1]+bunch*points[k+3]
         const pad=Math.max(0,x*padX+y*padY)*14
         vertices[j++]=qx+x*rx+y*bx+out.x*pad
@@ -538,7 +538,7 @@ export function limb(frame,material,side,kind) {
       geometry.computeBoundingBox()
       geometry.boundingSphere??=new T.Sphere()
       geometry.boundingBox.getBoundingSphere(geometry.boundingSphere)
-    }else updateNormals(geometry,n/step)
+    }else updateNormals(geometry,n/around)
   }
 }
 

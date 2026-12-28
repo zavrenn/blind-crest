@@ -10,12 +10,12 @@ test('distant and shadow suits use the same folds, pose, seams and baked light',
     const skin=frame.children.at(-1),full=skin.geometry
     const light=Uint8Array.from({length:full.attributes.position.count},(_,i)=>i%251)
     full.setAttribute('skyAccess',new T.BufferAttribute(light,1,true))
-    const pose=step=>bend([-.14,1.15,.04],[-.34,.77,.03],[-.3,.85,-.4],new T.Matrix4(),step)
+    const pose=(step,around)=>bend([-.14,1.15,.04],[-.34,.77,.03],[-.3,.85,-.4],new T.Matrix4(),step,false,around)
     pose(1)
-    for(const step of [2,4,1,4]){
-      pose(step)
+    for(const [step,around] of [[1,2],[2,2],[4,4],[1,1],[1,2],[4,4]]){
+      pose(step,around)
       const g=skin.geometry
-      assert.equal(g.index.count,full.index.count/(step*step))
+      assert.equal(g.index.count,full.index.count/(step*around))
       assert.ok(g.boundingBox&&!g.boundingBox.isEmpty())
       const {position,normal,skyAccess,uv}=g.attributes
       assert.ok(normal.array.every(Number.isFinite))

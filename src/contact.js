@@ -26,7 +26,11 @@ export function shadowCasters(root,cockpit=false){
       if((cockpit||dynamic)&&!part.customDepthMaterial&&part.geometry.index?.count>=9000&&
         m.isMeshStandardMaterial&&m.depthWrite&&!m.transparent&&!m.alphaTest){
         const mask=depthMask(part)
-        if(dynamic)mask.intersectsFrustum=f=>part.geometry===mask.geometry&&part.intersectsFrustum(f)
+        if(dynamic)mask.intersectsFrustum=f=>{
+          if(part.geometry.index.count<9000)return false
+          mask.geometry=part.geometry
+          return part.intersectsFrustum(f)
+        }
       }
       if(dynamic)continue
       if(part.customDepthMaterial){

@@ -71,26 +71,29 @@ function reduce(part){
   return dest.applyMatrix4(part.matrix)
 }
 
-// Keep the original vertices and shaders on painted parts and slicks.
-// Protect UV seams and lettering during reduction. The depth shells
-// need only the silhouette, so they can discard subpixel fittings.
-function distantIndex(full){
-  const {position,uv}=full.attributes,indices=full.index.array
+// Protect lettering on the paint and highlight edges on bare metal.
+// Keep the original finishes and locked seams at intermediate distances.
+// Only distant depth shells can discard subpixel fittings entirely.
+function distantIndex(full,metal){
+  const {position,uv,normal}=full.attributes,indices=full.index.array
   const target=3*Math.ceil(indices.length/15)
-  const [index]=uv?
+  const [index]=metal?
+    MeshoptSimplifier.simplifyWithAttributes(indices,position.array,3,normal.array,3,[.004,.004,.004],null,
+      target,.00063,['ErrorAbsolute','LockBorder']):uv?
     MeshoptSimplifier.simplifyWithAttributes(indices,position.array,3,uv.array,2,[.32,.32],null,
       target,.00068,['ErrorAbsolute','LockBorder']):
     MeshoptSimplifier.simplify(indices,position.array,3,target,.0013,['ErrorAbsolute','Prune'])
   return index.length&&index.length<indices.length?new T.BufferAttribute(index,1):full.index
 }
 
-function distantSurface(full,cache){
+function distantSurface(full,cache,metal){
   // Matching bikes can reuse the reduction without sharing paint or
   // baked light. The indexed positions and UV seams must both match.
-  const {position,uv}=full.attributes
+  const {position,uv,normal}=full.attributes
+  const attribute=metal?normal:uv
   let match=cache.get(position)
-  if(!match||match.source!==full.index||match.uv!==uv){
-    match={source:full.index,uv,index:distantIndex(full)}
+  if(!match||match.source!==full.index||match.attribute!==attribute){
+    match={source:full.index,attribute,index:distantIndex(full,metal)}
     cache.set(position,match)
   }
   if(match.index===full.index)return full
@@ -105,16 +108,18 @@ export async function distantFittings(root,lighting,cache=new Map()){
   if(!MeshoptSimplifier.supported)return
   await MeshoptSimplifier.ready
   const mat=fittings(T.DoubleSide),near=[],far=[]
-  const surfaces=[],levels=new Map()
+  const surfaces=[],shells=[],levels=new Map()
   mat.userData.lighting=lighting
   root.traverse(parent=>{
     if(parent.isMesh){
       const {material,geometry}=parent
-      if(material.transparent||!(material.map||material.isMeshDepthMaterial)||
+      const metal=parent.layers.isEnabled(0)&&geometry.hasAttribute('surface')&&!material.map
+      if(material.transparent||!(metal||material.map||material.isMeshDepthMaterial)||
          !geometry.index||geometry.index.count<3*1024||geometry.attributes.position.usage!==T.StaticDrawUsage)return
       // The loaded tyre and its shadow use the same displaced surface.
-      if(!levels.has(geometry))levels.set(geometry,distantSurface(geometry,cache))
-      surfaces.push({part:parent,full:geometry,low:levels.get(geometry)})
+      if(!levels.has(geometry))levels.set(geometry,distantSurface(geometry,cache,metal))
+      const list=metal||geometry.hasAttribute('uv')?surfaces:shells
+      list.push({part:parent,full:geometry,low:levels.get(geometry)})
       return
     }
     if(!parent.isGroup)return
@@ -136,8 +141,13 @@ export async function distantFittings(root,lighting,cache=new Map()){
     far.push(assembly)
   })
   // Keep the current detail through small head and suspension movements.
-  let distant=false
+  let distant=false,medium=false
   return pixels=>{
+    const simplify=pixels<(medium?298:264)
+    if(simplify!==medium){
+      medium=simplify
+      for(const {part,full,low} of surfaces)part.geometry=medium?low:full
+    }
     const next=pixels<(distant?75:65)
     if(next===distant)return
     distant=next
@@ -149,6 +159,6 @@ export async function distantFittings(root,lighting,cache=new Map()){
       if(distant)assembly.layers.enable(0)
       else assembly.layers.disable(0)
     }
-    for(const {part,full,low} of surfaces)part.geometry=distant?low:full
+    for(const {part,full,low} of shells)part.geometry=distant?low:full
   }
 }

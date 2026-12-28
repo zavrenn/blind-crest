@@ -3,6 +3,28 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {clipRange,courseSurfaces,terrainBounds} from '../src/culling.js'
 import {visibility} from '../src/horizon.js'
+import {tileMesh} from '../src/terrain.js'
+
+test('a ridge hides a field independently of the trees above it across views',()=>{
+  const world=new T.Group(),terrain=new T.Group(),view=new T.Frustum()
+  world.userData.ridges=[new Float32Array([-50,5,75,-25,5,75,25,5,75,50,5,75])]
+  const tile=h=>tileMesh(new T.BoxGeometry(20,h,20).translate(0,h/2,245),new T.MeshBasicMaterial())
+  const land=tile(2),trees=tile(21)
+  let checks=0
+  terrain.userData.sightline=(hidden,eye)=>{
+    for(const m of [land,trees])m.userData.sightline((b,p)=>{checks++;return hidden(b,p)},eye)
+  }
+  const cull=visibility(world)
+  view.intersectsBox=()=>true
+  cull(new T.Vector3(0,1,0),1080,terrain)
+  for(let i=0;i<3;i++){
+    assert.ok(!land.intersectsFrustum(view))
+    assert.ok(trees.intersectsFrustum(view))
+  }
+  assert.equal(checks,2)
+  cull(new T.Vector3(0,1,120),1080,terrain)
+  assert.ok(land.intersectsFrustum(view))
+})
 
 test('the visibility list covers sections and individual meshes without pulling in depth passes',()=>{
   const world=new T.Group(),section=new T.Group(),wall=new T.Mesh()

@@ -279,10 +279,21 @@ export function streamTerrain(scene,tile){
 // A hillside tile is a kilometre wide but very shallow. The bounding
 // sphere can span several reflection faces even on flat ground. Both
 // the land and the instanced field rows use world coordinates.
-function tileMesh(geometry,material){
+export function tileMesh(geometry,material){
   const mesh=new T.Mesh(geometry,material)
   if(!geometry.boundingBox)geometry.computeBoundingBox()
-  mesh.intersectsFrustum=f=>f.intersectsBox(geometry.boundingBox)
+  const box=geometry.boundingBox
+  const centre=box.getCenter(new T.Vector3())
+  const bounds={x:centre.x,z:centre.z,y:box.max.y+.5,r:Math.hypot(centre.x-box.min.x,centre.z-box.min.z)+1}
+  // The land and the taller rows above it can clear a ridge independently.
+  // Test lazily once for the eye shared by the helmet and exterior cube.
+  let hidden,eye,visible
+  mesh.userData.sightline=(test,position)=>{
+    hidden=test
+    eye=position
+    visible=undefined
+  }
+  mesh.intersectsFrustum=f=>f.intersectsBox(box)&&(visible??=!hidden||!hidden(bounds,eye))
   mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false
   return mesh
 }
@@ -333,8 +344,15 @@ export async function terrain(scene,maps,clock,branches){
   }
   scene.add(ocean(clock,maps.sky))
   const stream=streamTerrain(scene,tile),eye=new T.Vector3()
+  let tiles
+  scene.userData.sightline=(test,position)=>{
+    for(const tile of tiles.values()){
+      tile.userData.sightline(test,position)
+      tile.children[0]?.userData.sightline(test,position)
+    }
+  }
   function update(s){
-    const tiles=stream(s)
+    tiles=stream(s)
     eye.fromArray(position(s))
     // A texel at the centre of a 256 px reflection face spans 16 m
     // at 2 km. Keep every field in the helmet and the hills in both.

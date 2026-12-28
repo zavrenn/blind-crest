@@ -41,7 +41,10 @@ function pose(root,machine,animate,b,other,race,pixels=0,eye){
   const shadow=!!eye&&other===race.player&&!onGridCamera(race)
   const scale=eye?pixels/root.position.distanceTo(eye):Infinity
   const step=shadow?2:scale<25?4:scale<100?2:1
-  machine.contacts.slider.copy(animate(b,step,shadow))
+  // Keep every row along the joint until the folds themselves shrink.
+  // At 22 sides the chord error on a 10 cm sleeve is about 1 mm.
+  const around=scale<265?Math.max(2,step):step
+  machine.contacts.slider.copy(animate(b,step,shadow,around))
   return scale
 }
 
