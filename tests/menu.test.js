@@ -1,10 +1,28 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {lastEvent} from '../src/race-menu.js'
+import {lastEvent,matchedPace} from '../src/race-menu.js'
 import {bestMillis,personalBest,splitTargets,splitReport} from '../src/results.js'
 import {events,sprints,sectors,fullCourse} from '../src/events.js'
 import {distanceText} from '../src/hud.js'
 import {standingStart,idleGrid,GRID_TIME,STEP} from '../src/race.js'
+
+test('auto pace follows the middle rival, leaving the completed field untouched',()=>{
+  function next(finish,pace=94){
+    const r=standingStart(sprints[0],{rivalPace:pace})
+    r.player.finish=finish
+    r.standings=[{number:0,time:finish},{number:8,time:180},{number:27,time:190},{number:64,time:221}]
+      .sort((a,b)=>a.time-b.time)
+    const value=matchedPace(r)
+    assert.equal(r.rivalPace,pace)
+    return value
+  }
+  assert.equal(next(190),94)
+  assert.ok(next(195)<92&&next(195)>90)
+  assert.ok(next(187)>95&&next(187)<97)
+  assert.equal(next(400),86)
+  assert.equal(next(400,76),75)
+  assert.equal(next(162,96),98)
+})
 
 test('only completed races set split targets and practice opens on the biggest loss',()=>{
   const event=sprints[1],times=[41000,36500,35250,39250]

@@ -29,6 +29,9 @@ progress::-webkit-progress-value{background:#def744;transition:width .22s}
 .route{grid-area:2/1;display:flex;align-items:center;gap:1.6vw;align-self:end;margin-bottom:4vh;filter:drop-shadow(0 2px 6px #0008)}
 .route canvas{width:min(14vw,23vh);aspect-ratio:1;margin-left:-1.5vw}
 .event-meta span:first-child{color:#e0ff34}
+.event-meta .field{background:none;padding:.5em 0;margin:-.5em 0;font:inherit;letter-spacing:.06em;text-transform:uppercase}
+.event-meta .field::after{content:"";display:inline-block;width:.4em;height:.4em;border:solid #e0ff34;border-width:0 2px 2px 0;transform:translateY(-.2em) rotate(45deg);margin-left:.65em}
+.event-meta .field:hover{color:#e0ff34}
 body:not(.preparing) .loading-grid,.preparing .event-meta .field{display:none}
 .ready.preparing #game{opacity:.28}
 #intro .event-meta i{background:#ffffff85}
@@ -369,6 +372,8 @@ dialog form{padding:clamp(16px,3vh,28px)}
 h2{margin:0 0 .67em;font-size:23px;font-weight:900;font-style:italic;letter-spacing:-.035em;text-transform:uppercase}
 dialog label{display:flex;align-items:center;justify-content:space-between;padding:.66em 0;border-top:1px solid #fff2;font-size:15px;font-weight:bold;cursor:pointer}
 dialog input{width:19px;height:19px;accent-color:#e0ff34;cursor:pointer}
+#assists select{font:inherit;color:#e0ff34;background:#1c2734;border:1px solid #ffffff42;border-radius:3px;padding:.4em .6em;cursor:pointer}
+#pace-help{font-size:13px;line-height:1.4;margin:0 0 1em;color:#becad6}
 dialog button{background:#e0ff34;color:#11170b;width:100%;padding:1em;margin-top:1em;border-radius:3px}
 .pad-tip,body:not([data-pad]) :is(#choose,#options) kbd,body[data-pad] .map-tip{display:none}
 body[data-pad] .pad-tip{display:block;font-size:13px;text-align:center;color:#bcc6d3;line-height:1.55;margin:.5em 0 0}

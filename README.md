@@ -28,6 +28,8 @@ On the results screen, the splits open where you lost the most time. Use the arr
 
 Watch the rider numbers. **27** likes to cut back for a stronger exit, **8** carries speed through sweepers and **64** defends the inside. A rider you’ve just passed may follow you into the slipstream and try to take the place back.
 
+Choose **Rivals** on the grid or **Rival pace** in Assists. Auto starts at 94% and uses your gap to the middle rival at the finish to set the next race. You can also fix the pace between 75% and 98%. The setting stays fixed from lights to flag. Braking decisions vary between starts and repeat in a replay.
+
 <details>
 <summary>Controls, riding assists and replays</summary>
 

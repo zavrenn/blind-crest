@@ -104,7 +104,8 @@ test('the pack can get past a rider braking unusually early without hitting the 
 })
 
 test('rivals can complete a pass and a reply between Quarterbridge and Braddan',()=>{
-  const r=standingStart()
+  // Repeat the braking decisions that put No. 8 ahead into Quarterbridge.
+  const r=standingStart(undefined,{seed:809896})
   gridTo(r,0,1)
   const [a,b]=r.rivals
   let passed=false,replied=false

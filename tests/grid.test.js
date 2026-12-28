@@ -6,8 +6,8 @@ import {events,sprints,sectors,fullCourse} from '../src/events.js'
 import {recordRace} from '../src/replay.js'
 
 const full={gas:1,brake:0,steer:0}
-function lights(gas=1,event){
-  const r=standingStart(event)
+function lights(gas=1,event,options){
+  const r=standingStart(event,options)
   gridTo(r,-LIGHTS,gas)
   gridTo(r,0,gas)
   return r
@@ -179,8 +179,26 @@ for(const event of events)test(event.name+' races four riders from rest to the t
   for(const b of r.riders)assert.deepEqual(order[b.position-1],{number:b.number,time:b.finish})
 })
 
+test('matched rivals can still contest the final split at different rider speeds',()=>{
+  const event=sprints[4]
+  for(const [rivalPace,seed] of [[90.5,726],[96,219]]){
+    const r=lights(1,event,{rivalPace,seed})
+    let close=0,total=0
+    while(!r.result&&r.time<200){
+      step(r,referenceInput(r,rivalPace/100))
+      assert.equal(r.contacts,0)
+      if(r.player.s<event.marks[2])continue
+      total++
+      if(r.rivals.some(b=>Math.abs(b.s-r.player.s)<25))close++
+    }
+    assert.ok(r.standings&&close>total*.5)
+    assert.equal(r.rivalPace,rivalPace)
+    assert.ok(Math.abs(r.gap)<1)
+  }
+})
+
 test('a short replay finds a repass, plays the approach and leaves the original ride intact',()=>{
-  const r=lights(1,sprints[0]),recording=recordRace(r)
+  const r=lights(1,sprints[0],{seed:5}),recording=recordRace(r)
   while(!r.result&&r.time<112){
     const input=referenceInput(r,.935)
     recording.record(input)

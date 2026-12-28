@@ -19,7 +19,7 @@
     <div class="route">
       <canvas aria-label="Selected route on the Mountain Course"></canvas>
       <div aria-live="polite" aria-atomic="true">
-        <div class="event-meta"><span></span><i></i><span class="field">4 riders</span><span class="loading-grid">Loading grid…</span></div>
+        <div class="event-meta"><span></span><i></i><button class="field" aria-haspopup="dialog"></button><span class="loading-grid">Loading grid…</span></div>
         <h2></h2>
         <div class="itinerary"><span class="origin"></span><svg viewBox="0 0 24 14" aria-label="to" role="img"><path d="M0 7h22M16 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="destination"></span></div>
       </div>
@@ -147,6 +147,8 @@
   <dialog id="assists" aria-labelledby="assists-title">
     <form method="dialog">
       <h2 id="assists-title"><span class="flag"></span>Riding assists</h2>
+      <label>Rival pace<select id="rival-pace" aria-describedby="pace-help"></select></label>
+      <p id="pace-help">Auto matches your last race finish. Pace is set before each start.</p>
       <label>Minimap<input type="checkbox" name="map"></label>
       <label>Corner preview<input type="checkbox" name="preview"></label>
       <label>Entry and apex speeds<input type="checkbox" name="entry"></label>
@@ -156,7 +158,7 @@
       <label>Speed and gear<input type="checkbox" name="instruments"></label>
       <label>Proximity warnings<input type="checkbox" name="traffic"></label>
       <label>Split times and passes<input type="checkbox" name="timing"></label>
-      <p class="pad-tip">↑ ↓ Select &nbsp; A Toggle &nbsp; B Back</p>
+      <p class="pad-tip">↑ ↓ Select &nbsp; ← → Adjust &nbsp; A Toggle &nbsp; B Back</p>
       <button>Done</button>
     </form>
   </dialog>

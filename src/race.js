@@ -1,6 +1,6 @@
 import {racingLine,lineSlope,lineBend,crestRisk,pace,TOP_SPEED} from './course/line.js'
 import {corners,cornerIndex} from './course/guidance.js'
-import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, CREST, TURN_IN, BEND_EXIT,
+import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
 import {rollTyres,tyreForce,tyreForces} from './tyres.js'
@@ -66,13 +66,14 @@ export const GRID_TIME=8
 export const LIGHTS=3
 export const HELMET_AT=-5.25
 export const onGridCamera=race=>race.standing&&race.time<HELMET_AT
-export function standingStart(event=fullCourse){
+export function standingStart(event=fullCourse,{rivalPace=94,seed=0}={}){
   function grid(number,lead,x){
     return {...bike(event.from+lead,x,0),number,lungs:number,gear:1,rpm:1650,gas:0,power:0,clutch:0,launching:1,
       posture:.72,tuck:0,foot:1,cycle:0,passSide:0,passTarget:-1,yieldTime:0}
   }
   const r=fieldState(grid(0,0,-.45),[grid(27,4.3,-2.22),grid(8,2.15,1.96),grid(64,7.1,.48)])
-  Object.assign(r,{event,splits:[],standing:true,time:-GRID_TIME,look:0,following:0})
+  Object.assign(r,{event,splits:[],standing:true,time:-GRID_TIME,look:0,following:0,
+    rivalPace:clamp(rivalPace,75,98),seed})
   helmet(r,0)
   return r
 }
@@ -594,6 +595,23 @@ export function referenceInput(race,ratio=.905){
   return {...driveAt(p,ratio),steer:clamp(steeringEffort(p)+.45*(racingLine(p.s)-p.x),-1,1)}
 }
 
+// Let the assist share an apex. Don't centre on a wheel that
+// will still be alongside on the inside when we tip in.
+function assistedLine(p,rivals){
+  const line=racingLine(p.s)
+  const bend=lineBend(p.s+.65*p.v)*p.v*p.v,side=Math.sign(bend)
+  if(Math.abs(bend)<3)return line
+  let leave=0
+  for(const o of rivals){
+    const gap=o.s-p.s
+    if(Math.abs(gap)>5||side*(o.x-p.x)<.3)continue
+    const overlap=smooth(4.6,1.5,Math.abs(gap+.6*(o.v-p.v)))
+    const room=side*(o.x-racingLine(o.s))
+    leave=Math.max(leave,overlap*clamp(1.38-room,0,.95))
+  }
+  return line-side*leave*smooth(3,9,Math.abs(bend))
+}
+
 // Only the strongest wake reaches a following bike. Never stack tows.
 function draftFor(b,field){
   let draft=0
@@ -719,6 +737,34 @@ function roadRoom(b,centre){
   return {inner,outer,nearLeft,nearRight,insideLeft,insideRight,clearRun}
 }
 
+// Judge a braking point once, before turn-in. A rider tucked
+// behind another bike is more likely to misread the marker and check up.
+// Key the decision to the rider and corner so a replay or restart
+// from a saved tick never consumes a different random sequence.
+function raceEffort(b,race,c,style,unload){
+  const s=b.s,v=Math.max(1,b.v)
+  let effort=(race.rivalPace-94)*.01
+  if(c&&s>=c.turn-3.2*v){
+    if(b.judged!==c.apex){
+      b.judged=c.apex
+      const draw=rng(race.seed^Math.imul(2654435761,c.apex+b.number))
+      const error=draw()<.08+.18*b.draft
+      b.entryError=error?-.025-.022*draw():.014*(2*draw()-1)
+    }
+    const approach=smooth(3.2,1.35,(c.turn-s)/v)*smooth(c.exit,c.apex,s)
+    const tight=smooth(43,20,c.minimum)
+    // No. 64 is strongest on the brakes into a slow corner. No. 27
+    // sacrifices entry speed for a drive off the back of the apex.
+    effort+=approach*(b.entryError+style.entry*.043*tight)
+    effort+=smooth(c.turn,c.apex,s)*smooth(c.exit,c.apex,s)*style.cutback*.016
+  }
+  // Spend the remaining margin on the run to the flag. An attack
+  // still needs a clear lane and the same tyres and engine.
+  const finish=smooth(2900,670,race.event.to-s)
+  effort+=finish*(.018+.014*style.cutback)*(1-unload)
+  return effort
+}
+
 // Read a common snapshot before anyone accelerates or steers. The
 // selected side stays locked through overlap to prevent weaving.
 function plan(b,race,dt) {
@@ -738,10 +784,11 @@ function plan(b,race,dt) {
   // after pulling out of the wake. Give up the run before a braking
   // zone or a crest. The engine and drag limits stay the same.
   b.draft=draftFor(b,field)
-  const straight=clearRun&&!b.air&&b.v>54&&pace(s+2.25*b.v)*style.pace>b.v+1
+  const effort=race.standing?raceEffort(b,race,c,style,unload):0
+  const straight=clearRun&&!b.air&&b.v>54&&pace(s+2.25*b.v)*(style.pace+effort)>b.v+1
   if(straight&&b.draft>.18&&!b.yieldTime)b.runUntil=race.elapsed+4.3+style.cutback
   const commitment=straight?smooth(0,.75,b.runUntil-race.elapsed):0
-  const ratio=style.pace+corner*(style.corner-style.pace)+late+commitment*(.019+.016*style.cutback)
+  const ratio=Math.min(.995,style.pace+effort+corner*(style.corner-style.pace)+late+commitment*(.019+.016*style.cutback))
   const {gas,brake}=driveAt(b,ratio)
   let braking=brake,throttle=gas
   // Stay on the gas in the tow when there is room to pull out before
@@ -804,7 +851,9 @@ function plan(b,race,dt) {
     const answer=b.opponent===o.number&&clearRun&&!b.air&&!b.yieldTime
     const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency+.4*hazard+(answer?.48*style.cover:0))
     const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&distance>185
-    if(!attack&&!committed&&gap>=1.6&&!follow)continue
+    // The trailing front tyre can still be alongside the rear wheel
+    // even as the other rider starts pulling clear of a slow apex.
+    if(!attack&&!overlap&&!committed&&!follow)continue
     const path=lane(o,centre,.32)
     const t=clamp((gap-1)/Math.max(1,closing),.22,.8+.6*smooth(9,29,closing))
     const lean=Math.sin(o.lean)-Math.sin(b.lean)
@@ -854,8 +903,8 @@ function plan(b,race,dt) {
     // If braking will drop us behind before the apex, leave the
     // other bike room until it clears. The next two kerb samples
     // still limit the extra space on the inside.
-    if(overlap&&closing<0&&b.brake>.1){
-      const clear=smooth(1.52,.83,(2.05-gap)/-closing)
+    if(overlap&&closing<0&&(b.brake>.1||Math.abs(b.lean)>.52)){
+      const clear=Math.max(smooth(1.52,.83,(2.05-gap)/-closing),smooth(.52,.8,side*b.lean))
       const room=clear*smooth(1.34,.78,side*(dx+.38*(b.vx-o.vx)))
       if(side<0)yieldLeft=Math.max(yieldLeft,room)
       else yieldRight=Math.max(yieldRight,room)
@@ -905,7 +954,11 @@ function plan(b,race,dt) {
   else offset=clamp(offset,left,right)
   b.drive=throttle
   b.stop=b.wheelLift>0?0:braking
-  b.line=clamp((clamp(offset,min,max)-b.x)*1.82,-3.4,3.4)
+  // Finish the lane change before takeoff. Trying to close a metre
+  // of lateral error at the lip carries that velocity through flight.
+  const takeoff=unload*smooth(35,60,b.v)*smooth(0,1,1-reserve)
+  const limit=3.4-2.65*takeoff
+  b.line=clamp((clamp(offset,min,max)-b.x)*1.82,-limit,limit)
 }
 
 function ride(b,race,dt){
@@ -1039,7 +1092,7 @@ export function step(race, input, dt=STEP) {
   const release=reverse?0:smooth(0,.5,Math.abs(race.pressure)-Math.abs(input.steer))
   race.pressure=damp(race.pressure,input.steer,19-6*release,dt)
   race.effort=damp(race.effort,effort,effort?12:6,dt)
-  const adjust=clamp((racingLine(p.s)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
+  const adjust=clamp((assistedLine(p,race.rivals)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
   steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
   travel(p,race,dt)
   for(const b of race.rivals)ride(b,race,dt)

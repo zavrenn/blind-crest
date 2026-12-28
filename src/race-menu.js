@@ -2,12 +2,51 @@ import {events,sprints,sectors,fullCourse} from './events.js'
 import {clockText,distanceText} from './hud.js'
 import {routePreview} from './course-map.js'
 import {bestMillis} from './results.js'
+import {clamp} from './math.js'
 
 const groups=[sprints,sectors,[fullCourse]]
 const selectionKey='blind-crest:mountain:event'
 const duration=event=>clockText(event.seconds).slice(0,-4)
 const number=event=>String(event.number).padStart(2,'0')
 const distance=event=>distanceText(event.to-event.from)
+
+// The other bikes rode the same course from the same grid. Use their
+// middle finish to avoid chasing one unusually quick or obstructed run.
+export function matchedPace(race){
+  const median=race.standings.filter(b=>b.number)[1].time
+  const error=(median-race.player.finish)/race.player.finish
+  // Flat-out sections respond less to a pace change than bends do.
+  const correction=clamp(116*error,-8,8)
+  return Math.round(10*clamp(race.rivalPace+correction,75,98))/10
+}
+
+export function rivalSettings(select,button){
+  const key='blind-crest:rivals'
+  let automatic=94,fixed=0
+  try{
+    const saved=JSON.parse(localStorage.getItem(key))
+    if(saved?.automatic>=75&&saved.automatic<=98)automatic=Number(saved.automatic)
+    if(Number.isInteger(saved?.fixed)&&saved.fixed>=75&&saved.fixed<=98)fixed=saved.fixed
+  }catch{}
+  const auto=new Option('',0)
+  select.add(auto)
+  for(let n=75;n<=98;n++)select.add(new Option(n+'%',n))
+  function show(){
+    auto.textContent='Auto · '+automatic+'%'
+    select.value=String(fixed)
+    button.textContent='Rivals '+(fixed?fixed+'%':'Auto '+automatic+'%')
+  }
+  function save(){
+    show()
+    try{localStorage.setItem(key,JSON.stringify({automatic,fixed}))}catch{}
+  }
+  select.onchange=()=>{fixed=Number(select.value);save()}
+  show()
+  return {
+    get pace(){return fixed||automatic},
+    finish(race){automatic=matchedPace(race);save()}
+  }
+}
 
 export function lastEvent(){
   try{

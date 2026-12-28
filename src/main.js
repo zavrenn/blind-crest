@@ -12,7 +12,7 @@ import {FINISH} from './track.js'
 import {clockText,distanceText,createHUD,assistSettings} from './hud.js'
 import {drawCourse} from './course-map.js'
 import {practiceGates,practicePicker,sectionLabel} from './practice.js'
-import {raceMenu} from './race-menu.js'
+import {raceMenu,rivalSettings} from './race-menu.js'
 import {recordRace} from './replay.js'
 
 const $=s=>document.querySelector(s)
@@ -115,9 +115,12 @@ function chooseSection(){
   else pick(null,race.player.s)
 }
 const aids=assistSettings(assists)
+const rivalPace=$('#rival-pace'),field=$('.event-meta .field')
+const rivals=rivalSettings(rivalPace,field)
+field.onclick=()=>{assists.showModal();rivalPace.focus()}
 const updateHUD=createHUD($('#hud'),aids)
 $('#options').onclick=()=>assists.showModal()
-assists.onclose=()=>$('#options').blur()
+assists.onclose=()=>{field.blur();$('#options').blur()}
 const hudToggle=$('#hud-toggle')
 function showHUD(visible){
   document.body.toggleAttribute('data-clean',!visible)
@@ -224,6 +227,7 @@ function changeMode(state,time=performance.now()) {
     if(!playback)$('#record').textContent=finished&&!tester?personalBest(record,race.practiceTime??race.player.finish):''
     if(!paused&&!playback)report=splitReport(race,targets,!tester)
     $('#telemetry').textContent=paused?'':report?.combined??braking(race)
+    if(race.standings&&!playback&&!tester)rivals.finish(race)
     $('#next').textContent=paused?'Resume':race.practice?'Retry':'Race again'
     $('#alternate span').textContent=race.practice?'Race menu':'Practice'
     splits.hidden=paused||!report
@@ -313,7 +317,8 @@ function start(practice=false){
   if(mode==='ready'||mode==='end'||practice){
     audioEngine.unlock()
     const event=mode==='end'?race.event:races.current
-    setRun(practice?practiceStart(selected):standingStart(event),'countdown')
+    const grid={rivalPace:rivals.pace,seed:Math.floor(Math.random()*2**32)}
+    setRun(practice?practiceStart(selected):standingStart(event,grid),'countdown')
   }else if(mode==='paused'){
     audioEngine.start()
     changeMode('play')
