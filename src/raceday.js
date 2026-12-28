@@ -752,7 +752,9 @@ export function raceFurniture(section,batch,from,to,heights){
     for(const side of [-1,1]){
       const x=side*(width(s)+.84)
       const p=(d,y)=>point(s,x+d,y)
-      batch.trim.line(p(0,0),p(0,1.65),.043,steel)
+      // The printed face marks the braking distance. Mount its post
+      // behind it, clear of the numerals on both sides of the road.
+      batch.trim.line(point(s+.055,x,0),point(s+.055,x,1.61),.043,steel)
       batch.print.sign(6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
     }
   }

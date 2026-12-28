@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance} from '../src/track.js'
+import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance,boards} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
-import {stockFence} from '../src/raceday.js'
+import {stockFence,raceFurniture} from '../src/raceday.js'
 import {Batch} from '../src/geometry.js'
 import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
@@ -275,6 +275,22 @@ test('the pit boards end on the exit post and the lettering spans complete bays'
       assert.ok(Math.abs(s-160-2*(j+end))<.01)
       assert.ok(Math.abs(uv[i*2]-(.002+.996*(j+end)/4))<1e-6)
     }
+  }
+})
+
+test('braking board posts sit behind the printed distance on both verges',()=>{
+  for(const s of boards){
+    const trim=new Batch()
+    let faces
+    raceFurniture({add(name,g){if(name==='print')faces=g.attributes.position.array}},{trim},s,s+1,heights)
+    const [east,,south]=point(s),a=heading(s)
+    function depth(vertices,i){
+      return (vertices[i]-east)*Math.sin(a)-(vertices[i+2]-south)*Math.cos(a)
+    }
+    assert.equal(faces.length,24)
+    assert.ok(trim.vertices.length>0)
+    for(let i=0;i<faces.length;i+=3)assert.ok(Math.abs(depth(faces,i))<.001)
+    for(let i=0;i<trim.vertices.length;i+=3)assert.ok(depth(trim.vertices,i)>.005)
   }
 })
 
