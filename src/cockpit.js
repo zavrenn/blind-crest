@@ -44,6 +44,112 @@ function gaugeShape(w,h,brow){
   path.quadraticCurveTo(-w,-h,-w,-h*.61)
   return path
 }
+
+// Rasterise the numbers once. The eye and both reflection probes
+// share one full-resolution panel with no canvas readback during a ride.
+function instruments(){
+  const canvas=document.createElement('canvas')
+  const w=720,h=300
+  canvas.width=w;canvas.height=h
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
+  const pixels=new Uint32Array(w*h)
+  const lcd=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
+  lcd.colorSpace=T.SRGBColorSpace
+  lcd.generateMipmaps=true
+  lcd.minFilter=T.LinearMipmapLinearFilter
+  lcd.magFilter=T.LinearFilter
+  lcd.anisotropy=8
+  const back=ctx.createLinearGradient(0,0,0,h)
+  back.addColorStop(0,'#607473');back.addColorStop(.57,'#a8b2a1');back.addColorStop(1,'#939e8b')
+  ctx.fillStyle=back;ctx.fillRect(0,0,w,h)
+  ctx.fillStyle='#192825'
+  ctx.fillRect(70,101,580,4)
+  ctx.fillRect(520,116,128,142)
+  ctx.font='bold 21px monospace'
+  const bars=Array.from({length:38},(_,j)=>{
+    const x=80+j*15,y=48+28*(1-j/38)**4
+    if(j%6===0)ctx.fillText(2+j/3,x-4,y-4)
+    return [x,y,12,96-y]
+  })
+  const panel=ctx.getImageData(0,0,w,h)
+  const blank=new Uint32Array(panel.data.buffer)
+  // Store the ink alone so italic digits can overhang adjacent cells.
+  function stamp(x,y,width,height){
+    const ink=new Uint32Array(ctx.getImageData(x,y,width,height).data.buffer)
+    ctx.putImageData(panel,0,0,x,y,width,height)
+    const changes=new Uint32Array(2*ink.length)
+    let n=0
+    for(let j=0;j<ink.length;j++){
+      const i=(y+Math.floor(j/width))*w+x+j%width
+      if(ink[j]===blank[i])continue
+      changes[n++]=i
+      changes[n++]=ink[j]
+    }
+    const glyph=changes.slice(0,n)
+    return (dx=0)=>{
+      for(let i=0;i<glyph.length;i+=2)pixels[glyph[i]+dx]=glyph[i+1]
+    }
+  }
+  ctx.globalAlpha=.93
+  const scale=bars.map(bar=>{
+    ctx.fillRect(...bar)
+    return stamp(bar[0],48,12,48)
+  })
+  ctx.globalAlpha=.13
+  for(const bar of bars)ctx.fillRect(...bar)
+  ctx.globalAlpha=1
+  blank.set(new Uint32Array(ctx.getImageData(0,0,w,96).data.buffer))
+  function label(text,font,x,y,colour='#192825'){
+    ctx.font=font;ctx.fillStyle=colour
+    ctx.fillText(text,x,y)
+    const m=ctx.measureText(text)
+    const l=Math.floor(x-m.actualBoundingBoxLeft)-1,t=Math.floor(y-m.actualBoundingBoxAscent)-1
+    return stamp(l,t,Math.ceil(x+m.actualBoundingBoxRight)-l+1,Math.ceil(y+m.actualBoundingBoxDescent)-t+1)
+  }
+  function digits(font,x,y){
+    const chars=Array.from({length:10},(_,j)=>label(j,font,x,y))
+    // Kerning can shorten a pair such as 11 by more than ten pixels.
+    const widths=chars.map((_,j)=>ctx.measureText(j).width)
+    const advance=chars.map((_,i)=>widths.map((width,j)=>ctx.measureText(`${i}${j}`).width-width))
+    return value=>{
+      const text=String(value)
+      let offset=0
+      for(let i=0;i<text.length;i++){
+        if(i)offset+=advance[text[i-1]][text[i]]
+        chars[text[i]](Math.round(offset))
+      }
+    }
+  }
+  const speed=digits('italic bold 188px Arial',66,250),revs=digits('italic bold 132px Arial',70,227)
+  const gear=Array.from({length:7},(_,j)=>label(j,'bold 158px Arial',541,241,'#adbea8'))
+  const position=Array.from({length:5},(_,j)=>label('P'+j,'bold 84px Arial',391,192))
+  const rpm=label('RPM','bold 36px Arial',395,222),kmh=label('km/h','bold 35px Arial',404,246)
+  const dial=blank.subarray(0,96*w),readout=blank.subarray(96*w)
+  let lastTicks,lastValue,lastGear,lastPlace
+  function paint(b,grid){
+    const value=grid?100*Math.round(b.rpm/100):Math.round(b.v*3.6)
+    const place=grid?0:b.position
+    const ticks=Math.max(0,Math.min(scale.length,Math.floor((b.rpm-2000)/1000*3)+1))
+    const changed=value!==lastValue||place!==lastPlace||b.gear!==lastGear
+    if(ticks===lastTicks&&!changed)return false
+    if(ticks!==lastTicks){
+      pixels.set(dial)
+      for(let j=0;j<ticks;j++)scale[j]()
+      lastTicks=ticks
+    }
+    if(changed){
+      pixels.set(readout,dial.length)
+      if(grid){revs(value);rpm()}
+      else{speed(value);kmh();position[place]()}
+      gear[b.gear]()
+      lastValue=value;lastPlace=place;lastGear=b.gear
+    }
+    lcd.needsUpdate=true
+    return true
+  }
+  return {lcd,paint}
+}
+
 function dash(bike,m,renderer) {
   const o=group(bike,[0,.873,-.592])
   o.rotation.x=-1.061
@@ -74,9 +180,7 @@ function dash(bike,m,renderer) {
     ball(o,mat,[x,y,.0261],[.00219,.00219,.00145])
     return mat
   })
-  // WebGL reads back the painted canvas each time a digit changes.
-  const lcd=canvasMap(720,300,()=>{},{willReadFrequently:true})
-  const ctx=lcd.image.getContext('2d')
+  const {lcd,paint}=instruments()
   // A bonded anti-glare cover spreads the sun across the curved lens
   // while the transflective panel keeps the digits legible in daylight.
   const display=finish(0x394242,.326,0,{map:lcd,emissive:0xd6e3db,emissiveMap:lcd,
@@ -89,7 +193,7 @@ function dash(bike,m,renderer) {
     const x=uv.getX(j),y=uv.getY(j)
     n.set(x*.00267,y*.00642+.464,1).normalize()
     face.attributes.normal.setXYZ(j,n.x,n.y,n.z)
-    uv.setXY(j,x/130+.5,y/63+.478)
+    uv.setXY(j,x/130+.5,.522-y/63)
   }
   face.scale(.001,.001,.001)
   mesh(o,face,display,[0,-.005,.0192])
@@ -98,44 +202,13 @@ function dash(bike,m,renderer) {
     bar(o,m.steel,[x,.035-.00027*j*j,.0246],[x,.035-.00027*j*j,.0253],.00142)
   }
   weld(o)
-  let last=''
   return (b,grid)=>{
-    const kmh=Math.round(b.v*3.6)
-    const ticks=Math.floor((b.rpm-2000)/1000*3)+1
     // With the clutch held the row marks launch revs. Switch back to
     // the normal upshift thresholds as the clutch feeds in.
     lamps.forEach((mat,j)=>mat.emissiveIntensity=b.rpm>(grid?5500+j*800:9912+j*686)?6.1:.003)
-    const revs=grid?100*Math.round(b.rpm/100):0
-    const id=[kmh,ticks,b.gear,b.position,revs].join(' ')
-    if(id===last)return
-    last=id
-    const back=ctx.createLinearGradient(0,0,0,300)
-    back.addColorStop(0,'#607473');back.addColorStop(.57,'#a8b2a1');back.addColorStop(1,'#939e8b')
-    ctx.fillStyle=back;ctx.fillRect(0,0,720,300)
-    ctx.fillStyle='#192825'
-    ctx.font='bold 21px monospace'
-    for(let j=0;j<38;j++){
-      const x=80+j*15,y=48+28*(1-j/38)**4
-      if(j%6===0)ctx.fillText(2+j/3,x-4,y-4)
-      ctx.globalAlpha=j>=ticks?.13:.93
-      ctx.fillRect(x,y,12,96-y)
-      ctx.globalAlpha=1
-    }
-    ctx.fillRect(70,101,580,4)
-    if(grid){
-      ctx.font='italic bold 132px Arial';ctx.fillText(revs,70,227)
-      ctx.font='bold 36px Arial';ctx.fillText('RPM',395,222)
-    }else{
-      ctx.font='italic bold 188px Arial';ctx.fillText(kmh,66,250)
-      ctx.font='bold 84px Arial';ctx.fillText('P'+b.position,391,192)
-      ctx.font='bold 35px Arial';ctx.fillText('km/h',404,246)
-    }
-    ctx.fillRect(520,116,128,142)
-    ctx.font='bold 158px Arial';ctx.fillStyle='#adbea8';ctx.fillText(b.gear,541,241)
-    lcd.needsUpdate=true
     // Upload before the scene draws so a changed digit can't stall the
     // first reflection face that samples the LCD.
-    renderer.initTexture(lcd)
+    if(paint(b,grid))renderer.initTexture(lcd)
   }
 }
 // The jig and fork tubes follow the steering axis. The hex flats are
