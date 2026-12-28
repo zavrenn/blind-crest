@@ -31,7 +31,8 @@ function bike(s, x,v=62) {
     patchFront:.515-dive*9.6, patchRear:.485+dive*9.6, frontRatio:1, rearRatio:1, frontArc:0, rearArc:0,
     gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0,
-    clutch:1,launching:0,foot:0,covered:0,guard:0 }
+    clutch:1,launching:0,foot:0,covered:0,guard:0,
+    opponent:-1,duelUntil:0,switchAt:0,switchTarget:-1,runUntil:0 }
 }
 function entrant(number,lead,x,v){
   return {...bike(-30.764+lead,x,v),number,lungs:number,passSide:0,passTarget:-1,yieldTime:0}
@@ -43,6 +44,14 @@ function fieldState(player,rivals) {
     sight:0,sightV:0, horizon:0,horizonV:0, tilt:0,tiltV:0, sway:0,swayV:0,
     result:'', gap:0, contacts:0, attention:0, look:-.026, lookV:0, head:0, headV:0, buffet:0, buffetV:0,reach:0,reachV:0, lift:0, liftV:0, following:.926,followingV:0, bump:0}
   rank(race.riders)
+  // A pass counts once the entire bike is clear. Keep the last clear
+  // order for each pair through wheel-to-wheel swaps and photo finishes.
+  race.duels=[]
+  const field=race.riders
+  for(let i=0;i<field.length;i++)for(let j=i+1;j<field.length;j++){
+    const a=field[i],b=field[j],pair=1<<(field.length*i+j)
+    race.duels.push({a,b,pair,ahead:a.s>b.s?a.number:b.number,changes:0,touched:false})
+  }
   helmet(race,0)
   return race
 }
@@ -63,7 +72,7 @@ export function standingStart(event=fullCourse){
       posture:.72,tuck:0,foot:1,cycle:0,passSide:0,passTarget:-1,yieldTime:0}
   }
   const r=fieldState(grid(0,0,-.45),[grid(27,4.3,-2.22),grid(8,2.15,1.96),grid(64,7.1,.48)])
-  Object.assign(r,{event,standing:true,time:-GRID_TIME,look:0,following:0})
+  Object.assign(r,{event,splits:[],standing:true,time:-GRID_TIME,look:0,following:0})
   helmet(r,0)
   return r
 }
@@ -550,9 +559,9 @@ function tow(gap,dx){
 }
 
 const styles={
-  27:{pull:77,prepare:.11,shift:1.61,pace:.94,corner:.94,bias:-.26,space:1.08,entry:-.32,cover:.71,launch:.91,reaction:.145},
-  8:{pull:56,prepare:.155,shift:1.46,pace:.937,corner:.954,bias:.37,space:1.22,entry:-.11,cover:.38,launch:.78,reaction:.193},
-  64:{pull:66,prepare:.085,shift:1.78,pace:.935,corner:.932,bias:.07,space:1.02,entry:.29,cover:.87,launch:.97,reaction:.122}
+  27:{pull:77,prepare:.11,shift:1.61,pace:.94,corner:.94,bias:-.26,space:1.08,entry:-.32,cover:.71,cutback:.95,launch:.91,reaction:.145},
+  8:{pull:56,prepare:.155,shift:1.46,pace:.937,corner:.954,bias:.37,space:1.22,entry:-.11,cover:.38,cutback:.62,launch:.78,reaction:.193},
+  64:{pull:66,prepare:.085,shift:1.78,pace:.935,corner:.932,bias:.07,space:1.02,entry:.29,cover:.87,cutback:.24,launch:.97,reaction:.122}
 }
 
 // Balance drive and braking around the speed profile. Ease off before
@@ -637,13 +646,47 @@ function entryLine(b,field,c,style,unload,dt){
       const inside=c.side*(o.x-b.x+.4*(o.vx-b.vx))
       if(Math.abs(gap)<4.6||gap>0&&overlap<.9*closing||gap<0&&gap>-10&&b.passTarget===o.number)clear=false
       if(gap>0&&gap<10&&inside>.65&&overlap<1.6*closing)clear=false
-      if(gap<21&&overlap>0&&closing>.45&&overlap<closing*(eta+1.24)&&
+      // A rider who has already traded places gets covered earlier.
+      const known=b.opponent===o.number
+      if(gap<21&&overlap>0&&closing>(known?.21:.45)&&overlap<closing*(eta+1.24)+(known?2.3:0)&&
          Math.abs(inside)<1.26)threatened=true
     }
     if(clear&&threatened)b.covered=c.apex
   }
   b.guard=damp(b.guard,b.covered===c.apex?c.side*style.cover:0,3.7,dt)
   return setup*(c.side*style.entry+b.guard)*(1-unload)
+}
+
+// When the leading bike protects the apex, hang back on a wider arc
+// and square off the exit. Only cross behind it with both wheels clear.
+// The normal traffic and kerb checks still have the last word.
+function switchback(b,field,c,style,unload){
+  if(!c||c.angle<.52||b.air||unload>.1||b.covered===c.apex||b.s<c.turn-1.35*b.v)return 0
+  const side=c.side
+  if(b.switchAt!==c.apex){
+    if(b.s>=c.turn||b.passSide||b.yieldTime||b.brake<.12)return 0
+    let lead
+    for(const o of field){
+      if(o===b||o.finish)continue
+      const gap=o.s-b.s
+      if(gap< -6||gap>Math.min(14,.37*b.v+3))continue
+      // A third front wheel in the pocket rules out a crossover.
+      if(lead||gap<4)return 0
+      lead=o
+    }
+    if(!lead)return 0
+    const inside=side*(lead.x-racingLine(lead.s))
+    if(inside<.42&&side*lead.guard<.2&&lead.number!==b.opponent)return 0
+    b.switchAt=c.apex
+    b.switchTarget=lead.number
+  }
+  const lead=field.find(o=>o.number===b.switchTarget)
+  if(field.some(o=>o!==b&&o!==lead&&Math.abs(o.s-b.s)<5))return 0
+  const gap=lead.s-b.s
+  const room=smooth(2.55,4.85,gap-.42*Math.max(0,b.v-lead.v))*smooth(18,10,gap)
+  const approach=smooth(c.turn-1.35*b.v,c.turn,b.s)
+  const cross=smooth(c.turn+.46*(c.apex-c.turn),c.apex+.26*(c.exit-c.apex),b.s)
+  return side*style.cutback*room*approach*(1.83*cross-1)*smooth(c.exit,c.apex,b.s)
 }
 
 // Steer within the nearer road edges. Look two samples further
@@ -679,6 +722,9 @@ function roadRoom(b,centre){
 // selected side stays locked through overlap to prevent weaving.
 function plan(b,race,dt) {
   const field=race.riders
+  // Practice resets its timing clock at the gate. An ongoing move
+  // follows elapsed simulation time through that handover.
+  if(race.elapsed>b.duelUntil)b.opponent=-1
   const style=styles[b.number],s=b.s
   const centre=racingLine(s),unload=crestRisk(s,b.v)
   const {inner,outer,insideLeft,insideRight,clearRun}=roadRoom(b,centre)
@@ -687,16 +733,23 @@ function plan(b,race,dt) {
   const speed=pace(s),c=corners[cornerIndex(s)]
   const corner=c?smooth(22,43,c.minimum)*smooth(3.4,1.2,(c.turn-s)/Math.max(1,b.v))*smooth(c.exit,c.apex,s):0
   const late=.012*Math.abs(b.guard)*smooth(.6,3,speed-pace(s+.4*b.v))
-  const ratio=style.pace+corner*(style.corner-style.pace)+late
+  // Use the slipstream to start a run, then keep the throttle open
+  // after pulling out of the wake. Give up the run before a braking
+  // zone or a crest. The engine and drag limits stay the same.
+  b.draft=draftFor(b,field)
+  const straight=clearRun&&!b.air&&b.v>54&&pace(s+2.25*b.v)*style.pace>b.v+1
+  if(straight&&b.draft>.18&&!b.yieldTime)b.runUntil=race.elapsed+4.3+style.cutback
+  const commitment=straight?smooth(0,.75,b.runUntil-race.elapsed):0
+  const ratio=style.pace+corner*(style.corner-style.pace)+late+commitment*(.019+.016*style.cutback)
   const {gas,brake}=driveAt(b,ratio)
   let braking=brake,throttle=gas
   // Stay on the gas in the tow when there is room to pull out before
   // the next braking zone. Traffic checks below can still veto a move.
-  b.draft=draftFor(b,field)
   if(clearRun&&b.draft&&gas>0&&!b.air&&b.v>74&&speed*ratio>b.v+2&&pace(s+2.25*b.v)*ratio>b.v+2)
     throttle+=(1-throttle)*b.draft
   const grid=b.number===27?-1.15:b.number===8?1.39:.42
   const path=centre+style.bias*(1-.8*corner)+entryLine(b,field,c,style,unload,dt)
+    +switchback(b,field,c,style,unload)
   const distance=s-(race.event?.from??0)
   let offset=path+(grid-path)*smooth(197,31,distance)
   let reserve=0
@@ -715,6 +768,12 @@ function plan(b,race,dt) {
     // A front wheel can arrive on the outside just as the inside
     // verge closes in. Hold the lane before the wheels overlap.
     reserve=Math.max(reserve,smooth(4.2,2,gap)*smooth(2.1,.4,Math.abs(closing)))
+    // The normal line can pinch a trailing front wheel as both bikes
+    // roll across the road. Use the kerb margin before they overlap.
+    if(hold&&gap>2.05&&closing>0){
+      const squeeze=smooth(1.12,.38,side*(dx+.42*(b.vx-o.vx)))
+      reserve=Math.max(reserve,squeeze*smooth(3.7+.6*closing,2.05,gap))
+    }
     const room=side*(offset-path)
     // Separate before takeoff while both bikes can still steer.
     const space=style.space+.14+.53*unload
@@ -739,7 +798,10 @@ function plan(b,race,dt) {
     // finishes slowing. A last-second bar input cannot move the bike.
     const urgency=smooth(3,12,closing)
     const converge=Math.max(0,closing)+Math.max(urgency,o.brake)*clamp(b.accel-o.accel,0,9)*.52
-    const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency+.4*hazard)
+    // Read the wheel that just came past. No. 64 pulls out early,
+    // No. 8 carries more corner speed and No. 27 uses the longer tow.
+    const answer=b.opponent===o.number&&clearRun&&!b.air&&!b.yieldTime
+    const attack=gap>0&&gap<1.6+converge*(1.27+.42*urgency+.4*hazard+(answer?.48*style.cover:0))
     const follow=gap>2.05&&gap<9&&!committed&&closing<3.2&&distance>185
     if(!attack&&!committed&&gap>=1.6&&!follow)continue
     const path=lane(o,centre,.32)
@@ -753,7 +815,7 @@ function plan(b,race,dt) {
     // bike that has reached the brakes first isn't a lasting advantage.
     const run=follow&&!b.yieldTime&&!b.air&&unload<.1&&b.brake<.4&&gap<7&&
       (closing>1.3||b.v+1.5>Math.min(cruiseSpeed,speed)*ratio)&&
-      (clearRun&&gas>.42&&closing>.55||Math.abs(b.lean)<.87&&closing>.8&&
+      (clearRun&&gas>.42&&closing>(answer?.28:.55)||Math.abs(b.lean)<.87&&closing>.8&&
        Math.min(cruiseSpeed,pace(o.s))*ratio>o.v+.8)
     let blocked=false
     if(run||!follow&&!overlap&&side*dx<room){
@@ -961,6 +1023,15 @@ export function step(race, input, dt=STEP) {
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
   interactions(race)
+  if(race.event?.marks){
+    const mark=race.event.marks[race.splits.length]
+    if(start<mark&&p.s>=mark){
+      // Round the crossing, then subtract, so the displayed splits
+      // always add up to the official finish time.
+      const at=Math.round(1000*(race.time-dt*(p.s-mark)/(p.s-start)))
+      race.splits.push({at,ms:at-(race.splits.at(-1)?.at??0)})
+    }
+  }
   const outside=Math.abs(p.x)-width(p.s)
   // A shallow brush with the verge costs less recovery time than
   // running both tyres fully off. Kerbs leave little room in town.
@@ -991,8 +1062,10 @@ export function step(race, input, dt=STEP) {
     if(race.section)race.exitSpeed=speed+(p.v-speed)*(end-start)/(p.s-start)
     race.result=race.section?'Section clear':'Bend clear'
   }
-  if(p.finish&&!race.result)classify(race,dt)
   follow(race,dt)
+  // Include the final suspension and rider tick in both the timing
+  // prediction and the live roll-out, including any tow still in progress.
+  if(p.finish&&!race.result)classify(race,dt)
 }
 
 function classify(race,dt){
@@ -1014,15 +1087,33 @@ function classify(race,dt){
 function interactions(race){
   const field=race.riders
   let contacts=0
-  for(let i=0;i<field.length;i++){
-    const b=field[i]
-    for(let j=i+1;j<field.length;j++){
-      const pair=1<<(field.length*i+j)
-      if(contact(race,b,field[j],pair))contacts|=pair
+  for(const duel of race.duels){
+    const {a,b,pair}=duel
+    if(contact(race,a,b,pair)){
+      contacts|=pair
+      duel.touched=true
     }
   }
   race.contacts=contacts
   if(!race.result)rank(field)
+  if(!race.practice&&(!race.result||race.standings))for(const duel of race.duels){
+    const {a,b}=duel
+    if(a.finish||b.finish||Math.abs(a.s-b.s)<2.55)continue
+    const clean=!duel.touched
+    duel.touched=false
+    const ahead=a.s>b.s?a:b
+    if(ahead.number===duel.ahead)continue
+    duel.ahead=ahead.number
+    // Let the launch settle before judging passes. A contact cannot
+    // win a highlight, or start a new rivalry.
+    if(!clean||race.time<4)continue
+    duel.changes++
+    a.opponent=b.number
+    b.opponent=a.number
+    a.duelUntil=b.duelUntil=race.elapsed+18
+    if(a===race.player)race.battle={time:race.time,number:b.number,won:ahead===a,
+      exchanges:duel.changes,place:ahead.position}
+  }
 }
 
 function rank(field){

@@ -1,10 +1,33 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {lastEvent} from '../src/race-menu.js'
-import {bestMillis,personalBest} from '../src/results.js'
+import {bestMillis,personalBest,splitTargets,splitReport} from '../src/results.js'
 import {events,sprints,sectors,fullCourse} from '../src/events.js'
 import {distanceText} from '../src/hud.js'
 import {standingStart,idleGrid,GRID_TIME,STEP} from '../src/race.js'
+
+test('only completed races set split targets and practice opens on the biggest loss',()=>{
+  const event=sprints[1],times=[41000,36500,35250,39250]
+  const race={event,splits:times.map(ms=>({ms}))}
+  assert.equal(splitReport(race,[]),undefined)
+  assert.deepEqual(splitTargets(event),[])
+  race.standings=[{number:0,time:152}]
+  const first=splitReport(race,[])
+  assert.equal(first.index,0)
+  assert.equal(first.sections[0].gap,'')
+  const targets=splitTargets(event)
+  assert.deepEqual(targets,times)
+  assert.deepEqual(splitTargets(sectors[0]),[])
+  race.splits[0].ms-=150
+  race.splits[2].ms+=300
+  const next=splitReport(race,targets)
+  assert.equal(next.index,2)
+  assert.equal(next.combined,'Best combined 2:31.850')
+  assert.equal(next.sections[0].gap,'-0.150 s')
+  assert.deepEqual(next.sections[2],{from:event.marks[1],to:event.marks[2],time:'0:35.550',gap:'+0.300 s'})
+  assert.deepEqual(targets,times)
+  assert.deepEqual(splitTargets(event),[40850,36500,35250,39250])
+})
 
 test('preview riders idle and blip independently without starting the clock or rolling',()=>{
   const r=standingStart(sectors[2])

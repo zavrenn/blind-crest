@@ -73,6 +73,7 @@
     <div class="position">
       <div class="rank" aria-label="Position"><strong class="place"></strong><span class="total"></span></div>
       <div class="split"><span class="target"></span><span><b class="interval"></b> <span class="unit"></span></span></div>
+      <span class="exchange" hidden></span>
     </div>
     <div class="clock" role="timer" aria-label="Elapsed time">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
@@ -80,6 +81,7 @@
       </svg>
       <span class="seconds"></span><span class="fraction"></span>
       <i class="progress"></i>
+      <span class="split-time" hidden></span>
     </div>
     <div class="nav">
       <b class="finish" hidden></b>
@@ -109,8 +111,14 @@
     <h1></h1><p></p>
     <ol id="standings" aria-label="Finish order" hidden></ol>
     <div id="record"></div><div id="telemetry"></div>
+    <div id="splits" role="group" aria-label="Practice a race split" hidden>
+      <button aria-label="Previous split" aria-keyshortcuts="ArrowLeft">‹</button>
+      <output aria-live="polite"></output>
+      <button aria-label="Next split" aria-keyshortcuts="ArrowRight">›</button>
+    </div>
     <div class="actions"><button id="next"></button>
     <button id="watch" class="secondary"><kbd>V</kbd>Watch replay</button>
+    <button id="battle" class="secondary" hidden><kbd>C</kbd><span></span></button>
     <button id="alternate" class="secondary"><kbd></kbd><span></span></button>
     <button id="choose" class="secondary" aria-haspopup="dialog"><kbd>LB</kbd>Sections</button>
     <button id="race-menu" class="secondary"><kbd>R</kbd>Race menu</button></div></div>
@@ -147,6 +155,7 @@
       <label>Acceleration<input type="checkbox" name="drive"></label>
       <label>Speed and gear<input type="checkbox" name="instruments"></label>
       <label>Proximity warnings<input type="checkbox" name="traffic"></label>
+      <label>Split times and passes<input type="checkbox" name="timing"></label>
       <p class="pad-tip">↑ ↓ Select &nbsp; A Toggle &nbsp; B Back</p>
       <button>Done</button>
     </form>

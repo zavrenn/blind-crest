@@ -319,6 +319,51 @@ test('riders commit once to an inside defence and leave an occupied lane alone',
   assert.ok(cover[0]<cover[1]&&cover[1]<cover[2])
 })
 
+test('a rival sets up a cutback behind a narrow entry only with an empty pocket',()=>{
+  function approach(number,blocked){
+    const r=standingStart(),b=r.rivals.find(o=>o.number===number)
+    gridTo(r,0,1)
+    const [other,back]=r.rivals.filter(o=>o!==b)
+    place(b,2054,-1.6,32)
+    b.brake=.65
+    place(r.player,2061,-.87,31)
+    place(other,blocked?2050:2109,1,26)
+    place(back,1970,-1.9,45)
+    step(r,open)
+    return b
+  }
+  const shifts=[]
+  for(const number of [27,8,64]){
+    const clear=approach(number,false),crowded=approach(number,true)
+    assert.equal(clear.switchTarget,0)
+    assert.equal(crowded.switchTarget,-1)
+    shifts.push(clear.line)
+  }
+  assert.ok(shifts[0]<shifts[1]&&shifts[0]<shifts[2])
+})
+
+test('a momentary overlap or a touch does not earn a pass',()=>{
+  const r=newRace(),a=r.rival
+  r.time=5
+  place(r.player,100,0,50)
+  place(a,99,1.6,50)
+  place(r.rivals[1],160,1,50)
+  place(r.rivals[2],180,-1,50)
+  step(r,open)
+  assert.equal(r.battle,undefined)
+  place(a,r.player.s,.64,50)
+  step(r,open)
+  assert.ok(r.contacts)
+  place(a,r.player.s-3,1.5,50)
+  step(r,open)
+  assert.equal(r.battle,undefined)
+  place(a,r.player.s+3,1.5,50)
+  step(r,open)
+  assert.equal(r.battle.number,a.number)
+  assert.equal(r.battle.won,false)
+  assert.equal(a.opponent,r.player.number)
+})
+
 test('contact between competitors separates them without shaking the player',()=>{
   const r=newRace(),[a,b]=r.rivals
   place(a,12,-.18,62,.55)

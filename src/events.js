@@ -17,7 +17,14 @@ function event(format,number,name,seconds){
   const [from,start]=lines[(number-1)*span],[to,finish]=lines[number*span]
   // Keep existing standing-start lap records.
   const id=span===6?'standing':format.toLowerCase()+'-'+number
-  return {id,format,number,name,from,to,start,finish,seconds}
+  // Match the same quarter-sprint timing lines across all formats.
+  // A rolling split and a standing start keep separate records.
+  const marks=[]
+  for(let i=(number-1)*span;i<number*span;i++){
+    const a=lines[i][0],b=lines[i+1][0]
+    for(let j=1;j<=4;j++)marks.push(Math.round(a+(b-a)*j/4))
+  }
+  return {id,format,number,name,from,to,start,finish,seconds,marks}
 }
 
 // Standing starts timed with the four-rider reference field at .94 pace.

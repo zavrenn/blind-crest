@@ -119,6 +119,8 @@ test('the brakes hold the bike on a descent until the rider lets go',()=>{
 })
 
 test('six consecutive sprints cover the lap once and pair up into three sectors',()=>{
+  assert.deepEqual(fullCourse.marks,sprints.flatMap(e=>e.marks))
+  assert.deepEqual(fullCourse.marks,sectors.flatMap(e=>e.marks))
   assert.equal(new Set(events.map(e=>e.id)).size,10)
   assert.equal(sprints.length,6)
   assert.equal(sectors.length,3)
@@ -162,15 +164,42 @@ for(const event of events)test(event.name+' races four riders from rest to the t
   const [min,max]=event===fullCourse?[960,1140]:sectors.includes(event)?[300,480]:[120,240]
   assert.ok(r.standings.every(({time},i)=>time>=min&&time<=max&&(!i||time>=r.standings[i-1].time)))
   assert.ok(Math.abs(r.player.finish-event.seconds)<3)
+  assert.equal(r.splits.length,event.marks.length)
+  assert.ok(r.splits.every(split=>split.ms>0))
+  assert.equal(r.splits.reduce((sum,split)=>sum+split.ms,0),Math.round(r.player.finish*1000))
   const replay=recording.play(true)
   assert.ok(Math.abs(replay.race.player.s-event.to+600)<1)
   while(!replay.race.result)step(replay.race,replay.drive())
   assert.deepEqual(replay.race.standings,r.standings)
+  assert.deepEqual(replay.race.splits,r.splits)
   assert.equal(replay.drive(),undefined)
   const order=structuredClone(r.standings)
   for(let i=0;i<4/STEP;i++)rollOut(r)
   assert.deepEqual(r.standings,order)
   for(const b of r.riders)assert.deepEqual(order[b.position-1],{number:b.number,time:b.finish})
+})
+
+test('a short replay finds a repass, plays the approach and leaves the original ride intact',()=>{
+  const r=lights(1,sprints[0]),recording=recordRace(r)
+  while(!r.result&&r.time<112){
+    const input=referenceInput(r,.935)
+    recording.record(input)
+    step(r,input)
+    assert.equal(r.contacts,0)
+  }
+  const battle=recording.battle
+  assert.ok(battle.exchanges>=2&&!battle.won)
+  const original=structuredClone(r)
+  for(let i=0;i<2;i++){
+    const clip=recording.play('battle')
+    assert.equal(clip.canSkip,false)
+    assert.ok(battle.time-clip.race.time>=5.99&&battle.time-clip.race.time<9.1)
+    let input
+    while((input=clip.drive()))step(clip.race,input)
+    assert.deepEqual(clip.race.battle,battle)
+    assert.ok(Math.abs(clip.race.time-battle.time-4.5)<STEP)
+    assert.deepEqual(clip.original,original)
+  }
 })
 
 test('replaying a ride from green preserves throttle, steering and the outcome on every viewing',()=>{

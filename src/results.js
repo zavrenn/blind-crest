@@ -4,6 +4,39 @@ import {clockText,speedText} from './hud.js'
 const session=new Map()
 const bestKey=kind=>'blind-crest:mountain:best:'+kind
 
+// Read once on the grid. A replay compares with the same targets as
+// the original ride, even if the finish just set new records.
+export function splitTargets(event){
+  const key=bestKey(event.id+':splits')
+  let times=session.get(key)
+  try{
+    const stored=JSON.parse(localStorage.getItem(key))
+    if(Array.isArray(stored)&&stored.length===event.marks.length&&
+      stored.every(t=>Number.isSafeInteger(t)&&t>0))times=stored.map((t,i)=>Math.min(t,times?.[i]??Infinity))
+  }catch{}
+  return times??[]
+}
+
+export function splitReport(race,targets,save=true){
+  const {event,splits}=race
+  if(!race.standings||!splits?.length||splits.length!==event.marks.length)return
+  let index=0,loss=-Infinity
+  const sections=splits.map(({ms},i)=>{
+    const delta=targets.length?ms-targets[i]:0
+    if(delta>loss){index=i;loss=delta}
+    const gap=targets.length?(delta>0?'+':'')+(delta/1000).toFixed(3)+' s':''
+    return {from:event.marks[i-1]??event.from,to:event.marks[i],time:clockText(ms/1000),gap}
+  })
+  const best=splits.map(({ms},i)=>Math.min(ms,targets[i]??Infinity))
+  if(save){
+    const key=bestKey(event.id+':splits')
+    session.set(key,best)
+    try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  }
+  const combined=best.reduce((sum,t)=>sum+t,0)
+  return {sections,index,combined:targets.length?'Best combined '+clockText(combined/1000):''}
+}
+
 // Compare at the same precision as the timing display. Keep a session
 // best even if the browser blocks storage for this page.
 export function bestMillis(kind){

@@ -121,6 +121,7 @@ export function createHUD(root,assist){
   const position=find('.position'),place=find('.place'),total=find('.total')
   const target=find('.target'),gap=find('.interval'),unit=find('.unit')
   const clock=find('.seconds'),fraction=find('.fraction')
+  const exchange=find('.exchange'),splitTime=find('.split-time')
   const finish=find('.finish')
   const left=find('.left'),right=find('.right')
   const mini=find('.mini'),map=find('canvas'),preview=find('.preview')
@@ -148,13 +149,14 @@ export function createHUD(root,assist){
     node.dataset.state=state
     node.setAttribute('aria-label','Rider '+state+' on the '+side)
   }
-  return (race,history)=>{
+  return (race,history,targets=[])=>{
     if(current!==race){
       current=race
       markers=undefined
       previous=undefined
       sample=history??raceTiming(race)
       position.hidden=!!race.practice
+      exchange.hidden=splitTime.hidden=true
       text(total,'/ '+race.riders.length)
     }
     const info=sample()
@@ -165,6 +167,21 @@ export function createHUD(root,assist){
       if(target.dataset.number!==String(info.number))target.dataset.number=info.number
       text(gap,info.gap.toFixed(info.metres?1:3))
       text(unit,info.metres?'m':'s')
+      const battle=race.battle
+      exchange.hidden=!assist.timing||!battle||race.time-battle.time>2.4
+      if(!exchange.hidden){
+        const rider='#'+battle.number
+        text(exchange,battle.won?'Passed '+rider:rider+(battle.exchanges>1?' fought back':' passed you'))
+        exchange.classList.toggle('gain',battle.won)
+      }
+      const split=race.splits?.at(-1)
+      splitTime.hidden=!assist.timing||!split||race.time-split.at/1000>4
+      if(!splitTime.hidden){
+        const n=race.splits.length,delta=split.ms-targets[n-1]
+        const value=Number.isFinite(delta)?(delta>0?'+':'')+(delta/1000).toFixed(3)+' s':clockText(split.ms/1000)
+        text(splitTime,'S'+n+'  '+value)
+        splitTime.classList.toggle('gain',delta<0)
+      }
     }
     const time=clockText(race.time-(race.gateTime??0))
     text(clock,time.slice(0,-4))

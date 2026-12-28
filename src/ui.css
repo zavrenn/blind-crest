@@ -142,6 +142,19 @@ button{border:0;font:700 14px Arial;color:#fff;cursor:pointer;touch-action:none}
 }
 #record{color:#e0ff34;font-weight:700}
 #telemetry{color:#e7e7e8}
+#splits{
+  margin-top:.6em;display:flex;align-items:center;width:min(100%,24em);
+  font-size:clamp(14px,1.25vw,20px);background:#0b0e13bd;border-block:1px solid #ffffff2b
+}
+#splits output{flex:1;text-align:center;white-space:pre;font-variant-numeric:tabular-nums;font-size:.88em;font-weight:700}
+#splits button{width:2.1em;min-height:40px;background:transparent;color:#e0ff34;font-size:1.35em}
+#splits button:hover{background:#ffffff1a}
+@media(max-height:535px){
+  #splits{font-size:13px;margin-top:.22em}
+  #splits button{min-height:30px}
+  .finished #record,.finished #telemetry{display:inline;margin-right:1em}
+  .finished #result{overflow-y:auto;align-content:safe center;touch-action:pan-y}
+}
 body{
   --hud-top:max(3.5vh,12px,env(safe-area-inset-top));
   --hud-left:max(2.5vw,14px,env(safe-area-inset-left));
@@ -191,6 +204,14 @@ body[data-clean] :is(#hud,#coach){display:none}
 .clock::before,.clock .progress{position:absolute;left:0;bottom:0;height:max(2px,.14em);width:100%}
 .clock::before{content:"";background:#ffffff26}
 .clock .progress{background:var(--accent);transform-origin:left}
+.exchange,.split-time{
+  position:absolute;top:calc(100% + .35em);padding:.48em .82em;background:var(--panel);
+  white-space:pre;font-size:max(.85em,11px);font-weight:800;font-variant-numeric:tabular-nums;
+  border-radius:2px;transform:skewX(10deg);box-shadow:inset 0 1px #ffffff1a
+}
+.exchange{left:.45em}
+.split-time{right:-.48em}
+.exchange.gain,.split-time.gain{color:var(--accent)}
 .clock svg{width:1.22em;height:1.22em;align-self:flex-start;margin:.13em .58em 0 0;color:var(--accent)}
 .seconds{font-size:1.53em}
 .fraction{font-size:1.12em;margin-left:.06em;color:#ecf0f4}
@@ -416,6 +437,7 @@ body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
 }
 @media(max-width:549px){
   .nav{top:calc(var(--hud-top) + 4em)}
+  #hud:has(.exchange:not([hidden]),.split-time:not([hidden])) .nav{top:calc(var(--hud-top) + 5.8em)}
 }
 @media(max-width:359px){
   .nav{font-size:11px}

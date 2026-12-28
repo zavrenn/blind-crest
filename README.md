@@ -22,7 +22,11 @@ All ten races are open from the start. Each Sector combines two consecutive Spri
 | Northern Villages (6:15) | Ballaugh Bridge (3:00) | Ramsey Hairpin (3:20) |
 | Mountain Road (5:40) | Mountain Mile (2:30) | Creg-ny-Baa (3:15) |
 
-Your browser saves your selection and a personal best for each race.
+Your browser saves your selection, race bests and four split times per Sprint. After your first finish, each split shows the difference from your fastest time there in the same event. A negative time means you went faster.
+
+On the results screen, the splits open where you lost the most time. Use the arrows to compare splits, then choose **Practice** to ride the selected stretch with a flying start. **Best combined** adds up your quickest splits across completed runs.
+
+Watch the rider numbers. **27** likes to cut back for a stronger exit, **8** carries speed through sweepers and **64** defends the inside. A rider you’ve just passed may follow you into the slipstream and try to take the place back.
 
 <details>
 <summary>Controls, riding assists and replays</summary>
@@ -39,6 +43,8 @@ Your browser saves your selection and a personal best for each race.
 | Choose a practice section | M | X on the grid, LB in paused practice |
 | Retry practice | B | X |
 | Watch replay from results | V | LB |
+| Replay a duel when available | C | RB |
+| Review splits from results | ← / → | ← / → |
 | Jump to the last 600 m | Enter | A |
 | Leave replay | Esc | B |
 
@@ -50,7 +56,7 @@ Open **Assists** before a race or while paused (**RB** on gamepad) to choose whi
 - A longer white bar calls for harder braking.
 - One white chevron warns of a closing rider. Two lime chevrons mean a bike is alongside.
 
-Replays are available until you leave the results screen or start another ride.
+The duel replay starts before a clean pass and returns to the results after the exchange. Replays are available until you leave the results screen or start another ride.
 
 </details>
 
