@@ -4,6 +4,7 @@ import {newRace,standingStart,gridTo,referenceInput,rollOut,step,STEP} from '../
 import {grade,surfaceY,width,FINISH,BEND_EXIT} from '../src/track.js'
 import {feedback} from '../src/results.js'
 import {racingLine} from '../src/course/line.js'
+import {sprints} from '../src/events.js'
 
 const open={gas:1,brake:0,steer:0}
 function race(marker,watch){
@@ -340,6 +341,22 @@ test('a rival sets up a cutback behind a narrow entry only with an empty pocket'
     shifts.push(clear.line)
   }
   assert.ok(shifts[0]<shifts[1]&&shifts[0]<shifts[2])
+})
+
+test('a yielding rider leaves fairing clearance through a narrowing left under braking',()=>{
+  const r=standingStart(sprints[2]),p=r.player,b=r.rival
+  gridTo(r,0,1)
+  let alongside=false
+  while(!r.result&&p.s<20600&&r.time<20){
+    step(r,referenceInput(r,.93))
+    assert.equal(r.contacts,0)
+    if(p.s>20410&&Math.abs(b.s-p.s)<.65){
+      assert.ok(p.x-b.x>.78)
+      alongside=true
+    }
+    assert.ok(Math.abs(b.x)<width(b.s))
+  }
+  assert.ok(alongside&&p.s>=20600&&p.s>b.s)
 })
 
 test('a momentary overlap or a touch does not earn a pass',()=>{

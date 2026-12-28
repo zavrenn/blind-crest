@@ -695,7 +695,7 @@ const passingMargin=.46
 function roadRoom(b,centre){
   const s=b.s
   let inner=Infinity,outer=-Infinity,insideLeft=Infinity,insideRight=Infinity
-  let clearRun=true
+  let clearRun=true,nearLeft,nearRight
   for(let j=0;j<=6;j++){
     const u=s+j*.31*b.v
     // A crest can remove the steering load for both riders. Reserve
@@ -713,9 +713,10 @@ function roadRoom(b,centre){
     if(j<=4){
       inner=Math.min(inner,right)
       outer=Math.max(outer,left)
+      if(j===2){nearLeft=outer;nearRight=inner}
     }
   }
-  return {inner,outer,insideLeft,insideRight,clearRun}
+  return {inner,outer,nearLeft,nearRight,insideLeft,insideRight,clearRun}
 }
 
 // Read a common snapshot before anyone accelerates or steers. The
@@ -727,7 +728,7 @@ function plan(b,race,dt) {
   if(race.elapsed>b.duelUntil)b.opponent=-1
   const style=styles[b.number],s=b.s
   const centre=racingLine(s),unload=crestRisk(s,b.v)
-  const {inner,outer,insideLeft,insideRight,clearRun}=roadRoom(b,centre)
+  const {inner,outer,nearLeft,nearRight,insideLeft,insideRight,clearRun}=roadRoom(b,centre)
   // No. 8 carries the most speed through sweepers. No. 27 sets up
   // wide to drive out. A rider defending the inside brakes later.
   const speed=pace(s),c=corners[cornerIndex(s)]
@@ -752,7 +753,7 @@ function plan(b,race,dt) {
     +switchback(b,field,c,style,unload)
   const distance=s-(race.event?.from??0)
   let offset=path+(grid-path)*smooth(197,31,distance)
-  let reserve=0
+  let reserve=0,yieldLeft=0,yieldRight=0
   // Check over the shoulder before crossing back towards the crown.
   // Hold the current side for a closing rider on the exit straight.
   for(const o of field){
@@ -850,6 +851,15 @@ function plan(b,race,dt) {
       nearest=committed?-1:Math.abs(gap)
     }
     const space=clamp(style.space+.235+.68*side*lean,1.19,1.84)+.41*unload+.39*hazard
+    // If braking will drop us behind before the apex, leave the
+    // other bike room until it clears. The next two kerb samples
+    // still limit the extra space on the inside.
+    if(overlap&&closing<0&&b.brake>.1){
+      const clear=smooth(1.52,.83,(2.05-gap)/-closing)
+      const room=clear*smooth(1.34,.78,side*(dx+.38*(b.vx-o.vx)))
+      if(side<0)yieldLeft=Math.max(yieldLeft,room)
+      else yieldRight=Math.max(yieldRight,room)
+    }
     // A trailing front wheel is not a completed pass. If the inside
     // lane pinches off at the apex, yield before the leader tips in.
     if(gap<5&&gap> -1.55&&closing<3.2&&(gap>-.65||side*b.lean<.52)){
@@ -887,8 +897,8 @@ function plan(b,race,dt) {
   b.passTarget=passTarget
   // Use the road margin to hold a lane, without relaxing rider clearance.
   if(overlapping)reserve=1
-  const min=outer-reserve*(passingMargin+.1*smooth(.45,.73,-b.lean))
-  const max=inner+reserve*(passingMargin+.1*smooth(.45,.73,b.lean))
+  const min=outer-yieldLeft*Math.min(.45,outer-nearLeft)-reserve*(passingMargin+.1*smooth(.45,.73,-b.lean))
+  const max=inner+yieldRight*Math.min(.45,nearRight-inner)+reserve*(passingMargin+.1*smooth(.45,.73,b.lean))
   left=Math.max(min,left)
   right=Math.min(max,right)
   if(left>right){if(!overlapping)throttle=0;offset=(left+right)*.5}
