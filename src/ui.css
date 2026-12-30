@@ -66,11 +66,13 @@ body:not(.preparing) .loading-grid,.preparing .event-meta .field{display:none}
 #launch:hover,#next:hover{background:#efff90}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #intro footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:1em;border-top:1px solid #ffffff38;padding-top:2vh}
-.credits{font:clamp(10px,.69vw,15px) Arial;color:#c0cad6}
-.credits a{color:inherit;text-decoration:none}
-.credits a:hover,.credits a:focus-visible{text-decoration:underline}
+.credits{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35em 1.5em;font:clamp(10px,.69vw,15px) Arial;color:#c0cad6}
+.credits .byline{font-size:1.15em;color:#fff}
+:is(.credits,.byline) a{color:inherit;text-decoration:none;white-space:nowrap}
+.byline a{color:#e0ff34;font-weight:bold}
+:is(.credits,.byline) a:is(:hover,:focus-visible){text-decoration:underline}
 .keys,.keys>*{display:flex;align-items:center;gap:.55em}
-.keys{font-size:clamp(12px,1.05vw,17px);gap:1.45em;font-weight:600;text-shadow:0 1px 4px #000}
+.keys{font-size:clamp(12px,1.05vw,17px);gap:1.45em;font-weight:600;text-shadow:0 1px 4px #000;white-space:nowrap}
 kbd,.throttle b{font-family:inherit;display:inline-grid;place-items:center;font-weight:bold;font-size:.92em;min-width:1.85em;height:1.82em;border:1px solid #ffffff87;border-radius:4px;background:#080b108c}
 kbd+kbd{margin-left:-.32em}
 #countdown{position:fixed;inset:0;pointer-events:none}
@@ -535,7 +537,7 @@ body.play #replay:not([hidden])~:is(#touch,#pause){display:none}
   #launch{padding-block:.8em;font-size:clamp(16px,3vw,23px)}
   #intro footer{justify-content:center;padding:0;border:0}
   .keys{display:none}
-  .credits{font-size:clamp(9px,2vw,12px)}
+  .credits{justify-content:center;font-size:clamp(9px,2vw,12px)}
 }
 @media(max-width:500px) and (orientation:portrait){
   .location{display:none}

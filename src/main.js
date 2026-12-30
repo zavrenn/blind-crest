@@ -481,7 +481,7 @@ addEventListener('gamepadconnected',e=>{
 addEventListener('keydown',e=>{
   if(assists.open||sections.open)return
   const go=e.code==='Enter'||e.code==='Space'
-  if(go&&e.target instanceof HTMLButtonElement)return
+  if(go&&(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement))return
   if(e.code in keyMap||go)e.preventDefault()
   if(e.repeat)return
   // The development review already uses lowercase h for its measurements.
