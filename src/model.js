@@ -10,23 +10,15 @@ export const group=(parent,p=[0,0,0])=>{
   return g
 }
 
-// The sea and the sky share one projection. Cloud fields compress
-// towards the far horizon where they catch light on the wave faces.
-export const skyDir=new T.Vector3(-.397,1,.895).normalize()
-const skySpan=3.054
-const alignSun=Math.atan2(skyDir.x,-skyDir.z)-2*Math.atan(Math.tan(Math.PI*(1.0412-.59497))/skySpan)
+// Keep the solar disc in the HDR panorama, its reflection on the sea
+// and the directional shadows on the same bearing and elevation.
+const sunBearing=114*Math.PI/180
+const sunHeight=47.86*Math.PI/180
+export const skyDir=new T.Vector3(Math.cos(sunBearing),Math.tan(sunHeight),Math.sin(sunBearing)).normalize()
 export const skyProjection=`
   vec2 skyUv(vec3 d){
-    // A single turn of the panorama. Open out the cumulus ahead while
-    // keeping the bright part of the source over the sun.
-    float halfAngle=.5*(atan(d.x,-d.z)-(${alignSun.toFixed(5)}));
-    float longitude=-2.*atan(${skySpan}*sin(halfAngle),cos(halfAngle));
-    float altitude=asin(clamp(d.y,0.,1.));
-    // Triple the angle in Mercator space so the sky opens up
-    // vertically as well as horizontally without stretching the clouds.
-    float t=tan(min(altitude,1.57));
-    float scaled=atan(t*(3.+4.*t*t))+.028*sin(altitude*8.12)*exp(-altitude*2.8);
-    return vec2(longitude*.159155+.0412,(scaled+.046*cos(altitude))*.31831+.5);
+    float u=atan(d.z,d.x)*.15915494+${(.59497-sunBearing/TAU).toFixed(7)};
+    return vec2(u,.5+asin(clamp(d.y,0.,1.))*.31830989);
   }`
 export const shutter=1/408
 export const shutterPath={value:new T.Vector3()}

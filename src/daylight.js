@@ -73,7 +73,8 @@ export function survey(renderer,sky){
           vec2 at=sin(p.xz/853.)*853.+490.*sunSlope;
           vec3 ray=normalize(vec3(at.x,490.,at.y));
           vec3 cloud=texture2D(sky,skyUv(ray)).rgb;
-          float density=smoothstep(.48,.89,cloud.r/max(.001,cloud.b));
+          // The sun itself is white and much brighter than the cloud tops.
+          float density=smoothstep(.43,.79,cloud.r/max(.001,cloud.b))*(1.-smoothstep(1.25,3.25,cloud.g));
           gl_FragColor=vec4(p.y,density,0.,1.);
         }`
     }))

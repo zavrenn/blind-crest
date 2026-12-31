@@ -146,58 +146,25 @@ export function cameraRig(canvas,maps) {
   scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{sky:{value:maps.sky},lightPos:{value:skyDir}},
+    uniforms:{sky:{value:maps.sky}},
     vertexShader:`varying vec3 ray;
       void main(){
         ray=position;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         gl_Position.z=gl_Position.w;
       }`,
-    fragmentShader:`varying vec3 ray;uniform sampler2D sky;uniform vec3 lightPos;
+    fragmentShader:`varying vec3 ray;uniform sampler2D sky;
       ${skyProjection}
       void main(){
         vec3 d=normalize(ray);
         vec2 uv=skyUv(d);
-        // Centre the bright part of the original panorama on the light.
-        uv.y-=.046*smoothstep(.72,.96,dot(d,lightPos))*smoothstep(.08,.44,d.y);
-        vec3 raw=texture2D(sky,uv).rgb;
-        vec2 pixel=1./vec2(textureSize(sky,0));
-        vec2 q=pixel*vec2(1.,-1.);
-        vec3 soft=.25*(texture2D(sky,uv+pixel).rgb+texture2D(sky,uv-pixel).rgb+
-          texture2D(sky,uv+q).rgb+texture2D(sky,uv-q).rgb);
-        // Haze scatters the light of low cloud banks over a wider angle.
-        vec2 span=pixel*vec2(5.7,3.2);
-        vec3 bank=.25*(texture2D(sky,uv+span).rgb+texture2D(sky,uv-span).rgb+
-          texture2D(sky,uv+span*vec2(-1.,1.)).rgb+texture2D(sky,uv-span*vec2(-1.,1.)).rgb);
-        vec3 cloud=mix(max(vec3(0.),mix(raw,soft,-.141)),bank,.57*(1.-smoothstep(.019,.082,d.y)));
-        cloud*=2.61/max(2.61,max(max(cloud.r,cloud.g),cloud.b));
-        // The cirrus must wrap after a full turn of the panorama.
-        // Shear the strands periodically to keep both edges continuous.
-        vec2 high=vec2(uv.x+.2485,uv.y*1.471-.417)
-          +vec2(.048,-.0283)*sin(6.2831853*uv.x);
-        high.y+=.015*sin(25.132741*high.x+1.5*high.y-.48)+.003*sin(26.*high.y);
-        float cirrus=smoothstep(.237,.853,texture2D(sky,high).g)*smoothstep(.042,.168,d.y)*(1.-smoothstep(.732,.851,high.y));
-        float lum=dot(cloud,vec3(.24,.71,.05));
-        float mist=mix(.127,.0,smoothstep(.0,.273,d.y));
-        float height=smoothstep(.018,.089,d.y);
-        float white=smoothstep(.292,.774,lum);
-        // Light scattered through the longest paths near the sea softens
-        // the underside of far cloud banks before the highlights clip.
-        cloud*=mix(.763,1.,height);
-        white*=mix(.437,.988,height);
-        vec3 c=cloud*vec3(.904,1.48,1.823)+white*vec3(.817,.614,.414);
-        c=mix(c,vec3(.752,.829,1.175),cirrus*.079*(1.-white));
-        vec3 skyColor=mix(c,vec3(.581,.866,1.247),mist+.019);
-        float nearSun=clamp(dot(d,lightPos),0.,1.);
-        vec3 halo=vec3(1.,.928,.791)*(.28*pow(nearSun,9.)+.707*pow(nearSun,72.)+3.48*pow(nearSun,644.));
-        vec3 blue=vec3(.024,.047,.086)*smoothstep(-.09,.19,d.y)*(1.-white);
-        gl_FragColor=vec4(mix(vec3(.711,.841,1.161),skyColor+blue+halo,smoothstep(-.006,.027,d.y)),1.);
-        float glare=pow(nearSun,10.);
-        // Keep the shape of the cloud bank in the light behind the jump.
-        // The bright solar core is small enough to disappear behind the rider.
-        float rolloff=mix(.59,.932,smoothstep(0.,.16,d.y));
-        gl_FragColor.rgb*=vec3(1.06,1.,.9)*(1.-rolloff*smoothstep(.645,.997,nearSun));
-        gl_FragColor.rgb+=vec3(1.,.61,.245)*(.034*glare+.38*pow(nearSun,199.)+23.*pow(nearSun,28000.));
+        vec3 cloud=texture2D(sky,uv).rgb;
+        // Keep the small disc bright enough for glare, without passing
+        // the full solar radiance into half-float reflection filters.
+        cloud*=24./max(24.,max(max(cloud.r,cloud.g),cloud.b));
+        float white=smoothstep(.39,.83,cloud.r/max(.02,cloud.b));
+        vec3 c=cloud*mix(vec3(.89,1.48,1.4),vec3(1.18,1.16,1.13),white);
+        gl_FragColor=vec4(mix(vec3(.42,.56,.76),c,smoothstep(-.013,.089,d.y)),1.);
       }`
   }))
   // Let the opaque scenery reject covered sky pixels in the helmet
