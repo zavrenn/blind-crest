@@ -98,6 +98,63 @@ export function signPaint(){
     ctx.font='bold 55px Georgia, serif'
     for(const [i,label] of ['Ginger','Hall','Hotel'].entries())ctx.fillText(label,2144+i*161,759,149)
     ctx.restore()
+    // Level crossing warning panel and the booking office on the A18.
+    ctx.save()
+    ctx.translate(2064,822)
+    ctx.fillStyle='#efaa31'
+    ctx.fillRect(0,0,184,171)
+    ctx.beginPath()
+    ctx.moveTo(92,17)
+    ctx.lineTo(170,151)
+    ctx.lineTo(14,151)
+    ctx.closePath()
+    ctx.lineJoin='round'
+    ctx.lineWidth=12
+    ctx.strokeStyle='#bd2719'
+    ctx.fillStyle='#f7f6f0'
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle='#161819'
+    ctx.fillRect(53,113,74,7)
+    ctx.fillRect(57,93,16,23)
+    ctx.fillRect(72,103,28,15)
+    ctx.fillRect(98,80,19,36)
+    ctx.fillRect(94,78,27,6)
+    for(const [x,y,r] of [[65,86,5],[75,75,7],[80,61,7],[87,48,5],[66,128,7],[89,128,7],[111,128,7]]){
+      ctx.beginPath()
+      ctx.arc(x,y,r,0,TAU)
+      ctx.fill()
+    }
+    ctx.fillStyle='#fbfaf3'
+    ctx.fillRect(102,85,10,13)
+    ctx.fillRect(0,172,184,276)
+    ctx.strokeStyle=ctx.fillStyle='#171719'
+    ctx.lineWidth=5
+    ctx.strokeRect(4,176,176,268)
+    ctx.beginPath()
+    ctx.roundRect(68,191,48,117,23)
+    ctx.fill()
+    for(const [y,paint] of [[216,'#c43125'],[250,'#cc8a22'],[284,'#393a36']]){
+      ctx.fillStyle=paint
+      ctx.beginPath()
+      ctx.arc(92,y,14,0,TAU)
+      ctx.fill()
+    }
+    ctx.fillStyle='#111416'
+    ctx.font='bold 30px Arial'
+    ctx.fillText('STOP',92,335)
+    ctx.font='bold 23px Arial'
+    for(const [i,t] of ['when','lights','show'].entries())ctx.fillText(t,92,365+27*i)
+    ctx.fillStyle='#ece4bc'
+    ctx.fillRect(211,0,263,193)
+    ctx.fillStyle='#832e28'
+    ctx.font='bold 19px Georgia, serif'
+    ctx.fillText('SNAEFELL MOUNTAIN',343,26,245)
+    ctx.fillText('RAILWAY',343,53)
+    ctx.fillStyle='#382321'
+    ctx.font='bold 27px Georgia, serif'
+    for(const [i,t] of ['BUNGALOW','STATION','BOOKING OFFICE'].entries())ctx.fillText(t,343,89+34*i,238)
+    ctx.restore()
     // Paint directly onto the exposed stone at Kella Mill.
     ctx.fillStyle='#20212a'
     ctx.font='67px Arial'
@@ -1602,8 +1659,8 @@ export function raven({trim,lime:plaster,window,sign,pads,roof},site,a,length,de
 }
 
 // Open-fronted shelters inset into the village boundary walls.
-export function stoneShelter({trim,lime:plaster,roof},s,x){
-  const a=heading(s),[u,y,z]=point(s,x),c=Math.cos(a),sn=Math.sin(a)
+export function stoneShelter({trim,lime:plaster,roof},s,x,base=point(s,x)){
+  const a=heading(s),[u,y,z]=base,c=Math.cos(a),sn=Math.sin(a)
   const yellow=color(0xffe2a8).multiplyScalar(1.6)
   const side=Math.sign(x)
   const p=(t,h,d)=>[u+side*d*c+t*sn,y+h,z+side*d*sn-t*c]

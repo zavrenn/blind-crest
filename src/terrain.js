@@ -2,8 +2,8 @@ import * as T from 'three'
 import {fieldRows,fieldGeometry} from './pasture.js'
 import {grid} from './geometry.js'
 import {ocean} from './coast.js'
-import {point,width,station,urban,paved,mountain,junctionClearance} from './track.js'
-import {LENGTH,position,roadCoordinates} from './course/survey.js'
+import {point,width,station,urban,paved,mountain,junctionClearance,tramway,elevation} from './track.js'
+import {LENGTH,position,roadCoordinates,bankReach} from './course/survey.js'
 import {mix,smooth} from './math.js'
 
 // Copernicus heights in decimetres on a 32 m east/south grid.
@@ -142,6 +142,10 @@ function bankHeight(s,x,d){
   return -.047+natural
 }
 
+// The two rails in each pair sit level across the ballast. Both
+// approaches meet the road flush at the edges of the crossing.
+export const railHeight=x=>elevation(49753.66)-.101+(x<0?-.034:.019)*Math.max(0,Math.abs(x)-4)
+
 // Sample the same transition for the banks and the buildings on them.
 // Nearby doorsteps follow the road. Hillside plots follow the height map.
 export function landPoint(heights,s,x,clearance){
@@ -165,7 +169,41 @@ export function landPoint(heights,s,x,clearance){
     const rise=(target-terrainHeight(heights,east,south))*smooth(start,start+6+19*yard,d)
     p[1]+=rise+smooth(start,90,d)*(target-p[1]-rise)
   }
+  if(x>0&&s>49772&&s<49821&&d>0){
+    const edge=clearance??junctionClearance(s,1,d)
+    const level=point(s,x)[1]-.012+.16*smooth(.3,8,d)
+    p[1]=mix(p[1],level,smooth(3,.06,edge)*smooth(23,16,d))
+  }
+  if(s>49701&&s<49783&&d>0){
+    const bed=smooth(7.4,2.76,Math.abs(s-tramway(x)))*smooth(.12,1.1,d)*smooth(86,71,d)
+    p[1]=mix(p[1],railHeight(x)-.135,bed)
+  }
   return p
+}
+
+// The verges use closely spaced strips near the road and wider ones
+// further out. Squeeze only the outer bands around a hairpin.
+export const bankStrips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
+export const bankScale=(s,side,w)=>(Math.min(90,bankReach(s,side)-w)-2.4)/(90-2.4)
+export const bankOffset=(d,scale)=>d<=2.4?d:2.4+(d-2.4)*scale
+
+// A person stands on the rendered slope between samples. Evaluating the
+// underlying height field again can put their feet above a wide strip.
+export function bankPoint(heights,s,x){
+  const w=width(s),d=Math.abs(x)-w,side=Math.sign(x)
+  const scale=bankScale(s,side,w)
+  let a=0
+  for(let i=1;i<bankStrips.length;i++){
+    const b=bankOffset(bankStrips[i],scale)
+    if(d>=a&&d<=b){
+      const here=point(s,x)
+      const y=t=>landPoint(heights,s,side*(w+t))[1]
+      here[1]=mix(y(a),y(b),(d-a)/(b-a))
+      return here
+    }
+    a=b
+  }
+  return landPoint(heights,s,x)
 }
 
 // Group nearby road samples by terrain cell. Keep both arms of a

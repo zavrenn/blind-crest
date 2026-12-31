@@ -15,6 +15,7 @@ import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 import {sprints} from '../src/events.js'
 import {chequeredFlag} from '../src/spectators.js'
+import {railPoint} from '../src/railway.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
@@ -396,6 +397,29 @@ test('the St Ninian’s bridge clears the road and both stairways reach the deck
     }
     for(let i=3;i<=20;i++)assert.ok(steps.has(i),`gap at ${i/4} m on side ${side}`)
   }
+})
+
+test('the Snaefell lines keep their gauge on the curves and cross the A18 flush',()=>{
+  for(const side of [-1,1])for(let d=4;d<74;d+=2){
+    const x=d*side
+    const [u,,v]=railPoint(x-.25),[a,,b]=railPoint(x+.25)
+    for(const centre of [-1.63,1.63]){
+      const [l,,r]=railPoint(x,centre-.565),[w,,h]=railPoint(x,centre+.565)
+      // Measure between the inner edges of the 63 mm rail heads.
+      const span=Math.abs((w-l)*(b-v)-(h-r)*(a-u))/Math.hypot(a-u,b-v)
+      assert.ok(Math.abs(span-.063-1.067)<.002)
+    }
+  }
+  const {meshes}=transfer(49680)
+  const trim=meshes.find(m=>m.name==='trim').attributes.find(([k])=>k==='position')[1]
+  const wires=new Set()
+  for(let i=0;i<trim.length;i+=3){
+    const [s,x]=roadCoordinates(49754,trim[i],trim[i+2])
+    if(Math.abs(s-49754)>11||Math.abs(x)>width(s))continue
+    assert.ok(trim[i+1]-point(s,x)[1]>5)
+    wires.add(Math.round(s))
+  }
+  assert.ok(wires.has(49752)&&wires.has(49755))
 })
 
 test('the Bungalow spans the whole road with spectators on both stairs',()=>{

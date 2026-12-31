@@ -186,6 +186,13 @@ const approaches=junctionsBySide.map((roads,i)=>{
   return bins
 })
 
+// Midway between the two Snaefell tracks, including the bends either
+// side of the crossing. Positive x leads to the summit platform.
+export function tramway(x){
+  const bend=clamp(x-11,0,20)
+  return 49753.66-.174*x-.00534*Math.max(0,-31-x)**2-.0067*bend*bend-.268*Math.max(0,x-31)
+}
+
 export function junctionClearance(s,side,d){
   // The yard widens behind the entrance and reaches the rear workshop.
   let yard=4
@@ -197,6 +204,20 @@ export function junctionClearance(s,side,d){
   if(side>0&&s>34260&&s<34409){
     const front=Math.min(14+Math.max(0,s-34357),23,14+Math.max(0,34393-s))
     yard=Math.max(34263-s,s-34406,front-d,d-33)
+  }
+  if(s>49701&&s<49783){
+    const x=side*(d+width(s))
+    yard=Math.max(Math.abs(s-tramway(x))-3.17,d-75)
+    // The service road continues behind the grass verge into the station car park.
+    if(side>0)yard=Math.min(yard,Math.max(49701-s,s-49754,3.25-d,d-13.22))
+  }
+  // Sulby Glen Road sweeps back along the parking area. The flare
+  // includes the hatched island on the near side of the junction.
+  if(side>0&&s>49738&&s<49824){
+    const skew=s+.105*d+.0052*Math.max(0,d-10)**2
+    const flare=Math.max(0,1-d/7.58)
+    const road=Math.max(49801.57-22.6*flare-skew,skew-49809.69-4.31*flare,d-64)
+    yard=Math.min(yard,road)
   }
   if(d>22)return Math.min(4,yard)
   const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]

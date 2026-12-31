@@ -641,7 +641,7 @@ export function stockFence(trim,from,to,heights){
   for(const side of [-1,1]){
     const walls=boundaries(side).filter(([a,b])=>a<to+6&&b>from-6)
     function post(s){
-      if(!mountain(s)||s>49828&&s<49854||Math.sin(s*.009+side*1.7)+.57*Math.cos(.022*s)<.14)return
+      if(!mountain(s)||s>49640&&s<49854||Math.sin(s*.009+side*1.7)+.57*Math.cos(.022*s)<.14)return
       const d=4.87+1.34*Math.cos(.043*s+side)+.68*Math.sin(.087*s)
       const x=side*(width(s)+d)
       if(bankReach(s,side)<Math.abs(x)+1||junctionClearance(s,side,d)<4||
@@ -679,7 +679,7 @@ export function guidePosts(trim,from,to,heights){
     const walls=boundaries(side).filter(([a,b])=>a<to+3&&b>from-3)
     for(let s=Math.ceil(from/16)*16;s<to;s+=16){
       const d=1.23+.06*Math.sin(s)
-      if(!mountain(s)||paved(s,side)||junctionClearance(s,side,d)<4||
+      if(!mountain(s)||s>49660&&s<49776||paved(s,side)||junctionClearance(s,side,d)<4||
         walls.some(([a,b])=>s>a-3&&s<b+3))continue
       const w=width(s),x=side*(w+d)
       const [east,y,south]=landPoint(heights,s,x)

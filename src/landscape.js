@@ -4,8 +4,7 @@ import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
 import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,wooded,junctionClearance} from './track.js'
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
-import {bankReach} from './course/survey.js'
-import {landPoint,fieldColours} from './terrain.js'
+import {landPoint,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
 
 function asphalt(maps) {
   const [[first,a],[second,b],[last,c]]=resurfaced
@@ -357,12 +356,27 @@ function asphalt(maps) {
       if(x>0.&&(y>26072.&&y<26212.||y>26497.&&y<26565.||y>29908.&&y<30002.||y>30336.&&y<30548.||y>31052.&&y<31233.||y>31338.&&y<31404.||y>31542.&&y<31637.||y>31686.&&y<31725.||y>31778.&&y<31808.))whiteEdge=1.;
       if(y>=32951.&&y<34412.)whiteEdge=x>0.&&(y<33234.||y>33377.&&y<33448.||y>34141.&&y<34183.||y>34202.&&y<34232.||y>34285.&&y<34337.)?1.:0.;
       if(x>0.&&y>=27640.&&y<=27714.)whiteEdge=1.;
+      if(y>49799.1&&y<49811.4&&x>0.)whiteEdge=0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
       // Double white lines over the crests at Crosby and Cronk-y-Voddy.
       if(y>=7880.&&y<8350.||y>=17542.&&y<17882.){
         float pair=abs(lane-.146)+erosion;
         paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
+      }
+      // Flush rail heads at the Bungalow. The stop bars and solid
+      // centre lines survive on both sides of the diagonal cut.
+      if(y>49737.&&y<49770.){
+        float cut=(y-49753.66+.174*x)*.985;
+        float steel=abs(abs(abs(cut)-1.63)-.565);
+        float footprint=min(.31,.54*fwidth(cut));
+        float seam=1.-smoothstep(.056-footprint,.103+footprint,steel);
+        float head=1.-smoothstep(.02-footprint,.029+footprint,steel);
+        base=base*(1.-.53*seam)+vec3(.089,.088,.082)*head/(1.+8.*footprint);
+        float pair=1.-smoothstep(.038-dx,.054+dx,abs(lane-.096)+.5*erosion);
+        float stop=1.-smoothstep(.067-footprint,.119+footprint,abs(cut-9.2*sign(x)));
+        paint=max(max(pair,stop*step(.21,edgeDistance)),stripe*shoulderPaint);
+        paint*=1.-.87*head;
       }
       // Only the left line is continuous through the right at Bishopscourt.
       if(y>=25400.&&y<25664.){
@@ -585,17 +599,14 @@ const turfShader=`
 
 function roadside(section,heights,side,from,to){
   const land=new Batch(),blend=[]
-  const strips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
+  const strips=bankStrips
   for(let s=from;s<=to;s+=.5){
     const row=[],w=width(s)
-    // Keep the verge full size. Bring the outer strips together where
-    // the inside banks meet and tuck the final strip under the join.
-    const span=Math.min(90,bankReach(s,side)-w)
-    const scale=(span-2.4)/(90-2.4)
+    const scale=bankScale(s,side,w)
     const country=!urban(s),trees=wooded(s,side)
     for(let i=0;i<strips.length;i++){
       const k=side<0?strips.length-1-i:i,d=strips[k]
-      const lateral=d<=2.4?d:2.4+(d-2.4)*scale
+      const lateral=bankOffset(d,scale)
       const x=side*(lateral+w)
       const edge=junctionClearance(s,side,lateral)
       const p=landPoint(heights,s,x,edge)

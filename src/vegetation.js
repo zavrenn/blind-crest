@@ -819,9 +819,9 @@ export function planting(section,from,to,heights){
     // their own seed so this fringe cannot relocate a tree or a gateway.
     const verge=rng(32911+from*53+side)
     if(mountain(from)||mountain(to))for(let s=from+verge()*.31;s<to;s+=.19+.32*verge()){
-      if(!mountain(s)||paved(s,side)||!clear(s,1.4,.8))continue
+      if(!mountain(s)||paved(s,side))continue
       const d=.53+verge()*1.13
-      if(d+.4>bankReach(s,side)-width(s))continue
+      if(!clear(s,d,1.4)||d+.4>bankReach(s,side)-width(s))continue
       const patch=.5+.27*Math.sin(s*.53+side)+.23*Math.cos(s*.154+1.8*d)
       const h=.191+(.087+.249*patch)*(d-.29)
       const tip=green.clone().lerp(gold,.04+.11*patch)
@@ -835,7 +835,7 @@ export function planting(section,from,to,heights){
       const reach=bankReach(s,side)-width(s)
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
-      if(!clear(s,d))continue
+      if(!clear(s,d,mountain(s)?1.6:.5))continue
       if(side>0&&s>=33250&&s<33273&&d<3.9)continue
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
@@ -852,7 +852,7 @@ export function planting(section,from,to,heights){
       clump(grass,root,.84+rand()*.78,(.53+.48*rand())*growth,tint,4,slope,upland?.42-.39*wind:1)
       if(upland){
         const offset=4.1+rand()*Math.min(34,reach-4.1)
-        if(reach<5||!clear(s,offset,1.2)||s>49820&&s<49858&&offset<18)continue
+        if(reach<5||!clear(s,offset,1.2)||s>49658&&s<49858&&offset<19)continue
         const p=field(s,offset,-.136)
         // Sheltered thickets give way to short, dry growth. Carry the
         // change across section boundaries in the bank coordinates.

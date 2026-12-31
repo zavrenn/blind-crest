@@ -1,8 +1,9 @@
 import {color} from './geometry.js'
-import {heading,point,mix} from './track.js'
+import {heading,point,width,mix} from './track.js'
 import {roadCoordinates} from './course/survey.js'
-import {landPoint} from './terrain.js'
+import {bankPoint} from './terrain.js'
 import {group} from './spectators.js'
+import {railway,warning} from './railway.js'
 
 const steel=color(0x4a535a),dark=color(0x25292f),galvanised=color(0x939495)
 const blue=color(0x193670),white=color(0xe6e5df),red=color(0xbe4636)
@@ -17,7 +18,7 @@ function enclosure(trim,heights,line){
     const n=Math.ceil(Math.hypot(s-u,x-r)/2.25)
     const theta=heading(s)+Math.atan2(r-x,u-s)
     for(let i=j===1?0:1;i<=n;i++){
-      const [a,y,b]=landPoint(heights,mix(s,u,i/n),mix(x,r,i/n))
+      const [a,y,b]=bankPoint(heights,mix(s,u,i/n),mix(x,r,i/n))
       const at=h=>[a,y+h,b]
       trim.box(at(-.25),.104,1.28,.098,theta,wood,shadow)
       if(prev){
@@ -42,7 +43,7 @@ function footbridge(section,batch,heights,s){
   const p=(x,h,t=0)=>[east+x*c+t*sn,y+h,south+x*sn-t*c]
   const base=(x,t)=>{
     const [u,,v]=p(x,0,t)
-    return landPoint(heights,...roadCoordinates(s,u,v))[1]-y
+    return bankPoint(heights,...roadCoordinates(s,u,v))[1]-y
   }
   const box=(x,h,t,w,b,d,tint=steel,foot=tint)=>trim.box(p(x,h,t),w,b,d,a,tint,foot)
   const beam=(l,r,size,tint=steel)=>trim.line(p(...l),p(...r),size,tint,size,5)
@@ -145,7 +146,27 @@ function footbridge(section,batch,heights,s){
   }
 }
 
+// Short painted concrete units on the inside of the mountain bends.
+function racingKerb(trim,from,to,start,end,side){
+  const pitch=.914
+  const p=(s,d,h)=>point(s,side*(width(s)+d),h)
+  for(let j=Math.max(0,Math.ceil((from-start)/pitch));start+j*pitch<Math.min(to,end);j++){
+    const s=start+j*pitch,t=Math.min(end,s+pitch)-.007
+    const paint=color(j%2?0x27282b:0xe7e6de).multiplyScalar(.914+.11*Math.sin(s*6.83))
+    const base=color(0x403d35)
+    const h=.126+.006*Math.cos(s*1.61)
+    const profile=[[.029,-.123],[.042,h-.023],[.061,h],[.231,h],[.245,-.14]]
+    const row=u=>profile.map(([x,y])=>p(u,x,y))
+    const l=row(s),r=row(t)
+    for(let i=1;i<profile.length;i++)trim.quad(l[i-1],r[i-1],r[i],l[i],paint,1,1,0,0,i===1?base:paint)
+    for(const q of [l,r])trim.quad(q[0],q[1],q[3],q[4],paint,1,1,0,0,base)
+  }
+}
+
 export function mountainFeatures(section,batch,from,to,heights){
   const bridge=49849.8
+  if(from<49746&&to>49667)racingKerb(batch.trim,from,to,49667,49746,-1)
+  if(from<=49681.5&&49681.5<to)warning(batch,heights)
+  if(from<=49753.66&&49753.66<to)railway(section,batch,heights)
   if(from<=bridge&&bridge<to)footbridge(section,batch,heights,bridge)
 }

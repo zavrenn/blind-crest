@@ -33,7 +33,7 @@ The terrain grid starts 15,360 m west and 22,528 m north of the Grandstand. Rows
 
 ## Sources and licences
 
-Road geometry, buildings, junctions, vegetation, field boundaries and land cover © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Adapted from the [Geofabrik Isle of Man extract](https://download.geofabrik.de/europe/isle-of-man.html) and distributed under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+Road geometry, buildings, junctions, railway alignment, vegetation, field boundaries and land cover © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Adapted from the [Geofabrik Isle of Man extract](https://download.geofabrik.de/europe/isle-of-man.html) and distributed under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Vegetation is resampled from [ESA WorldCover Sentinel-2 annual composites](https://registry.opendata.aws/esa-worldcover-vito-composites/), [Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221), tile N54W005. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The vegetation layer is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

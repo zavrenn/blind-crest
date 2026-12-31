@@ -1214,7 +1214,7 @@ function ballaughGate(batch){
   }
 }
 
-function street(batch,side,from,to,skew){
+function street(batch,side,from,to,skew,heights){
   const s=(from+to)/2,half=(to-from)/2
   if(side<0&&s>34268&&s<34271){
     // Protective sleeves either side of the closure on the B14.
@@ -1272,6 +1272,44 @@ function street(batch,side,from,to,skew){
     trim.line(p(3.95,1.81,-.18),p(3.95,1.81,2.37),.054,iron)
     sign.quad(face(-.413,1.699),face(.413,1.699),face(.413,2.525),face(-.413,2.525),white,
       104/2048,104/2048,1544/2048,1272/2048)
+    return
+  }
+  if(side>0&&s>49800&&s<49810){
+    // The long painted island divides the Bungalow turn-off from
+    // through traffic before the double give-way lines on the A14.
+    const q=(u,d)=>{
+      const t=s+u+d*skew
+      const point=landPoint(heights,t,width(t)+d)
+      point[1]+=.014
+      return point
+    }
+    const line=(u,d,v,e,w)=>{
+      const l=Math.hypot(u-v,d-e),x=w*(e-d)/l,y=w*(u-v)/l
+      const n=Math.ceil(l/.72)
+      let left=q(u-x,d-y),right=q(u+x,d+y)
+      for(let i=1;i<=n;i++){
+        const t=mix(u,v,i/n),k=mix(d,e,i/n)
+        const a=q(t-x,k-y),b=q(t+x,k+y)
+        const paint=white.clone().multiplyScalar(.471+.059*Math.sin(t*7.71+k))
+        batch.trim.quad(left,a,b,right,paint)
+        left=a
+        right=b
+      }
+    }
+    line(-25,.11,-6.38,5.38,.078)
+    line(-25,.11,-6.38,.11,.078)
+    line(-6.38,.11,-6.38,5.38,.078)
+    for(let i=1;i<=8;i++){
+      const t=-24.77+1.91*i,v=t+.343*i
+      line(t,.144,v,.11+(v+25)*5.27/18.62,.093)
+    }
+    for(const d of [.164,.539])for(let i=0;i<10;i++){
+      const u=-5.95+i*1.18
+      line(u,d,u+.611,d,.102)
+    }
+    for(let d=3;d<14;d+=3)line(.18,d,.18,d+1.5,.066)
+    line(-4.56,2.21,-1.13,2.21,.108)
+    for(const u of [-4.56,-1.13])line(u,2.21,-2.85,6.76,.108)
     return
   }
   for(let x=-half+.3;x<half-.52;x+=1.21)
@@ -1392,6 +1430,7 @@ export function streets(section,batch,from,to,heights){
     if(s<from||s>=to)continue
     section.nextPlot()
     const angle=deg*Math.PI/180
+    if(s===49751.8)continue // Bungalow Station belongs to the railway
     if(s===4416.2)continue // shop beneath the filling station canopy
     if(kind===8)continue // the Grandstand has its own pits and seating
     if(s===23468.4){
@@ -1403,6 +1442,10 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const rise=floors||(kind===3||kind===6&&s>38000&&s<38200?3:2)
+    if(s===49730.3){
+      stoneShelter(batch,s,x,landPoint(heights,s,x))
+      continue
+    }
     if(s===34294.5){
       // The corners of the rotated bounding square are outside the round footprint.
       saltBarn(batch,landPoint(heights,s,x),heading(s),depth/2)
@@ -1491,7 +1534,7 @@ export function streets(section,batch,from,to,heights){
     }
     for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
       const mid=(a+b)/2
-      if(mid>=from&&mid<to)street(batch,side,a,b,tan)
+      if(mid>=from&&mid<to)street(batch,side,a,b,tan,heights)
     }
   }
   for(const [a,b] of [[24522,24612],[27127.3,27238],[30008,30164],[30297,30348],[31135,31206],[31213,31240]]){
