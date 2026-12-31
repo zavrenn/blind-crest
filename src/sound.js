@@ -44,13 +44,13 @@ export function helmetAir(r){
   const exposed=clamp(.23*(1-b.tuck)+.18*(1-deepTuck(b))+.38*b.posture+
     .26*Math.abs(b.hips)+.21*Math.abs(r.look)+.18*b.brace)
   const gust=clamp(45*r.buffet+.16*b.flutter,-.55,.55)
-  const flow=pressure*(1-.36*b.draft)
-  const wind=flow*(.49+.61*exposed+.26*gust)
-  const cutoff=230+692*speed+512*exposed+115*gust-105*b.draft
-  const buffet=pressure*(1.26+1.05*exposed+.84*b.draft+1.3*gust)
+  const flow=pressure*(1-.39*b.draft)
+  const wind=flow*(.51+1.14*exposed+.41*gust)
+  const cutoff=218+583*speed+814*exposed+150*gust-128*b.draft
+  const buffet=pressure*(1.6+2.12*exposed+1.26*b.draft+1.91*gust)
   const cross=clamp(.93*b.shoulders-1.35*r.sight+.31*b.flutter,-1,1)
-  const vent=flow*(.023+.11*exposed+.07*Math.abs(cross))
-  return {wind,cutoff,buffet,cross,vent}
+  const vent=flow*(.041+.158*exposed+.074*Math.abs(cross))
+  return {wind,cutoff,buffet,cross,vent,exposed}
 }
 
 // One firing per cylinder every two revolutions. The pulse banks
@@ -62,13 +62,27 @@ export function engineNote(b,cylinders,doppler=1){
   // Only a closed throttle gives the uneven firings of an overrun.
   const pumping=revs*(1-b.gas)
   const idle=(1-revs)*(1-b.gas)
-  const level=.54+.43*b.power-.12*idle
+  const level=.46+.51*b.power+.073*idle
   const crackle=pumping*(.56+.69*b.brake)+1.36*idle
   return {pitch,cycles:pitch/100,intake:pitch*cylinders/244,pumping,idle,level,crackle}
 }
 
+// The rider feels tread impacts through the bars and pegs as well as
+// hearing air squeezed out of the contact patches. Both stop in flight.
+export function contactNoise(b,seal=0){
+  const load=Math.sqrt(b.load*smooth(.065,0,b.air))
+  const speed=load*b.v/72
+  const slide=Math.max(b.frontSlide,b.rearSlide)
+  const stroke=Math.abs(b.forkPulse)+Math.abs(b.drivePulse)
+  const ripple=clamp(3.7*b.rough+2.2*stroke+1.7*Math.abs(b.rippleV))
+  const rumble=speed*(.12+1.16*ripple+.7*b.verge+.4*slide)
+  const tread=speed*(.108+.086*seal+.21*b.scrub+.32*slide+.46*b.verge)
+  const cutoff=1860+14*b.v+1120*seal+1660*b.scrub-1240*b.verge+870*b.frontSlide-950*b.rearSlide
+  return {tread,rumble,cutoff}
+}
+
 export function audio(frontages){
-  let outside, paths, buffet, wake, passing, scrape
+  let rumble, outside, paths, buffet, wake, passing, scrape
   let ctx, limiter, output, wind, tires, impact, motor, opponents, rim, vent
   let lastLanding=-1, lastTime=-1, lastBump=0
   let noise,offset=0
@@ -197,8 +211,8 @@ export function audio(frontages){
     const airborne=rider?master:exhaust
     // Suppress sub-bass when the crank is barely turning. Keep the
     // short, audible part of each pulse and the fixed pipe resonance.
-    const body=filter(filter(exhaust,'highpass',112),'peaking',550*resonance,1.06)
-    const intake=filter(exhaust,'bandpass',880,1.04)
+    const body=filter(filter(exhaust,'highpass',78),'peaking',274*resonance,1.2)
+    const intake=filter(exhaust,'bandpass',880,.88)
     // The airbox recording loops across a 148 ms crossfade. Feed it
     // through the same load, direction and roadside echoes as the pipes.
     const airbox=gain(filter(exhaust,'highpass',126))
@@ -212,7 +226,7 @@ export function audio(frontages){
     })
     const overrun=gain(body)
     const combustion=gain(body)
-    const outlets=[combustion,gain(intake,.4),overrun]
+    const outlets=[combustion,gain(intake,.3),overrun]
     // A bank of successive combustion cycles. Pressure, timing and the
     // reflected pulse in the header vary a little from firing to firing.
     const voices=[]
@@ -223,28 +237,32 @@ export function audio(frontages){
       const period=ctx.sampleRate/100
       let timing=0
       for(let i=0;i<200;i++){
-        timing=.75*timing+.009*(rnd()-.5)
+        timing=.79*timing+.012*(rnd()-.5)
         for(const angle of order){
           // Individual cylinders stop firing cleanly as the throttles
           // shut. Let isolated pulses through the exhaust on overrun.
           if(side===2&&rnd()<.8)continue
           const start=Math.round(period*(i+angle/720+timing+.005*(rnd()-.5)))
-          const pressure=side===2 ? .35+.9*rnd() : .63+.32*rnd()
+          const pressure=side===2 ? .44+1.22*rnd() : .53+.55*rnd()
           // The short pressure release of an isolated firing is
           // audible as a tick at idle and a crackle on the overrun.
-          const hiss=side===2 ? .84 : .3
-          const pulseWidth=(side===2 ? .000052 : .00028)+.00009*rnd()
+          const hiss=side===2 ? 1.08 : .68
+          const width=side===2 ? .000059 : side ? .00018 : .00048
+          const pulseWidth=width+.000131*rnd()
           let air=0
           for(let j=0;j<period*.81;j++){
             const t=j/ctx.sampleRate
             const k=(start+j+wave.length)%wave.length
             const x=t/pulseWidth
-            air=.6*air+.4*(rnd()*2-1)
-            const pulse=(1-x)*Math.exp(-x)
+            air=.82*air+.18*(rnd()*2-1)
+            // Exhaust blowdown has a slower negative tail than the
+            // short intake and misfire pulses. Balance the two lobes.
+            const pulse=side ? (1-x)*Math.exp(-x) :
+              1.49*(Math.exp(-x)-.36*Math.exp(-.36*x))
             const ring=Math.sin(2*Math.PI*(side?1080:487)*resonance*t)*Math.exp(-t*790)
             // Closed-throttle residual firings are rougher than a
             // loaded cylinder. Keep the main pressure wave coherent.
-            const p=pressure*(pulse+ring*.15+air*hiss*Math.exp(-t*760))
+            const p=pressure*(pulse+ring*.115+air*hiss*Math.exp(-t*455))
             wave[k]+=p
           }
         }
@@ -260,11 +278,11 @@ export function audio(frontages){
     const pipe=ctx.createDelay(.02)
     pipe.delayTime.value=delay
     combustion.connect(pipe)
-    pipe.connect(filter(gain(body,-.24),'lowpass',1650))
+    pipe.connect(filter(gain(body,-.33),'lowpass',1650))
     const chatter=airflow(exhaust,140,2100)
     // A broad airbox resonance follows the induction pulses. Fixed
     // intake tuning colours the note as the firing frequency sweeps by.
-    const box=filter(airborne,'bandpass',740*resonance,1.82)
+    const box=filter(airborne,'bandpass',1240*resonance,1.15)
     const induction=gain(box)
     voices[1].connect(induction)
     const whine=ctx.createOscillator()
@@ -284,7 +302,7 @@ export function audio(frontages){
       level.exponentialRampToValueAtTime(.0001,t+tail)
     }
     let gear=0,silent=true,previous=0
-    return (b,reset,{volume=0,pan:stereo=0,doppler=1,clarity=1}={})=>{
+    return (b,reset,{volume=0,pan:stereo=0,doppler=1,clarity=1,exposure=0}={})=>{
       if(!volume&&silent){gear=0;return}
       const now=ctx.currentTime
       const fresh=reset||silent
@@ -297,8 +315,8 @@ export function audio(frontages){
       if(gear!==b.gear){
         const down=gear>b.gear
         const strength=(rider?1:.27)*smooth(3,26,b.v)
-        strike(dogs,.21*strength,now,.034)
-        strike(lash,(down ? .78 : .66)*strength,now+.011,.094)
+        strike(dogs,.29*strength,now,.045)
+        strike(lash,(down ? 1.21 : .88)*strength,now+.009,.103)
         // The gearbox already changes crank speed. Blip the throttle
         // on a downshift and cut ignition on an upshift, even if the
         // display skipped over the 67 ms interruption in drive.
@@ -320,45 +338,46 @@ export function audio(frontages){
       const {pitch,pumping,idle}=note
       // Interpolate over a display interval. Start a fresh bike at
       // its real pitch instead of gliding down from the buffer rate.
-      const response=fresh?0:clamp(now-previous,.013,.052)
+      const response=fresh?0:clamp(now-previous,.011,.023)
       previous=now
       for(const voice of voices)vary(voice.playbackRate,note.cycles,response)
       vary(take.playbackRate,note.intake,response)
       const power=b.power
       vary(master.gain,volume*note.level,rider ? .026 : .015)
       vary(pan.pan,stereo,.012)
-      vary(airbox.gain,(.13+.26*power)*resonance,.028)
+      // Moving out of the tuck lifts the helmet away from the airbox.
+      vary(airbox.gain,(.18+(rider?1.36:.56)*power)*(1-.38*exposure)*resonance,.023)
       vary(overrun.gain,note.crackle,.038)
-      vary(exhaust.frequency,clarity*(1480+power*1240+pitch*4+940*idle),.023)
+      vary(exhaust.frequency,clarity*(1390+power*1630+pitch*6+1060*idle),.023)
       vary(intake.frequency,(770+280*power+pitch*2.2)*resonance)
-      vary(induction.gain,.12+.71*power,.044)
-      vary(body.gain,2.2+4.1*power+1.1*pumping+1.8*idle)
-      vary(chatter.node.gain,.08+.1*power+.085*pumping+.105*idle)
+      vary(induction.gain,(.08+.31*power)*(1-.41*exposure),.044)
+      vary(body.gain,1.89+1.01*power+2.26*pumping+1.66*idle)
+      vary(chatter.node.gain,.05+.069*power+.053*pumping+.083*idle)
       vary(whine.frequency,b.rearSpeed*b.rearRatio*14.2*doppler,response)
-      vary(gearbox.gain,(.005+.01*pumping)*smooth(7,27,b.v))
+      vary(gearbox.gain,(.006+.008*pumping)*smooth(7,27,b.v))
     }
   }
   function init() {
     ctx=new AudioContext()
     limiter=ctx.createDynamicsCompressor()
-    limiter.threshold.value=-14
+    limiter.threshold.value=-13
     limiter.knee.value=15
     limiter.ratio.value=4
     limiter.attack.value=.002
-    limiter.release.value=.134
-    limiter.connect(gain(ctx.destination,.78))
+    limiter.release.value=.112
+    limiter.connect(gain(ctx.destination,.69))
     output=gain(limiter)
     inductionSample=sample('intake')
     breathing=gain(output)
     sample('breath').then(buffer=>breathSample=buffer)
     outside=ctx.createGain()
     paths=[echoes(-1,true),echoes(1,true),echoes(-1,false),echoes(1,false)]
-    buffet=airflow(output,33,166)
+    buffet=airflow(output,42,194)
     passing=ctx.createStereoPanner()
     passing.connect(output)
     wake=airflow(passing,76,597)
     scrape=airflow(output,194,2350)
-    motor=engine([0,270,450,540],881,.0034)
+    motor=engine([0,270,450,540],881,.0028)
     // Even inline four, paired V4 pulses and a lower, even-firing triple.
     opponents={
       27:engine([0,180,360,540],115,.0027),
@@ -369,7 +388,8 @@ export function audio(frontages){
     rim=ctx.createStereoPanner()
     rim.connect(output)
     vent=airflow(rim,790,3150)
-    tires=airflow(output,565,4200)
+    tires=airflow(output,484,4200)
+    rumble=airflow(output,67,288)
     impact=airflow(output,24,168)
   }
   function unlock(){
@@ -424,11 +444,10 @@ export function audio(frontages){
         rush+=sound.rush
         pan+=sound.pan*sound.rush
       }
-      const load=b.load*smooth(.065,0,b.air)
       const air=helmetAir(r)
       vary(buffet.node.gain,air.buffet,.026)
-      vary(buffet.range.frequency,88+76*speed)
-      motor(b,reset,{volume:.806})
+      vary(buffet.range.frequency,70+112*speed+67*air.exposed)
+      motor(b,reset,{volume:.81,exposure:air.exposed})
       breathe(b)
       vary(breathing.gain,.72*b.tension+.19*b.posture,.12)
       vary(passing.pan,rush?pan/rush:0,.012)
@@ -442,9 +461,10 @@ export function audio(frontages){
       vary(wind.range.frequency,air.cutoff)
       let seal=0
       for(const [s,half] of resurfaced)seal+=smooth(half+1,half-1,Math.abs(s-b.s))
-      const sliding=Math.max(b.frontSlide,b.rearSlide)
-      vary(tires.node.gain,(.083+.046*seal+.124*b.scrub+.21*sliding+.34*b.verge)*speed*Math.sqrt(load),.018)
-      vary(tires.range.frequency,2840+1120*seal+1660*b.scrub-1440*b.verge+870*b.frontSlide-950*b.rearSlide)
+      const contact=contactNoise(b,seal)
+      vary(rumble.node.gain,contact.rumble,.011)
+      vary(tires.node.gain,contact.tread,.018)
+      vary(tires.range.frequency,contact.cutoff)
       if(r.bump>lastBump){
         scrape.node.gain.setValueAtTime(2.6*r.bump,ctx.currentTime)
         scrape.node.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.19)

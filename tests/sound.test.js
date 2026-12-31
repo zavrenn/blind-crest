@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {approach,engineNote,helmetAir} from '../src/sound.js'
+import {approach,contactNoise,engineNote,helmetAir} from '../src/sound.js'
 import {standingStart} from '../src/race.js'
 
 const rider={s:100,x:0,v:45,vx:0,wheelLift:0}
@@ -84,4 +84,37 @@ test('tucking behind the screen shelters the helmet and a tow adds turbulence',(
   assert.ok(slow.wind<tow.wind&&slow.cutoff<tow.cutoff)
   r.buffet=.006
   assert.ok(helmetAir(r).buffet>slow.buffet)
+})
+
+test('a rough straight brings the head up into the air stream even at full throttle',()=>{
+  const r=standingStart(),b=r.player
+  Object.assign(b,{v:72,gas:1,tuck:1,crouch:1,posture:0})
+  const sheltered=helmetAir(r)
+  Object.assign(b,{tuck:.44,crouch:0,brace:.78,posture:.46})
+  const raised=helmetAir(r)
+  assert.ok(raised.exposed>sheltered.exposed)
+  assert.ok(raised.wind>2*sheltered.wind&&raised.buffet>1.5*sheltered.buffet)
+})
+
+test('road noise follows both dampers and the contact patches through takeoff and landing',()=>{
+  const b=standingStart().player
+  const still=contactNoise(b)
+  assert.equal(still.tread+still.rumble,0)
+  b.v=54
+  const road=contactNoise(b)
+  assert.ok(road.tread>0&&road.rumble>0)
+  for(const field of ['forkPulse','drivePulse','rippleV','rough']){
+    const bump=contactNoise({...b,[field]:.11})
+    assert.ok(bump.rumble>road.rumble)
+    assert.equal(bump.tread,road.tread)
+  }
+  const repair=contactNoise(b,1),loose=contactNoise({...b,verge:1})
+  assert.ok(repair.cutoff>road.cutoff&&repair.tread>road.tread)
+  assert.ok(loose.rumble>road.rumble&&loose.cutoff<road.cutoff)
+  const skid=contactNoise({...b,rearSlide:.8})
+  assert.ok(skid.tread>road.tread&&skid.rumble>road.rumble)
+  const jump=contactNoise({...b,air:.1,load:0,rough:.2})
+  assert.equal(jump.tread+jump.rumble,0)
+  const landing=contactNoise({...b,load:1.9})
+  assert.ok(landing.tread>road.tread&&landing.rumble>road.rumble)
 })
