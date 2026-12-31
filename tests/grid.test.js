@@ -80,8 +80,20 @@ test('the launch loads the rear tyre, returns boots to the pegs and rewards prel
   assert.equal(idle.player.s,0)
   assert.ok(r.player.s>late.player.s)
   assert.ok(r.player.v>30&&r.player.v<40)
-  assert.ok(r.player.gear===2&&r.player.clutch===1)
+  assert.ok(r.player.gear===1&&r.player.clutch===1)
+  while(r.time<5.6&&r.player.gear===1)step(r,full)
+  assert.equal(r.player.gear,2)
+  assert.ok(r.player.v>41&&r.player.v<44)
   assert.ok(rear>.75&&slip>.16)
+})
+
+test('the clutch pulls revs down at bite and the crank recovers as the wheel catches up',()=>{
+  const r=lights(),p=r.player,held=p.rpm
+  for(let i=0;i<.75/STEP;i++)step(r,full)
+  const bite=p.rpm
+  assert.ok(held-bite>1000&&bite>7000)
+  for(let i=0;i<1.5/STEP;i++)step(r,full)
+  assert.ok(p.rpm>bite+700&&p.rpm<held)
 })
 
 test('the helmet settles back on launch and moves forward before the rider sits up',()=>{

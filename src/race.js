@@ -11,7 +11,9 @@ const G = 9.81
 const maxLean=Math.atan(17.8/G)
 // Suspension extension from laden ride height, in metres.
 export const SAG = .035
-const vmax = [0, 30, 42, 54, 65, 76, TOP_SPEED]
+// Upright road speeds in m/s at 14,000 rpm, with the spacing of
+// a crossplane superbike gearbox and a long final drive.
+const vmax = [0, 44.2, 52.8, 62.4, 72.8, 83.3, TOP_SPEED]
 const cruiseSpeed=81
 
 function bike(s, x,v=62) {
@@ -29,7 +31,7 @@ function bike(s, x,v=62) {
     flutter:0, flutterV:0, chin:0, chinV:0, legOut:0, legOutV:0, legSweep:0,
     forkPulse:0, forkPulseV:0, drivePulse:0, drivePulseV:0, struck:0, nextSite:0,
     patchFront:.515-dive*9.6, patchRear:.485+dive*9.6, frontRatio:1, rearRatio:1, frontArc:0, rearArc:0,
-    gear:5, rpm:14000*v/vmax[5], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
+    gear:4, rpm:14000*v/vmax[4], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0,
     clutch:1,launching:0,foot:0,covered:0,guard:0,
     opponent:-1,duelUntil:0,switchAt:0,switchTarget:-1,runUntil:0 }
@@ -229,7 +231,7 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   // Downshift on approach while the bike is braking. As the throttle
   // opens, hold the gear through the exit even as the lean decreases.
   const hold=Math.max(smooth(.61,.86,Math.abs(b.lean)),smooth(.12,.46,b.gas))
-  const downshift=.88+.044*b.brake-.142*hold
+  const downshift=.88+.026*b.brake-.16*hold
   if(contact && b.cut===0 && ((ratio>.974 && b.gear<6) || (b.gear>1 && driveSpeed<vmax[b.gear-1]*downshift))) {
     b.gear+=ratio>.974?1:-1
     b.cut=.067
@@ -255,7 +257,7 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
     const target=Math.max(smooth(2.5,5,b.v),bite*smooth(0,.15,b.gas))
     b.clutch=holding?0:damp(b.clutch,target,6.4,dt)
     b.foot=1-smooth(.25,5.7,b.v)
-    if(b.v>21){b.launching=0;b.clutch=1}
+    if(b.v>vmax[1]*.7){b.launching=0;b.clutch=1}
   }
   const engineDrag=1.5*(1-b.gas)*smooth(3.5,6,b.v)
   const engineForce=b.clutch*(b.power*drive-engineDrag)
@@ -301,8 +303,12 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
     b.pitchV+=.0038*(front-b.frontSpeed)
     b.frontSpeed=front
   }
-  const launchRevs=b.launching?(8060-1150*b.clutch)*b.gas:0
-  b.rpm=damp(b.rpm,Math.max(1650+launchRevs,14000*b.rearSpeed*gearing/vmax[b.gear]),29,dt)
+  const shaft=14000*b.rearSpeed*gearing/vmax[b.gear]
+  const free=1650+(b.launching?8060*b.gas:0)
+  // The clutch drags the crank down at bite. The revs recover as
+  // the driven plate comes up to speed, until the plates lock.
+  const slip=Math.max(0,free-Math.max(1650,shaft))
+  b.rpm=damp(b.rpm,Math.max(shaft,free-.27*b.clutch*slip),29,dt)
   b.frontRoll-=b.frontSpeed*dt
   b.rearRoll-=b.rearSpeed*dt
 }
@@ -598,7 +604,7 @@ function driveAt(b,ratio){
   // Carry speed through a fast kink. Coming out of the bubble adds
   // drag, but only the approaching corner should demand the brakes.
   const cruise=cruiseSpeed*ratio
-  const carry=(v-cruise)*smooth(vmax[5],cruiseSpeed,v)
+  const carry=(v-cruise)*smooth(cruiseSpeed-5,cruiseSpeed,v)
   const limit=cruise+Math.max(carry,(TOP_SPEED-cruiseSpeed)*ratio*deepTuck(b))
   const goal=Math.min(limit,pace(s)*ratio)
   const next=Math.min(limit,pace(s+.28*v)*ratio)
@@ -618,7 +624,27 @@ function steeringEffort(b){
 }
 export function referenceInput(race,ratio=.905){
   const p=race.player
-  return {...driveAt(p,ratio),steer:clamp(steeringEffort(p)+.45*(racingLine(p.s)-p.x),-1,1)}
+  const drive=driveAt(p,ratio)
+  let line=assistedLine(p,race.rivals)
+  for(const o of race.rivals){
+    const gap=o.s-p.s,closing=p.v-o.v
+    if(gap< -3||gap>12)continue
+    // Maintain a lane through a change of direction. Move further
+    // off the ideal line only when the assist leaves too little space.
+    const dx=p.x-o.x,side=Math.sign(dx)
+    const room=side*(dx+.43*(p.vx-o.vx))
+    const overlap=smooth(3.1,1.4,Math.abs(gap-.62*closing))
+    if(overlap&&Math.abs(dx)>.32){
+      const laneEdge=o.x+side*1.26+.34*(o.vx-p.vx)
+      line+=side*overlap*clamp(side*(laneEdge-line),0,.95)
+    }
+    if(gap<=0)continue
+    const risk=closing>0&&gap>2.05?smooth(.98,.19,room)*smooth(1.23,.35,(gap-2.05)/closing):0
+    const cross=smooth(.5,1.6,gap)*smooth(2.55,1.7,gap)*smooth(.91,0,room)
+    drive.gas*=1-Math.max(risk,cross)
+    drive.brake=Math.max(drive.brake,risk*clamp(o.brake+.18*closing))
+  }
+  return {...drive,steer:clamp(steeringEffort(p)+.45*(line-p.x),-1,1)}
 }
 
 // Let the assist share an apex. Don't centre on a wheel that
@@ -868,9 +894,16 @@ function plan(b,race,dt) {
     // we have to start moving across. Ordinary tows stay local.
     const hazard=smooth(14,34,closing)
     if(o===b||gap<=(holding?-5.8:-2.05)||gap>=26+hazard*Math.max(0,2.1*closing-24))continue
-    // Clear the rear wheel by a margin before easing back into line.
-    // A few centimetres of slip should not trigger a braking check
-    // while both riders are still holding separate lanes.
+    // Leave braking distance when two riders are decelerating in
+    // the same lane. A third bike can close the door on a late pass.
+    if(gap>2.05&&closing>0&&o.brake>.18){
+      const laneGap=Math.min(Math.abs(dx),Math.abs(dx+.42*(b.vx-o.vx)))
+      const risk=smooth(1.1,.39,laneGap)*smooth(1.82,.57,(gap-2.05)/closing)
+      braking=Math.max(braking,risk*clamp(o.brake+.18*closing))
+      throttle*=1-risk
+    }
+    // Clear the rear wheel before easing back into line, even
+    // with a few centimetres of slip between separate lanes.
     const overlap=gap<2.05||holding&&gap<2.38&&Math.abs(dx)>1&&closing>-.75
     const committed=holding&&(overlap||closing>=-.15&&gap<7)
     // At a high closing rate, start rolling away before the leader

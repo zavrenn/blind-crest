@@ -144,7 +144,7 @@ test('a steady steering input carries the lean into the corner',()=>{
 })
 
 test('the last downshift happens under braking before full lean, and first holds through Quarterbridge',()=>{
-  let last=5
+  let last=4
   run(controls,({player:p})=>{
     if(p.gear<last){
       assert.ok(p.brake>.7)

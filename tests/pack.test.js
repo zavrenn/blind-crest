@@ -168,6 +168,22 @@ function place(b,s,x,v,vx=0){
   Object.assign(b,{s,x,v,vx,y:surfaceY(s),vy:grade(s)*v,lean:0,pitch:grade(s),rollRate:0})
 }
 
+test('the reference rider matches a closing wheel and accelerates when the lane opens',()=>{
+  const r=newRace(),p=r.player,b=r.rival
+  const x=racingLine(300)
+  place(p,300,x,47)
+  place(b,303.65,x+.09,43)
+  b.brake=.6
+  const blocked=referenceInput(r)
+  b.x=x+2
+  const clear=referenceInput(r)
+  assert.ok(blocked.gas<.1&&blocked.brake>=b.brake)
+  assert.ok(clear.gas>.9&&clear.brake===0)
+  place(b,301.7,x+1.25,47,-2.7)
+  b.brake=0
+  assert.ok(referenceInput(r).gas<.2)
+})
+
 test('a rider abandoning an inside pass leaves room for the leader to turn across',()=>{
   const r=newRace(),p=r.player,[a,b,c]=r.rivals
   place(a,10647,0,56)
@@ -370,7 +386,7 @@ test('a yielding rider leaves fairing clearance through a narrowing left under b
   gridTo(r,0,1)
   let alongside=false
   while(!r.result&&p.s<20600&&r.time<20){
-    step(r,referenceInput(r,.93))
+    step(r,referenceInput(r,.95))
     assert.equal(r.contacts,0)
     if(p.s>20410&&Math.abs(b.s-p.s)<.65){
       assert.ok(p.x-b.x>.78)
@@ -387,7 +403,7 @@ test('a late outside pass leaves No. 64 room through a tightening right',()=>{
   gridTo(r,0,1)
   let alongside=false
   while(!r.result&&p.s<42100&&r.time<25){
-    step(r,referenceInput(r,.96))
+    step(r,referenceInput(r,.965))
     assert.equal(r.contacts,0)
     if(p.s>41990&&Math.abs(p.s-inside.s)<.6){
       assert.ok(inside.x-p.x>.89)
