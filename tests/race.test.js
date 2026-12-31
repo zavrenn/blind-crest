@@ -684,15 +684,19 @@ test('the rider looks through both apexes in traffic as the bike changes sides',
 })
 
 test('the helmet banks progressively and the rider stays inside as the bike stands up',()=>{
-  let lean=0,tilt=0,exit=false
+  let lean=0,fast=0,slow=0,exit=false
   const r=run(controls,r=>{
     const p=r.player
     lean=Math.max(lean,p.lean)
-    tilt=Math.max(tilt,-r.tilt)
+    // Similar lean at the bottom of Bray Hill and at Quarterbridge.
+    // The rider keeps the head more upright through the slow turn.
+    if(p.s>1100&&p.s<1200)fast=Math.max(fast,-r.tilt)
+    if(p.s>2100&&p.s<2150)slow=Math.max(slow,-r.tilt)
     if(p.s>2120&&p.s<2190&&p.rollRate<-1&&p.hips>Math.sin(p.lean))exit=true
     if(p.air)assert.equal(p.load,0)
     assert.ok(Math.abs(r.tiltV)<.9&&Math.abs(r.horizonV)<.8)
   })
   assert.ok(r.player.s>=BEND_EXIT&&exit)
-  assert.ok(tilt>.18*lean&&tilt<.45*lean)
+  assert.ok(slow>.27*lean&&slow<.45*lean)
+  assert.ok(fast>slow+.06&&fast<.6*lean)
 })

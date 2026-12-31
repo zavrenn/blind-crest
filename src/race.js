@@ -1104,8 +1104,11 @@ function helmet(r,dt){
   // sightline for the launch and tight, low-speed turns.
   const pitch=.57*b.pitch+.43*slope-.246+.113*smooth(6,43,b.v)+chin+hill+.16*b.dive-steady
     +.032*Math.abs(r.look)+.143*r.look*hang+.046*hang*hang
-  // The helmet banks further in a sustained hang-off than in a quick line correction.
-  const roll=-.235*b.lean-(.055+.14*Math.abs(hang))*hang+.049*r.look
+  // In a tight turn the rider keeps the eyes nearer level. At speed
+  // the head follows the shoulders further into a sustained lean,
+  // pulling back towards the screen as the rider tucks in on exit.
+  const carry=smooth(19,32,b.v)*(.267-.081*b.tuck)
+  const roll=-.24*b.lean-(.05+.14*Math.abs(hang)+carry)*hang+.049*r.look
   if(!dt){
     r.sight=yaw;r.horizon=pitch;r.tilt=roll
     return
