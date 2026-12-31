@@ -3,7 +3,7 @@ import {corners,cornerIndex} from './course/guidance.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
-import {corneringForce,halfBase,rollTyres,tyreForces} from './tyres.js'
+import {corneringForce,halfBase,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
 import {fullCourse} from './events.js'
 
 export const STEP = 1/180
@@ -220,13 +220,17 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   b.gas = damp(b.gas,throttle,throttle>b.gas?11:15,dt)
   b.brake = damp(b.brake,brake,12,dt)
   b.cut = Math.max(0,b.cut-dt)
-  const ratio=b.v/vmax[b.gear]
+  // A smaller rolling radius raises revs in a turn. Select the gear
+  // without wheelspin, but let actual shaft speed drive the limiter.
+  const gearing=b.rearRatio/uprightRearRatio
+  const driveSpeed=b.v*gearing
+  const ratio=driveSpeed/vmax[b.gear]
   const contact=b.air===0
   // Downshift on approach while the bike is braking. As the throttle
   // opens, hold the gear through the exit even as the lean decreases.
   const hold=Math.max(smooth(.61,.86,Math.abs(b.lean)),smooth(.12,.46,b.gas))
   const downshift=.88+.044*b.brake-.142*hold
-  if(contact && b.cut===0 && ((ratio>.974 && b.gear<6) || (b.gear>1 && b.v<vmax[b.gear-1]*downshift))) {
+  if(contact && b.cut===0 && ((ratio>.974 && b.gear<6) || (b.gear>1 && driveSpeed<vmax[b.gear-1]*downshift))) {
     b.gear+=ratio>.974?1:-1
     b.cut=.067
   }
@@ -239,7 +243,7 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   const target=upright*smooth(.127,.025,Math.abs(b.load-1))*smooth(.78,.98,b.tuck)
   b.crouch=damp(b.crouch,target,target>b.crouch?.59:3,dt)
   const drag=dragFor(b,draft)
-  const limit=contact&&b.gear<6?1:smooth(1,.976,b.rearSpeed/vmax[b.gear])
+  const limit=contact&&b.gear<6?1:smooth(1,.976,b.rearSpeed*gearing/vmax[b.gear])
   // Unload the dogs, then feed torque back through the driveline.
   const shift=smooth(.006,.035,b.cut)*smooth(.067,.045,b.cut)
   b.power=b.gas*limit*(1-shift)
@@ -298,7 +302,7 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
     b.frontSpeed=front
   }
   const launchRevs=b.launching?(8060-1150*b.clutch)*b.gas:0
-  b.rpm=damp(b.rpm,Math.max(1650+launchRevs,14000*b.rearSpeed/vmax[b.gear]),29,dt)
+  b.rpm=damp(b.rpm,Math.max(1650+launchRevs,14000*b.rearSpeed*gearing/vmax[b.gear]),29,dt)
   b.frontRoll-=b.frontSpeed*dt
   b.rearRoll-=b.rearSpeed*dt
 }

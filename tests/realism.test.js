@@ -165,6 +165,24 @@ test('tyres flatten under load, roll faster at lean and keep their spin in fligh
   assert.deepEqual([b.frontRatio,b.rearRatio,b.frontSpeed,b.rearSpeed],[frontRatio,rearRatio,frontSpeed,rearSpeed])
 })
 
+test('cornering on the shoulder raises engine speed and brings the upshift forward',()=>{
+  function ride(v,lean){
+    const r=newRace(),b=r.player
+    Object.assign(b,{v,gear:5,rpm:14000*v/76,frontSpeed:v,rearSpeed:v,cut:0})
+    // Compare the same road speed and slip with the tyre on its
+    // centre and on its shoulder. Let the contact patch settle first.
+    for(let i=0;i<30;i++)rollTyres(b,lean,STEP)
+    step(r,{gas:1,brake:0,steer:0})
+    return b
+  }
+  const up=ride(62,0),over=ride(62,.86)
+  assert.equal(over.gear,up.gear)
+  assert.equal(over.rearSpeed,up.rearSpeed)
+  assert.ok(over.rpm>up.rpm+150)
+  assert.equal(ride(70,0).gear,5)
+  assert.equal(ride(70,.86).gear,6)
+})
+
 test('No. 27 retracts his boot for a bike alongside or for corner entry',()=>{
   const r=practiceStart()
   rollIn(r,1)

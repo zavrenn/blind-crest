@@ -109,12 +109,16 @@ export function rollingRadius(lean,s,x,rear){
   return support(lean+Math.atan(bank(s,x)-.008*x),rear?.105:.063,rear?rearProfile:profile)
 }
 
+// The gearbox road speeds are specified upright under a normal load.
+// The wheel meshes use the full, unloaded diameter instead.
+const radialLoss=(load,rear)=>.38*tyreDrop(load,0,rear)
+export const uprightRearRatio=.336/(.336-radialLoss(.5,true))
+
 // On the shoulder a smaller circumference goes through the patch per
-// revolution. Carry that ratio through flight and integrate the extra arc
-// separately from the tread speeds used by the engine.
+// revolution. Carry that ratio through flight without inventing slip.
 function ratio(b,lean,rear,previous,load,dt){
   if(!load)return previous
-  const radius=rollingRadius(lean,b.s,b.x,rear)-.38*tyreDrop(load,0,rear)
+  const radius=rollingRadius(lean,b.s,b.x,rear)-radialLoss(load,rear)
   return damp(previous,(rear?.336:.318)/radius,47*smooth(0,.21,load),dt)
 }
 const pressure=(load,pulse)=>Math.max(0,load+pulse*smooth(0,.27,load))

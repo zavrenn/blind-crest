@@ -334,7 +334,7 @@ export function audio(frontages){
       vary(induction.gain,.12+.71*power,.044)
       vary(body.gain,2.2+4.1*power+1.1*pumping+1.8*idle)
       vary(chatter.node.gain,.08+.1*power+.085*pumping+.105*idle)
-      vary(whine.frequency,b.rearSpeed*14.2*doppler,response)
+      vary(whine.frequency,b.rearSpeed*b.rearRatio*14.2*doppler,response)
       vary(gearbox.gain,(.005+.01*pumping)*smooth(7,27,b.v))
     }
   }
