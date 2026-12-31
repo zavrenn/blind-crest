@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {Batch,color,grid,TAU} from './geometry.js'
+import {Batch,color,grid} from './geometry.js'
 import {terrainStride} from './culling.js'
-import {rng,point,heading,smooth,wallEdge,wallTop} from './track.js'
+import {rng,point,heading,smooth,wallEdge,wallTop,urban} from './track.js'
 
 export function masonry(maps){
   const stone=new T.MeshStandardMaterial({map:maps.lichen,normalMap:maps.lichenN,
-    normalScale:new T.Vector2(.87,.87),roughness:.94,vertexColors:true,side:T.DoubleSide})
+    normalScale:new T.Vector2(.56,.56),roughness:.94,flatShading:true,vertexColors:true,side:T.DoubleSide})
   stone.onBeforeCompile=shader=>{
     shader.uniforms.slate={value:maps.cliff}
     shader.fragmentShader='uniform sampler2D slate;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -13,19 +13,19 @@ export function masonry(maps){
       vec3 land=texture2D(slate,vMapUv*.447).rgb;
       float grain=texture2D(map,vMapUv*1.92,-.34).g;
       float y=dot(lichen,vec3(.31,.63,.06));
-      float growth=smoothstep(.093,.269,lichen.g+.22*(land.g-.13));
+      float growth=smoothstep(.194,.354,lichen.g+.21*(land.g-.13));
       float crust=smoothstep(.168,.256,land.g+grain*.42-lichen.r*.43);
-      vec3 rock=mix(vec3(y),lichen,.23)*vec3(.88,.986,1.114)*1.32;
-      rock+=vec3(.024,.026,.031)+land*.268+max(.0,grain-.064)*.46;
-      rock=mix(rock,vec3(.61,.667,.69)*(.58+1.85*y),growth*.83);
-      rock=mix(rock,vec3(.422,.302,.068)*(.47+2.*y),crust*.417);
+      vec3 rock=mix(vec3(y),lichen,.167)*vec3(.84,.96,1.134)*.73;
+      rock+=vec3(.056,.061,.067)+land*.173+max(.0,grain-.064)*.19;
+      rock=mix(rock,vec3(.406,.467,.47)*(.59+1.42*y),growth*.62);
+      rock=mix(rock,vec3(.349,.296,.119)*(.43+1.82*y),crust*.247);
       diffuseColor.rgb*=rock;`)
       .replace('#include <aomap_fragment>',`
         #include <aomap_fragment>
         // Warm diffuse fill from sunlit tarmac on the lower faces.
         vec3 n=normal*mat3(viewMatrix);
         float road=1.-smoothstep(-.65,.83,n.y);
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.168,.151,.124)*road;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.123,.108,.086)*road;
       `)
   }
   return stone
@@ -52,8 +52,8 @@ const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21
   [27722,27732,1],[27765,27768],[32720,32731],[32934,32951,1],[33139,33157],[33199,33211],[33250,33271,1],[33273,33289,1],
   [33479,33520,1],[33558,33585,1],[34177,34199,1]]
 
-// Uneven courses of split fieldstone. Each stone has a broken face, a
-// rounded shoulder and an inset edge darkened where it beds on its neighbours.
+// Dressed stone around the houses gives way to irregular field walls.
+// Keep the chipped shoulders tight against the mortar between courses.
 export function wall(section,side,start,end,high){
   if(side<0&&start>=15600&&start<15633)return guardrail(section,start,end)
   const random=rng(918+start*147+side*43)
@@ -61,6 +61,7 @@ export function wall(section,side,start,end,high){
   const edge=s=>wallEdge(s,side)
   const fieldWall=side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
   const sleepers=side>0&&start>=34276&&end<=34291
+  const town=!fieldWall&&urban((start+end)/2)
   const top=s=>fieldWall||sleepers?high:wallTop(s,high)
   const length=end-start
   const rendered=renderedWalls.some(([a,b,bank=-1])=>side===bank&&start>=a&&end<=b)
@@ -77,9 +78,9 @@ export function wall(section,side,start,end,high){
       b.vertex(point(s,side*(edge(s)+d),y),pigment,s,wrap)
       return
     }
-    const inset=[.078,.088,.094,.224,.477,.493][k]
+    const inset=[.011,.012,.016,.224,.477,.493][k]
     const h=[-.26,.45,.96,.98,.97,-.4][k]
-    b.vertex(point(s,side*(edge(s)+inset),h*top(s)),[.245,.258,.256],s/2,h*.6)
+    b.vertex(point(s,side*(edge(s)+inset),h*top(s)),town?[.169,.194,.222]:[.49,.574,.74],s/2,h*.6)
   })
   if(rendered){
     // Return the render around the ends, including gaps for side roads.
@@ -87,7 +88,7 @@ export function wall(section,side,start,end,high){
       bed.setIndex([...bed.index.array,i,i+1,i+4,i,i+4,i+5,i+1,i+2,i+3,i+1,i+3,i+4])
     }
   }
-  section.add(rendered?'parget':'moss',bed)
+  section.add(rendered||town?'parget':'moss',bed)
   // The continuous core blocks the fields behind the individual stones.
   // Use the actual upper edge so gaps and lowered walls stay open.
   const ridge=[],positions=bed.getAttribute('position')
@@ -128,106 +129,99 @@ export function wall(section,side,start,end,high){
     })
     section.add('parget',cap)
   }
-  const levels=Math.round((high+.096)/(fieldWall?.117:.208))
+  const levels=Math.round((high+.096)/(fieldWall?.117:town?.134:.16))
   const bedHeight=(s,k)=>{
     const f=k/levels
-    return (top(s)+.116)*f-.116+Math.sin(f*Math.PI)*(.046*Math.sin(s*2.8+k*1.2)+.043*Math.sin(s*.35+k*5.1)+.042*Math.cos(.48*s+1.9*k))
+    const split=.029*Math.sin(s*1.6+k*1.2)+.032*Math.sin(s*.35+k*5.1)+.03*Math.cos(.48*s+1.9*k)
+    return (top(s)+.116)*f-.116+Math.sin(f*Math.PI)*split*(town?.46:.93)
   }
   for(let row=0;row<levels+(fieldWall?0:1);row++){
     const coping=row===levels
-    const capped=coping&&(side<0?start>=25347&&start<25488:start>=31080&&start<31113)
-    const repair=side===1&&start>975&&start<1649
+    const capped=coping&&(town||(side<0?start>=25347&&start<25488:start>=31080&&start<31113))
     let prev=start
     while(prev<end-.002){
-      const soldier=coping&&repair&&Math.sin(.35*prev)+Math.sin(.104*prev)>.68
-      const len=capped?rand(.77,1.33):rand(.172,.743)*(soldier?.62:coping?.769:.949+.294*Math.cos(.377*prev+row*2.65))
-      const next=prev+len+.153>end?end:prev+len
+      const len=capped?rand(.77,1.33):rand(.146,.632)*(coping?.86:1+.186*Math.cos(.377*prev+row*2.65))
+      const next=prev+len+.119>end?end:prev+len
       const s=(prev+next)*.5
       const strip=Math.floor(s-start)
       b.index=strips[strip]
-      const ds=.532*(next-prev)
-      const low=bedHeight(s,row)
-      const high=capped?low+.14:coping?low+rand(.087,.213)*(soldier?1.35:.92):bedHeight(s,row+1)
-      const dh=(high-low)*.559
+      const ds=(capped?.5:town?.502:.517)*(next-prev)
+      // Lay coping slabs on the chord between their two ends so that
+      // adjacent tops meet even when the wall changes slope.
+      const low=capped?(top(prev)+top(next))*.5:bedHeight(s,row)
+      const high=capped?low+.093:coping?low+rand(.081,.177):bedHeight(s,row+1)
+      const dh=(high-low)*(capped||town?.5:.537)
       const y=(high+low)*.5
-      const count=11
-      const reach=fieldWall?rand(.023,.071):capped?.195:rand(.048,.152)
-      const shape=fieldWall?.275:rand(.216,.791)
-      const tilt=capped?0:rand(-.307,.307),skew=capped?0:rand(-.224,.224)
-      const col=rand(.61,1.48)*(side>0?s>=32337&&s<32421||s>=34327&&s<34393?.71:s>1000?1.916:1.5:1.186)
-      const r=rand(.92,1.13),blue=rand(.83,1.07)
+      const reach=capped?.093:town?rand(.006,.024):rand(.014,.053)
+      const tilt=capped?0:rand(-1,1)*(town?.056:.125)
+      const skew=capped?0:rand(-1,1)*(town?.035:.085)
+      const col=capped?rand(1.16,1.35):rand(.653,1.246)*(town?.74:1)
+      const r=rand(.96,1.09),blue=rand(.93,1.072)
       // Adjacent runs come from the same quarry. The sheltered lower
       // courses carry moss, while exposed slate bleaches along the top.
       const slate=.5+.32*Math.sin(s*.087+side)+.18*Math.cos(s*.033)
       const damp=smooth(.77,.12,y)*smooth(-.35,.68,Math.sin(s*.61+side)+.53*Math.sin(s*.241))
-      const bedTint=col*(.79+.44*slate)*(1-.463*damp)
-      const red=r*(1.092-.178*slate-.19*damp),green=1+.061*damp,cool=blue*(.883+.222*slate-.327*damp)
+      const bedTint=col*(.817+.419*slate)*(1-.352*damp)
+      const red=r*(1.034-.164*slate-.16*damp),green=1+.054*damp,cool=blue*(.953+.216*slate-.289*damp)
       // Whitewash the ends of village walls and alternate dark and
       // light bands on the low inside stones at the apex.
-      const marked=side>0&&(s>1092&&s<1162||s>2090&&s<2167)&&low<.387
+      const marked=side>0&&s>2090&&s<2167&&low<.387
       const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46
-      const paint=capped&&side>0?2.21:marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
+      const paint=capped&&side>0&&start>=31080&&start<31113?2.21:marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
       const endFace=next===end?1:prev===start?-1:0
       const u0=random(),v0=random(),scale=rand(.43,1.09)
       const slope=(top(next)-top(prev))/(next-prev)
       const startIndex=b.vertices.length/3
       function corner(f,h,d,ao){
         const along=s+ds*(f+h*skew)
-        const height=y+dh*(h+f*tilt)+(along-s)*slope*(coping?.69:.24)
-        const x=side*(edge(along)+d+height*(.036+.026*Math.cos(.34*s)))
+        const height=y+dh*(h+f*tilt)+(along-s)*slope*(coping?1:row/levels)
+        const x=side*(edge(along)+d+height*.019)
         const coat=1+(paint-1)*smooth(.18,-.04,d)*smooth(.28,.79,ao)
         const shade=bedTint*coat*ao*(.43+.57*smooth(-.14,.367,height))
         // Unfold the shoulders away from the centre on both sides.
         // At a gateway carry the grain around the exposed end as well.
-        const wrap=.714*(d+reach)
+        const wrap=.693*(d+reach)
         const face=Math.max(0,endFace*f)
         const u=along-s+f*(wrap+face*(d-wrap))
         const v=height-y+h*wrap*(1-face)
         b.vertex(point(along,x,height),[red*shade,green*shade,cool*shade],
           u0+scale*u,v0+scale*v)
       }
-      corner(rand(-.36,.36),rand(-.32,.32),-reach,1)
+      // Four broken corners define the silhouette. The intermediate
+      // points split each long edge in the near mesh only.
       const arc=[]
-      for(let j=0;j<count;j++){
-        const a=-side*(j+.075+rand(-.19,.19))*TAU/count
-        const half=x=>Math.sign(x)*Math.abs(x)**shape*rand(.891,1.108)
-        arc.push([half(Math.cos(a)),half(Math.sin(a))])
+      const clip=()=>capped?.995:rand(town?.93:.812,1)
+      for(let i=0;i<4;i++){
+        const f=i===0||i===3?1:-1,h=i<2?-side:side
+        arc.push([f*clip(),h*clip()])
+        const d=rand(-.64,.64)
+        arc.push(i%2?[f,d]:[d,h])
       }
-      // The continuous wall core hides the backs of bedded stones.
-      // Keep the exposed ends and upper courses in the round. Consume
-      // the same quarry variations so the face of every stone is fixed.
-      const enclosed=!endFace&&high+.12<.93*top(s)
-      for(let band=0;band<(enclosed?3:4);band++){
-        const base=startIndex+1+band*count
-        for(let j=0;j<count;j++){
-          const [f,h]=arc[j]
-          if(!band)corner(f*rand(.56,.84),h*rand(.58,.84),-reach*rand(.704,1.116),rand(.86,1.08))
-          if(band===1)corner(f,h,rand(-.048,.023),coping&&h>0?.99:rand(.504,.788))
-          if(band===2)corner(f*1.047,h*1.019,rand(.078,.18),coping&&h>0?1:.34)
-          if(band===3)corner(f*rand(.68,1.05),h*rand(.61,1.04),rand(.408,.57),coping?.86:.42)
-          const a=base+j,c=base+(j+1)%count
-          if(!band)b.index.push(startIndex,a,c)
-          else b.index.push(a-count,a,c,a-count,c,c-count)
+      const count=arc.length,exposed=endFace||row>=levels-1
+      corner(rand(-.36,.36),rand(-.32,.32),-reach,1)
+      for(const [f,h] of arc){
+        const r=capped?.984:rand(town?.943:.902,.998)
+        corner(f*r,h*r,-reach*(capped?1:rand(.68,1.217)),rand(.723,1.039))
+      }
+      for(const [f,h] of arc){
+        const d=capped?-.073:rand(.019,.032)
+        corner(f,h,d,coping&&h>0?1:rand(.537,.766))
+      }
+      // The core hides the backs except at the ends and on top.
+      if(exposed)for(const [f,h] of arc)corner(f,h,capped?.526:rand(.437,.554),coping?.88:.53)
+      function faces(index,step){
+        const back=startIndex+1+2*count
+        for(let j=0;j<count;j+=step){
+          const a=startIndex+1+j,c=startIndex+1+(j+step)%count
+          index.push(startIndex,a,c)
+          for(let k=count;k<=(exposed?2:1)*count;k+=count){
+            index.push(a+k-count,a+k,c+k,a+k-count,c+k,c+k-count)
+          }
+          if(exposed&&j&&j+step<count)index.push(back,back+j+step,back+j)
         }
       }
-      if(enclosed){
-        for(let j=0;j<count*3;j++)random()
-      }else{
-        const rear=startIndex+1+count*3
-        for(let j=1;j<count-1;j++)b.index.push(rear,rear+j+1,rear+j)
-      }
-      // At a distance the chips around the rim are below a pixel.
-      // Keep the face, shoulder and exposed back, reusing six points
-      // from each ring with the normals of the fully rounded stone.
-      const far=distant[strip]
-      for(let j=0;j<count;j+=2){
-        const a=startIndex+1+j,c=startIndex+1+(j+2<count?j+2:0)
-        far.push(startIndex,a,c)
-        for(let k=count;k<=(enclosed?2:3)*count;k+=count){
-          far.push(a+k-count,a+k,c+k,a+k-count,c+k,c+k-count)
-        }
-        if(!enclosed&&j&&j+2<count)far.push(startIndex+1+3*count,c+3*count,a+3*count)
-      }
+      faces(b.index,1)
+      faces(distant[strip],2)
       prev=next
     }
   }

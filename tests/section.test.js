@@ -270,8 +270,14 @@ test('distant masonry selects just one complete set of faces at the current pixe
   const part=transfer(1280).meshes.find(p=>p.detailCount)
   assert.equal(part.name,'lichen')
   const draw=visibleRange(part),full=part.detailCount,reduced=part.index.length-full
-  assert.ok(reduced>full*.5&&reduced<full*.56)
+  // Every other point around each stone survives. The rear faces
+  // need six triangles up close and just two at a distance.
+  assert.ok(reduced>full*.47&&reduced<full*.5)
   assert.equal(reduced%3,0)
+  const g=part.mesh.geometry,far=new T.Box3(),p=new T.Vector3()
+  for(const i of part.index.subarray(full))far.expandByPoint(p.fromBufferAttribute(g.attributes.position,i))
+  assert.ok(far.min.distanceTo(g.boundingBox.min)<.03)
+  assert.ok(far.max.distanceTo(g.boundingBox.max)<.03)
   for(const [distance,focal,coarse] of [[45,500,false],[356,1080,true],[356,2160,false],[670,2160,true],[8,1080,false]]){
     assert.deepEqual(draw(distance,focal),coarse?{start:full,count:reduced}:{start:0,count:full})
   }
