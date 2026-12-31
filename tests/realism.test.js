@@ -1,9 +1,31 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace,practiceStart,referenceInput,rollIn,step,STEP} from '../src/race.js'
+import {newRace,practiceStart,referenceInput,ridingPose,rollIn,seatLift,step,STEP} from '../src/race.js'
 import {corneringForce,rollingRadius,rollTyres,tyreDrop,tyreForces} from '../src/tyres.js'
 import {disturb,leaves,perches,wakeState} from '../src/wake.js'
 import {cleared,mountain,paved,width,wooded} from '../src/track.js'
+
+test('sustained bumps lift the rider on the pegs and the knees isolate the helmet',()=>{
+  const r=practiceStart({from:37200,to:37600})
+  rollIn(r,1)
+  const b=r.player
+  function rideTo(s){
+    while(!r.result&&b.s<s)step(r,referenceInput(r,.94))
+    assert.equal(r.result,'')
+    assert.ok(b.v>65&&Math.abs(b.lean)<.2&&!b.air)
+  }
+  // Both measurements on the run into Ramsey are upright at speed.
+  rideTo(37330)
+  assert.ok(seatLift(b)>.03)
+  const eye=ridingPose(r).y,seat=seatLift(b)
+  b.ripple+=.01
+  assert.ok(seatLift(b)<seat-.003)
+  assert.ok(ridingPose(r).y<eye-.002)
+  b.ripple-=.01
+  rideTo(37540)
+  assert.ok(Math.abs(seatLift(b))<.003&&b.brace<.05)
+  assert.ok(eye>ridingPose(r).y+.09)
+})
 
 test('the tyre on grass loses grip independently and the other still carries load',()=>{
   const b=newRace().player

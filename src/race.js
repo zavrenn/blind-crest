@@ -24,7 +24,7 @@ function bike(s, x,v=62) {
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontSlide:0, rearSlide:0, frontCorner:0, rearCorner:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
-    ripple:0, rippleV:0, rock:0, rockV:0, draft:0, check:0, checkV:0,
+    ripple:0, rippleV:0, rough:0, rock:0, rockV:0, draft:0, check:0, checkV:0,
     tension:0, breath:0, lungs:0, weight:0, weightV:0, bend:0, bendV:0, reachOut:0, reachOutV:0,
     flutter:0, flutterV:0, chin:0, chinV:0, legOut:0, legOutV:0, legSweep:0,
     forkPulse:0, forkPulseV:0, drivePulse:0, drivePulseV:0, struck:0, nextSite:0,
@@ -413,6 +413,9 @@ function roadInput(b,dt){
   b.rockV+=dt*(20.4*df-18.9*dr)
   spring(b,'ripple',.5*(front+rear),3.15,.17,dt)
   spring(b,'rock',(front-rear)/(2*halfBase),3.72,.18,dt)
+  // Mean vertical speed through the saddle. A single sharp joint
+  // shouldn't put the rider on the pegs like a run of bumps does.
+  b.rough=damp(b.rough,Math.min(.25,Math.abs(b.rippleV)),1.8,dt)
   return (b.rippleV-previous)/dt
 }
 
@@ -519,9 +522,12 @@ function travel(b,race,dt,rival=false) {
   const ahead=lead+.26
   const fall=horizontal*(entry-grade(b.s+ahead*horizontal,b.x+ahead*b.vx))/.26
   const ready=(rival?.84:.68)*smooth(.68*G,1.24*G,fall)
+  // Let the bike move under bent knees on rough straights. Settle
+  // back onto the seat to hang off as the corner tightens.
+  const bumps=.78*smooth(.055,.103,b.rough)*smooth(.79,.24,Math.abs(b.lean))
   // Rise quickly on the pegs, but let the knees bend progressively
   // as the wheels come back under load. Keep some travel for impact.
-  const stand=rival&&b.air?1:Math.max(ready,smooth(0,.145,b.air))
+  const stand=rival&&b.air?1:Math.max(bumps,ready,smooth(0,.145,b.air))
   spring(b,'brace',stand,stand>b.brace?1.62:1.15,.97,dt)
   // Reach over the tank as the flight path turns down relative to the
   // frame. A change of road slope under free wheels cannot move the rider.
@@ -531,7 +537,9 @@ function travel(b,race,dt,rival=false) {
   // The arms take up deceleration before the rider can sit up. Dipping
   // the clutch or unloading the gearbox briefly releases the pull.
   spring(b,'surge',b.air?0:clamp(-.0047*b.accel,-.035,.055),2.67,.73,dt)
-  const upright=(.74*b.brake+.26*smooth(1.9,9,-b.accel))*smooth(2,13,b.v)*smooth(.05,.42,b.load)
+  const braking=(.74*b.brake+.26*smooth(1.9,9,-b.accel))*smooth(2,13,b.v)*smooth(.05,.42,b.load)
+  // Open the elbows and lift the chest clear of the tank on the pegs.
+  const upright=Math.max(braking,.6*bumps)
   spring(b,'posture',upright,upright>b.posture?1.52:.97,.96,dt)
   const launch=b.launching?.59*smooth(21,8,b.v)*b.gas:0
   spring(b,'tuck',launch+smooth(.24,.94,b.gas)*smooth(16,46,b.v)*(1-.71*b.brace),1.15,.93,dt)
@@ -564,7 +572,7 @@ function travel(b,race,dt,rival=false) {
 // Pelvis displacement from the saddle. Fold the legs on the way down,
 // leaving the last part of the stroke for the load through the pegs.
 export function seatLift(b) {
-  return .066*b.brace-.034*b.fold-.16*b.flex
+  return (.066-.74*b.ripple)*b.brace-.034*b.fold-.16*b.flex
 }
 
 // Only the following rider gets the tow. It falls away as soon as
@@ -1015,7 +1023,7 @@ export function ridingPose(race) {
   const fold=speed*b.tuck*(1-hang*hang)
   const x=(.244+.116*room)*hang+.109*reach+.118*race.look+.016*race.lift+race.sway+.79*race.buffet
   const height=1.248-.04*b.tuck-.051*low-.044*fold+(.102+.132*speed)*b.posture
-    +.046*race.following+.44*race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod-.016*race.lift-.024*b.brace
+    +.046*race.following+.44*race.head+.31*seatLift(b)-.17*b.flex-.65*b.nod-.016*race.lift-(.024+.42*b.ripple)*b.brace
     +(.199-.039*room)*hang*hang+.046*outside*Math.abs(hang)+.043*lift*(1-b.posture)-.068*Math.abs(race.look)
   // Ease onto the tank pad at the bottom of the stroke, leaving room
   // between the eye and chin guard even under a heavy compression.
