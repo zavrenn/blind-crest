@@ -236,13 +236,13 @@ const atmosphere=`
     float marine=exp(-.037*max(0.,surfacePos.y))*smoothstep(78.,586.,path);
     // Keep nearby field boundaries legible before the ridges
     // fade into the haze at the edge of the terrain.
-    float density=mix(.45,1.33,smoothstep(920.,5220.,path));
+    float density=mix(.425,.66,smoothstep(1450.,4800.,path));
     // A long sightline over a high pass stays clearer than a view
     // down through the low, humid air between the hill and the coast.
     float altitude=mix(cameraPosition.y,surfacePos.y,.56);
     density*=mix(1.08,.76,smoothstep(38.,380.,altitude));
     float opticalDepth=fogDensity*path*density+.213*marine;
-    vec3 air=mix(vec3(.245,.336,.481),fogColor,smoothstep(108.,826.,path));
+    vec3 air=vec3(.216,.306,.448);
 
     // Sea spray sits in hollows. Forward scattering is warmer in
     // the direction of the sun and fades away above the ridge.
@@ -259,7 +259,9 @@ const atmosphere=`
     air+=vec3(.39,.294,.177)*pow(intoSun,4.)*(.34+.66*sunThrough);
     air+=vec3(.047,.063,.079)*reach*(1.-sunThrough)*low;
 
-    return vec4(air,opticalDepth);
+    // Converge on the sky colour before the furthest visible tile.
+    opticalDepth+=5.*smoothstep(3480.,5250.,path);
+    return vec4(mix(air,fogColor,smoothstep(1810.,4890.,path)),opticalDepth);
   }
   #endif
 `

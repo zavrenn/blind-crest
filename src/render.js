@@ -146,14 +146,14 @@ export function cameraRig(canvas,maps) {
   scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{sky:{value:maps.sky}},
+    uniforms:{sky:{value:maps.sky},horizon:{value:scene.fog.color}},
     vertexShader:`varying vec3 ray;
       void main(){
         ray=position;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         gl_Position.z=gl_Position.w;
       }`,
-    fragmentShader:`varying vec3 ray;uniform sampler2D sky;
+    fragmentShader:`varying vec3 ray;uniform sampler2D sky;uniform vec3 horizon;
       ${skyProjection}
       void main(){
         vec3 d=normalize(ray);
@@ -164,7 +164,7 @@ export function cameraRig(canvas,maps) {
         cloud*=24./max(24.,max(max(cloud.r,cloud.g),cloud.b));
         float white=smoothstep(.39,.83,cloud.r/max(.02,cloud.b));
         vec3 c=cloud*mix(vec3(.89,1.48,1.4),vec3(1.18,1.16,1.13),white);
-        gl_FragColor=vec4(mix(vec3(.42,.56,.76),c,smoothstep(-.013,.089,d.y)),1.);
+        gl_FragColor=vec4(mix(horizon,c,smoothstep(.003,.085,d.y)),1.);
       }`
   }))
   // Let the opaque scenery reject covered sky pixels in the helmet
