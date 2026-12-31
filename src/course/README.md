@@ -26,6 +26,7 @@ The terrain grid starts 15,360 m west and 22,528 m north of the Grandstand. Rows
 
 - **Terrain** stores 849 columns × 913 rows of signed little-endian 16-bit heights in decimetres, spaced 32 m apart.
 - **[Land cover](../../public/landcover.bin)** follows mapped fields, forests, heath and water. The zlib stream stores two bytes per 8 × 8 m cell for hue and brightness.
+- **[Vegetation](../../public/vegetation.bin)** stores relative greenness on the same grid at 16 m spacing. Each byte in the zlib stream represents one of 32 levels scaled to 0–255. The index blends the 2021 median (68%) and 90th percentile (32%) of NDVI from Sentinel-2. Values below 0.272 and above 0.892 are clamped before quantisation.
 - **[Field boundaries and trees](../../public/pasture.bin)** are estimated from hedges, field outlines and woodland. Each record in the zlib stream contains four unsigned little-endian 16-bit integers. Boundary endpoints `[x1, z1, x2, z2]` count half-metres east and south from the grid’s northwest corner. Tree records use `[x, z, 0, type]`, where `0` means broadleaf, `1` conifer and `2` isolated tree.
 
 </details>
@@ -33,6 +34,8 @@ The terrain grid starts 15,360 m west and 22,528 m north of the Grandstand. Rows
 ## Sources and licences
 
 Road geometry, buildings, junctions, vegetation, field boundaries and land cover © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Adapted from the [Geofabrik Isle of Man extract](https://download.geofabrik.de/europe/isle-of-man.html) and distributed under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+
+Vegetation is resampled from [ESA WorldCover Sentinel-2 annual composites](https://registry.opendata.aws/esa-worldcover-vito-composites/), [Zanaga et al. (2022), ESA WorldCover 10 m 2021 v200](https://doi.org/10.5281/zenodo.7254221), tile N54W005. © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The vegetation layer is distributed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Road elevations and terrain are adapted from [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM).
 

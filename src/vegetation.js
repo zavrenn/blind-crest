@@ -823,8 +823,8 @@ export function planting(section,from,to,heights){
       const d=.53+verge()*1.13
       if(d+.4>bankReach(s,side)-width(s))continue
       const patch=.5+.27*Math.sin(s*.53+side)+.23*Math.cos(s*.154+1.8*d)
-      const h=.128+(.093+.262*patch)*(d-.36)
-      const tip=green.clone().lerp(gold,.06+.21*patch)
+      const h=.191+(.087+.249*patch)*(d-.29)
+      const tip=green.clone().lerp(gold,.04+.11*patch)
       const root=field(s,d,-.062),slope=bank(s,d)
       for(let i=0;i<3;i++)spray(grass,root,.36+.46*verge(),h*(.72+.46*verge()),
         heading(s)+i*2.09,.09*h,tip,.28,verge()*(1.3+patch)|0,verge,slope)
@@ -847,20 +847,22 @@ export function planting(section,from,to,heights){
       const pasture=s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       const root=field(s,d,-.14),slope=bank(s,d)
       const upland=mountain(s),wind=upland?exposure(root,slope):0
-      clump(grass,root,.84+rand()*.78,(.53+.48*rand())*(pasture?.39:1-.48*wind),tint,4,slope,1-.89*wind)
+      if(upland)tint.lerp(green,.61).multiplyScalar(1.17)
+      const growth=upland?.69-.33*wind:pasture?.39:1
+      clump(grass,root,.84+rand()*.78,(.53+.48*rand())*growth,tint,4,slope,upland?.42-.39*wind:1)
       if(upland){
-        const offset=1.8+rand()**1.38*Math.min(25,reach-1.8)
-        if(reach<2.7||!clear(s,offset,1.2))continue
+        const offset=4.1+rand()*Math.min(34,reach-4.1)
+        if(reach<5||!clear(s,offset,1.2))continue
         const p=field(s,offset,-.136)
         // Sheltered thickets give way to short, dry growth. Carry the
         // change across section boundaries in the bank coordinates.
         const size=.58+.35*Math.sin(s*.067+side+offset*.21)
           +.25*Math.sin(.274*s+offset*.63)+.18*Math.cos(s*.483+side)
-        if(size<.22)continue
+        if(size<.62)continue
         const incline=bank(s,offset),exposed=exposure(p,incline)
-        const bloom=Math.max(.21,Math.min(1,.41+.46*Math.sin(.094*s+side)+.14*size))*(1-.92*exposed)
+        const bloom=Math.max(.21,Math.min(1,.41+.46*Math.sin(.094*s+side)+.14*size))*(.47-.43*exposed)
         const hue=dark.clone().lerp(gold,.21*(1.38-size))
-        clump(scrub,p,.48+1.42*size,(.24+(.37+rand()*.78)*size)*(1-.54*exposed),hue,4,incline,bloom)
+        clump(scrub,p,.48+1.18*size,(.18+(.29+rand()*.61)*size)*(1-.61*exposed),hue,4,incline,bloom)
       }else if(wooded(s,side)&&!cleared(s,side)){
         const shrub=Math.min(reach,5+rand()*11)
         if(clear(s,shrub,1.8))clump(leaves,field(s,shrub,-.27),3.5,2.28+rand()*2,green,4)

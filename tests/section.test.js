@@ -145,6 +145,20 @@ test('the land cover grid lines up with the height map from northwest to southea
   texture.dispose()
 })
 
+test('the vegetation survey follows the land grid at half its resolution',async()=>{
+  const file=readFileSync(new URL('../public/vegetation.bin',import.meta.url))
+  const texture=await landCover(new Response(file),true)
+  const {data,width,height}=texture.image
+  assert.equal(texture.format,T.RedFormat)
+  assert.equal(width,1696)
+  assert.equal(height,1824)
+  const at=(x,z)=>data[Math.floor((z+22528)/16)*width+Math.floor((x+15360)/16)]
+  const water=at(-2529,-5892),heath=at(-3199,-9714),pasture=at(-3859,5772)
+  assert.ok(water<heath&&heath<pasture)
+  texture.dispose()
+  await assert.rejects(landCover(new Response(file)),/Incomplete land cover/)
+})
+
 test('field rows meet the graded hillside and keep their positions between loads',async()=>{
   const raw=readFileSync(new URL('../public/pasture.bin',import.meta.url))
   const rows=await fieldRows(new Response(raw))

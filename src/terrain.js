@@ -205,15 +205,16 @@ export function fieldElevation(heights){
   }
 }
 
-// Each cell covers eight metres. The two channels describe the hue
-// and brightness of the mapped pasture, woodland, heath or bare ground.
-export async function landCover(response){
+// Land cover holds hue and brightness every 8 m. The vegetation
+// survey has one greenness estimate for each 16 m square.
+export async function landCover(response,vegetation=false){
   if(!response.ok)throw Error('Could not load the Mountain Course land cover')
   const stream=response.body.pipeThrough(new DecompressionStream('deflate'))
   const data=new Uint8Array(await new Response(stream).arrayBuffer())
-  const w=(columns-1)*4,h=(rows-1)*4
-  if(data.length!==w*h*2)throw Error('Incomplete land cover data')
-  const texture=new T.DataTexture(data,w,h,T.RGFormat)
+  const scale=vegetation?2:4
+  const w=(columns-1)*scale,h=(rows-1)*scale
+  if(data.length!==w*h*(vegetation?1:2))throw Error('Incomplete land cover data')
+  const texture=new T.DataTexture(data,w,h,vegetation?T.RedFormat:T.RGFormat)
   texture.generateMipmaps=true
   texture.minFilter=T.LinearMipmapLinearFilter
   texture.magFilter=T.LinearFilter
@@ -224,11 +225,12 @@ export async function landCover(response){
 // Both the verges and distant hills sample the same fields in world
 // coordinates. Keep the wet and dry patches within each field as well.
 export function fieldColours(shader,cover){
-  shader.uniforms.landCover={value:cover}
+  shader.uniforms.landCover={value:cover.land}
+  shader.uniforms.greenness={value:cover.vegetation}
   shader.fragmentShader=`
-    uniform sampler2D landCover;
+    uniform sampler2D landCover,greenness;
     vec3 fieldTint(vec2 p,sampler2D grass,float heath){
-      vec3 detail=texture2D(grass,p/67.).rgb;
+      vec3 detail=texture2D(grass,p/53.,-.52).rgb;
       vec3 drift=texture2D(grass,mat2(.83,.54,-.54,.83)*p/214.).rgb;
       vec2 extent=vec2(${(columns-1)*step}.,${(rows-1)*step}.);
       vec2 uv=(p-vec2(${west}.,${north}.)+15.*(detail.rg-drift.rg))/extent;
@@ -236,14 +238,15 @@ export function fieldColours(shader,cover){
       vec3 colour=mix(vec3(.28,1.,.207),vec3(1.16,1.,.397),field.r);
       colour=mix(colour,vec3(1.07,1.,.952),smoothstep(.86,.966,field.r));
       colour=mix(vec3(.52,.88,1.26),colour,smoothstep(.03,.115,field.r));
-      // Stands of low heather, rushes and grazed grass follow the
-      // hillside in irregular bands, independent of the terrain grid.
-      float wet=.35*sin(dot(p,vec2(.018,.031))+7.*drift.r)+.65*sin(.071*p.y-.029*p.x+6.*detail.g);
-      float scrub=smoothstep(.139,.296,drift.g+.48*detail.r+.088*wet);
-      vec3 upland=mix(vec3(.514,.99,.37),vec3(.824,.753,.48),scrub);
-      colour=mix(colour,upland,.78*heath*smoothstep(.12,.28,field.r));
-      float stain=clamp(.614+1.39*detail.g+1.1*drift.r+heath*(.163*wet+.51*(detail.g-.15)),.58,1.54);
-      return colour*(.177*field.g*stain);
+      float scrub=smoothstep(.12,.29,drift.g+.48*detail.r);
+      // Vegetation index from the same ground as the survey. Dry
+      // heather breaks into patches of grass along the wetter gullies.
+      float growth=texture2D(greenness,uv,-.5).r;
+      float fresh=smoothstep(.43,.86,growth+.52*(detail.g-.136)-.067*scrub);
+      vec3 upland=mix(vec3(.866,.728,.449),vec3(.558,1.118,.427),fresh);
+      colour=mix(colour,upland,heath*smoothstep(.12,.28,field.r));
+      float stain=clamp(.54+1.87*detail.g+1.22*drift.r+heath*3.4*(detail.g-.141),.48,1.62);
+      return colour*(.189*field.g*stain)*mix(.64,1.34,growth);
     }
   `+shader.fragmentShader
 }
@@ -313,9 +316,11 @@ export function tileMesh(geometry,material){
 }
 
 export async function terrain(scene,maps,clock,branches){
-  const [response,cover,fields]=await Promise.all([
-    fetch('/terrain.bin'),fetch('/landcover.bin').then(landCover),fetch('/pasture.bin').then(fieldRows)
+  const [response,land,vegetation,fields]=await Promise.all([
+    fetch('/terrain.bin'),fetch('/landcover.bin').then(landCover),
+    fetch('/vegetation.bin').then(r=>landCover(r,true)),fetch('/pasture.bin').then(fieldRows)
   ])
+  const cover={land,vegetation}
   if(!response.ok)throw Error('Could not load the Mountain Course terrain')
   const heights=new Int16Array(await response.arrayBuffer())
   if(heights.length!==columns*rows)throw Error('Incomplete terrain data')

@@ -683,7 +683,8 @@ export function landscape(maps,cover){
       vec3 pasture=fieldTint(pos,map,heath);
       soil*=mix(vec3(1.),mix(vec3(.68,1.06,.91),vec3(1.13,.97,1.06),patchy),
         heath*(1.-apronEdge)*(1.-face));
-      diffuseColor.rgb*=mix(.71*road,mix(soil,pasture,verge.y*(1.-.79*face)),grassEdge);
+      float grazing=mix(verge.y,1.,.21*heath*(1.-apronEdge));
+      diffuseColor.rgb*=mix(.71*road,mix(soil,pasture,grazing*(1.-.79*face)),grassEdge);
     `).replace('#include <opaque_fragment>',`
       // Diffuse transmission through the tips of grass above shaded slopes.
       outgoingLight+=diffuseColor.rgb*vec3(.167,.163,.113)*(1.-face);
