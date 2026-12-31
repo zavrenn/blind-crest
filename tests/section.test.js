@@ -537,6 +537,23 @@ test('adjoining road sections share their edge vertices after transfer',()=>{
   assert.deepEqual(finish.slice(-row),before.slice(0,row))
 })
 
+test('the gravel shoulder stops independently on each side of a paved junction',()=>{
+  function verges(s){
+    let verge
+    roadSurface({ridges:[],add(name,mesh){
+      if(name!=='road')return
+      const {color}=mesh.attributes
+      const columns=color.count/3 // Three rows at half-metre intervals
+      verge=[color.getX(0),color.getX(columns-1)]
+    }},heights,s,s+1)
+    return verge
+  }
+  assert.deepEqual(verges(2115),[0,1])
+  assert.deepEqual(verges(31072),[0,0])
+  assert.deepEqual(verges(49803),[1,0])
+  assert.deepEqual(verges(49816),[1,1])
+})
+
 test('banks do not cover the returning road at tight turns',()=>{
   // Each pair is a stretch of bank and a point on the other arm of the bend.
   for(const [bank,s] of [[2085,2192],[39562,39342],[41094,40975],[59917,60003]]){

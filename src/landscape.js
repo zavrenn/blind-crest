@@ -106,6 +106,7 @@ function asphalt(maps) {
       float x=p.x,y=p.y;
       float paintOffset=(.122*sin(.39*y-1.46)+.071*cos(.195*y))*(1.-smoothstep(58.,346.,y));
       float lane=abs(x+paintOffset+.018*sin(y*.47)+.023*sin(y*.118)+.016*noiseRoad(p*.97)-.01);
+      float verge=vColor.r;
       float edgeDistance=vColor.g-abs(x);
       float bend=.151*sin(.121*y)+.082*cos(.054*y)+.319*(noiseRoad(vec2(y*.057,sign(x)+8.))-.5);
       float traffic=noiseRoad(vec2(x*.83,y*.051));
@@ -121,7 +122,7 @@ function asphalt(maps) {
       float chip=noiseRoad(p*14.);
       float coarse=noiseRoad(p*vec2(78.,61.));
       vec2 warp=vec2(.285*wash+.118*wave,.264*laid+.085*chip);
-      vec3 bed=texture2D(broad,(p+.379*warp)/19.7,-.53).rgb;
+      vec3 bed=texture2D(broad,(p+.379*warp)/13.4,-.53).rgb;
       float grit=texture2D(patches,(p+warp*.46)/3.93,-.5).r;
       float rough=texture2D(patches,p*vec2(.426,.105)+warp*.041,-.38).r;
       float variation=.19*(wave-.5)+.061*(chip-.5)+.28*(grit-.066)+.009*(coarse-.5);
@@ -198,18 +199,18 @@ function asphalt(maps) {
       saw*=.43+1.07*smoothstep(.25,.721,wave+.5*(chip-.5));
       float rural=1.-vColor.b;
       float edgeBand=edgeDistance+.32*crack+.19*(laid-.5)-vColor.b*(.52+.51*wash);
-      float curb=vColor.b*(1.-smoothstep(-.024,.127,edgeBand));
+      float curb=vColor.b*verge*(1.-smoothstep(-.024,.127,edgeBand));
       fresh=max(fresh,.9*curb);
       // Different batches of chip seal run down either side of the
       // crown. At the outside edge rain rinses the tar off pale stone.
       float seam=smoothstep(-.095,.072,seamX);
       float course=noiseRoad(vec2(seam*3.8+.763,(y+3.37*x)/59.));
       float drain=1.-smoothstep(.119,.66+.53*wash,edgeDistance+.086*(laid-.5));
-      float shoulderWear=rural*drain*(1.-.73*fresh);
+      float shoulderWear=rural*verge*drain*(1.-.73*fresh);
       float loose=smoothstep(.097,.917,.41*age+.782*wash+grit-.196*track-.39*fresh+.132*rural+.22*shoulderWear);
       float breakUp=.026+.268*wash*wash+.056*sin(1.164*y)+.096*age;
       float lipWidth=edgeDistance+.069*(chip-.5)+variation+.32*(grit-.052)-breakUp;
-      float rubble=1.-smoothstep(-.136,.178,lipWidth);
+      float rubble=verge*(1.-smoothstep(-.136,.178,lipWidth));
       float binder=noiseRoad(vec2(y*.032+seam*.71,3.873+x*.057))-.5;
       // Raised stones shed their binder first. Where that film
       // breaks up, a pale, matte bed borders darker islands of tar.
@@ -220,10 +221,10 @@ function asphalt(maps) {
       float stripped=smoothstep(.546,.672,weather+.102*age-.113*track);
       float tar=1.-smoothstep(.274,.396,weather+.054*age-.036*track);
       float dried=(stripped-.301)*(.33+.48*rural+.27*age)*(1.-.63*fresh);
-      float surface=mix(.072,.116,age)+.003*rural+.039*binder;
+      float surface=mix(.066,.099,age)+.002*rural+.026*binder;
       surface-=.004*smoothstep(550.,624.,y)*(1.-smoothstep(690.,756.,y));
-      surface*=1.+.211*(wash-.5)+.162*(laid-.5)+(.21+.275*rural)*(course-.5)
-        -(.184+.231*age+.172*(wave-.5))*track-.128*saw;
+      surface*=1.+.149*(wash-.5)+.107*(laid-.5)+(.176+.178*rural)*(course-.5)
+        -(.123+.149*age+.103*(wave-.5))*track-.128*saw;
       surface=mix(surface,.041+.076*id+.017*(wash-.5)-.012*track,trench*.798);
       surface=mix(surface,.046+.082*seal+.028*(laid-.5)-.016*track,cutout*clamp(.787-.099*seal+.341*(wash-.5),.48,.94));
       surface=mix(surface,.041+.028*wash+.013*(1.-taper)+.016*laid-.017*track,repair*(.91-.419*cutout));
@@ -231,11 +232,11 @@ function asphalt(maps) {
       surface=mix(surface,.119+.043*(laid-.5)+.013*(wave-.5),worn);
       surface=mix(surface,.043+.037*wash,1.-smoothstep(-.014,.021,over));
       surface=mix(surface,.032+.044*laid+.013*wave-.014*track,crossing);
-      surface*=1.+.238*dried-.261*(tar-.104)*(.48+.48*rural);
+      surface*=1.+.154*dried-.191*(tar-.104)*(.48+.48*rural);
       // Match the angular size of aggregate and broken flint at speed.
       // Scans at two scales carry both the dark cracks and pale chips.
-      vec2 grainUv=(p+vec2(.418*sin(y*.118)+.739*sin(y*.051),0.)+.16*warp)/4.61;
-      vec2 rockUv=mat2(.577,.817,-.817,.577)*p/2.911;
+      vec2 grainUv=(p+vec2(.418*sin(y*.118)+.739*sin(y*.051),0.)+.16*warp)/3.85;
+      vec2 rockUv=mat2(.577,.817,-.817,.577)*p/2.126;
       vec3 a=texture2D(map,grainUv,-.71).rgb;
       vec3 flecks=texture2D(map,rockUv,-.68).rgb;
       float wear=flecks.g,small=a.g;
@@ -249,7 +250,8 @@ function asphalt(maps) {
       // Loss of binder exposes broad, uneven patches of stone. The
       // trafficked strips and younger surface hold the fines longer.
       float openStone=smoothstep(.272,.771,.63*wash+.34*laid+.28*wave+.21*chip-.24*track-.19*fresh-.238);
-      float finish=mix(.817,.406,polished)*(.605+.134*rural+.281*openStone+.238*binder+.218*dried-.124*tar);
+      float finish=mix(.45,.224,polished)*(.57+.092*rural+.283*openStone+.16*binder+.169*dried-.124*tar)
+        +.18*shoulderWear;
       float mica=max(.0,sand-.162)*finish;
       vec3 flint=mix(flecks,a,.255+.538*loose);
       float scatter=finish*smoothstep(.177,.298,max(flint.g,bed.g*.827));
@@ -263,9 +265,9 @@ function asphalt(maps) {
       stone+=vec3(.028,.006,-.033)*dried;
       // Fresh binder partially covers individual chips. Old tar opens
       // at seams and exposes pale flint on the high spots.
-      stone+=clamp(flint-flint.g,-.048,.074)*3.167+vec3(-.017,.009,.063)*fresh;
+      stone+=clamp(flint-flint.g,-.048,.074)*1.883+vec3(-.017,.009,.063)*fresh;
       stone*=mix(vec3(1.04,1.013,.98),vec3(1.011,1.,.993),smoothstep(944.,1093.,y));
-      vec3 base=stone*surface*grain*vec3(.758,.876,1.039)+vec3(.193,.194,.202)*mica;
+      vec3 base=stone*surface*grain*vec3(.73,.87,1.103)+vec3(.193,.194,.202)*mica;
       base+=vec3(.067,.061,.049)*scatter*(.265+.224*rural+.344*openStone)*(1.-.63*fresh);
       // Fine chippings exposed between the worn tracks. Filter away
       // the pale faces once each chip covers less than a photosite.
@@ -273,26 +275,26 @@ function asphalt(maps) {
       vec2 du=dFdx(aggregate),dv=dFdy(aggregate);
       float scale=sqrt(abs(du.x*dv.y-du.y*dv.x));
       float salt=noiseRoad(aggregate);
-      float gritFace=(salt-.5)*.037+.087*(smoothstep(.76,.865,salt)-.079);
+      float gritFace=(salt-.5)*.021+.045*(smoothstep(.76,.865,salt)-.079);
       base+=vec3(1.114,1.,.837)*gritFace*(1.-smoothstep(.56,2.06,scale))*(1.-.596*fresh)*(.94-.388*track);
       // Larger limestone fragments shed by old edges collect outside
       // the polished wheel tracks and along the seams of a repair.
-      float debris=noiseRoad(.406*aggregate+.316*wave);
-      float margin=1.-smoothstep(.089,.843,edgeDistance+.28*(wash-.5));
+      float debris=noiseRoad(.568*aggregate+.316*wave);
+      float margin=verge*(1.-smoothstep(.089,.843,edgeDistance+.28*(wash-.5)));
       float fractureEdge=1.-smoothstep(.017,.287,min(abs(cut)+1.-site,abs(patchEdge)));
-      float rubbleMask=clamp(.032+.106*smoothstep(485.,604.,y)+.386*openStone+.128*loose+.617*margin+.317*fractureEdge-.145*track-.117*fresh,.087,1.);
+      float rubbleMask=clamp(.043+.145*openStone+.084*loose+.54*margin+.239*fractureEdge-.101*track-.09*fresh,.027,.89);
       float shards=smoothstep(.678,.892,debris+.134*(chip-.5));
       float pits=smoothstep(.68,.914,1.-debris);
-      float flakeSize=1.-smoothstep(1.48,4.36,scale);
+      float flakeSize=1.-smoothstep(1.1,3.19,scale);
       base+=vec3(.181,.167,.139)*(shards-.073)*rubbleMask*flakeSize;
       base*=1.-.655*pits*rubbleMask*flakeSize;
       base*=1.-.479*fracture-.61*saw-.269*sealant;
       // Aggregate bleeds through older wheel paths and at the torn
       // margins of repairs long after the saw cut has darkened.
       float fray=1.-smoothstep(.023,.674,min(min(abs(sealEdge),abs(cut)+1.-site),abs(patchEdge)));
-      base*=1.+(.135+.087*fray)*(wave-.48)*(1.+loose*1.47);
-      base*=1.+.22*fray*(laid-.487)+.169*fray*(wash-.48);
-      base+=vec3(.079,.072,.063)*fray*shards*flakeSize;
+      base*=1.+(.076+.067*fray)*(wave-.48)*(1.+.86*loose);
+      base*=1.+.171*fray*(laid-.487)+.119*fray*(wash-.48);
+      base+=vec3(.034,.033,.03)*fray*shards*flakeSize;
       // Filter the narrow bead of tar on the joint over its pixel width.
       float split=seamX+.196*(loss-.52)+.367*(laid-.5)+.073*(chip-.5);
       float beadWidth=.011+.029*wash;
@@ -313,17 +315,17 @@ function asphalt(maps) {
       float skid=abs(x+.039*sin(.37*y)+.042*(wash-.5));
       float trails=smoothstep(.21,.72,noiseRoad(vec2(x*6.6,.21*y))+.17*(coarse-.5));
       rubber+=.56*runout*trails*(1.-smoothstep(.044,.37,min(abs(skid-.86),abs(skid-1.18))));
-      base*=1.-rubber*(.326+.87*(.09-treadMark));
+      base*=1.-rubber*(.214+.63*(.09-treadMark));
       // Coarse exposed faces and dark cavities break up the specular
       // streak at a grazing angle. Band-limit by projected chip area.
-      float pebble=(noiseRoad(p*57.+warp*3.)-.5)*(1.-smoothstep(.59,3.15,scale));
-      base*=1.+(.68*pebble+.28*(salt-.5)*(1.-smoothstep(.61,2.3,scale)))*(1.-.72*fresh);
+      float pebble=(debris-.5)*(1.-smoothstep(.54,2.78,scale));
+      base*=1.+(.29*pebble+.138*(salt-.5)*(1.-smoothstep(.61,2.3,scale)))*(1.-.72*fresh);
       float chipBed=clamp(.154+grit*3.93+.492*chip+gritLight+.475*wave,.047,3.13);
       float soil=smoothstep(-.11,.094,-edgeDistance+variation+.068*(chip-.38));
       vec3 shoulder=mix(vec3(.136,.132,.126),vec3(.111,.098,.081),soil);
       base=mix(base,shoulder*chipBed,rubble*(.96-.765*curb));
-      base*=1.-.48*vColor.b*(1.-smoothstep(.018,.062,abs(edgeBand)));
-      base*=1.-.46*(1.-smoothstep(.009,.052,abs(lipWidth+.036)))*wash;
+      base*=1.-.48*vColor.b*verge*(1.-smoothstep(.018,.062,abs(edgeBand)));
+      base*=1.-.46*verge*(1.-smoothstep(.009,.052,abs(lipWidth+.036)))*wash;
       base=max(base,vec3(.008));
       float dx=clamp(.615*fwidth(lane),.001,.065);
       float erosion=(grit-.07)*.35+.131*(rough-.067)+.068*(small-.10)+.016*(chip-.5);
@@ -464,15 +466,15 @@ function asphalt(maps) {
         base=mix(base,vec3(1.08,.988,.907)*iron*(.1+.9*edgeRing),metal);
       }
       diffuseColor.rgb*=base;
-      `).replace('#include <color_fragment>','diffuseColor.rgb*=vColor.r;').replace('#include <roughnessmap_fragment>',`
+      `).replace('#include <color_fragment>','diffuseColor.rgb*=1.-.32*verge*(1.-smoothstep(-.11,.406,edgeDistance));').replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(.731+.18*course-.183*polished+.108*gritLight+.203*(wash-.452)-.156*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
-      roughnessFactor=mix(max(.31,roughnessFactor-.22*pebble),.365+.13*chip,metal);
+      roughnessFactor=clamp(.731+.18*course-.183*polished+.065*gritLight+.142*(wash-.452)-.12*shards*rubbleMask-.099*paint+.124*wave-.153*fresh-.21*saw-.53*mica+.121*dried-.116*tar-.35*bead-.158*rubber,.32,1.);
+      roughnessFactor=mix(max(.31,roughnessFactor-.12*pebble),.365+.13*chip,metal);
       `).replace('#include <normal_fragment_maps>',`
       vec2 nRoad=texture2D(normalMap,grainUv,-.61).xy*2.-1.;
       vec2 nFine=texture2D(normalMap,rockUv,-.52).xy*2.-1.;
       nFine=mat2(.819,-.574,.574,.819)*nFine;
-      normal=normalize(tbn*vec3(normalScale*finish*(nRoad*(.89+.76*loose)+.921*nFine)*(1.-.86*metal),1.));
+      normal=normalize(tbn*vec3(normalScale*(.12+finish)*(nRoad*(.89+.76*loose)+.921*nFine)*(1.-.86*metal),1.));
       `).replace('#include <opaque_fragment>',`
       #include <opaque_fragment>
       // The contact patch and the bike's sun shadow travel with it.
@@ -686,7 +688,10 @@ export function landscape(maps,cover){
       soil*=mix(vec3(1.),mix(vec3(.693,.782,.759),vec3(1.18,1.113,.93),seed)
         +vec3(.188,.174,.114)*beam*seed,(1.-face)*(1.-apronEdge)*.73);
       soil*=mix(vec3(1.),mix(vec3(.62,.817,.85),vec3(1.12,1.,.837),patchy)*grain,(1.-face)*(1.-apronEdge)*.87);
-      vec3 road=texture2D(tar,pos/3.4).rgb;
+      // Use the same cool aggregate on side roads. Keep the bank's
+      // vegetation tint and leaf transmission off the asphalt.
+      float road=texture2D(tar,pos/3.4).g;
+      vec3 sealed=vec3(.86,.955,1.067)*(.081+.316*road)*vColor.g;
       float grassEdge=smoothstep(-.11,.14,verge.z+.57*detailN.x);
       // Exposed peat alternates with fresh shoots along the drainage
       // channels. Carry the same heath patches into the distant hills.
@@ -695,16 +700,16 @@ export function landscape(maps,cover){
       soil*=mix(vec3(1.),mix(vec3(.68,1.06,.91),vec3(1.13,.97,1.06),patchy),
         heath*(1.-apronEdge)*(1.-face));
       float grazing=mix(verge.y,1.,.21*heath*(1.-apronEdge));
-      diffuseColor.rgb*=mix(.71*road,mix(soil,pasture,grazing*(1.-.79*face)),grassEdge);
-    `).replace('#include <opaque_fragment>',`
+      diffuseColor.rgb*=mix(sealed,vColor.rgb*mix(soil,pasture,grazing*(1.-.79*face)),grassEdge);
+    `).replace('#include <color_fragment>','').replace('#include <opaque_fragment>',`
       // Diffuse transmission through the tips of grass above shaded slopes.
-      outgoingLight+=diffuseColor.rgb*vec3(.167,.163,.113)*(1.-face);
+      outgoingLight+=diffuseColor.rgb*vec3(.167,.163,.113)*(1.-face)*grassEdge;
       #include <opaque_fragment>
     `).replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
       vec3 u=mat3(viewMatrix)*vec3(1.,0.,0.);
       vec3 w=mat3(viewMatrix)*vec3(0.,0.,1.);
-      normal=normalize(mix(normal,planeN,.22*face)+u*detailN.x+w*detailN.y);
+      normal=normalize(mix(normal,planeN,.22*face)+(u*detailN.x+w*detailN.y)*grassEdge);
     `)
   }
   return {road,turf,roadMaterial,update(race,contacts){clock.value=race.elapsed;track(race,contacts)}}
@@ -712,6 +717,7 @@ export function landscape(maps,cover){
 
 export function roadSurface(section,heights,from,to){
   const crossings=[],lines=[]
+  let verge
   const ribbon=grid(26,2*(to-from),(b,u,v,j)=>{
     const s=from+v*(to-from),w=width(s),k=j-13,side=Math.sign(k)
     const outer=Math.abs(k)>12,town=urban(s)
@@ -721,8 +727,9 @@ export function roadSurface(section,heights,from,to){
     if(cut)crossings.push(x-cut[1],s-cut[0]+cut[2]*x,0)
     else crossings.push(0,0,20)
     lines.push(racingLine(s),smooth(68,18,pace(s)))
-    const shade=.68+.32*smooth(0,.516,w+.11-Math.abs(x))
-    b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[shade,w,town?1:0],x/3.4,s/3.4)
+    // A paved side road interrupts the gravel lip and gutter on that side.
+    if(j===0||j===14)verge=smooth(-.5,.6,junctionClearance(s,side,.1))
+    b.vertex(point(s,x,outer?-.129:roadRelief(s,x)),[verge,w,town?1:0],x/3.4,s/3.4)
   })
   ribbon.setAttribute('crossing',new T.Float32BufferAttribute(crossings,3))
   ribbon.setAttribute('trajectory',new T.Float32BufferAttribute(lines,2))
