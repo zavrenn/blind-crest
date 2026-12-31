@@ -168,6 +168,27 @@ function place(b,s,x,v,vx=0){
   Object.assign(b,{s,x,v,vx,y:surfaceY(s),vy:grade(s)*v,lean:0,pitch:grade(s),rollRate:0})
 }
 
+test('a rider abandoning an inside pass leaves room for the leader to turn across',()=>{
+  const r=newRace(),p=r.player,[a,b,c]=r.rivals
+  place(a,10647,0,56)
+  place(c,10667,0,56)
+  place(p,10607,1.5,53,-.2)
+  place(b,p.s-3.2,.35,55.4,-2.1)
+  for(const bike of [p,b])Object.assign(bike,{frontSpeed:bike.v,rearSpeed:bike.v,gas:0})
+  Object.assign(p,{brake:.4,lean:-.06})
+  Object.assign(b,{yieldTime:.22,brake:.74,lean:.09})
+  let overlap=false
+  for(let i=0;i<1.5/STEP;i++){
+    step(r,referenceInput(r))
+    assert.equal(r.contacts,0)
+    if(p.s-b.s<2.05){
+      overlap=true
+      assert.ok(p.x-b.x>.4)
+    }
+  }
+  assert.ok(overlap&&!r.result)
+})
+
 test('fast approaches allow time to pass a stopped rider on straights and bends',()=>{
   for(const s of [258,510,1632,42847])for(const number of [27,8,64]){
     const r=newRace(),b=r.rivals.find(o=>o.number===number)

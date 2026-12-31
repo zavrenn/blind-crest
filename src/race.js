@@ -916,6 +916,13 @@ function plan(b,race,dt) {
       const aligned=smooth(5.8,3.6,gap)*smooth(1.24,.42,separation)
       braking=Math.max(braking,.53*check,aligned*clamp(o.brake+.46*check))
       if(abort)braking=Math.max(braking,clamp((closing+4.3-gap)*.28))
+      // Once committed to braking, keep the lateral gap until the
+      // leader's rear wheel will stay clear through the turn.
+      if(closing>0&&gap<2.05+.78*closing&&side*dx>.3){
+        const laneEdge=path+side*Math.min(1.12,side*dx)
+        if(side>0)left=Math.max(left,laneEdge)
+        else right=Math.min(right,laneEdge)
+      }
       continue
     }
     // Keep the current target until clear, otherwise track the
