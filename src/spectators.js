@@ -148,7 +148,7 @@ function viewingDeck(trim,heights,start,n){
   return {front,level}
 }
 
-function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
+export function group(section,batch,{s:start,side,n,area,rails,deck,places,setback=0}){
   const starter=area==='finish',hillside=area==='hillside',bench=area==='bench'
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
@@ -163,20 +163,21 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
   const layout=rng(72261+37*start)
   let gap=2+Math.floor(layout()*3),lastCamera=-10,behind=false
   for(let j=0;j<n;j++){
-    if(j===gap&&j<n-1){
+    const place=places?.[j]
+    if(!place&&j===gap&&j<n-1){
       gap+=3+Math.floor(layout()*3)
       behind=false
       continue
     }
     const begin=bodies.vertices.length/3
     const pair=Math.sin(j*2.11+start)
-    const back=hillside?layout()<.137:!bench&&area!=='bank'&&!paved&&!behind&&layout()<.479
+    const back=hillside?layout()<.137:!place&&!bench&&area!=='bank'&&!paved&&!behind&&layout()<.479
     behind=back
     const seated=bench||hillside&&!back
     const chair=bench||seated&&layout()<.217
     const step=hillside?.936:area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
-    const s=start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
+    const s=place?.s??start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
     const verge=hillside?(back?rand(4.62,5.08):chair?rand(3.79,3.96):rand(3.11,3.82)):deck?deck.front+(back?rand(1.68,2.12):rand(.59,.91)):
       area==='bank'?(start===24228?5.43:rand(2.83,3.55)):
       area==='fence'?(back?rand(4.61,5.12):rand(3.17,3.69)):
@@ -194,10 +195,10 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,49848,55555,60095].includes(start)
+    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
-      top.set(start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
+      top.set(place||start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
       tee.set(0xe4ebe1)
       stanceYaw=.443
     }
@@ -224,12 +225,13 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
     }else if(!back&&!rails&&area!=='bank'){
       slack+=.094+.066*pair
     }
-    const yaw=heading(s)+side*stanceYaw
+    if(place)stanceYaw=place.tread?.058+.07*pair:.39+.21*pair
+    const yaw=(place?.yaw??heading(s))+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const offset=start===27667?stationGarden(s)-.354:setback+(rails?.distance??.354)-.354
-    const x=side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
+    const x=place?.x??side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
     const base=(paved||starter)&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'&&start!==28001&&start!==28017?.102:.023)
-    const [cx,roadY,cz]=point(s,x,base)
+    const [cx,roadY,cz]=place?.pos??point(s,x,base)
     const cy=deck?deck.level-.015:seated?roadY-(chair?.511:.787)*scale:roadY
     const stance=seated?0:extra()*.16-.08
     const heel=.08+extra()*.08
@@ -316,7 +318,9 @@ function group(section,batch,{s:start,side,n,area,rails,deck,setback=0}){
         line([u,y-.083,d-.047],[u,y-.024,d+.163],.026,light(shoes,.48))
         continue
       }
-      const stride=rand(-.066,.045)+i*leadHand*heel,ankle=i*rand(.098,.211),knee=i*rand(.063,.14)
+      // Stand with feet together across a single stair tread.
+      const stride=place?.tread?-.044:rand(-.066,.045)+i*leadHand*heel
+      const ankle=i*(place?.tread?.069:rand(.098,.211)),knee=i*rand(.063,.14)
       const cuff=i*.091
       box([ankle,.002,stride+.045],.113,.019,.238,light(shoes,.4))
       oval(ankle,.048,stride+.052,.055,.045,.13,shoes)
@@ -552,7 +556,7 @@ const crowds=[
   [24719,-1,3],[24734,-1,2],[24745,1,2],[24800,-1,7],
   [24974,-1,2],[25328,-1,4],[25595,-1,3],[26045,1,2],[26527,-1,2],[26662,-1,2],[26733,1,2],
   [27549,-1,6],[27553,1,2],[28001,-1,1],[28017,1,9],[28345,1,2],
-  [30944,-1,8],[38238,-1,16],[39462,1,7],[41060,-1,11],[49848,-1,13],
+  [30944,-1,8],[38238,-1,16],[39462,1,7],[41060,-1,11],
   [55555,-1,18],[57904,-1,11],[58988,-1,8],[60095,1,10],[60676,1,14]
 ]
 export function spectators(){

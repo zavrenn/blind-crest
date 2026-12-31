@@ -335,7 +335,7 @@ export const wallTop=(s,h)=>h+.029*Math.sin(.49*s)+.027*Math.sin(.183*s)+.014*Ma
 function uninterrupted(side){
   const runs=[]
   const gaps=junctionsBySide[side>0?1:0].map(([a,b])=>[a,b])
-  gaps.push([2806,2848],[41500,43020],[43143,46000],[46112,48500],[48650,49780],[49950,52110],
+  gaps.push([2806,2848],[41500,43020],[43143,46000],[46112,48500],[48650,52110],
     [52372,54370],[54500,55340])
   // The bridge plinths replace the pavement up to the two side roads.
   gaps.push([side<0?27617:27635.6,27651])

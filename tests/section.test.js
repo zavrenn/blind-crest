@@ -398,6 +398,29 @@ test('the St Ninian’s bridge clears the road and both stairways reach the deck
   }
 })
 
+test('the Bungalow spans the whole road with spectators on both stairs',()=>{
+  const {meshes}=transfer(49840)
+  const s=49849.8,height=point(s)[1]
+  const position=m=>m.attributes.find(([k])=>k==='position')[1]
+  const trim=position(meshes.find(m=>m.name==='trim'))
+  const span=new Set()
+  for(let i=0;i<trim.length;i+=3){
+    const [u,x]=roadCoordinates(s,trim[i],trim[i+2])
+    if(Math.abs(x)>width(u)+.5)continue
+    assert.ok(trim[i+1]-height>5.2)
+    span.add(Math.round(x))
+  }
+  for(let i=-4;i<=4;i++)assert.ok(span.has(i))
+  const banks=new Set()
+  for(const crowd of meshes.filter(m=>m.name==='crowd')){
+    const {min,max}=crowd.box
+    const [,x]=roadCoordinates(s,(min.x+max.x)/2,(min.z+max.z)/2)
+    assert.ok(Math.abs(x)>6&&max.y>height+5.7&&min.y<height+2)
+    banks.add(Math.sign(x))
+  }
+  assert.equal(banks.size,2)
+})
+
 test('Kirk Michael frontages retain their weathering and painted signs on transfer',()=>{
   for(const s of [23129,23228,23383,23437]){
     const {meshes}=transfer(Math.floor(s/sectionLength)*sectionLength)

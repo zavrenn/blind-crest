@@ -852,7 +852,7 @@ export function planting(section,from,to,heights){
       clump(grass,root,.84+rand()*.78,(.53+.48*rand())*growth,tint,4,slope,upland?.42-.39*wind:1)
       if(upland){
         const offset=4.1+rand()*Math.min(34,reach-4.1)
-        if(reach<5||!clear(s,offset,1.2))continue
+        if(reach<5||!clear(s,offset,1.2)||s>49820&&s<49858&&offset<18)continue
         const p=field(s,offset,-.136)
         // Sheltered thickets give way to short, dry growth. Carry the
         // change across section boundaries in the bank coordinates.
