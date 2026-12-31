@@ -81,7 +81,70 @@ export function contactNoise(b,seal=0){
   return {tread,rumble,cutoff}
 }
 
+// Generate two seconds of crank cycles during loading. These are
+// source samples, so no live AudioContext is needed before a gesture.
+function firingBank(order,rnd,kind,resonance){
+  const sampleRate=48000
+  const buffer=new AudioBuffer({numberOfChannels:1,length:sampleRate*2,sampleRate})
+  const wave=buffer.getChannelData(0)
+  const period=sampleRate/100
+  // Every firing in this bank excites the same pipe. Evaluate
+  // its response and the noise envelope once per bank.
+  const count=Math.ceil(period*.81)
+  const overrun=kind===2
+  const hiss=overrun?1.08:.68
+  const width=overrun?.000059:kind?.00018:.00048
+  const ring=new Float64Array(count),noiseTail=new Float64Array(count)
+  for(let j=0;j<count;j++){
+    const t=j/sampleRate
+    ring[j]=Math.sin(2*Math.PI*(kind?1080:487)*resonance*t)*Math.exp(-t*790)*.115
+    noiseTail[j]=Math.exp(-t*455)
+  }
+  let timing=0
+  for(let i=0;i<200;i++){
+    timing=.79*timing+.012*(rnd()-.5)
+    for(const angle of order){
+      // Individual cylinders stop firing cleanly as the throttles
+      // shut. Let isolated pulses through the exhaust on overrun.
+      if(overrun&&rnd()<.8)continue
+      const start=Math.round(period*(i+angle/720+timing+.005*(rnd()-.5)))
+      const pressure=overrun ? .44+1.22*rnd() : .53+.55*rnd()
+      // The short pressure release of an isolated firing is
+      // audible as a tick at idle and a crackle on the overrun.
+      const pulseWidth=width+.000131*rnd()
+      // Advance each exponential by one sample, retaining the
+      // pressure release time of this particular cylinder.
+      const step=1/(sampleRate*pulseWidth)
+      const fast=Math.exp(-step),slow=Math.exp(-.36*step)
+      let peak=1,tail=1,air=0,k=(start+wave.length)%wave.length
+      for(let j=0;j<count;j++){
+        air=.82*air+.18*(rnd()*2-1)
+        // Exhaust blowdown has a slower negative tail than the
+        // short intake and misfire pulses. Balance the two lobes.
+        const pulse=kind ? (1-j*step)*peak : 1.49*(peak-.36*tail)
+        wave[k]+=pressure*(pulse+ring[j]+air*hiss*noiseTail[j])
+        if(++k===wave.length)k=0
+        peak*=fast
+        tail*=slow
+      }
+    }
+  }
+  return buffer
+}
+
+function cylinders(order,seed,delay,resonance=1){
+  const rnd=rng(seed)
+  // Combustion, induction and overrun share the same firing order.
+  const banks=[0,1,2].map(kind=>firingBank(order,rnd,kind,resonance))
+  return {count:order.length,seed,delay,resonance,banks}
+}
+
 export function audio(frontages){
+  // Crossplane four, flat-plane four, paired V4 and even-firing triple.
+  const player=cylinders([0,270,450,540],881,.0028)
+  const inline=cylinders([0,180,360,540],115,.0027)
+  const vee=cylinders([0,90,290,380],373,.0022,1.21)
+  const triple=cylinders([0,240,480],642,.0041,.82)
   let rumble, outside, paths, buffet, wake, passing, scrape
   let ctx, limiter, output, wind, tires, impact, motor, opponents, rim, vent
   let lastLanding=-1, lastTime=-1, lastBump=0
@@ -163,16 +226,24 @@ export function audio(frontages){
     delay.connect(filter(lp,'highpass',113))
     outside.connect(delay)
     const spans=high?frontages.filter(a=>Math.sign(a[2])===side):[...boundaries(side)]
-    let last
+    // Drop spans as the bike clears them. A replay or restart can
+    // put the listener before a frontage we have already passed.
+    spans.sort((a,b)=>a[0]-b[0])
+    let last,previous=-Infinity,first=0
     return (b,ear)=>{
+      if(b.s<previous)first=0
+      previous=b.s
+      while(first<spans.length&&b.s>spans[first][1]+12)first++
       // The specular point is halfway back along the distance travelled
       // while the sound was in flight. Low walls return less than houses.
       const across=side*(b.x+.5*ear+.22*Math.sin(b.lean))
       const travel=2/Math.sqrt(343**2-b.v*b.v)
       let peak=0,t=0,hit
-      for(const span of spans){
+      for(let i=first;i<spans.length;i++){
+        const span=spans[i]
         const [from,to,x]=span
-        if(b.s<from-6||b.s>to+12)continue
+        if(b.s<from-6)break
+        if(b.s>to+12)continue
         const d=Math.max(.72,(high?Math.abs(x):wallEdge(b.s,side))-across)
         const s=b.s-.5*b.v*d*travel
         const w=smooth(from-6,from+1,s)*smooth(to+6,to-1,s)
@@ -198,9 +269,9 @@ export function audio(frontages){
   }
   // Each four-stroke cycle takes two crank revolutions. Firing order
   // sets the intake and exhaust rhythm independently for each bike.
-  function engine(order,seed,delay,resonance=1) {
-    const rider=seed===881
-    const rnd=rng(seed)
+  function engine(spec) {
+    const {count,delay,resonance,banks}=spec
+    const rider=spec===player
     const pan=ctx.createStereoPanner()
     pan.connect(output)
     const master=gain(pan)
@@ -222,7 +293,7 @@ export function audio(frontages){
     inductionSample.then(buffer=>{
       if(!buffer)return
       take.buffer=buffer
-      take.start(0,buffer.duration*(seed%17)/17)
+      take.start(0,buffer.duration*(spec.seed%17)/17)
     })
     const overrun=gain(body)
     const combustion=gain(body)
@@ -230,44 +301,9 @@ export function audio(frontages){
     // A bank of successive combustion cycles. Pressure, timing and the
     // reflected pulse in the header vary a little from firing to firing.
     const voices=[]
-    for(const [side,out] of outlets.entries()){
+    for(const [i,out] of outlets.entries()){
       const src=ctx.createBufferSource()
-      const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
-      const wave=buffer.getChannelData(0)
-      const period=ctx.sampleRate/100
-      let timing=0
-      for(let i=0;i<200;i++){
-        timing=.79*timing+.012*(rnd()-.5)
-        for(const angle of order){
-          // Individual cylinders stop firing cleanly as the throttles
-          // shut. Let isolated pulses through the exhaust on overrun.
-          if(side===2&&rnd()<.8)continue
-          const start=Math.round(period*(i+angle/720+timing+.005*(rnd()-.5)))
-          const pressure=side===2 ? .44+1.22*rnd() : .53+.55*rnd()
-          // The short pressure release of an isolated firing is
-          // audible as a tick at idle and a crackle on the overrun.
-          const hiss=side===2 ? 1.08 : .68
-          const width=side===2 ? .000059 : side ? .00018 : .00048
-          const pulseWidth=width+.000131*rnd()
-          let air=0
-          for(let j=0;j<period*.81;j++){
-            const t=j/ctx.sampleRate
-            const k=(start+j+wave.length)%wave.length
-            const x=t/pulseWidth
-            air=.82*air+.18*(rnd()*2-1)
-            // Exhaust blowdown has a slower negative tail than the
-            // short intake and misfire pulses. Balance the two lobes.
-            const pulse=side ? (1-x)*Math.exp(-x) :
-              1.49*(Math.exp(-x)-.36*Math.exp(-.36*x))
-            const ring=Math.sin(2*Math.PI*(side?1080:487)*resonance*t)*Math.exp(-t*790)
-            // Closed-throttle residual firings are rougher than a
-            // loaded cylinder. Keep the main pressure wave coherent.
-            const p=pressure*(pulse+ring*.115+air*hiss*Math.exp(-t*455))
-            wave[k]+=p
-          }
-        }
-      }
-      src.buffer=buffer
+      src.buffer=banks[i]
       src.loop=true
       src.connect(out)
       src.start()
@@ -334,7 +370,7 @@ export function audio(frontages){
         }
       }
       gear=b.gear
-      const note=engineNote(b,order.length,doppler)
+      const note=engineNote(b,count,doppler)
       const {pitch,pumping,idle}=note
       // Interpolate over a display interval. Start a fresh bike at
       // its real pitch instead of gliding down from the buffer rate.
@@ -377,13 +413,8 @@ export function audio(frontages){
     passing.connect(output)
     wake=airflow(passing,76,597)
     scrape=airflow(output,194,2350)
-    motor=engine([0,270,450,540],881,.0028)
-    // Even inline four, paired V4 pulses and a lower, even-firing triple.
-    opponents={
-      27:engine([0,180,360,540],115,.0027),
-      8:engine([0,90,290,380],373,.0022,1.21),
-      64:engine([0,240,480],642,.0041,.82)
-    }
+    motor=engine(player)
+    opponents={27:engine(inline),8:engine(vee),64:engine(triple)}
     wind=airflow(output,58,1060)
     rim=ctx.createStereoPanner()
     rim.connect(output)
