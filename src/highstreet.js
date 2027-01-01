@@ -2019,9 +2019,13 @@ export function fillingStation({asphalt,trim,sign,parget}){
   for(const x of [6.9,11.8])for(const s of [4413,4417,4421,4425])box(s,x,4.19,.49,.08,.71,white)
   box(4430,5.3,0,1.66,4.79,.39,lead)
   box(4430,5.3,3.93,1.87,1.23,.45,red)
-  const face=(x,y)=>p(4429.76,x,y)
-  sign.quad(face(6.1,1.49),face(4.5,1.49),face(4.5,3.89),face(6.1,3.89),white,.165,.123,.216,.001)
-  sign.quad(face(6.18,4),face(4.42,4),face(4.42,5.11),face(6.18,5.11),white,.199,.119,.002,.003)
+  const [east,base,south]=p(4430,5.3)
+  // Mount both panels in the sign's frame. The road turns between
+  // the pumps and the exit, enough to bury a corner in the housing.
+  const c=Math.cos(a),sn=Math.sin(a)
+  const face=(u,h)=>[east+c*u-sn*.24,base+h,south+sn*u+c*.24]
+  sign.quad(face(-.8,1.49),face(.8,1.49),face(.8,3.89),face(-.8,3.89),white,.165,.123,.216,.001)
+  sign.quad(face(-.88,4),face(.88,4),face(.88,5.11),face(-.88,5.11),white,.199,.119,.002,.003)
 }
 
 // The circular salt store sits behind the high bank at the turn into the quarry.
