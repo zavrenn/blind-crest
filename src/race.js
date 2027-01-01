@@ -323,6 +323,9 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
 // patches. As the tyres roll onto the shoulder the patches move inwards.
 // Balance the 57 cm centre of mass about the mean arc of the two treads.
 const crown=.082,arm=.57-crown
+// The rear tyre has a broader crown. The two tread profiles lift
+// the axles about 28 mm either side of the mean rise at 60 degrees.
+const frameDive=(b,angle)=>b.dive-.028*(1/Math.cos(angle)-1)/halfBase
 // The rider carries about a quarter of the weight, with more travel
 // at the shoulders than at the saddle.
 const massShift=(hips,shoulders)=>.035*hips+.03*shoulders
@@ -1162,14 +1165,14 @@ export function ridingPose(race) {
   const forward=.076*fold+.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
   const z=-.038-.023*b.tuck-.028*low+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.52*b.surge+race.head
   const chin=.089*race.lift-.055*race.following-.38*b.nod+.43*race.head+.014*b.posture
-  return {x,y,z,roll,rise,hang,forward,chin}
+  return {x,y,z,roll,rise,dive:frameDive(b,angle),hang,forward,chin}
 }
 
 // Resolve the rider's line of sight at the physics rate. The neck filters
 // pitch and roll independently of the arms, which follow the steering head.
 function helmet(r,dt){
   const b=r.player,s=b.s,v=b.v/70
-  const {hang,chin}=ridingPose(r)
+  const {hang,chin,dive}=ridingPose(r)
   let traffic=0
   for(const o of r.rivals){
     const gap=o.s-s
@@ -1188,7 +1191,7 @@ function helmet(r,dt){
   const steady=clamp(.022*b.pitchV+.012*b.diveV,-.014,.014)
   // At speed, look down the road through the bubble. Keep the closer
   // sightline for the launch and tight, low-speed turns.
-  const pitch=.57*b.pitch+.43*slope-.246+.113*smooth(6,43,b.v)+chin+hill+.16*b.dive-steady
+  const pitch=.57*b.pitch+.43*slope-.246+.113*smooth(6,43,b.v)+chin+hill+.16*dive-steady
     +.032*Math.abs(r.look)+.143*r.look*hang+.046*hang*hang
   // In a tight turn the rider keeps the eyes nearer level. At speed
   // the head follows the shoulders further into a sustained lean,
@@ -1488,13 +1491,18 @@ const posture={
   64:{lead:-.017,shift:1.02,hung:.97,back:-.028,elbow:.017}
 }
 export function ridingStyle(b,race){
-  if(b===race.player)return {lean:chassisLean(b),check:race.look/.399}
+  const slope=roadTilt(b)
+  if(b===race.player){
+    const lean=chassisLean(b,b.hips,b.shoulders,slope)
+    return {lean,dive:frameDive(b,lean+slope),check:race.look/.399}
+  }
   const {lead,shift,hung}=posture[b.number]
   const entering=Math.sign(b.rollRate)*smooth(.19,.66,Math.abs(b.rollRate))
   const hips=clamp(shift*(b.hips+clamp(lead*b.hipsV,-.138,.138)),-.88,.88)
   const shoulders=clamp(hung*b.shoulders+.45*(hips-b.hips)+.32*lead*entering,-.91,.91)
   const gaze=b.gaze*(1+.77*lead)+.28*lead*b.gazeV
-  return {hips,shoulders,gaze,lean:chassisLean(b,hips,shoulders)}
+  const lean=chassisLean(b,hips,shoulders,slope)
+  return {hips,shoulders,gaze,lean,dive:frameDive(b,lean+slope)}
 }
 
 function riderResponse(b,race,dt){

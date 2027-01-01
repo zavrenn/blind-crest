@@ -1059,16 +1059,19 @@ export function superbike(parent,m) {
     roadPlane.value.set(normal.x,normal.y,normal.z,clearance-normal.dot(parent.position))
     // Each end follows the road until it runs out of extension. On
     // landing, the lower tyre can touch while the other is still free.
-    const extension=b.heave-SAG
-    const pitchTravel=.706*Math.sin(b.dive)
+    // Project droop onto the road normal. A change in axle height
+    // on the tyre shoulders pitches the frame without using fork travel.
+    const up=Math.cos(angle)
+    const extension=(b.heave-SAG)*up
+    const pitchTravel=(.706*Math.sin(b.dive)+.5*(rearY-frontY-.018))*up
     contacts.rear.y=Math.max(0,clearance-road+extension-pitchTravel)
     contacts.front.y=Math.max(0,clearance+road+extension+pitchTravel)
     rearDrop.value=tyreDrop(b.patchRear,contacts.rear.y,true)
     frontDrop.value=tyreDrop(b.patchFront,contacts.front.y,false)
-    const back=rearY-rearDrop.value/Math.cos(angle)
-    const nose=frontY-frontDrop.value/Math.cos(angle)
-    rear.position.y=back+(contacts.rear.y+road-clearance)/Math.cos(angle)
-    front.position.y=nose+(contacts.front.y-road-clearance)/Math.cos(angle)
+    const back=rearY-rearDrop.value/up
+    const nose=frontY-frontDrop.value/up
+    rear.position.y=back+(contacts.rear.y+road-clearance)/up
+    front.position.y=nose+(contacts.front.y-road-clearance)/up
     frame.position.y=(back+nose)*.5-.318+b.heave
     frame.rotation.x=b.dive
     // Slide the front axle along the stanchions until the tread meets

@@ -75,8 +75,16 @@ test('player and rivals balance the combined load over the rounded contact patch
     b.hips=b.shoulders=.7*side
     const pose=ridingStyle(b,r)
     assert.ok(side*pose.lean<side*centred-.06)
-    if(b===r.player)assert.equal(pose.lean,ridingPose(r).roll)
+    if(b===r.player){
+      assert.equal(pose.lean,ridingPose(r).roll)
+      assert.equal(pose.dive,ridingPose(r).dive)
+    }
     const angle=pose.lean+Math.atan(bank(b.s)-.008*b.x)
+    // With unchanged suspension travel the steering head and tail
+    // follow the difference in axle rises on the two tyre shoulders.
+    const front=support(angle,.063,profile,patch)-.318
+    const rear=support(angle,.105,rearProfile,patch)-.336
+    assert.ok(Math.abs(1.412*Math.sin(pose.dive-b.dive)-(front-rear))<.003)
     let offset=0
     for(const [w,section] of [[.063,profile],[.105,rearProfile]]){
       support(angle,w,section,patch)

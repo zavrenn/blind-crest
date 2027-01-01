@@ -760,11 +760,11 @@ export function cameraRig(canvas,maps) {
   // the first frame after a practice restart.
   function aim(race) {
     const b=race.player,s=b.s,a=heading(s)+Math.atan2(b.vx,b.v||1)
-    const {roll,x,y,z,rise}=ridingPose(race)
+    const {roll,x,y,z,rise,dive}=ridingPose(race)
     bike.position.set(...point(s,b.x,b.air))
     bike.rotation.set(b.pitch,-a-slip(b),-roll,'YXZ')
     bike.translateY(rise)
-    bike.rotateX(b.dive+b.rock)
+    bike.rotateX(dive+b.rock)
     camera.position.set(x+.0025*b.flutter,y+.28*b.weight-.016*b.bend+.003*b.breath,z+.048*b.bend)
     camera.position.applyQuaternion(bike.quaternion).add(bike.position)
     camera.rotation.set(race.horizon,
