@@ -318,8 +318,15 @@ export function planting(section,from,to,heights){
         clump(leaves,field(s,5.44,.21),4.09,2.3+rand()*3.23,dark,6)
       }
     }
-    if(side>0)for(const s of [24261,24308,24333,24429,24463]){
-      if(s>=from&&s<to)trees.push({variant:5,position:field(s,8,-.51),shape:.76,scale:.57,angle:s})
+    if(side>0){
+      for(const [s,d,scale,variant] of [
+        [24246,5.13,.64,3],[24263,7.9,.58,2],[24309,12,.35,1],
+        [24366,4.65,1.08,3],[24429,8,.57,5],[24463,8,.57,5]
+      ])if(s>=from&&s<to)trees.push({variant,position:field(s,d,-.44),shape:.96,scale,angle:s})
+      for(let s=Math.max(24240,from);s<Math.min(24363,to);s+=.69){
+        if(s>24287&&s<24301)continue
+        clump(leaves,field(s,2.47+Math.sin(s)*.37,.07),1.68,1.32+Math.sin(s*.29)*.36,green,5)
+      }
     }
     if(side<0&&from<=24403&&to>24403)
       trees.push({variant:3,position:field(24403,3.2,-.32),shape:.97,scale:1.05,angle:2.8})
@@ -661,6 +668,11 @@ export function planting(section,from,to,heights){
       const h=.26+.42*seed()+.16*Math.sin(i*.061+side)
       const tip=seed()<.44?1:0
       spray(grass,field(i,d,-.09),.92+seed()*.73,h,heading(i)+1.26+seed()*.87,.12,green,.42,tip,seed)
+    }
+    if(side>0)for(let s=Math.max(24234,from);s<Math.min(24387,to);s+=.16){
+      if(s>24289&&s<24300||!clear(s,1.34,.5))continue
+      const d=.88+.72*seed()
+      spray(grass,field(s,d,-.09),1.02,.79+.37*seed(),heading(s)+1.1+seed()*.79,.16,green,.48,0,seed)
     }
     if(side<0)for(let s=Math.max(24215,from);s<Math.min(24447,to);s+=.16){
       if(!clear(s,2,.5))continue

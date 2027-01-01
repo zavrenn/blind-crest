@@ -790,16 +790,26 @@ test('Kirk Michael frontages retain their weathering and painted signs on transf
   }
 })
 
-test('the Pennybridge crowd stands on level decks above the sloping field',()=>{
-  for(const from of [24240,24320,24400]){
+test('the two Pennybridge decks stand above the chairs along the field fence',()=>{
+  for(const from of [24240,24320]){
     const {meshes}=transfer(from)
     assert.ok(meshes.some(m=>m.name==='flag'))
-    const crowd=meshes.find(m=>m.name==='crowd')
-    const {min,max}=crowd.box
-    const [s,x]=roadCoordinates(from,(min.x+max.x)/2,(min.z+max.z)/2)
-    const rise=min.y-landPoint(heights,s,x)[1]
-    assert.ok(x<-10&&rise>1.8&&rise<2.7)
+    let deck=false,field=false
+    for(const {box:{min,max}} of meshes.filter(m=>m.name==='crowd')){
+      const [s,x]=roadCoordinates(from,(min.x+max.x)/2,(min.z+max.z)/2)
+      const rise=min.y-landPoint(heights,s,x)[1]
+      if(x<-10){
+        assert.ok(rise>1.8&&rise<2.7)
+        deck=true
+      }else if(x<-8){
+        assert.ok(Math.abs(rise)<.26)
+        field=true
+      }
+    }
+    assert.ok(deck)
+    if(from===24240)assert.ok(field)
   }
+  assert.ok(!transfer(24400).meshes.some(m=>m.name==='flag'))
 })
 
 test('the spectators on the Sulby Bridge approach sit above the footpath and follow the rider',()=>{

@@ -316,9 +316,15 @@ function villageSign({sign,trim},s,side,warning=false){
   const a=heading(s),x=side*(width(s)+(side<0?1.99:.85))
   const [px,y,pz]=point(s,x)
   const p=(u,h,d=0)=>[px+u*Math.cos(a)-d*Math.sin(a),y+h,pz+u*Math.sin(a)+d*Math.cos(a)]
-  const h=warning?1.47:side>0?1.98:1.49
+  const h=1.47
   const w=warning?.51:.59,top=h+(warning?1.73:1.23)
   trim.line(p(0,-.3),p(0,top-.35),.048,zinc)
+  if(!warning&&side<0){
+    for(let i=0;i<6;i++){
+      const u=i*.225
+      trim.line(p(0,u),p(0,u+.216),.185,blue,.191,10)
+    }
+  }
   const at=(u,v)=>p(u,v,.056)
   sign.quad(at(-w,h),at(w,h),at(w,top),at(-w,top),white,
     (warning?272:464)/2048,480/2048,(warning?1656:1560)/2048,(warning?1058:1556)/2048)
@@ -487,9 +493,9 @@ function chapelGate({trim,parget}){
   for(let s=left+.32;s<right-.22;s+=.128)trim.line(at(s,.22),at(s,1.11),.015,iron,.016,4)
 }
 
-function sarahBoard({trim,sign}){
-  const s=15829,x=-wallEdge(s,-1)-.76,a=heading(s)
-  const p=(d,h,r=.059)=>point(s-r,x+d,h)
+function bendBoard({trim,sign},s,side,drop=0){
+  const x=side*(wallEdge(s,side)+.76),a=heading(s)
+  const p=(d,h,r=.059)=>point(s-r,x+d,h-drop)
   trim.line(p(0,-.3,0),p(0,3.46,0),.053,zinc)
   trim.box(p(0,1.03,0),.84,2.54,.082,a,iron)
   sign.quad(p(-.41,2.43),p(.41,2.43),p(.41,3.07),p(-.41,3.07),white,
@@ -836,7 +842,7 @@ export function landmarks(batch,from,to){
     }
     batch.trim.line(post(15898,.417),post(15902.6,1.472),.051,wood,.051,4)
   }
-  if(here(15829))sarahBoard(batch)
+  if(here(15829))bendBoard(batch,15829,-1)
   if(here(16370))chapelGate(batch)
   if(to>16204&&from<16412)overhead(batch,from,to,16204,16412,1,[16321])
   if(to>17195&&from<18295)overhead(batch,from,to,17195,18295,1,[17351,17585,17897])
@@ -864,6 +870,7 @@ export function landmarks(batch,from,to){
   for(const s of [23099,23698])if(here(s))for(const side of [-1,1])beacon(batch,s+side*1.72,side)
 
   if(here(24241))villageSign(batch,24241,-1,true)
+  if(here(24298))bendBoard(batch,24298,1,.68)
   if(here(24371))for(const side of [-1,1])villageSign(batch,24371,side)
   if(to>24524&&from<24570)overhead(batch,from,to,24524,24570,1,[24563])
   if(to>24620&&from<=24700)rhencullenFence(batch.trim,from,to)

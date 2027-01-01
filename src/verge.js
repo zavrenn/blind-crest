@@ -109,7 +109,7 @@ function countryHeight(s,x,d,natural,rough){
   }
   if(x<0&&s>24212&&s<24374){
     // A grassy lip screens the wheels of the vans at Pennybridge.
-    const bank=smooth(1.41,3.8,d)*(.63+rough+.11*Math.cos(s*.19))
+    const bank=smooth(1.41,3.43,d)*(.81+rough*.64+.08*Math.cos(s*.19))
     return -.047+mix(natural,bank,smooth(24212,24231,s)*smooth(24374,24357,s))
   }
   if(x<0&&s>30872&&s<31008){

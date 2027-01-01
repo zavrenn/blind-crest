@@ -147,6 +147,11 @@ function viewingDeck(trim,heights,start,n){
   rail(p(end-1,depth,-.19),p(end-1,depth,1.28))
   for(const t of [end-.79,end-.18])rail(p(t,depth+.52,-3.12),p(t,depth,1.27))
   for(let i=0;i<11;i++)rail(p(end-.79,depth+.15+.032*i,-.27*i),p(end-.18,depth+.15+.032*i,-.27*i),.025)
+  // A high panel on the rear rail remains visible above the spectators.
+  for(const t of [-1.04,1.04])rail(p(t,depth,.06),p(t,depth,3.13))
+  trim.box(p(0,depth-.09,2.03),.092,.95,2.18,a,color(0xaf2a21))
+  for(const h of [2.29,2.52])for(const t of [-.51,.44])
+    trim.box(p(t,depth-.143,h),.033,.093,.857,a,color(0xf4e2c8))
   return {front,level}
 }
 
@@ -193,7 +198,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=place?.s??start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
     const verge=hillside?(back?rand(4.62,5.08):chair?rand(3.79,3.96):rand(3.11,3.82)):deck?deck.front+(back?rand(1.68,2.12):rand(.59,.91)):
-      area==='bank'?(start===24228?5.43:rand(2.83,3.55)):
+      area==='bank'?rand(2.83,3.55):
       area==='fence'?(back?rand(4.61,5.12):rand(3.17,3.69)):
       (rails?rand(.834,paved?1.056:1.176):rand(1.131,1.549))+(back?.927+layout()*.491:0)
     const height=rand(1.566,1.947),scale=height/1.8
@@ -209,7 +214,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
+    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,4312,12390,17518,20414,20961,21836,23014,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(place&&!area||start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
@@ -815,7 +820,7 @@ const crowds=[
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
   [23152,1,9],[23223,-1,14],[23261,-1,8],[23343,-1,6],[23573,-1,10],[23703,-1,6],
-  [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],[24228,-1,3],[24377,-1,2],[24512,1,2],
+  [23856,1,6],[23892,1,6],[24147,-1,5],[24180,-1,10],[24512,1,2],
   [24719,-1,3],[24734,-1,2],[24745,1,2],[24800,-1,7],
   [24974,-1,2],[25328,-1,4],[25595,-1,3],[26045,1,2],[26527,-1,2],[26662,-1,2],[26733,1,2],
   [27549,-1,6],[27553,1,2],[28001,-1,1],[28017,1,9],[28345,1,2],
@@ -937,7 +942,20 @@ export function audience(section,batch,from,to,heights){
     for(const h of [.748,.85,1.37])
       batch.trim.box(p(-1.342,h,-.38),.68,.057,.032,a,rim)
   }
-  for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){
+  if(from<24381&&to>24227){
+    for(const [start,n,d,area] of [
+      [24230,3,5.64,'bank'],[24298,5,5.92,'chairs'],[24305,3,5.48,'bank'],
+      [24311,6,5.86,'chairs'],[24319,7,5.89,'chairs'],[24375,2,2.49,'marshals']
+    ]){
+      if(start<from||start>=to)continue
+      const places=Array.from({length:n},(_,i)=>{
+        const s=start+i*.864+.047*Math.sin(start+i)
+        return onBank(heights,s,-width(s)-d-.082*Math.sin(s*2.23))
+      })
+      group(section,batch,{s:start,n,side:-1,area,places})
+    }
+  }
+  for(const [s,n] of [[24272,14],[24338,22]]){
     if(s<from||s>=to)continue
     const deck=viewingDeck(batch.trim,heights,s,n)
     group(section,batch,{s,n,side:-1,area:'deck',deck})

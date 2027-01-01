@@ -391,7 +391,7 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const length=van?1.18:estate?1.07:.96
   const contact=(u,v)=>{
     const [t,d]=roadCoordinates(s,px+c*u*length+sn*v,pz+sn*u*length-c*v)
-    return (mountain(t)?bankPoint:landPoint)(heights,t,d)[1]+(t>=33234&&t<33250&&d>0?.018:0)
+    return (mountain(t)||t>24216&&t<24370?bankPoint:landPoint)(heights,t,d)[1]+(t>=33234&&t<33250&&d>0?.018:0)
   }
   // Fit the chassis to all four contact patches. Leave the individual
   // wheel centres on the ground when a drive slopes in two directions.
@@ -592,10 +592,27 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
 
 // Race-week pitches line the inside of the field at Pennybridge.
 function campsite(trim,heights,from,to){
-  const pitches=[[24227,13.5,76],[24250,13.8,14],[24268,16.2,95],[24275,12.2,-11],
-    [24288,23.2,77],[24296,24.8,86],[24303,12.9,35],[24315,15.1,109],[24319,22.5,95],
-    [24327,18.7,78],[24333,15.4,87],[24345,21.6,91],[24358,16.2,68],[24364,23.4,74]]
+  const pitches=[[24227,13.5,76],[24250,13.8,14],[24268,15.3,95],[24275,31.2,-11],
+    [24288,26.2,77],[24296,34.8,86],[24352,28.2,68],[24364,33.4,74]]
   const tyre=color(0x191b21),chrome=color(0xbdbdb6),pane=color(0x2b404b)
+  for(const [s,x,l,tint] of [[24219,-12.5,3.6,ivory],[24256,-13.9,2.46,color(0xc1c3c6)]]){
+    if(s<from||s>=to)continue
+    const [cx,y,cz]=bankPoint(heights,s,x),a=heading(s),c=Math.cos(a),sn=Math.sin(a)
+    const p=(u,t,h)=>[cx+u*c+t*sn,y+h,cz+u*sn-t*c]
+    const roof=(u,t)=>p(u,t,2.93-Math.abs(u)*.377)
+    for(const side of [-1,1]){
+      const e=2.12*side
+      trim.quad(roof(0,-l),roof(e,-l),roof(e,l),roof(0,l),tint)
+      trim.quad(roof(e,-l),p(e,-l,1.96),p(e,l,1.96),roof(e,l),tint)
+      for(const t of [-l,0,l])trim.line(p(e,t,-.48),roof(e,t),.038,chrome)
+      const t=l*side
+      trim.quad(roof(-2.12,t),roof(0,t),roof(2.12,t),roof(2.12,t),tint)
+      trim.quad(roof(-2.12,t),p(-2.12,t,-.36),p(2.12,t,-.36),roof(2.12,t),tint)
+      const face=t+.03*side
+      trim.quad(p(-1.43,face,.74),p(1.43,face,.74),p(1.43,face,1.69),p(-1.43,face,1.69),pane)
+    }
+    trim.quad(p(-2.12,-l,2.12),p(-2.12,l,2.12),p(-2.12,l,-.31),p(-2.12,-l,-.31),tint)
+  }
   const post=(s,h)=>point(s,-width(s)-4.82,ground(s,-width(s)-4.82)+h)
   for(let s=24219;s<=24369;s+=3){
     if(s<from||s>=to)continue
@@ -705,17 +722,17 @@ function campsite(trim,heights,from,to){
 
 function flags(trim,section,from,to,heights){
   const graphite=color(0x383b3f)
-  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],
+  for(const [start,side,count,setback,spacing] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],
     [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74],
-    [24280,-1,2,6.71],[24337,-1,2,6.66],[24417,-1,1,6.42],[27655,-1,1,5.48],[31988.1,1,1,2.8],[32137,1,1,3.26]]){
+    [24271,-1,2,6.71,11.3],[24337,-1,2,6.66,18.22],[27655,-1,1,5.48],[31988.1,1,1,2.8],[32137,1,1,3.26]]){
     if(start<from||start>=to)continue
     const sails=new Batch()
     for(let i=0;i<count;i++){
-      const s=start+i*(side<0&&start>900?7.8:4.3),x=side*(width(s)+setback)
+      const s=start+i*(spacing??(side<0&&start>900?7.8:4.3)),x=side*(width(s)+setback)
       const p=vec(landPoint(heights,s,x))
       const height=(s>24240&&s<24430?6.8:4.88)+.24*Math.cos(s)-.39*(i%2)
       trim.line(p.clone().setY(p.y-.35).toArray(),p.clone().setY(p.y+height+.144).toArray(),.051,graphite,.038)
-      const tint=start===31988.1?graphite:start===24280&&i?color(0x266345):[red,navy,cream][i%3]
+      const tint=start===31988.1?graphite:start===24337||start===24271?red:[red,navy,cream][i%3]
       const atUV=(u,v)=>[p.x+1.39*u,p.y+height-1.014*v-.21*u*u,p.z+.876*u]
       // Three lines of chequers by the hoist. Keep the outer panel plain
       // so that the changing light on folds is visible at speed.
@@ -1106,7 +1123,14 @@ export function raceFurniture(section,batch,from,to,heights){
       if(s>=from&&s<to&&i%8!==4&&i!==12)displayCar(batch,heights,s,x,angle,paint,i%3===1)
     }
   }
-  if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
+  if(from<24370&&to>24216){
+    campsite(batch.trim,heights,from,to)
+    for(const [s,x,a,paint,type] of [
+      [24294,-22,.14,0x242330,1],[24297.3,-22,.18,0xcac7bd],[24300.6,-22,.21,0x1f2033,1],
+      [24304,-22,.15,0x464841,1],[24313.4,-41,.11,0xe9e6db,'van'],
+      [24317,-41,.12,0xeeb318,'van'],[24328,-34,1.51,0x182736]
+    ])if(s>=from&&s<to)displayCar(batch,heights,s,x,a,paint,type)
+  }
   flags(batch.trim,section,from,to,heights)
   for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d,heights)
   if(from<250||from>=60640)pits(section,batch,from,to)
