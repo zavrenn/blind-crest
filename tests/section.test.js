@@ -403,6 +403,27 @@ test('field rows meet the graded hillside and keep their positions between loads
   b.dispose()
 })
 
+test('plantation crowns stay inside their atlas and culling bounds',()=>{
+  const points=[],index=[]
+  for(let i=0;i<256;i++){
+    index.push(points.length)
+    points.push(20*(i%16),20*(i>>4),0,1)
+  }
+  const rows={points,tiles:new Map([[0,index]])}
+  const tile=fieldGeometry(rows,0,0,0,0,(x,z)=>.2*x-.3*z)
+  const {root,span}=tile.attributes,cells=new Set()
+  const p=new T.Vector3()
+  assert.equal(tile.instanceCount,index.length)
+  for(let i=0;i<tile.instanceCount;i++){
+    cells.add(root.getW(i))
+    p.fromBufferAttribute(root,i)
+    p.y+=span.getY(i)
+    assert.ok(tile.boundingBox.containsPoint(p))
+  }
+  assert.deepEqual([...cells].sort((a,b)=>a-b),[6,7,8,9,10,11,12,13])
+  tile.dispose()
+})
+
 test('the planted part of each grass and gorse spray follows a steep bank',()=>{
   const from=45120,{meshes}=transfer(from)
   const p=new T.Vector3(),q=new T.Vector3()
