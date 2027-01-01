@@ -660,9 +660,16 @@ export function planting(section,from,to,heights){
         }
       }
     }
+    if(from<16708&&to>16406){
+      for(const [s,d,variant,r] of [[16451,9.5,6,.87],[16519,3.81,4,.69],[16539,-3.1,7,1],[16652,-4.2,8,.92],[16681,-5.7,4,1.02]]){
+        if(s>=from&&s<to&&Math.sign(d)===side)
+          trees.push({variant,position:field(s,Math.abs(d),-.4),shape:r*.91,scale:r,angle:s})
+      }
+    }
     // On the exposed straight the grass is cut along the white line.
     // Taller flower heads follow the ditch beyond that narrow strip.
-    for(let i=Math.max(16642,from);i<Math.min(17294,to);i+=.24){
+    for(let i=Math.max(side>0?16408:16624,from);i<Math.min(17294,to);i+=.24){
+      if(i>16457&&i<16529)continue
       if(!clear(i,1.3))continue
       const d=(side<0?.68:1.89)+seed()*.76
       const h=.26+.42*seed()+.16*Math.sin(i*.061+side)
@@ -1113,6 +1120,7 @@ export function planting(section,from,to,heights){
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d,mountain(s)?1.6:.5))continue
       if(side<0&&(s>16159&&s<16166&&d<7||s>15895&&s<15942&&d<21||s>=16358&&s<16399&&d<14.5))continue
+      if(s>=16454&&s<16529&&side>0&&d<24||side<0&&s>=16558&&s<16565&&d<5.8)continue
       if(side>0&&s>=33250&&s<33273&&d<3.9)continue
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue

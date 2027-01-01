@@ -955,6 +955,13 @@ export function audience(section,batch,from,to,heights){
       group(section,batch,{s:start,n,side:-1,area,places})
     }
   }
+  for(const [s,side,n,area,d] of [
+    [16473.8,1,2,'bank',2.41],[16523.7,1,2,'marshals',2.68],[16562.9,-1,1,'chairs',1.32]
+  ]){
+    if(s<from||s>=to)continue
+    const places=Array.from({length:n},(_,j)=>onBank(heights,s+.932*j,side*(width(s)+d+.09*j)))
+    group(section,batch,{s,side,n,places,area})
+  }
   for(const [s,n] of [[24272,14],[24338,22]]){
     if(s<from||s>=to)continue
     const deck=viewingDeck(batch.trim,heights,s,n)

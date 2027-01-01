@@ -645,7 +645,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
-  const limewashed=[2189.8,8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9,
+  const limewashed=[2189.8,8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,16471.9,17602.4,17893.3,19262.9,
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
@@ -669,7 +669,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   if(sarahs||s===15619.6)tint.set(0xf3efe6).multiplyScalar(1.44)
   if(s===24510.8)tint.set(0xb9b4ac)
   if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
-  if(s===23638.2||s===24456.2)tint.set(0xefe1b2).multiplyScalar(1.5)
+  if(s===16471.9||s===23638.2||s===24456.2)tint.set(0xefe1b2).multiplyScalar(1.5)
   if(terrace)tint.set(s>24031&&s<24079?0x787d89:s>38360&&s<38460?0xb96e5c:0xe6ebed).multiplyScalar(.87+.19*extra())
   if(s===31025)tint.set(0xb3aa97)
   if(s===31008.2||s===24611.2||s===25232.8||s===27443||s===27457||s===27526)tint.set(0xfbf4cb).multiplyScalar(1.51)
@@ -786,7 +786,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=plot?!hip&&s!==33509.6&&s!==34188.3&&s!==34325.1&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):sarahs||s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=plot?!hip&&s!==33509.6&&s!==34188.3&&s!==34325.1&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):sarahs||s===16471.9||s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=sarahs&&t===left?-1.24:t-Math.sign(t)*(.345+hip)
       const chimneyTint=tint.clone().multiplyScalar(sarahs?1:.583+.272*Math.cos(s*.472))
@@ -854,7 +854,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   for(let i=0;i<=8;i++)ridge.push(...pt(mix(left+hip,right-hip,i/8),eave+roof,depth*.5))
   batch.roof.ridges.push(new Float32Array(ridge))
   const hasDormer=s===28328||s>24031&&s<24079||roof>1.97&&Math.cos(s*1.427)>(stories===1?-.21:.59)
-  const plainRoof=plot||s>=31690&&s<=31747||s>=31004&&s<=31065||ballacaley||s===30616.8||elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704,30375.7].includes(s)
+  const plainRoof=plot||s===16471.9||s>=31690&&s<=31747||s>=31004&&s<=31065||ballacaley||s===30616.8||elmville||ballaugh||s>=27700&&s<=27845||[28699.9,28811.2,29617.5,29692.2,29704,30375.7].includes(s)
   if(s===33509.6){
     dormer(batch,pt,box,3.69,eave,roof,depth,white,1.84)
   }else if(s===32127.4||s===32294.4)dormer(batch,pt,box,0,eave,roof,depth,black)
@@ -1079,12 +1079,13 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
   const shed=kind===1||kind===0&&depth*length<26
   const mill=kind===2||s>3060&&s<3340&&x>0
   const seed=rng(311+Math.round(s*10))
-  const barn=s===28680.6
+  const lambfell=s===16456.3||s===16498.7||s===16510.4||s===16515.5
+  const barn=s===28680.6||lambfell
   const workshop=mill&&s>30265&&s<30337
   const roof=barn?1.58:shed?Math.min(.92,w*.54):mill?Math.min(2.21,w*.216):Math.min(3.6,w*(.43+.24*seed()))
-  const eave=barn?3.26:workshop?4.13:s===24166.3?4.32:shed?2.33:mill?5.26:levels*2.88+.22
-  const tint=s===15926.5?color(0x9b5c31):barn?color(0xcedfff).multiplyScalar(1.94):mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
-  const slate=s===32141.5?color(0x858c92):workshop?color(s===30297.4?0xa57250:0x687279):mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
+  const eave=s===16510.4?4.21:barn?3.26:workshop?4.13:s===24166.3?4.32:shed?2.33:mill?5.26:levels*2.88+.22
+  const tint=lambfell?color(0xc0beba).multiplyScalar(2.28):s===15926.5?color(0x9b5c31):barn?color(0xcedfff).multiplyScalar(1.94):mill?color(0x98a29f):seed()<.24?color(0xd4ccbb):white
+  const slate=lambfell?color(0x71726f):s===32141.5?color(0x858c92):workshop?color(s===30297.4?0xa57250:0x687279):mill?iron:seed()<.14?color(0xb66145):color(0x8f9397)
   const dark=color(0x293438)
   const base=Math.min(-3,bottom)
   const wall=barn?batch.stone:parget
@@ -1096,7 +1097,7 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
       slate,length/3,depth/4)
     wall.quad(pt(-w,eave-.1,side*l),pt(w,eave-.1,side*l),pt(0,eave+roof,side*l),pt(0,eave+roof,side*l),tint,depth,roof)
     trim.box(pt(d,eave-.21,0),.104,.129,length+.53,a,grey)
-    trim.line(pt(d,eave-.13,side*(l+.24)),pt(0,eave+roof,side*(l+.24)),.074,shell)
+    trim.line(pt(d,eave-.13,side*(l+.24)),pt(0,eave+roof,side*(l+.24)),lambfell?.046:.074,lambfell?grey:shell)
   }
   if(barn){
     wall.heights??=[]
@@ -1104,6 +1105,31 @@ function distantHouse(batch,s,x,length,depth,a,levels,kind,{centre:[px,y,pz],bot
       wall.heights.push(wall.vertices[j*3+1]-y)
       wall.uv[j*2]*=.54
       wall.uv[j*2+1]*=.54
+    }
+    if(lambfell){
+      trim.line(pt(-w-.144,eave-.18,-l),pt(-w-.144,eave-.18,l),.085,iron)
+      trim.line(pt(-w-.103,-.32,l-.23),pt(-w-.103,eave-.17,l-.23),.046,iron)
+      if(s===16456.3){
+        trim.box(pt(0,2.86,l+.06),.751,.96,.16,a,stone)
+        trim.box(pt(0,2.96,l+.154),.62,.81,.047,a,dark)
+      }
+      if(s===16510.4){
+        // The gable meets the footpath. The loft and lower bays open into the yard.
+        const recess=color(0x151717),lintel=color(0x504f4d)
+        for(const t of [-2.55,0,2.55]){
+          trim.box(pt(-w-.027,-.16,t),.061,2.44,1.946,a,recess)
+          trim.box(pt(-w-.112,2.28,t),.282,.224,2.239,a,lintel)
+          trim.box(pt(-w-.027,2.88,t),.061,.974,.796,a,recess)
+          trim.box(pt(-w-.116,2.801,t),.295,.115,1.01,a,grey)
+          for(const d of [-1,1])
+            trim.box(pt(-w-.113,-.29,t+.986*d),.259,2.57,.194,a,lintel,iron)
+        }
+      }else{
+        trim.box(pt(-w-.044,-.44,0),.118,3.16,3.55,a,iron)
+        for(let i=-8;i<=8;i++)trim.box(pt(-w-.108,-.36,i*.2),.048,2.98,.181,a,dark)
+        trim.box(pt(-w-.044,2.71,0),.227,.153,3.93,a,stone)
+      }
+      return
     }
     // The stone barn presents a blank wall to the apex. Its doors face the yard.
     trim.line(pt(w+.19,eave-.15,-l-.28),pt(w+.19,eave-.15,l+.28),.095,iron)
@@ -1306,6 +1332,19 @@ function street(batch,side,from,to,skew,heights){
     const t=s+u+d*skew
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
+  }
+  if(side>0&&s>16477&&s<16484){
+    const edge=half-.29
+    for(const t of [-edge,edge]){
+      batch.trim.box(p(t,1.86,-.31),.274,1.83,.269,heading(s),shell,grey)
+      batch.trim.line(p(t*.93,1.86,.16),p(t*.93,1.86,1.34),.043,grey)
+    }
+    for(let i=0;i<6;i++){
+      const y=.18+i*.224
+      batch.trim.line(p(-edge,1.86,y),p(edge,1.86,y),.037,grey)
+    }
+    batch.trim.line(p(-edge,1.86,.18),p(edge,1.86,1.31),.047,grey)
+    return
   }
   if(s>32848&&s<32944||s>33150&&s<33165||s>33370&&s<33378)return // Private drives on Lezayre Road.
   if(s>31875&&s<31970)return // Race barriers close the mill entrances and Kella Road.
@@ -1555,6 +1594,15 @@ export function streets(section,batch,from,to,heights){
         const plot=houseSite(heights,s,x,span,depth,angle,offset)
         cottage(batch,u,v,span-.023,rise,depth,a,true,plot)
       }
+      continue
+    }
+    if(s===16456.3||s===16510.4){
+      const plot=houseSite(heights,s,x,depth,length,angle-Math.PI/2)
+      distantHouse(batch,s,x,depth,length,a-Math.PI/2,rise,kind,plot)
+      continue
+    }
+    if(s===16515.5){
+      distantHouse(batch,s,x,length,depth,a,rise,kind,houseSite(heights,s,x,length,depth,angle))
       continue
     }
     if(s===15932.7){

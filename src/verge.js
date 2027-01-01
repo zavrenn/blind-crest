@@ -71,7 +71,7 @@ function bankHeight(s,x,d){
 function countryHeight(s,x,d,natural,rough){
   // The Neb runs below the car park. The road climbs out of the
   // cutting on the left before the hillside changes sides at Sarah's.
-  if(s>15292&&s<16452){
+  if(s>15292&&s<16698){
     let height=natural
     if(x<0){
       const approach=smooth(15292,15375,s)*smooth(15589,15545,s)
@@ -89,7 +89,7 @@ function countryHeight(s,x,d,natural,rough){
     // Above the cottage the road climbs through two grassy cuts.
     // The right bank falls away where the footway begins.
     const climb=x<0?smooth(15967,15981,s)*smooth(16357,16336,s):
-      smooth(15950,15985,s)*smooth(16452,16418,s)
+      smooth(15950,15985,s)*smooth(16461,16438,s)
     if(climb){
       const path=x>0?smooth(16218,16248,s):0
       const face=x<0?.73+.17*Math.cos(.061*s):
@@ -97,6 +97,12 @@ function countryHeight(s,x,d,natural,rough){
       const dip=x>0?smooth(16104,16126,s)*smooth(16159,16134,s):smooth(16146,16158,s)*smooth(16182,16166,s)
       const bank=(face+rough+.19*Math.sin(s*.113))*(1-.32*dip)*smooth(.18+path,x<0?1.42:2.74,d)
       height=mix(height,bank*smooth(24,7,d)+natural*smooth(2.47,5.61,d),climb)
+    }
+    // The field beyond the yard climbs away from the path.
+    if(x>0&&s>16525){
+      const pasture=smooth(16525,16546,s)*smooth(16698,16656,s)
+      const rise=(.73+.26*Math.cos(.042*s)+rough)*smooth(1.14,3.89,d)
+      height=mix(height,rise+natural*smooth(4,12,d),pasture)
     }
     return height-.047
   }

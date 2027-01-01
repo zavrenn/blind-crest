@@ -590,9 +590,9 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
   box(-2.149,.548,0,.025,.119,.505,color(0xf8c34e))
 }
 
-// Race-week pitches line the inside of the field at Pennybridge.
+// Race-week camping at Pennybridge and the motorhome outside Lambfell.
 function campsite(trim,heights,from,to){
-  const pitches=[[24227,13.5,76],[24250,13.8,14],[24268,15.3,95],[24275,31.2,-11],
+  const pitches=[[16489,-9.36,-48],[24227,13.5,76],[24250,13.8,14],[24268,15.3,95],[24275,31.2,-11],
     [24288,26.2,77],[24296,34.8,86],[24352,28.2,68],[24364,33.4,74]]
   const tyre=color(0x191b21),chrome=color(0xbdbdb6),pane=color(0x2b404b)
   for(const [s,x,l,tint] of [[24219,-12.5,3.6,ivory],[24256,-13.9,2.46,color(0xc1c3c6)]]){
@@ -635,7 +635,16 @@ function campsite(trim,heights,from,to){
     box(0,2.58,centre,2.12,.107,length-.13,panel)
     box(0,2.32,-2.883,1.22,.086,.048,red)
     box(.24,2.685,-.64,.67,.124,.85,chrome)
-    box(0,1.02,centre,2.31,.083,length,stripe)
+    if(s===16489){
+      const band=color(0x713135)
+      for(const sign of [-1,1])for(const rise of [0,.184]){
+        const line=t=>p(1.186*sign,.94+rise+.174*Math.sin(2.3*t+.4)-.153*t,t)
+        for(let j=0;j<18;j++){
+          const t=-2.74+.21*j
+          trim.line(line(t),line(t+.21),rise?.027:.064,band,rise?.027:.064,4)
+        }
+      }
+    }else box(0,1.02,centre,2.31,.083,length,stripe)
     box(0,1.44,-2.886,1.85,.76,.06,glass,graphite)
     box(0,.69,-2.904,.51,.128,.04,color(0xf3b940))
     for(const side of [-1,1]){
@@ -946,7 +955,7 @@ export function stockFence(trim,from,to,heights){
     const walls=boundaries(side).filter(([a,b])=>a<to+6&&b>from-6)
     function post(s){
       let x
-      if(side>0&&(s>=15973&&s<16031||s>16139&&s<16422)){
+      if(side>0&&(s>=15973&&s<16031||s>16139&&s<16453||s>16530&&s<16664)){
         x=width(s)+3.21+.27*Math.sin(.11*s)
       }else if(!mountain(s)||s>49640&&s<49854)return
       else if(s>=49854&&s<54825||side<0&&s>41895&&s<42827){
@@ -1023,7 +1032,15 @@ export function raceFurniture(section,batch,from,to,heights){
   for(const [s,n] of [[2865,21],[2878,22],[2892,20],[2904,17]]){
     if(from<=s&&s<to)braddanStand(section,batch,heights,s,n)
   }
-  if(from<16422&&to>15973)stockFence(batch.trim,from,to,heights)
+  if(from<=16528&&to>16528){
+    // Back of the sign just beyond the field entrance.
+    const s=16528,x=width(s)+1.26,a=heading(s)
+    const p=(d,h)=>point(s,x+d,h)
+    batch.trim.line(p(0,-.27),p(0,2.37),.044,steel)
+    batch.trim.box(point(s+.072,x,1.65),.623,.86,.082,a,graphite)
+    for(const h of [1.81,2.29])batch.trim.box(point(s-.016,x,h),.558,.04,.043,a,steel)
+  }
+  if(from<16664&&to>15973)stockFence(batch.trim,from,to,heights)
   if(mountain(from)||mountain(to)){
     mountainFeatures(section,batch,from,to,heights)
     for(const line of fieldWalls)stoneField(batch,heights,line,from,to)
@@ -1123,8 +1140,8 @@ export function raceFurniture(section,batch,from,to,heights){
       if(s>=from&&s<to&&i%8!==4&&i!==12)displayCar(batch,heights,s,x,angle,paint,i%3===1)
     }
   }
+  if(from<=16489&&to>16489||from<24370&&to>24216)campsite(batch.trim,heights,from,to)
   if(from<24370&&to>24216){
-    campsite(batch.trim,heights,from,to)
     for(const [s,x,a,paint,type] of [
       [24294,-22,.14,0x242330,1],[24297.3,-22,.18,0xcac7bd],[24300.6,-22,.21,0x1f2033,1],
       [24304,-22,.15,0x464841,1],[24313.4,-41,.11,0xe9e6db,'van'],
