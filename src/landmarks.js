@@ -178,7 +178,8 @@ function overhead({trim},from,to,start,end,bank,taps,offset=0){
     if(s>=to)break
     if(s>=from){
       pole(s,side)
-      if(last)for(const d of single(s)?[0]:[-.35,.35]){
+      // The line leaves Lezayre Road before returning beyond Glen Duff.
+      if(last&&(start!==32433||s-last<90))for(const d of single(s)?[0]:[-.35,.35]){
         wire(tap(last,lastSide,7.77,d),tap(s,side,7.77,d))
       }
       if(taps.includes(s)){
