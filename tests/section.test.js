@@ -70,7 +70,7 @@ test('A18 boards clear the road and low panels limit verge clearance',()=>{
       const [t,d]=roadCoordinates(s,sign.vertices[i],sign.vertices[i+2])
       if(side*d>0)inner=Math.min(inner,Math.abs(d)-width(t))
     }
-    const edge=Math.abs(x)-width(s)-w*.5
+    const edge=Math.abs(x)-width(s)-(name==='oneWay'?.032:w*.5)
     if(name&&name!=='countdown')assert.ok(Math.abs(inner-edge)<.12&&inner>.69)
     if(h<1.2&&edge<1.42){
       assert.ok(vergeObstacles(side).some(([a,b,d])=>s>=a&&s<=b&&Math.abs(d-edge)<.02))
@@ -78,7 +78,9 @@ test('A18 boards clear the road and low panels limit verge clearance',()=>{
   }
   for(let i=0;i<sign.uv.length;i+=2){
     assert.ok(sign.uv[i]>1&&sign.uv[i]<1.25)
-    assert.ok(sign.uv[i+1]>0&&sign.uv[i+1]<.34)
+    const u=sign.uv[i]*2048,v=(1-sign.uv[i+1])*2048
+    // Stay in the three unused margins around the existing shop and railway signs.
+    assert.ok(v<2048&&(v>=1378||u>=2276&&v>=1028&&v<=1302||u>=2462&&v>=225&&v<=425))
   }
 })
 

@@ -4,11 +4,15 @@ import {bankPoint} from './terrain.js'
 
 // Spare area at the right edge of the high street sign sheet, in pixels.
 const plates={
+  cottage:[2462,225,76,200],
+  lights:[2276,1028,128,120],hazard:[2418,1028,128,120],
+  oneWay:[2276,1164,128,138],mile34:[2426,1164,110,126],
   bend:[2058,1378,154,144],double:[2224,1378,154,144],skid:[2390,1378,154,144],
   junction:[2058,1534,154,144],wind:[2224,1534,154,144],control:[2390,1534,154,144],motorcycle:[2404,1836,110,110],
   douglas:[2058,1690,320,134],chevron:[2390,1690,154,80],
   brandywell:[2058,1836,76,200],windy:[2146,1836,76,200],
-  speed:[2234,1836,154,60],distance:[2234,1908,154,60]
+  speed:[2234,1836,154,60],distance:[2234,1908,154,60],turning:[2234,1980,154,60],
+  mile:[2390,1780,154,46]
 }
 
 export function paintRoadSigns(ctx){
@@ -46,11 +50,32 @@ export function paintRoadSigns(ctx){
         ctx.fill(new Path2D('M4 0H43L75 40 43 80H4L36 40Z'))
         ctx.restore()
       }
-    }else if(name==='speed'||name==='distance'){
+    }else if(name==='mile34'){
+      rect('#ff631b')
+      text('34',55,68,93,black,101)
+    }else if(name==='oneWay'){
+      rect(amber)
+      ctx.fillStyle='#1f579d'
+      ctx.beginPath()
+      ctx.arc(64,52,47,0,2*Math.PI)
+      ctx.fill()
+      ctx.fillStyle=white
+      ctx.fill(new Path2D('M28 43H68L52 25H76L103 52 76 79H52L68 61H28Z'))
+      rect(black,8,102,112,32)
+      rect(white,11,105,106,26)
+      text('One way',64,119,23,black,99)
+    }else if(name==='mile'){
+      rect(white)
+      text('For 1 mile',77,24,31,black,136)
+    }else if(name==='speed'||name==='distance'||name==='turning'){
       rect(amber)
       rect(black,6,0,142,54)
       rect(white,9,3,136,48)
       if(name==='distance')text('200 yds',77,29,32,black,126)
+      else if(name==='turning'){
+        text('Turning',77,16,22,black)
+        text('traffic',77,39,22,black)
+      }
       else{
         text('Max',43,18,19,black)
         text('speed',43,36,19,black)
@@ -75,18 +100,21 @@ export function paintRoadSigns(ctx){
       ctx.lineWidth=4
       ctx.strokeRect(7,7,140,130)
       for(const [j,line] of ['TRAFFIC','CONTROL','AHEAD'].entries())text(line,77,38+j*36,35,white,124)
-    }else if(name==='brandywell'||name==='windy'){
+    }else if(name==='brandywell'||name==='windy'||name==='cottage'){
       rect('#de5a31')
       rect('#1c2a3c',0,0,w,45)
       rect(white,0,45,w,16)
       text('TT',37,25,38,white,57,'italic 900')
-      text(name==='brandywell'?'BRANDYWELL':'WINDY CORNER',38,54,12,black,73)
+      const label=name==='cottage'?'KATE’S COTTAGE':name==='brandywell'?'BRANDYWELL':'WINDY CORNER'
+      text(label,38,54,12,black,73)
       ctx.lineWidth=10
       ctx.strokeStyle=white
-      ctx.stroke(new Path2D(name==='brandywell'?'M24 186C22 138 96 129 10 76':'M24 186Q20 96 76 89'))
+      const turn=name==='cottage'?'M53 186Q56 115 9 82':'M24 186Q20 96 76 89'
+      ctx.stroke(new Path2D(name==='brandywell'?'M24 186C22 138 96 129 10 76':turn))
       for(let j=0;j<16;j++)rect((j^(j>>3))&1?white:black,j%8*9.5,184+(j>>3)*8,9.5,8)
     }else{
       rect(amber)
+      ctx.scale(w/154,h/144)
       ctx.lineJoin='round'
       ctx.lineWidth=12
       ctx.strokeStyle='#ba201b'
@@ -96,6 +124,16 @@ export function paintRoadSigns(ctx){
       ctx.stroke(triangle)
       ctx.lineWidth=14
       ctx.strokeStyle=ctx.fillStyle=black
+      if(name==='hazard')text('!',77,91,77,black)
+      if(name==='lights'){
+        rect(black,63,54,28,67)
+        for(const [i,ink] of ['#ed2720','#fab317','#25a960'].entries()){
+          ctx.fillStyle=ink
+          ctx.beginPath()
+          ctx.arc(77,66+i*21,8,0,2*Math.PI)
+          ctx.fill()
+        }
+      }
       if(name==='junction')ctx.stroke(new Path2D('M77 118V51M77 92H53'))
       if(name==='bend')ctx.stroke(new Path2D('M62 119V99Q62 81 92 71'))
       if(name==='double')ctx.stroke(new Path2D('M56 119V111C56 97 101 106 90 89L70 62'))
@@ -126,14 +164,17 @@ const red=color(0xb9281a),gold=color(0xf3bb29),post=color(0x6c6961)
 
 // Keep the face level on the bank. Only the feet follow the verge.
 function signboard({sign,trim},heights,s,x,name,bottom,w,h,reverse=false,plate){
-  const a=heading(s-12),c=Math.cos(a),sn=Math.sin(a)
+  // The one-way sign faces the driver leaving the cottage across the road.
+  const a=name==='oneWay'?heading(s)-Math.PI/2:heading(s-12)
+  const c=Math.cos(a),sn=Math.sin(a)
   const [px,py,pz]=bankPoint(heights,s,x)
   const p=(u,y,t=0)=>[px+c*u+sn*t,py+y,pz+sn*u-c*t]
   const top=bottom+h
   const single=w<.98,back=name?1:-1
+  const extension=single&&bottom>1.26?.26:.042
   const border=name==='chevron'&&x>0?.064:0
   for(const u of single?[0]:[-.29*w,.29*w]){
-    trim.line(p(u,-.55,back*.092),p(u,top+(single?.26:.042),back*.092),.038,zinc,.038,6)
+    trim.line(p(u,-.55,back*.092),p(u,top+extension,back*.092),.038,zinc,.038,6)
   }
   for(const y of [bottom+.13*h,top-.13*h])trim.box(p(0,y,back*.043),w*.92,.047,.042,a,steel)
   trim.box(p(0,bottom),w,h,.04,a,border?color(0xe7ef49):zinc)
@@ -143,7 +184,7 @@ function signboard({sign,trim},heights,s,x,name,bottom,w,h,reverse=false,plate){
     sign.quad(p(-r,b,-.032),p(r,b,-.032),p(r,t,-.032),p(-r,t,-.032),white,
       (flip?-du:du)/2048,dv/2048,(flip?u+du:u)/2048,1-(v+dv)/2048)
   }
-  const split=plate?bottom+h*.294:bottom
+  const split=bottom+(plate?h*(plate==='control'?.429:.294):0)
   if(name==='control'){
     trim.box(p(0,bottom-.76),w-.25,.69,.042,a,zinc)
     face('motorcycle',bottom-.76,bottom-.07,.125)
