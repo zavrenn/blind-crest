@@ -948,6 +948,9 @@ function plan(b,race,dt) {
     // we have to start moving across. Ordinary tows stay local.
     const hazard=smooth(14,34,closing)
     if(o===b||gap<=(holding?-5.8:-2.05)||gap>=26+hazard*Math.max(0,2.1*closing-24))continue
+    // A second rider can draw alongside while we finish a pass.
+    // Give that bike priority once the first one's front wheel is clear.
+    if(gap< -2.05&&field.some(other=>other!==b&&Math.abs(other.s-s)<2.05))continue
     // Leave braking distance when two riders are decelerating in
     // the same lane. A third bike can close the door on a late pass.
     if(gap>2.05&&closing>0&&o.brake>.18){

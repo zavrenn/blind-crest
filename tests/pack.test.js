@@ -328,6 +328,26 @@ test('each competitor can cancel a pass when another rider converges into its pa
   }
 })
 
+test('a rider clearing one bike leaves room for the next one alongside',()=>{
+  const r=standingStart(sprints[5],{rivalPace:92}),p=r.player,[a,trailing,b]=r.rivals
+  gridTo(r,0,1)
+  place(a,60041,0,24)
+  place(trailing,59889.7,2.4,26.3,-.37)
+  place(p,59896.1,1.07,24.8,-1.18)
+  place(b,59894.2,2.29,26.5,-.98)
+  for(const bike of r.riders)Object.assign(bike,{
+    frontSpeed:bike.v,rearSpeed:bike.v,gear:1,clutch:1,launching:0,rpm:8500,brake:.66
+  })
+  Object.assign(p,{lean:-.3,rollRate:.11})
+  Object.assign(b,{lean:-.29,rollRate:-.17,passTarget:8,passSide:1})
+  for(let i=0;i<2.6/STEP;i++){
+    step(r,referenceInput(r,.92))
+    assert.equal(r.contacts,0)
+    if(Math.abs(p.s-b.s)<2.05)assert.ok(b.x-p.x>1)
+  }
+  assert.equal(b.passTarget,p.number)
+})
+
 test('a third bike coming through from behind can occupy a lane before a pass is complete',()=>{
   for(const number of [27,8,64])for(const speed of [60,83]){
     const r=newRace(),b=r.rivals.find(o=>o.number===number)
