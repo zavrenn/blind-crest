@@ -162,6 +162,9 @@ export function signPaint(){
     ctx.font='bold 27px Georgia, serif'
     for(const [i,t] of ['BUNGALOW','STATION','BOOKING OFFICE'].entries())ctx.fillText(t,343,89+34*i,238)
     ctx.restore()
+    ctx.fillStyle='#ffdb59'
+    ctx.font='bold 29px Arial'
+    ctx.fillText('JOEY DUNLOP FOUNDATION',2304,1339,476)
     // Paint directly onto the exposed stone at Kella Mill.
     ctx.fillStyle='#20212a'
     ctx.font='67px Arial'
@@ -504,6 +507,66 @@ function hipRoof({roof,trim},p,t,d,h,length,depth,rise,run){
   }
   if(end>.01)trim.line(at(-end,0,rise),at(end,0,rise),.079,roll)
   roof.ridges.push(new Float32Array([...at(-end,0,rise),...at(end,0,rise)]))
+}
+
+// The twin brick wings face the A6. In the middle the eaves come
+// down to the balcony, with a pair of doors through the roof.
+export function braddanHouse({ashlar,trim,roof,window,sign},site,a){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const p=(t,h,d)=>[x+t*sn+c*d,y+h,z-t*c+sn*d]
+  const box=(t,h,d,l,b,w,col)=>trim.box(p(t,h,d),w,b,l,a,col)
+  const brick=color(0xff9174).multiplyScalar(3.2),kiln=color(0x8a5940)
+  const slate=color(0x9c9ba5),sash=color(0x452e24),pane=color(0x323236)
+  const base=site.bottom
+  ashlar.box(p(0,base,.54),7.69,3.63-base,18.36,a,brick,kiln)
+  for(const i of [-1,1]){
+    const eave=p(-6.97,3.59,.54+i*4.14)
+    roof.quad(eave,p(6.97,3.59,.54+i*4.14),p(6.97,7.46,.54),p(-6.97,7.46,.54),slate,6.4,3.3)
+    const t=i*6.79
+    ashlar.box(p(t,base,-.12),9.18,5.02-base,5.62,a,brick,kiln)
+    for(const f of [-1,1]){
+      const d=-.12+f*4.59
+      ashlar.quad(p(t-2.81,5.02,d),p(t+2.81,5.02,d),p(t,7.68,d),p(t,7.68,d),brick,2.87,1.41)
+      const b=t+f*3.01
+      roof.quad(p(b,4.87,-4.95),p(b,4.87,4.77),p(t,7.78,4.77),p(t,7.78,-4.95),slate,4.68,2.31)
+      trim.line(p(b,4.87,-4.95),p(t,7.78,-4.95),.121,iron)
+      trim.line(p(b,4.89,-4.96),p(b,4.89,4.78),.081,iron)
+      const u=t+f*.75
+      box(u,3.13,-4.746,1.14,2.04,.109,sash)
+      box(u,3.22,-4.81,.982,1.94,.046,pane)
+      const arch=(j,r,d)=>p(u+r*Math.cos(j*Math.PI/10),5.16+r*Math.sin(j*Math.PI/10),d)
+      for(let j=0;j<10;j++){
+        trim.quad(p(u,5.15,-4.826),arch(j,.53,-4.826),arch(j+1,.53,-4.826),p(u,5.15,-4.826),pane)
+        trim.quad(arch(j,.51,-4.85),arch(j+1,.51,-4.85),arch(j+1,.677,-4.85),arch(j,.677,-4.85),j%3?kiln:brass)
+      }
+      box(u,3.07,-4.89,1.31,.129,.24,limestone)
+      box(u,3.17,-4.861,.056,2.49,.043,sash)
+      box(u,4.98,-4.861,1.04,.045,.039,sash)
+      box(u,.46,-4.748,1.16,1.81,.11,iron)
+      window.quad(p(u-.47,.51,-4.82),p(u+.47,.51,-4.82),p(u+.47,2.17,-4.82),p(u-.47,2.17,-4.82),pane)
+    }
+    box(t,2.42,-4.77,5.65,.142,.17,brass)
+    trim.line(p(t,7.79,-4.98),p(t,7.79,4.81),.081,lead)
+    trim.line(p(t+i*2.8,base,-4.82),p(t+i*2.8,4.95,-4.82),.076,iron)
+    const u=i*2.06
+    box(u,base,-3.41,2.04,5.18-base,.39,sash)
+    window.quad(p(u-.89,3.04,-3.654),p(u+.89,3.04,-3.654),p(u+.89,5.02,-3.654),p(u-.89,5.02,-3.654),pane)
+    box(u,3.04,-3.674,.096,1.97,.069,sash)
+    box(u,.03,-3.632,1.73,2.38,.075,pane)
+    for(const f of [-1,1]){
+      const b=u+f*1.34
+      trim.quad(p(b,5.04,-3.61),p(u,5.04,-3.61),p(u,6.11,-3.61),p(u,6.11,-3.61),sash)
+      roof.quad(p(b,5.04,-3.82),p(b,5.04,.13),p(u,6.13,.13),p(u,6.13,-3.82),slate,1.92,1.05)
+      trim.line(p(b,5.04,-3.82),p(u,6.13,-3.82),.118,iron)
+    }
+  }
+  box(0,2.78,-4.69,18.28,.259,3.02,lead)
+  for(let i=-3;i<=3;i++)box(i*2.97,base,-6.03,.128,2.86-base,.13,iron)
+  for(let i=-55;i<=55;i++)trim.line(p(i*.164,3,-6.12),p(i*.164,4.01,-6.12),i%10?.014:.042,iron)
+  for(const h of [3.14,3.9,4.03])box(0,h,-6.12,18.16,.044,.058,iron)
+  box(0,2.33,-6.17,18.39,.694,.158,iron)
+  sign.quad(p(5.2,2.34,-6.269),p(-5.2,2.34,-6.269),p(-5.2,3.016,-6.269),p(5.2,3.016,-6.269),
+    cream,488/2048,36/2048,2060/2048,691/2048)
 }
 
 // At the Quarter Bridge Hotel the blank end wall faces the riders.
@@ -1293,6 +1356,85 @@ export function stStephen(batch,site,a,length,depth){
     trim.line(front(i*.93,1.67,.296),front(i*.35,1.67,.296),.046,iron)
   }
   bellcote(batch,(u,y,d)=>front(u,peak-.17+y,-.12-d),a)
+  finish()
+}
+
+// Old Kirk Braddan has a low bellcote over the west end. Across
+// the churchyard the new church has a square, flat-topped tower
+// beside the rounded chancel.
+export function kirkBraddan(batch,site,a,old){
+  const {roof,stone,trim}=batch
+  const {pt:p,block,rock,finish}=stonework(batch,site,a,old?2.89:2.03)
+  const base=site.bottom,slate=color(0x777783),dress=color(0x99958a)
+  const eave=old?5.18:9.35,peak=old?7.37:13.67
+  const west=-13.11,east=old?12.81:9.44,r=4.21
+  block(0,base,(west+east)/2,east-west,eave-base,r*2)
+  for(const side of [-1,1]){
+    const d=side<0?west:east
+    if(side<0||old)stone.quad(p(-r,eave,d),p(r,eave,d),p(0,peak,d),p(0,peak,d),rock,r,peak-eave)
+    const q=side*(r+.236)
+    roof.quad(p(q,eave-.13,west-.26),p(q,eave-.13,east),p(0,peak,east),p(0,peak,west-.26),slate,9.4,2.27)
+    trim.line(p(q,eave-.13,west-.26),p(q,eave-.13,east),.094,iron)
+  }
+  trim.line(p(0,peak,west-.26),p(0,peak,east),.13,lead)
+  roof.ridges.push(new Float32Array([...p(0,peak,west),...p(0,peak,east)]))
+  if(old){
+    block(0,base,west+1.96,4.42,8.29-base,4.45)
+    trim.box(p(0,8.27,west+1.96),4.71,.21,4.7,a,dress)
+    for(const side of [-1,1]){
+      bellcote(batch,(t,h,d)=>p(t+side*.74,8.67+h,west+1.43+d),a)
+      const wall=(u,h,w)=>p(side*(r+w),h,u)
+      for(let j=-2;j<=2;j++)lancet(trim,wall,j*4.03,2.06,dress)
+      lancet(trim,(u,h,w)=>p(u,h,east+w),side*1.05,2.46,dress)
+    }
+    finish()
+    return
+  }
+  for(const side of [-1,1]){
+    // Lean-to roofs over the side aisles.
+    block(6.08*side,base,-4.66,16.83,5.51-base,3.82)
+    roof.quad(p(side*8.16,5.47,west-.2),p(side*8.16,5.47,3.89),p(side*4.17,8.57,3.89),p(side*4.17,8.57,west-.2),slate,7,2.62)
+    for(let j=0;j<5;j++){
+      const d=-11.41+j*3.23
+      lancet(trim,(u,h,w)=>p(side*(7.99+w),h,u),d,2.27,dress)
+      block(8*side,base,d-1.52,.54,4.98-base,.79)
+    }
+  }
+  const flank=(i,h,radius)=>p(Math.sin(Math.PI*i/6)*radius,h,east+Math.cos(Math.PI*i/6)*radius)
+  for(let i=-3;i<3;i++){
+    stone.quad(flank(i,base,r),flank(i+1,base,r),flank(i+1,eave,r),flank(i,eave,r),rock,2.18,eave-base)
+    roof.quad(flank(i,eave-.13,r+.24),flank(i+1,eave-.13,r+.24),p(0,peak,east),p(0,peak,east),slate,1.02,2.27)
+    const theta=Math.PI*(i+.5)/6,u=Math.sin(theta),v=Math.cos(theta)
+    const face=(t,h,w)=>p(t*v+u*(4.07+w),3.71+h,east+v*(4.07+w)-t*u)
+    lancet(trim,face,0,3.19,dress)
+    trim.line(flank(i,4.14,r+.11),flank(i+1,4.14,r+.11),.101,dress)
+    stone.box(flank(i,base,r+.176),.624,eave-base-.79,.481,a-i*Math.PI/6,rock)
+    trim.box(flank(i,eave-.81,r+.176),.714,.154,.541,a-i*Math.PI/6,dress)
+    trim.line(flank(i,eave-.11,r+.22),flank(i+1,eave-.11,r+.22),.099,iron)
+  }
+  trim.line(p(0,peak,east),p(0,peak+1.35,east),.054,lead)
+  trim.line(p(-.379,peak+.97,east),p(.379,peak+.97,east),.045,lead)
+  const t=-6.27,d=5.78,top=20.21
+  block(t,base,d,5.52,top-base,5.52)
+  for(const h of [1.27,5.61,10.04,18.92,top])
+    trim.box(p(t,h,d),5.72,.149,5.72,a,dress,lead)
+  for(const i of [-1,1])for(const j of [-1,1]){
+    for(const [low,high,w] of [[base,5.61,1.14],[5.61,10.04,.89],[10.04,18.92,.62]]){
+      const at=h=>p(t+i*2.62,h,d+j*2.62)
+      stone.box(at(low),w,high-low,w,a,rock)
+      trim.box(at(high-.07),w+.09,.122,w+.09,a,dress)
+    }
+  }
+  for(const [u,v] of [[-1,0],[0,1],[0,-1]]){
+    const face=(x,h,w)=>p(t+u*(2.76+w)+x*v,h,d+v*(2.76+w)-x*u)
+    for(const j of [-1,0,1]){
+      const slot=(x,h,w)=>face(x*.685,h+10.19,w)
+      lancet(trim,slot,j*1.89,6.14,dress)
+      for(let i=0;i<18;i++)trim.line(slot(j*1.89-.59,1+i*.332,.16),slot(j*1.89+.59,1+i*.332,.16),.053,lead)
+    }
+    for(const sign of [-1,1])lancet(trim,(x,h,w)=>face(x*.65,h+5.22,w),sign*.94,2.06,dress)
+    lancet(trim,face,0,2.68,dress)
+  }
   finish()
 }
 

@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
+import {signPaint,shopfront,church,kirkBraddan,braddanHouse,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -1453,7 +1453,7 @@ export function streets(section,batch,from,to,heights){
       church(batch,23461,-49,55*Math.PI/180)
       continue
     }
-    if(kind===4&&(s===538.2||s===2952.5)){
+    if(kind===4&&s===538.2){
       church(batch,s-6,x+3,angle)
       continue
     }
@@ -1486,6 +1486,10 @@ export function streets(section,batch,from,to,heights){
     const site=houseSite(heights,s,x,length,depth,angle)
     if(s===2133.6){
       quarterbridgeHotel(batch,site,a)
+    }else if(s===2812.1){
+      braddanHouse(batch,site,a)
+    }else if(s===2881||s===2952.5){
+      kirkBraddan(batch,site,a,s===2881)
     }else if(s===2189.8){
       cottage(batch,s,x,length,1,depth,a,false,site)
     }else if(s===34344.3||s===34376.4){

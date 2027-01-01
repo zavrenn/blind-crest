@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
 import {point,width,heading,rng,airFences,boards,mountain,paved,junctionClearance,boundaries,buildings} from './track.js'
 import {roadCoordinates,bankReach} from './course/survey.js'
-import {ground,landPoint} from './terrain.js'
+import {ground,landPoint,bankPoint} from './terrain.js'
 import {landmarks} from './landmarks.js'
 import {mountainFeatures} from './mountain.js'
 
@@ -212,6 +212,48 @@ function seatedFan(trim,[x,y,z],angle,rand){
   const top=trim.vertices.length/3
   trim.vertex(pt(lean+.04,cap?.934:.912,tilt*.9),crown,0,0)
   for(let i=0;i<6;i++)trim.index.push(top-6+i,top,top-6+(i+1)%6)
+}
+
+function braddanChurchyard({trim,ashlar},heights){
+  const rand=rng(2881)
+  const granite=color(0xd0d3d7).multiplyScalar(2.6)
+  const footing=(s,x)=>{
+    const [u,y,v]=bankPoint(heights,s,x)
+    return h=>[u,y+h,v]
+  }
+  // The first rows climb away from the parking area behind the
+  // stand. The older stones have settled to different depths.
+  for(let row=0;row<12;row++)for(let j=0;j<13;j++){
+    const s=2862.87+row*2.41+rand()*.47
+    const x=-18.26-j*2.43-.42*rand()
+    if(x>Math.min(-17,-28+(s-2863)*1.16)||rand()<.163)continue
+    const p=footing(s,x),a=.22+.39*rand(),h=.56+.94*rand()
+    const col=steel.clone().multiplyScalar(.19+1.11*rand())
+    if(rand()<.13){
+      trim.box(p(-.31),.2,h+.88,.17,a,col,graphite)
+      trim.box(p(h+.13),.77,.16,.18,a,col)
+    }else{
+      const w=.429+rand()*.41
+      trim.box(p(-.38),w,h+.38,.15,a,col,graphite)
+      trim.box(p(h-.091),w*.79,.192,.153,a,col)
+    }
+  }
+  const a=heading(2854)
+  for(const s of [2853.1,2855.64]){
+    const p=footing(s,-7.16)
+    ashlar.box(p(-.3),.81,2.48,.83,a,granite)
+    trim.box(p(2.11),.96,.16,.98,a,steel)
+    trim.box(p(2.27),.69,.14,.69,a,grey)
+  }
+  const hut=footing(2849,-10.4)
+  trim.box(hut(-.43),1.48,2.52,2.84,a,color(0x294d46),graphite)
+  trim.box(hut(2.09),1.72,.18,3.1,a,grey)
+  // The war memorial on the corner of Saddle Road.
+  const p=footing(2947.8,-13.4),turn=heading(2948)+.84
+  for(const [h,w,b] of [[-.28,2.76,.53],[.25,2.15,.2],[.45,1.63,.31],[.76,1.04,1.32],[2.08,1.27,.2]])
+    ashlar.box(p(h),w,b,w,turn,granite)
+  trim.box(p(2.28),.29,2.67,.29,turn,steel)
+  trim.box(p(3.95),.28,.28,1.66,turn,steel)
 }
 
 // Tiered temporary seating faces the outside of the right-hander.
@@ -777,6 +819,7 @@ export function guidePosts(trim,from,to,heights){
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new RaceSigns()
   landmarks(batch,from,to)
+  if(from<=2881&&2881<to)braddanChurchyard(batch,heights)
   for(const [s,n] of [[2865,21],[2878,22],[2892,20],[2904,17]]){
     if(from<=s&&s<to)braddanStand(section,batch,heights,s,n)
   }

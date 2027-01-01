@@ -39,6 +39,19 @@ function roundaboutSign({trim},s,x){
   trim.line(point(s,x,-.1),point(s,x,2.91),.044,zinc)
   disc(trim,point(s-.06,x,2.51),a,.381,cream)
   disc(trim,point(s-.073,x,2.51),a,.368,blue)
+  if(s===2924){
+    const edge=(dx,h)=>[u+dx*c-.087*sn,y+h,v+dx*sn+.087*c]
+    trim.line(point(s,x,2.89),point(s,x,3.82),.042,zinc)
+    for(const [size,col,k] of [[1,red,0],[.74,white,.01]]){
+      const at=(dx,h)=>{
+        const q=edge(dx*size,.879+h*size)
+        q[0]-=sn*k
+        q[2]+=c*k
+        return q
+      }
+      trim.quad(at(-.51,.29),at(.51,.29),at(0,-.563),at(0,-.563),col)
+    }
+  }
   const arc=(angle,r)=>{
     const dx=Math.cos(angle)*r
     return [u+c*dx-.087*sn,y+r*Math.sin(angle),v+sn*dx+.087*c]
