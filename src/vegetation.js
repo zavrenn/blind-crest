@@ -916,6 +916,7 @@ export function planting(section,from,to,heights){
     const verge=rng(32911+from*53+side)
     if(mountain(from)||mountain(to))for(let s=from+verge()*.31;s<to;s+=.19+.32*verge()){
       if(!mountain(s)||paved(s,side))continue
+      if(side>0&&s>=54537&&s<54737)continue
       const d=.53+verge()*1.13
       if(!clear(s,d,1.4)||d+.4>bankReach(s,side)-width(s))continue
       const patch=.5+.27*Math.sin(s*.53+side)+.23*Math.cos(s*.154+1.8*d)
@@ -938,6 +939,7 @@ export function planting(section,from,to,heights){
       if(side>0&&(s>=31113&&s<31317||s>31686&&s<31750||s>=32553&&s<32583&&d<4.9||s>=32665&&s<32710&&d<6.9))continue
       if(side>0&&s>=33476&&s<33529&&d<8.6)continue
       if(side>0&&s>=34274&&s<34406&&d>1.17)continue
+      if(side>0&&s>=54688&&s<54737&&d<23)continue
       if(s>24560&&s<34412&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
       const pasture=s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)

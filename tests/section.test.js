@@ -113,6 +113,33 @@ test('mountain guide posts follow the drop and keep their spacing across a secti
   assert.ok(keppel.every(s=>s<54370))
 })
 
+test('the gable at Kate’s Cottage meets the stone pens and leaves a clear marshal apron',()=>{
+  const s=54718.1,from=Math.floor(s/sectionLength)*sectionLength
+  const {meshes}=transfer(from)
+  function extent(name){
+    let inner=Infinity,outer=0,low=Infinity,high=-Infinity
+    for(const mesh of meshes.filter(m=>m.name===name)){
+      const pos=mesh.attributes.find(([k])=>k==='position')[1]
+      for(let i=0;i<pos.length;i+=3){
+        const [u,x]=roadCoordinates(s,pos[i],pos[i+2])
+        if(x<=0||Math.abs(u-s)>6)continue
+        const height=pos[i+1]-bankPoint(heights,u,x)[1]
+        inner=Math.min(inner,x-width(u))
+        outer=Math.max(outer,x)
+        low=Math.min(low,height)
+        high=Math.max(high,height)
+      }
+    }
+    return {inner,outer,low,high}
+  }
+  const house=extent('parget'),roof=extent('roof')
+  assert.ok(house.inner>.7&&house.inner<.91&&house.outer>25)
+  assert.ok(house.low< -2&&roof.low>3&&roof.high>7)
+  assert.ok(vergeObstacles(1).some(([a,b,d])=>a<s&&b>s&&Math.abs(d-house.inner)<.04))
+  assert.ok(!boundaries(1).some(([a,b])=>b>54726.4&&a<54734))
+  assert.ok(junctionClearance(54729,1,2)<0)
+})
+
 test('the Keppel Gate closure follows the chevron and spans the access track',()=>{
   const [s]=mountainBoards.find(([s,,face])=>s>54300&&face==='chevron')
   const [a,b,d]=vergeObstacles(1).find(([a,b])=>a<54387&&b>54387)

@@ -874,7 +874,7 @@ export function stockFence(trim,from,to,heights){
     function post(s){
       if(!mountain(s)||s>49640&&s<49854)return
       let x
-      if(s>=49854&&s<54537||side<0&&(s>41895&&s<42827||s>=54537&&s<54825)){
+      if(s>=49854&&s<54825||side<0&&s>41895&&s<42827){
         x=fenceLine(s,side)
         if(x===undefined)return
       }else{

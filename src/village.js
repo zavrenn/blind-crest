@@ -7,7 +7,7 @@ import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
 import {signPaint,shopfront,church,kirkBraddan,braddanHouse,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
 import {surroundings} from './model.js'
-import {marshalBox} from './mountain.js'
+import {marshalBox,katesCottage} from './mountain.js'
 
 let random=rng(7729)
 const pick=a=>a[Math.floor(random()*a.length)]
@@ -1488,6 +1488,8 @@ export function streets(section,batch,from,to,heights){
     const site=houseSite(heights,s,x,length,depth,angle)
     if(kind===10){
       marshalBox(batch,site,a,Math.sign(x),length,depth)
+    }else if(s===54718.1){
+      katesCottage(batch,site,a,length,depth)
     }else if(s===2133.6){
       quarterbridgeHotel(batch,site,a)
     }else if(s===2812.1){

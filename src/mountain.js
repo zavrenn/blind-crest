@@ -147,6 +147,114 @@ function footbridge(section,batch,heights,s){
   }
 }
 
+// Wire gates divide the enclosed yard into narrow pens. Follow the
+// fall across the hillside as well as the gradient of the road.
+function pens({trim,ashlar},heights){
+  const oak=color(0x746355),wire=color(0x76736c),slate=color(0xa19b95)
+  const post=(s,x)=>{
+    const [u,y,v]=bankPoint(heights,s,x)
+    const p=h=>[u,y+h,v]
+    trim.line(p(-.44),p(1.28),.097,oak,.088,5)
+    return p
+  }
+  const gate=(a,b)=>{
+    for(const foot of [a,b])trim.line(foot(.15),foot(1.14),.035,wire)
+    for(const h of [.17,.29,.46,.64,.86,1.13])trim.line(a(h),b(h),.019,wire,.019,4)
+    trim.line(a(.19),b(1.11),.022,wire,.022,4)
+  }
+  gate(post(54689.16,4.88),post(54692.84,4.93))
+  gate(post(54712.61,4.83),post(54716.06,4.92))
+  const end=post(54713.08,9.69)
+  gate(post(54712.81,5.08),end)
+  const run=(s,x)=>[-.28,.96].map(h=>{
+    const q=bankPoint(heights,s,x)
+    q[1]+=h
+    return q
+  })
+  for(const s of [54689,54693,54699,54705]){
+    let a,b
+    for(let j=0;j<=12;j++){
+      const u=s-.101*j,x=4.8+j
+      const c=run(u-.19,x),e=run(u+.19,x)
+      if(j){
+        ashlar.quad(a[0],c[0],c[1],a[1],slate,.46,.62,0,0,steel)
+        ashlar.quad(b[0],e[0],e[1],b[1],slate,.46,.62,0,0,steel)
+        ashlar.quad(a[1],b[1],e[1],c[1],slate,.18,.46)
+      }
+      a=c
+      b=e
+    }
+    ashlar.quad(a[0],b[0],b[1],a[1],slate,.18,.62)
+  }
+}
+
+// At Kate’s the blank gable faces the road. The long uphill face has
+// a single upstairs light and two roof windows between the stacks.
+export function katesCottage({parget,roof,trim,window},site,a,length,depth){
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const l=length/2,d=depth/2,eave=4.67,rise=2.46,peak=eave+rise
+  const p=(t,h,u)=>[x+t*sn+c*u,y+h,z-t*c+sn*u]
+  const box=(t,h,u,w,b,r,tint)=>trim.box(p(t,h,u),r,b,w,a,tint)
+  const wash=[1.39,1.54,1.67],foot=[.81,.83,.86],tile=color(0x555d76)
+  const lead=color(0x393a41),glass=color(0x58626b),pipe=color(0x272931)
+  const pane=(t,h,u,w,b,side)=>{
+    box(t+side*.02,h,u,.07,b,w,lead)
+    const at=(i,j)=>p(t+side*.073,h+j*b,u+i*w)
+    window.quad(at(-.46,.03),at(.46,.03),at(.46,.97),at(-.46,.97),glass)
+    for(const i of [-1,1])box(t+side*.075,h,u+i*(w-.081)/2,.128,b,.082,white)
+    for(const v of [0,.63*b,b-.076])box(t+side*.084,h+v,u,.117,.076,w,white)
+    box(t+side*.087,h-.082,u,.204,.092,w+.167,steel)
+  }
+  for(const i of [-1,1]){
+    const t=i*l,u=i*d,h=site.bottom
+    parget.quad(p(t,h,-d),p(t,h,d),p(t,eave,d),p(t,eave,-d),wash,depth*.35,(eave-h)*.35,0,0,foot)
+    parget.quad(p(-l,h,u),p(l,h,u),p(l,eave,u),p(-l,eave,u),wash,length*.35,(eave-h)*.35,0,0,foot)
+    parget.quad(p(-l,eave,u),p(l,eave,u),p(0,peak,u),p(0,peak,u),wash,length*.35,rise*.35)
+    const gutter=t+i*.103
+    roof.quad(p(gutter,eave,-d),p(gutter,eave,d),p(0,peak,d),p(0,peak,-d),tile,depth*.51,1.88)
+    box(gutter,eave-.131,0,.13,.138,depth+.08,pipe)
+    trim.line(p(-l-.063,eave-.08,u),p(-l-.063,site.bottom,u),.044,lead)
+    // White verges and chimney shoulders stand proud of the slate.
+    for(const side of [-1,1]){
+      const foot=p(side*(l+.11),eave,u)
+      trim.line(foot,p(0,peak+.074,u),.077,white,.077,5)
+    }
+    const stack=u-i*.31
+    box(0,peak-.87,stack,1.07,1.61,.638,white)
+    box(0,peak+.68,stack,1.146,.17,.724,steel)
+    for(const k of [-1,1]){
+      trim.line(p(k*.244,peak+.84,stack),p(k*.244,peak+1.26,stack),.144,color(0x93816c),.132,9)
+      trim.line(p(k*.244,peak+1.21,stack),p(k*.244,peak+1.29,stack),.154,lead,.154,9)
+    }
+    const light=(v,k)=>p(-(l+.103)*(1-k)-.036,eave+rise*k+.057,i*(d-2.63)+v)
+    const corners=[light(-.34,.31),light(.34,.31),light(.34,.55),light(-.34,.55)]
+    window.quad(...corners,color(0x88939b))
+    for(let j=0;j<4;j++)trim.line(corners[j],corners[(j+1)%4],.056,lead)
+  }
+  trim.line(p(0,peak,-d),p(0,peak,d),.102,steel,.102,8)
+  pane(-l,2.97,.27,1.22,1.15,-1)
+  for(const u of [-5.04,-1.74,2.32,5.77]){
+    pane(l,2.99,u,.979,1.23,1)
+    pane(l,.74,u,.979,1.36,1)
+  }
+  box(l+.035,.01,.26,.14,2.21,1.16,pipe)
+  for(const k of [-1,1])box(l+.12,.01,.26+k*.604,.173,2.23,.097,white)
+  box(l+.19,2.23,.26,.42,.12,1.47,white)
+
+  // Lower return down the slope on the valley side.
+  const end=d+6.81,base=site.bottom-1.57
+  parget.box(p(.27,base,d+3.36),6.9,2.29-base,5.22,a,wash,foot)
+  for(const i of [-1,1]){
+    const t=.27+2.77*i
+    roof.quad(p(t,2.27,d),p(t,2.27,end),p(.27,4.21,end-1.86),p(.27,4.21,d),tile,3.39,1.63)
+    box(t,2.146,d+3.42,.11,.136,6.88,pipe)
+  }
+  const hip=p(.27,4.21,end-1.86)
+  roof.quad(p(-2.5,2.27,end),p(3.04,2.27,end),hip,hip,tile,2.68,1.39)
+  trim.line(p(.27,4.21,d),hip,.082,steel)
+  pane(-2.34,.51,d+2.17,.974,1.28,-1)
+}
+
 // Mountain marshal boxes have stone end walls and a sheltered watch
 // window facing the course. Set the threshold at the uphill end of the
 // porch, leaving the masonry below it to follow the bank.
@@ -294,7 +402,8 @@ const observers=[
   [[52324.7,-17.66],[52325.49,-17.8],[52328.71,-17.29],[52330.09,-16.88]],
   [[53567.33,7.46],[53570.13,7.04]],
   [[53720.1,-7.36],[53723.32,-7.1],[53724.92,-7.4]],
-  [[54348,10.26],[54349.28,10.13],[54351.4,10.46],[54356.2,10.77],[54356.97,10.48]]
+  [[54348,10.26],[54349.28,10.13],[54351.4,10.46],[54356.2,10.77],[54356.97,10.48]],
+  [[54726.83,5.42],[54728.1,5.96],[54729.5,5.63],[54730.48,6.26],[54731.57,5.69]]
 ]
 
 function marshals(section,batch,heights,line){
@@ -322,6 +431,7 @@ function racingKerb(trim,from,to,start,end,side){
 
 export function mountainFeatures(section,batch,from,to,heights){
   mountainSigns(batch,heights,from,to)
+  if(from<=54710&&54710<to)pens(batch,heights)
   for(const [s,x,seated] of [[50657.6,-7.64],[51898.2,-7.71],[52194.48,-6.51,true],[53569,8.5]]){
     if(from<=s&&s<to)flagPost(section,batch,heights,s,x,seated)
   }
