@@ -537,6 +537,29 @@ export function planting(section,from,to,heights){
         clump(leaves,field(s,2.46,2.82),2.62,4.67+seed()*2.59,green,7)
       }
     }
+    // The field boundary curls behind Sarah's Cottage. The hedge is
+    // broken by the field gate and the mown bank below the house.
+    if(side<0&&from<15975&&to>15840){
+      for(const [s,d,k,shape,scale] of [
+        [15848,5.7,4,.73,1.09],[15869,9.6,0,1.13,1.19],[15877,7.1,1,.84,1.38],
+        [15883,16.8,4,1.48,1.61],[15894,12.3,2,1.14,1.25],[15902,27.4,1,1.68,1.29],
+        [15909,20.3,4,1.19,1.73],[15917,25.4,2,1.44,1.17],[15924,29.3,0,1.27,1.68],
+        [15931,28.3,3,.98,1.51],[15936,32.4,2,1.62,1.26],[15942,22.3,4,1.15,1.76],
+        [15947,29.1,2,1.91,2.05],[15957,24.28,3,1.43,1.74],
+        [15943,15.9,1,.82,1.22],[15945,7.4,2,.89,1.68],[15950,15.4,0,1.18,1.51],
+        [15953,4.8,1,.54,.92],[15961,14.4,3,1.12,1.34],[15966,5.3,4,.63,1.27]
+      ]){
+        if(s>=from&&s<to)trees.push({variant:roadsideTypes+k,position:field(s,d,-.34),angle:s,shape,scale})
+      }
+      const shrubs=rng(619+from)
+      for(let s=Math.max(from,15840);s<Math.min(to,15975);s+=.86+shrubs()){
+        if(s>=15897&&s<15906||s>15923&&s<15936)continue
+        const screen=s<15897?3.13:s<15923?15.8:14.3
+        const d=screen+shrubs()*2.36
+        clump(leaves,field(s,d,-.39),4.16,2.44+shrubs()*3.57,dark,7)
+        clump(leaves,field(s,d-1.35,-.23),2.52,1.36+shrubs()*1.42,green,6)
+      }
+    }
     // Evergreen scrub below the trunks fills the gaps between the high
     // canopy and the ivy on the banks. Rhododendrons flower in late spring.
     if(from<15909&&to>15303){
@@ -1005,6 +1028,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d,mountain(s)?1.6:.5))continue
+      if(side<0&&s>15895&&s<15942&&d<21)continue
       if(side>0&&s>=33250&&s<33273&&d<3.9)continue
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
