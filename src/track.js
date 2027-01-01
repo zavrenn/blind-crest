@@ -114,7 +114,7 @@ export function point(s,x=0,h=0){
   return position(s,x,surfaceY(s)+h+camber(s,clamp(x,-edge,edge)))
 }
 
-const streets=[[0,2795],[2880,3050],[3590,4610],[5980,6300],[7520,8230],
+const streets=[[0,3050],[3590,4610],[5980,6300],[7520,8230],
   [10688,11408],[12280,12520],[23027,23786],[27423,27924],[36990,39410],
   [58340,59658],[60100,LENGTH]]
 const paving=new Uint8Array(LENGTH)
@@ -136,6 +136,11 @@ for(const [s,side,angle,w] of junctions){
     last[1]=Math.max(last[1],centre+span)
   }else list.push([centre-span,centre+span,tan])
 }
+// The A6 meets the outer arc of the Braddan roundabout. The opening
+// encompasses both arms beyond the Jubilee Oak.
+export const jubileeOak=[2796.2,6.8]
+junctionsBySide[1].push([2777,2815,.082])
+junctionsBySide[1].sort((a,b)=>a[0]-b[0])
 // Paved pull-ins, measured from the edge of the carriageway.
 export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
   [14351,14396,-1,2.36],[14689,14736,1,3.51],[17685,17711,-1,3.8],[17873,17902,-1,3.1],
@@ -194,6 +199,8 @@ export function tramway(x){
   return 49753.66-.174*x-.00534*Math.max(0,-31-x)**2-.0067*bend*bend-.268*Math.max(0,x-31)
 }
 
+const braddanApron=s=>2.28*smooth(2830,2854,s)*smooth(2863,2855,s)
+
 export function junctionClearance(s,side,d){
   // The yard widens behind the entrance and reaches the rear workshop.
   let yard=4
@@ -209,6 +216,18 @@ export function junctionClearance(s,side,d){
     const second=Math.max(2152-14*flare-castletown,castletown-2162-9*flare,d-38)
     const apron=Math.max(2097-s,s-2129,d-.59*(s-2097),d-.51*(2132-s),d-7.5)
     yard=Math.min(first,second,apron)
+  }
+  // The circulatory carriageway wraps around the tree island. On the
+  // outside of this bend one metre of chainage spans a longer arc.
+  if(side>0&&s>2772&&s<2820){
+    const t=s-jubileeOak[0]
+    const apron=Math.abs(t-.082*d)-3.53/(1+.026*d)-15.68*Math.max(0,1-d/12)**2
+    const ring=Math.hypot(t*(1.18+.014*d),d-1.96)-10.27
+    return Math.min(4,Math.max(d-55,Math.min(ring,apron)))
+  }
+  if(side<0&&s>2830&&s<2863){
+    const bay=braddanApron(s)
+    return Math.min(4,Math.max(d-bay,.34-bay))
   }
   // The school drive turns behind the grass verge into the parking bays.
   if(side>0&&s>31134&&s<31215)yard=Math.max(31139-s,s-31210,14-d,d-28)
@@ -254,7 +273,7 @@ for(const [s,kind] of woodland)forest.fill(kind,s/20)
 export const wooded=(s,side)=>forest[Math.floor(station(s)/20)]>>(side>0?2:0)&3
 
 const clearings=[
-  [558,593,1],[584,689,-1],[2090,2141,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
+  [558,593,1],[584,689,-1],[2090,2141,-1],[2775,2823,1],[2828,2973,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
   [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1],
   [12883,13038,-1],[13248,13355,-1],[13265,13407,1],[14208,14324,-1],
   [14349,14397,-1],[14649,14733,1],[15534,15663,1],[15889,15961,-1],[15973,16093,1],
@@ -281,8 +300,7 @@ const clearings=[
 export const cleared=(s,side)=>clearings.some(([a,b,bank])=>s>a&&s<b&&(!bank||bank===side))
 
 export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.68],
-  [1110,1,11,.19],[1136,-1,7,.47],[2768,-1,12,.32],
-  [2807,1,9,.23],[2860,-1,17,.34],[2895,1,8,.34],
+  [1110,1,11,.19],[1136,-1,7,.47],
   [9770,1,6,.36],[10692,1,9,.47],[13978,-1,6,.3],[14408,1,5,.32],
   [15646,-1,5,.31],[15687,-1,4,.27],[21831,-1,8,.29],
   [22957,-1,47,.34],[24568,-1,5,.47],[24604,-1,1,.5],
@@ -324,7 +342,7 @@ const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18
 
 // The left footway ends above Alexander Drive. Only the island between
 // its two arms is paved before the spectators at Quarterbridge.
-const townPaths=side=>side>0?streets:[[0,1703],[1829,1884],[2075,2227],[2774,2795],...streets.slice(1)]
+const townPaths=side=>side>0?streets:[[0,1703],[1829,1884],[2075,2227],[2774,2833],[2914,3050],...streets.slice(1)]
 
 // Blend the space behind the kerb from one path width to the next.
 // A joining pavement continues through the transition into a village.
@@ -347,7 +365,7 @@ export function setback(s,side){
   const u=station(s),i=Math.floor(u)
   const extra=side<0?leftWidth:rightWidth
   const path=mix(extra[i],extra[i+1],u-i)
-  const bridge=Math.max(smooth(2740,2792,u)*smooth(2930,2876,u),
+  const bridge=Math.max(side<0?smooth(2756,2788,u)*smooth(2848,2833,u):0,
     smooth(27603,27617,u)*smooth(27653,27641,u),
     side>0?smooth(27677,27686,u)*smooth(27719,27712,u):0)
   const inside=side>0?smooth(1060,1110,u)*smooth(1215,1155,u):
@@ -357,6 +375,7 @@ export function setback(s,side){
   const trough=side>0?smooth(29990,29992,u)*smooth(29998,29996,u):0
   const line=u>LENGTH/2?u-LENGTH:u
   const pit=side<0?smooth(-45,0,line)*smooth(185,158,line):0
+  const apron=side<0?braddanApron(u):0
   const lawn=side>0?2.1*smooth(24517,24542,u)*smooth(24615,24584,u)
     +2.17*smooth(30294,30303,u)*smooth(30338,30331,u)
     +2.66*smooth(32335,32346,u)*smooth(32405,32387,u)
@@ -365,7 +384,7 @@ export function setback(s,side){
   const base=mix(.57-apex+path+lawn+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
   const approach=smooth(side<0?2070:2050,2075,u)*smooth(2115,2095,u)
-  return Math.max(mix(base,1.37,approach),mix(edge[i],edge[i+1],u-i))+.68*trough
+  return Math.max(mix(base,1.37,approach)+apron,mix(edge[i],edge[i+1],u-i))+.68*trough
 }
 export const stationGarden=s=>2.28+.49*Math.max(0,27679-s)
 export const wallEdge=(s,side)=>width(s)+setback(s,side)
@@ -374,7 +393,7 @@ export const wallTop=(s,h)=>h+.029*Math.sin(.49*s)+.027*Math.sin(.183*s)+.014*Ma
 function uninterrupted(side){
   const runs=[]
   const gaps=junctionsBySide[side>0?1:0].map(([a,b])=>[a,b])
-  gaps.push([2806,2848],[41500,43020],[43143,46000],[46112,48500],[48650,52110],
+  gaps.push([41500,43020],[43143,46000],[46112,48500],[48650,52110],
     [52372,54370],[54500,55340])
   // The bridge plinths replace the pavement up to the two side roads.
   gaps.push([side<0?27617:27635.6,27651])
@@ -419,7 +438,9 @@ const verges=[
   [1942,0,3.02,.64,1.98],[2014,0,2.87,.77,0],[2075,.57,0,.83,0],[2096,0,0,.79,0],[2129,0,0,.8,1.69],
   [2149,0,0,.85,0],[2171,.57,1.94,.89,0],[2191,1.09,0,.82,0],[2224,0,0,.81,0],
   [2233,1.16,0,.79,0],[2351,1.33,0,.78,0],[2466,1.19,0,.89,0],
-  [2564,1.26,0,.83,0],[2638,1.09,0,.96,0],[2747],
+  [2564,1.26,0,.83,0],[2638,1.09,0,.67,0],[2747,.83,0,.68,0],
+  [2774,0,0,.71,0],[2815,0,0,.74,0],[2833,.84,0,.82,0],[2861,.87,0,0,0],
+  [2885,.89,0,.82,0],[2914,.91,0,.74,0],[2940,.84,0,.73,0],[2974],
   [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
   [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4030,.71,1.04,.43,1.39],
   [4153,0,0,.42,1.89],[4235,.69,0,.41,2.31],[4306,.56,1.25,0,0],
@@ -684,7 +705,7 @@ const leftWalls=limits(-1),rightWalls=limits(1)
 export const boundaries=side=>side<0?leftWalls:rightWalls
 
 export const boards=[1815,1865,1915,1965,2015,2065]
-const obstacles=side=>[[2806,2848,.71],[side<0?27617:27635.6,27641,.32],
+const obstacles=side=>[[side<0?27617:27635.6,27641,.32],
   ...airFences.filter(a=>a[1]===side).map(([s,,n,d])=>[s,s+n*2.05,d-.035])]
 const leftObstacles=obstacles(-1),rightObstacles=obstacles(1)
 rightObstacles.push([30304,30322,2.55],[30576,30594.8,1.38],[30579,30581.1,.37],[31057,31081,1.32],[31727,31746,.63],[31779,31791,1.14],[31795,31804,1.31])
@@ -727,13 +748,14 @@ export const peelGroups=[
   [2499.8,2],[2572,5],[2582,4],[2589,3],[2598,8],[2613,3],[2698,3],
   [2705,6],[2719,4],[2730,6],[2743,4]
 ]
-// Peel Road lamp columns stand along the footway. The third value is
-// the height of the lower edge of the temporary sign where fitted.
+// The lamp columns along Peel Road and through Braddan stand along
+// the footway. The third value locates the lower edge of a race sign.
 export const peelLights=[
   [2111.1,1.04],[2167,1.56,.24],[2208,1.58,.97],[2246,1.61,.98],
   [2282,1.54,.95],[2318,1.59,1],[2357,1.64,.93],[2393,1.6,.99],
   [2431,1.57,.94],[2472,1.62,.98],[2508,1.56,.91],[2548,1.57,.92],
-  [2588,1.56],[2632,1.52],[2680,1.41],[2724,1.38],[2761,.88]
+  [2588,1.56],[2632,1.52],[2680,1.41],[2724,1.38],[2761,.88],[2774,1.68],
+  [2817,.93],[2854,.71],[2886,.71],[2917,.71],[2957,.71],[2998,.71],[3035,.71]
 ]
 for(const [s,d,h] of peelLights)rightObstacles.push([s-.17,s+.17,d-(h?.26:.105)])
 // Race barriers around the two mini-roundabouts, measured from the kerb.
@@ -746,7 +768,21 @@ export const quarterbridge=[
   [-1,[[2171,.44],[2175,.43],[2179,.44],[2183,.46],[2187,.48]]],
   [-1,[[2223,1],[2226.6,.88],[2230.2,.78],[2233.8,.65]]]
 ]
-for(const [side,run] of quarterbridge){
+// Padding on the outside of the junction turns back across Braddan
+// Road behind the island. Equally spaced panels follow the bridge.
+const straightPanels=(s,n,step,d)=>Array.from({length:n+1},(_,i)=>[s+i*step,d])
+export const braddanBanners=[
+  [-1,straightPanels(2793,5,5,.31)],
+  [1,[[2785,8.2],[2787.8,11.2],[2790.4,13.97],[2793.6,15.25],[2796.5,15.51],
+    [2799.4,15.29],[2802.4,13.96],[2805,11.1],[2807,7.7],[2809,4.2],[2812,1.29],
+    ...straightPanels(2816,7,4,.36)]],
+  [-1,straightPanels(2855,14,4,.32)],
+  [-1,[[2924,1.37],[2929,1.57],[2934,1.88],[2939,1.84],[2944,1.66],[2949,1.61],
+    [2954,1.56],[2959,1.52],[2964,1.51],[2969,1.49]]]
+]
+leftObstacles.push([2774,2833,.28])
+rightObstacles.push([2794,2798,.1],[2861,2885,1.87])
+for(const [side,run] of [...quarterbridge,...braddanBanners]){
   const edge=side<0?leftObstacles:rightObstacles
   for(let i=1;i<run.length;i++){
     const [a,d]=run[i-1],[b,e]=run[i]

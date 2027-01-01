@@ -560,7 +560,9 @@ test('roadside clearance follows the kerbs, walls and air fences',()=>{
   assert.equal(wide(70,-1,.06).result,'Off course')
   assert.equal(wide(562,1,.06).result,'')
   assert.equal(wide(1112,1,.06).result,'Off course')
-  assert.equal(wide(2870,1,.06).result,'Off course')
+  assert.equal(wide(2870,-1,.06).result,'Off course')
+  assert.equal(wide(2870,1,.06).result,'')
+  assert.equal(wide(2870,1,.25).result,'Off course')
 })
 
 test('sitting in the wake only helps while the bikes are in line',()=>{
@@ -607,10 +609,11 @@ test('a blocked rival checks speed and commits to an open side',()=>{
 })
 
 test('an inside lean can catch the stone wall at Braddan with both tyres on the road',()=>{
-  const tight=wide(2870,1,-.4,.76)
+  const tight=wide(2770,-1,-.4,-.76)
   assert.equal(tight.result,'Off course')
-  assert.ok(tight.player.x<width(tight.player.s)-.3)
-  assert.equal(wide(2870,1,-.4,0).result,'')
+  assert.ok(-tight.player.x<width(tight.player.s)-.3)
+  assert.equal(wide(2770,-1,-.4,0).result,'')
+  assert.equal(wide(2870,1,-.4,.76).result,'')
 })
 
 test('the rider glances at the other bikes while keeping the descent in view',()=>{

@@ -32,7 +32,7 @@ function branch(batch,path,radii,segments,tint,seed){
   })
 }
 
-export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
+export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!pruned?.57:broad?4.65:2.85){
   const rand=rng(7939+Math.abs(p[2]*7617)|0)
   // Put the thickest limbs first. Drawing a shorter prefix can then
   // omit subpixel twigs without replacing the trunk or leaf canopy.
@@ -52,7 +52,6 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true){
   const spread=broad?1.91:range(1.07,1.532)
   // Only the roadside row needs a clear trunk. In a wood the leader
   // forks close to the ground and the lowest limbs spread into the gaps.
-  const clear=!pruned?.57:broad?4.65:2.85
   const trunk=[vec(p)]
   const rings=[1.79*radius]
   const count=7+(rand()*4|0)

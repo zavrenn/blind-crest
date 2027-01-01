@@ -202,7 +202,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
+    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
       top.set(place&&!area||start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
@@ -607,7 +607,7 @@ function frontRow(section,batch,heights,start,run,open){
 const crowds=[
   [4,-1,10],[32,-1,14],[102,-1,17],[168,1,8],[239,1,7],[411,-1,9],[493,1,9],[525,-1,14],
   [552,-1,12],[578,-1,12],[598,-1,16],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
-  [1855,1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
+  [1855,1,7],
   [4312,1,15],[6094,-1,10],[7684,1,14],[10647,-1,8],[12352,-1,17],[12390,-1,12],[15662,1,7],
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
@@ -665,6 +665,20 @@ export function audience(section,batch,from,to,heights){
       })
       group(section,batch,{s:2564,side:1,n:2,area:'marshals',places})
     }
+  }
+  // Officials on the outside of each roundabout and at the entry
+  // to the churchyard. Keep the front row inside the railings.
+  for(const [start,side,n,d,marshal] of [
+    [2799,1,4,16.7,true],[2850,-1,2,4.19,true],
+    [2862,-1,10,1.53],[2871,-1,14,1.53],[2885,-1,12,1.57],[2897,-1,11,1.58],
+    [2925,-1,8,3.27,true],[2935,-1,4,3.17,true],[2941,-1,12,3.21],[2954,-1,12,3.23]
+  ]){
+    if(start<from||start>=to)continue
+    const places=Array.from({length:n},(_,i)=>{
+      const s=start+i*(side>0?.53:.83),x=side*(width(s)+d+.11*Math.sin(i*2.17))
+      return {s,x,pos:bankPoint(heights,s,x)}
+    })
+    group(section,batch,{s:start,side,n,places,area:marshal?'marshals':'bank'})
   }
   for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){
     if(s<from||s>=to)continue

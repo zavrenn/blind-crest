@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge} from '../src/track.js'
+import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -356,7 +356,7 @@ test('junction banners use the same undivided rows of lettering as the pits',()=
   }
   const pit=lettering(160),height=pit[5]-pit[1]
   const rows=new Set()
-  for(const s of [2080,2720,2800,2880,4160,11440]){
+  for(const s of [2080,2720,2800,2880,4160,4240,11440]){
     const uv=lettering(s)
     for(let i=0;i<uv.length;i+=8){
       assert.ok(Math.abs(uv[i+5]-uv[i+1]-height)<1e-6)
@@ -652,6 +652,32 @@ test('the Sulby River crosses under the deck on a skew and clears the parapets',
     const edge=Math.sign(x)*(width(s)+1.5)
     assert.ok(ground(s,edge)>-.1)
     for(const bank of [s-12,s+12])assert.ok(landPoint(heights,bank,x)[1]>14)
+  }
+})
+
+test('the A6 opens behind the Jubilee Oak and the race barriers stay outside the Braddan line',()=>{
+  const [s,x]=jubileeOak
+  const {grove}=transfer(2720)
+  const [east,,south]=point(s,x)
+  assert.ok(grove.some(({position:p})=>Math.hypot(p[0]-east,p[2]-south)<.1))
+  for(let d=0;d<=35;d++)assert.ok(junctionClearance(s+.08*d,1,d)<0)
+  assert.ok(junctionClearance(s,-1,5)>0)
+  for(const [side,run] of braddanBanners){
+    for(let i=1;i<run.length;i++){
+      const [a,d]=run[i-1],[b,e]=run[i]
+      assert.ok(a<b&&Math.min(d,e)>.2)
+      assert.ok(vergeObstacles(side).some(([u,v,r])=>u<=a&&v>=b&&r<=Math.min(d,e)))
+    }
+  }
+})
+
+test('the River Dhoo passes below both footings of Braddan Bridge',()=>{
+  for(const x of [-14,-10,10,14]){
+    const s=2842.51+.377*x
+    assert.ok(landPoint(heights,s,x)[1]<17.55)
+    for(const t of [s-12,s+12])assert.ok(landPoint(heights,t,x)[1]>19)
+    const lip=Math.sign(x)*(width(s)+2)
+    assert.ok(landPoint(heights,s,lip)[1]>20)
   }
 })
 

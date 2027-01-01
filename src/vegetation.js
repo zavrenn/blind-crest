@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings,peelGroups} from './track.js'
+import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings,peelGroups,jubileeOak} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
@@ -188,7 +188,7 @@ const avenues=[
   [30254,30349,-1],[30336,30448,1],[30490,30568],[30718,30755,1],[30782,30872],[31082,31240,-1],[31239,31315,-1],[31321,31434],
   [32744,32772,-1],[32789,32844,-1],[32860,32936,-1],[32954,33084,-1]
 ]
-const roadsideTypes=12,woodlandTypes=6
+const roadsideTypes=12,woodlandTypes=6,oldOak=roadsideTypes+woodlandTypes
 
 // Build the verge with the road on the worker. The shared tree models
 // stay on the renderer, so only their placement needs to travel with it.
@@ -257,6 +257,42 @@ export function planting(section,from,to,heights){
         trees.push({variant,position:field(s,d,-.45),shape,scale,angle})
       }
       s+=spacing*(.56+rand()*.86)
+    }
+    if(side>0&&from<=jubileeOak[0]&&to>jubileeOak[0]){
+      const [s,x]=jubileeOak
+      trees.push({variant:oldOak,position:point(s,x,.098),shape:1.14,scale:1.02,angle:1.37})
+    }
+    // The car park and the seating lie below the mature trees around
+    // the two churchyards. Leave the line of sight up to the tower open.
+    if(from<2980&&to>2773){
+      for(const [s,bank,d,size,k] of [
+        [2777,-1,4.12,1.37,6],[2797,-1,4.51,1.16,3],[2808,-1,3.84,1.35,8],
+        [2819,-1,6.02,1.08,5],[2822,1,8.13,1.2,11],[2826,1,7.2,1.4,5],
+        [2831,-1,5.15,1.24,6],[2827,-1,9.84,1.3,4],
+        [2854,-1,8.31,1.6,3],[2860,-1,9.42,1.37,2],[2873,-1,8.46,1.53,6],
+        [2882,-1,9.23,1.36,4],[2896,-1,10.09,1.24,0],
+        [2945,-1,8.49,1.12,5],[2958,-1,5.71,1.29,6],
+        [2971,-1,4.33,1.18,8],[2865,1,4.35,1.13,5],[2882,1,3.94,1.23,4]
+      ]){
+        if(s<from||s>=to||bank!==side)continue
+        trees.push({variant:k,position:field(s,d,-.39),shape:size,scale:size,angle:s,ivy:k>=6})
+      }
+      for(const [s,bank,d,size,k] of [
+        [2776,1,12.8,1.4,0],[2784,1,24.42,1.12,3],[2817,1,17.23,1.23,1],
+        [2820,-1,15.3,1.41,2],[2831,-1,20.5,1.15,3],[2848,-1,22.4,1.68,2],
+        [2851,-1,31.2,1.47,1],[2854,-1,16.2,1.42,3],[2861,-1,25.4,1.46,2],
+        [2857,-1,17.3,1.36,2],[2868,-1,17.8,1.69,1],[2883,-1,15.3,1.21,0],
+        [2893,-1,19.1,1.12,2],[2904,-1,24.2,1.28,4],[2948,-1,12.46,1.67,5],
+        [2962,-1,10.74,1.57,1],[2973,-1,14.62,1.28,2],
+        [2861,1,10.6,1.41,3],[2870,1,9.6,1.04,0],[2887,1,12.5,1.38,1]
+      ]){
+        if(s<from||s>=to||bank!==side)continue
+        trees.push({variant:roadsideTypes+k,position:field(s,d,-.35),shape:size,scale:size,angle:s})
+      }
+      if(side>0)for(let s=Math.max(2857,from);s<Math.min(2889,to);s+=.63){
+        clump(leaves,field(s,3.21,.06),2.46,1.85+rand()*2,green,7)
+        clump(leaves,field(s,5.44,.21),4.09,2.1+rand()*2.46,dark,6)
+      }
     }
     if(side>0)for(const s of [24261,24308,24333,24429,24463]){
       if(s>=from&&s<to)trees.push({variant:5,position:field(s,8,-.51),shape:.76,scale:.57,angle:s})
@@ -859,12 +895,17 @@ export function planting(section,from,to,heights){
           clump(grass,field(s,.99,-.04),.82,.24+.19*rand(),tint,6,undefined,.27)
           clump(grass,field(s,1.54,-.07),1.12,.26+.22*rand(),tint,6,undefined,.32)
         }
-        if(side<0&&s>2232&&s<2747){
+        if(s>2617&&s<2777){
+          if(side<0||s>2747)clump(leaves,field(s,d+.041,h-.37),1.03,.57+.41*growth,tint,6)
+          if(side>0&&s>2642&&s<2697)clump(leaves,field(s,d+.83,.21),2.66,1.23+growth,green,5)
+        }
+        if(side>0&&s>=2844&&s<2861)clump(leaves,field(s,d+1.36,.29),2.88,2.27+growth,tint,6)
+        if(side<0&&s>2232&&s<2774){
           if(growth>.46)clump(leaves,field(s,d+.36,h-.19),.89,.25+growth*.39,tint,5)
           if(growth>.81)clump(grass,field(s,.345,-.054),.44,.22*growth,tint,4)
           continue
         }
-        if(!town&&!(side>0&&s>=33250&&s<33289)&&!(side<0&&(s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
+        if(!town&&!(side>0&&s>=33250&&s<33289)&&!(side<0&&(s>2833&&s<2863||s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
     }
@@ -952,11 +993,13 @@ function ivy({trunk,rings},seed){
 // canopy width independently of the patch in which the tree is loaded.
 function specimens(bark,oak,hedge){
   const types=[]
-  for(let i=0;i<roadsideTypes+woodlandTypes;i++){
+  for(let i=0;i<=oldOak;i++){
     const wood=new Batch(),crown=new Batch()
     const pruned=i<roadsideTypes
     const wind=pruned?i>8?.45:0:i%4===1?.55:0
-    const stem=tree(wood,crown,[0,0,i*3.45],pruned?10:8,pruned&&i%3===0,wind,pruned)
+    const base=[0,0,i*3.45]
+    const stem=i===oldOak?tree(wood,crown,base,12.8,true,0,true,1.76):
+      tree(wood,crown,base,pruned?10:8,pruned&&i%3===0,wind,pruned)
     if(i===roadsideTypes+woodlandTypes-1){
       for(let j=0;j<crown.colors.length;j+=3){
         crown.colors[j]*=1.23

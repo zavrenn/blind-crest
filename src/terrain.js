@@ -30,6 +30,13 @@ export function ground(distance,x,clearance){
 
 function bankHeight(s,x,d){
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
+  // River Dhoo under Braddan Bridge. Carry the deck beneath the
+  // parking apron on the left and the footway along the right bank.
+  if(s>2820&&s<2866&&d>2.3){
+    const offset=s-2842.51-.377*x
+    const channel=smooth(2.3,4.4,d)*smooth(8.38,4.5,Math.abs(offset))*smooth(28,18,d)
+    if(channel>0)return mix(.052,16.85+rough-point(s,x)[1],channel)
+  }
   // The Sulby River cuts diagonally beneath the A3. Hold both edges of
   // the bridge level with the deck until the outside of each parapet.
   if(s>32391&&s<32425&&d>1.54){

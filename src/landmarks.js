@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,quarterbridge,peelLights,junctionsBySide,lezayrePoles} from './track.js'
+import {point,heading,width,wallEdge,quarterbridge,braddanBanners,jubileeOak,peelLights,junctionsBySide,lezayrePoles} from './track.js'
 import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -31,6 +31,25 @@ function disc(trim,[x,y,z],angle,radius,tint){
     const u=radius*Math.cos(i*Math.PI/12),v=radius*Math.sin(i*Math.PI/12)
     trim.vertex([x+u*Math.cos(angle),y+v,z+u*Math.sin(angle)],tint,u,v)
     if(i)trim.index.push(first,first+i,first+i+1)
+  }
+}
+
+function roundaboutSign({trim},s,x){
+  const a=heading(s),[u,y,v]=point(s,x,2.51),c=Math.cos(a),sn=Math.sin(a)
+  trim.line(point(s,x,-.1),point(s,x,2.91),.044,zinc)
+  disc(trim,point(s-.06,x,2.51),a,.381,cream)
+  disc(trim,point(s-.073,x,2.51),a,.368,blue)
+  const arc=(angle,r)=>{
+    const dx=Math.cos(angle)*r
+    return [u+c*dx-.087*sn,y+r*Math.sin(angle),v+sn*dx+.087*c]
+  }
+  for(let j=0;j<3;j++){
+    const t=j*Math.PI*2/3
+    for(let k=0;k<7;k++){
+      const a=t+.216*k
+      trim.quad(arc(a,.191),arc(a,.244),arc(a+.216,.244),arc(a+.216,.191),white)
+    }
+    trim.quad(arc(t,.129),arc(t,.307),arc(t-.443,.216),arc(t-.443,.217),white)
   }
 }
 
@@ -67,12 +86,39 @@ function beacon({trim},s,side){
   }
 }
 
-function parapet({trim},side){
-  const pt=(s,h)=>point(s,side*(width(s)+.78),h)
-  for(let s=2806;s<2848;s+=2){
-    trim.box(pt(s,-.13),.128,1.48,.113,heading(s),blue)
-    for(let j=1;j<8;j++)trim.line(pt(s+j*.25,.38),pt(s+j*.25,1.24),.015,blue)
-    for(const y of [.36,.85,1.27])trim.line(pt(s,y),pt(s+2,y),.046,blue)
+// The kerb follows the edge of the raised island, not the curve of
+// the racing line. The oak grows through the grass in the middle.
+function oakIsland({paving,trim}){
+  const [x,y,z]=point(...jubileeOak)
+  const p=(i,r,h)=>[x+Math.cos(i*Math.PI/24)*r,y+h,z+Math.sin(i*Math.PI/24)*r]
+  const grass=color(0x4f5e32)
+  for(let i=0;i<48;i++){
+    const tint=scale(grey,1.08+.26*Math.sin(i*3.68))
+    const row=(r,h)=>[p(i,r,h),p(i+1,r,h)]
+    paving.quad(...row(1.91,-.19),...row(1.91,.128).reverse(),tint,.25,.32,0,.11,iron)
+    paving.quad(...row(1.91,.128),...row(1.74,.158).reverse(),tint,.25,.17)
+    trim.quad(...row(1.75,.153),...row(.043,.228).reverse(),grass)
+  }
+}
+
+// Galvanised pedestrian rails approach the left apex. The section
+// across the river on the right has a heavier top rail and mesh infill.
+function bridgeRails({trim},side,start,end){
+  const steel=color(0xa8aaa6)
+  const at=(s,h)=>point(s,side*(width(s)+(side<0?.37:1.96)),h+.099)
+  const bays=Math.round((end-start)/2.19)
+  for(let i=0;i<=bays;i++){
+    const s=start+i*(end-start)/bays
+    trim.line(at(s,-.21),at(s,1.13),.039,grey)
+    if(i===bays)break
+    const t=start+(i+1)*(end-start)/bays
+    for(const h of [.061,.49,.996])trim.line(at(s,h),at(t,h),side<0?.022:.037,steel)
+    if(side>0)trim.line(at(s,1.12),at(t,1.12),.043,steel)
+    const count=side<0?22:12,radius=side<0?.008:.005
+    for(let j=1;j<count;j++){
+      const u=s+(t-s)*j/count
+      trim.line(at(u,.06),at(u,side<0?1.102:.995),radius,steel,radius,4)
+    }
   }
 }
 
@@ -178,7 +224,8 @@ function catchFence({trim},stations,open){
   }
 }
 
-function raceBanners({trim,print},side,stations){
+function raceBanners({trim,print},side,stations,label=3){
+  const backing=label===3?red:color(0x15233e)
   for(let i=1;i<stations.length;i++){
     const [a,d]=stations[i-1],[b,e]=stations[i]
     const start=side>0?1:0
@@ -194,12 +241,12 @@ function raceBanners({trim,print},side,stations){
     const sections=12
     for(let k=0;k<sections;k++){
       const u=start-side*k/sections,v=start-side*(k+1)/sections
-      print.sign(3,panel(u,-.057),panel(v,-.057),panel(v,top),panel(u,top),k/sections,1/sections)
-      trim.quad(panel(u,top),panel(v,top),panel(v,top,.27),panel(u,top,.27),red)
-      trim.quad(panel(u,-.13,.27),panel(u,top,.27),panel(v,top,.27),panel(v,-.13,.27),red)
+      print.sign(label,panel(u,-.057),panel(v,-.057),panel(v,top),panel(u,top),k/sections,1/sections)
+      trim.quad(panel(u,top),panel(v,top),panel(v,top,.27),panel(u,top,.27),backing)
+      trim.quad(panel(u,-.13,.27),panel(u,top,.27),panel(v,top,.27),panel(v,-.13,.27),backing)
       if(!k||k===sections-1){
         const t=k?v:u
-        trim.quad(panel(t,-.1),panel(t,top),panel(t,top,.27),panel(t,-.1,.27),red)
+        trim.quad(panel(t,-.1),panel(t,top),panel(t,top,.27),panel(t,-.1,.27),backing)
       }
     }
   }
@@ -675,10 +722,22 @@ export function landmarks(batch,from,to){
     if(mesh!=='open')raceBanners(batch,side,stations)
     if(mesh)catchFence(batch,stations,mesh==='open')
   }
-  if(here(2770))boards(batch,2770,2805,-1,14,.16)
-  if(here(2806))for(const side of [-1,1])parapet(batch,side)
-  if(here(2854))boards(batch,2854,2904,-1,14,.19)
-  if(here(2887))boards(batch,2887,2902,1,4,.2)
+  if(here(2792))roundaboutSign(batch,2792,-width(2792)-.6)
+  if(here(2924))roundaboutSign(batch,2924,-width(2924)-1.08)
+  if(here(jubileeOak[0]))oakIsland(batch)
+  if(here(2842)){
+    const surface=(s,x)=>{
+      const [u,,v]=point(s+.377*x,x)
+      return [u,17.66-.006*x+.017*Math.sin(1.18*u+.94*v),v]
+    }
+    const water=color(0x314543)
+    for(let s=2836;s<2849;s++)
+      batch.window.quad(surface(s,-22),surface(s+1,-22),surface(s+1,22),surface(s,22),water,.72,29,s*.72)
+  }
+  for(const [side,a,b] of [[-1,2774,2793],[-1,2818,2833],[1,2861,2885]]){
+    if(here(a))bridgeRails(batch,side,a,b)
+  }
+  for(const [side,run] of braddanBanners)if(here(run[0][0]))raceBanners(batch,side,run,20)
 
   if(to>5821&&from<7450)overhead(batch,from,to,5821,7450,1,[6094,6484,6991])
   if(here(4197))boards(batch,4197,4237,-1,5,1.32)

@@ -1217,6 +1217,7 @@ function ballaughGate(batch){
 function street(batch,side,from,to,skew,heights){
   const s=(from+to)/2,half=(to-from)/2
   if(side<0&&s>2096&&s<2171)return // Both mini-roundabouts share the main carriageway markings.
+  if(side>0&&s===2796||side<0&&s>2934&&s<2936)return // Braddan roundabouts
   if(side<0&&s>34268&&s<34271){
     // Protective sleeves either side of the closure on the B14.
     for(const [t,paint] of [[34265.4,0xd02d20],[34273.3,0xf8c927]]){
@@ -1331,7 +1332,7 @@ function street(batch,side,from,to,skew,heights){
 function lamp(batch,s,side,d=.59){
   const x=side*(width(s)+d)
   const p=(d,h)=>point(s,x-side*d,h)
-  if(s<2795){
+  if(s<3050){
     const shaft=color(0xcfd1cd),aluminium=color(0x8b8a82),a=heading(s)
     batch.trim.line(p(0,0),p(0,7.35),.087,shaft,.046,9)
     batch.trim.line(p(0,1.82),p(0,1.87),.097,aluminium)
@@ -1570,7 +1571,7 @@ export function streets(section,batch,from,to,heights){
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>1690&&s<2795||s>31000&&s<31140||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>1690&&s<3050||s>31000&&s<31140||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

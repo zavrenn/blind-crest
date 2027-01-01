@@ -50,7 +50,7 @@ function airFence({pads,trim},start,side,n,distance){
 const graphite=color(0x242729),ivory=color(0xe8e7e3),glass=color(0x34454a)
 const labels=['MOUNTAIN COURSE','ISLE OF MAN','GRANDSTAND','MOTUL','BRADDAN BRIDGE','UNION MILLS',
   '300','250','200','150','100','50','START  /  FINISH','PIT LANE','BLIND CREST','RAMSEY',
-  'DOUGLAS','60.72 KM','ROAD RACING','BLIND CREST']
+  'DOUGLAS','60.72 KM','ROAD RACING','BLIND CREST','METZELER']
 const pitBoards=[14,0,17,1,1,16,18,19,14,14,13,0,17,1,16,1,18,14,19]
 function lettering(){
   const map=canvasMap(2048,128*labels.length,ctx=>{
@@ -59,7 +59,7 @@ function lettering(){
       const crest=i===14||i===19,flag=i===12||i===17,light=board||i===16||i===19
       ctx.save()
       ctx.translate(0,128*i)
-      ctx.fillStyle=i===3?'#cf2722':light?'#f4f3ea':i===5||i===18?'#164779':i===1||i===13?'#b5261f':'#131921'
+      ctx.fillStyle=i===20?'#111b35':i===3?'#cf2722':light?'#f4f3ea':i===5||i===18?'#164779':i===1||i===13?'#b5261f':'#131921'
       ctx.fillRect(0,0,2048,128)
       if(crest){
         ctx.save()
@@ -74,9 +74,31 @@ function lettering(){
         ctx.fillRect(x+(Math.floor(k/4)*2+row%2)*32,row*32,32,32)
       }
       ctx.textAlign='center'
-      ctx.font=i===3?'italic 100px Arial Black, sans-serif':'italic 900 96px Arial'
-      ctx.translate(crest?1136:1024,99)
-      ctx.scale((i===3?1090:board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
+      ctx.font=i===20?'900 75px Arial':i===3?'italic 100px Arial Black, sans-serif':'italic 900 96px Arial'
+      if(i===20){
+        // The white roundel at the end of each blue banner.
+        ctx.save()
+        ctx.translate(1831,64)
+        ctx.scale(3.83,1)
+        ctx.strokeStyle=ctx.fillStyle
+        ctx.lineWidth=3
+        ctx.beginPath()
+        ctx.arc(0,0,45,0,2*Math.PI)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.ellipse(-3,-1,25,21,.13,0,2*Math.PI)
+        ctx.ellipse(19,-7,14,16,0,0,2*Math.PI)
+        ctx.fill()
+        for(const x of [-23,-9,6,15])ctx.fillRect(x,11,6,15)
+        ctx.lineWidth=5
+        ctx.beginPath()
+        ctx.moveTo(27,-5)
+        ctx.quadraticCurveTo(39,24,22,23)
+        ctx.stroke()
+        ctx.restore()
+      }
+      ctx.translate(i===20?885:crest?1136:1024,i===20?92:99)
+      ctx.scale((i===20?1480:i===3?1090:board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
       ctx.fillText(text,0,0)
       ctx.restore()
     }
@@ -190,6 +212,47 @@ function seatedFan(trim,[x,y,z],angle,rand){
   const top=trim.vertices.length/3
   trim.vertex(pt(lean+.04,cap?.934:.912,tilt*.9),crown,0,0)
   for(let i=0;i<6;i++)trim.index.push(top-6+i,top,top-6+(i+1)%6)
+}
+
+// Tiered temporary seating faces the outside of the right-hander.
+// Each bay is straight, with an aisle where the road changes direction.
+function braddanStand(section,{trim},heights,s,n){
+  const length=n*.56,back=5,rand=rng(3182+s)
+  const [x,y,z]=point(s,-width(s)-2.53)
+  const a=heading(s),sn=Math.sin(a),c=Math.cos(a)
+  const p=(t,d,h)=>[x+t*sn-c*d,y+h,z-t*c-sn*d]
+  const rail=(a,b,r=.031)=>trim.line(a,b,r,steel)
+  const seats=new Batch()
+  const deck=color(0x43403b)
+  for(let j=0;j<=back;j++){
+    const d=.76*j,h=.712+.417*j
+    trim.box(p(0,d,h-.136),.783,.136,length,a,deck)
+    trim.box(p(0,d+.323,h),.079,.431,length,a,grey)
+    trim.box(p(0,d+.143,h+.381),.42,.073,length,a,navy)
+    for(let i=0;i<n;i++){
+      if(rand()<.071)continue
+      const t=.56*(i+.5)-length*.5
+      seatedFan(seats,p(t,d+.061,h+.458),a,rand)
+    }
+  }
+  const bays=Math.ceil(length/2.46)
+  for(let i=0;i<=bays;i++){
+    const t=length*(i/bays-.5),start=t-length/bays
+    for(const [d,h] of [[-.45,1.86],[4.27,4.02]]){
+      const foot=p(t,d,0)
+      const [u,v]=roadCoordinates(s,foot[0],foot[2])
+      foot[1]=landPoint(heights,u,v)[1]-.24
+      rail(foot,p(t,d,h),.043)
+      if(i){
+        for(const y of [h-.47,h])rail(p(start,d,y),p(t,d,y))
+        rail(p(start,d,.068),p(t,d,h-1.21))
+      }
+    }
+    rail(p(t,-.45,.45),p(t,4.27,2.63),.06)
+    if(!i||i===bays)for(const h of [1.39,1.86])rail(p(t,-.45,h),p(t,4.27,h+2.16))
+  }
+  seats.uv.length=0
+  section.add('trim',seats.geometry())
 }
 
 function pits(section,batch,from,to){
@@ -575,7 +638,7 @@ function campsite(trim,heights,from,to){
 
 function flags(trim,section,from,to,heights){
   const graphite=color(0x383b3f)
-  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],[2786,1,3,2.14],[2871,-1,4,3.55],
+  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],
     [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74],
     [24280,-1,2,6.71],[24337,-1,2,6.66],[24417,-1,1,6.42],[27655,-1,1,5.48],[31988.1,1,1,2.8],[32137,1,1,3.26]]){
     if(start<from||start>=to)continue
@@ -714,6 +777,9 @@ export function guidePosts(trim,from,to,heights){
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new RaceSigns()
   landmarks(batch,from,to)
+  for(const [s,n] of [[2865,21],[2878,22],[2892,20],[2904,17]]){
+    if(from<=s&&s<to)braddanStand(section,batch,heights,s,n)
+  }
   if(mountain(from)||mountain(to)){
     mountainFeatures(section,batch,from,to,heights)
     stockFence(batch.trim,from,to,heights)
