@@ -251,6 +251,12 @@ export function junctionClearance(s,side,d){
     const road=Math.max(49801.57-22.6*flare-skew,skew-49809.69-4.31*flare,d-64)
     yard=Math.min(yard,road)
   }
+  // The B10 continues across the open shoulder behind the marshal box.
+  if(side>0&&s>50900&&s<50923){
+    const centre=50911.58-.023*d
+    const apron=1.66*smooth(4,0,d)
+    return Math.max(Math.abs(s-centre)-3.12-apron,d-68)
+  }
   if(d>22)return Math.min(4,yard)
   const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]
   let edge=4
@@ -308,7 +314,7 @@ export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.6
   [27611,1,12,.35],[27702,-1,12,1.39],[29716,-1,12,.41],
   [29879,1,6,1.83],[29934,1,11,.48],[29978,1,12,.56],[32385,-1,15,.27],
   [32583,1,17,.38],[32670,1,10,.36],[32691,1,7,.36],[33313,-1,8,.49],
-  [60701,-1,9,.32]]
+  [50906,1,6,2.15],[60701,-1,9,.32]]
 // Allow for the inflated packs and the projecting faces of the stones.
 const backing=[new Float32Array(LENGTH+1),new Float32Array(LENGTH+1)]
 for(const [s,side,count,distance] of airFences){

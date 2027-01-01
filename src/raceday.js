@@ -8,7 +8,8 @@ import {landmarks} from './landmarks.js'
 import {mountainFeatures} from './mountain.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
-function airFence({pads,trim},start,side,n,distance){
+function airFence({pads,trim},start,side,n,distance,heights){
+  const bank=mountain(start)
   const rnd=rng(start*113)
   const web=color(0x282727)
   const blue=color(0x1c50a3)
@@ -18,24 +19,27 @@ function airFence({pads,trim},start,side,n,distance){
     let panel=j%4<2?red:alternate
     if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
-    else if(start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
+    else if(bank||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===32691||start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
     const setback=distance+.057*rnd()
-    const eye=(t,h,d)=>{
-      const station=s+t
-      const x=side*(width(station)+setback+d)
-      return point(station,x,h+Math.min(.06,ground(station,x)))
-    }
     const profile=[[-.21,.03],[.043,0],[.52,-.035],[.91,0],[.991,.046],[1,.139],[.984,.391],[.917,.452],[-.21,.45]]
     let last,u
     for(const t of [0,.021,.076,.28,.39,.421,.485,.93,1.54,1.61,1.647,1.731,1.974,2.027,2.047]){
       const dip=Math.max(0,1-Math.min(Math.abs(t-.407),Math.abs(t-1.632))/.087)
       const round=Math.max(0,1-Math.min(t,2.047-t)/.084)
       const seam=.041*dip+.082*round
-      const next=profile.map(([y,d],k)=>eye(t,height*y-seam*Math.max(0,y),
-        d+seam*(1-4*d)+.016*Math.sin(k*23+t*16)))
+      const station=s+t,edge=width(station)+setback
+      const base=bank?bankPoint(heights,station,side*(edge+.22))[1]:0
+      const next=profile.map(([y,d],k)=>{
+        const x=side*(edge+d+seam*(1-4*d)+.016*Math.sin(k*23+t*16))
+        const h=height*y-seam*Math.max(0,y)
+        if(!bank)return point(station,x,h+Math.min(.06,ground(station,x)))
+        const p=point(station,x)
+        p[1]=base+h
+        return p
+      })
       if(last)for(let k=1;k<next.length;k++){
         const strap=(u>=.39&&t<=.421)||(u>=1.61&&t<=1.647)
         const c=strap?web:fabric,base=k<=2?c.clone().multiplyScalar(k===1?.21:.64):c
@@ -372,7 +376,7 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
   const length=van?1.18:estate?1.07:.96
   const contact=(u,v)=>{
     const [t,d]=roadCoordinates(s,px+c*u*length+sn*v,pz+sn*u*length-c*v)
-    return landPoint(heights,t,d)[1]+(t>=33234&&t<33250&&d>0?.018:0)
+    return (mountain(t)?bankPoint:landPoint)(heights,t,d)[1]+(t>=33234&&t<33250&&d>0?.018:0)
   }
   // Fit the chassis to all four contact patches. Leave the individual
   // wheel centres on the ground when a drive slopes in two directions.
@@ -851,6 +855,16 @@ export function raceFurniture(section,batch,from,to,heights){
     mountainFeatures(section,batch,from,to,heights)
     stockFence(batch.trim,from,to,heights)
     guidePosts(batch.trim,from,to,heights)
+    if(from<=50911&&50911<to){
+      // Park along Brandywell Road behind the B10 closure.
+      for(const [s,x,a,paint,type] of [
+        [50905.8,23.3,.06,0xe2e4e4,'van'],[50905.65,29.2,.01,0x344158,1],
+        [50905.4,34.8,.045,0xd3d4cb],[50905.14,41.2,3.18,0xf5f5f3,'van'],
+        [50905.18,47.46,-.04,0x857b72,1],[50905.01,52.94,.02,0x333d4f],
+        [50916.8,26.97,3.07,0x4a4b50],[50916.57,32.66,.07,0xe2e0dc,'van'],
+        [50916.4,38.39,.03,0xd7d8d8,1],[50916.1,44.11,.01,0x29384a]
+      ])displayCar(batch,heights,s,x,a,paint,type)
+    }
   }
   if(to>27521&&from<27580){
     for(const [s,x,angle,paint,estate] of [[27525,-8.6,.39,0x3d4050,1],[27527.8,-8.5,.4,0xd9d9db],
@@ -924,7 +938,7 @@ export function raceFurniture(section,batch,from,to,heights){
   }
   if(from<24370&&to>24216)campsite(batch.trim,heights,from,to)
   flags(batch.trim,section,from,to,heights)
-  for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d)
+  for(const [s,side,n,d] of airFences)if(s>=from&&s<to)airFence(batch,s,side,n,d,heights)
   if(from<250||from>=60640)pits(section,batch,from,to)
   if(from<=591&&to>591)bridge(batch,591)
   for(const [i,s] of boards.entries())if(s>=from&&s<to){

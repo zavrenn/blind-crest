@@ -7,6 +7,7 @@ import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
 import {signPaint,shopfront,church,kirkBraddan,braddanHouse,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
 import {surroundings} from './model.js'
+import {marshalBox} from './mountain.js'
 
 let random=rng(7729)
 const pick=a=>a[Math.floor(random()*a.length)]
@@ -1317,6 +1318,7 @@ function street(batch,side,from,to,skew,heights){
   if(side>0&&s>2561&&s<2569)return // Marshals close the rugby ground entrance.
   for(let x=-half+.3;x<half-.52;x+=1.21)
     batch.trim.quad(p(x,.18,.022),p(x+.63,.18,.022),p(x+.63,.37,.022),p(x,.37,.022),white)
+  if(side>0&&s>50906&&s<50917)return // B10 closed by air fence
   if(side>0&&s>27649&&s<27658){
     // The stop line crosses just the outbound lane of Ballaugh Glen Road.
     const mark=(u,d)=>p(u,d,.026)
@@ -1484,7 +1486,9 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(s===2133.6){
+    if(kind===10){
+      marshalBox(batch,site,a,Math.sign(x),length,depth)
+    }else if(s===2133.6){
       quarterbridgeHotel(batch,site,a)
     }else if(s===2812.1){
       braddanHouse(batch,site,a)

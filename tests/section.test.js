@@ -525,6 +525,28 @@ test('the Bungalow spans the whole road with spectators on both stairs',()=>{
   assert.equal(banks.size,2)
 })
 
+test('the Brandywell closure spans the B10 between race traffic and the officials',()=>{
+  const {meshes}=transfer(50880)
+  const bounds=name=>{
+    const mesh=meshes.find(m=>m.name===name)
+    const pos=mesh.attributes.find(([key])=>key==='position')[1]
+    let lo=Infinity,hi=0,left=Infinity,right=0
+    for(let i=0;i<pos.length;i+=3){
+      const [s,x]=roadCoordinates(50911,pos[i],pos[i+2])
+      lo=Math.min(lo,s)
+      hi=Math.max(hi,s)
+      left=Math.min(left,x)
+      right=Math.max(right,x)
+    }
+    return {lo,hi,left,right}
+  }
+  const fence=bounds('pads')
+  const [a,b]=junctionsBySide[1].find(([a,b])=>a<50911&&b>50911)
+  assert.ok(fence.lo<a&&fence.hi>b)
+  assert.ok(fence.left>width(50911)+1&&fence.right<bounds('crowd').left)
+  assert.ok(vergeObstacles(1).some(([u,v,d])=>u<=a&&v>=b&&Math.abs(d+width(50911)-fence.left)<.1))
+})
+
 test('Kirk Michael frontages retain their weathering and painted signs on transfer',()=>{
   for(const s of [23129,23228,23383,23437]){
     const {meshes}=transfer(Math.floor(s/sectionLength)*sectionLength)
