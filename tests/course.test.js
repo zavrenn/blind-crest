@@ -98,6 +98,8 @@ test('the line straightens over Ballacrye before the descent to Quarry Bends',()
 })
 
 test('riders open up the long left at Quarry Bends before changing sides',()=>{
+  assert.ok(racingLine(29710)>1.5)
+  near(pace(29710)*3.6,230,7)
   assert.ok(racingLine(29844)>1.6)
   assert.ok(racingLine(29960)<-1.65)
   assert.ok(racingLine(30080)>1.65)
@@ -152,6 +154,17 @@ test('the route turns north at Ballacraine, climbs from Ramsey and returns to Do
   assert.ok(heading(39485)-heading(39438)<-2.5)
   near(elevation(50677),422,1)
   assert.ok(heading(59978)-heading(59936)>2.9)
+})
+
+test('a single sweeping right sets up the tighter left at Brandywell',()=>{
+  assert.ok(racingLine(50660)<-1.3&&racingLine(50764)>1.8)
+  assert.ok(racingLine(50825)<1&&racingLine(50912)<-1.8)
+  for(let s=50700;s<50820;s+=2){
+    assert.ok(lineBend(s)>0&&lineBend(s)<.003)
+  }
+  for(let s=50834;s<50940;s+=2)assert.ok(lineBend(s)<0)
+  near(pace(50764)*3.6,237,9)
+  near(pace(50914)*3.6,135,7)
 })
 
 test('the line leaves room to lean and respects braking and acceleration limits',()=>{

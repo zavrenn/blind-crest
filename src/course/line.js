@@ -59,7 +59,34 @@ for(let i=0;i<n;i++){
   }
 }
 
+// On these fast sweepers the line opens up early and holds a steady
+// bank through the exit. Ease back to the ordinary line between bends.
+const sweep=new Float32Array(n)
+for(const [entry,turn,exit,end] of [
+  [5800,5950,6170,6310],     // Ballagarey
+  [29420,29638,29960,30046], // Quarry Bends
+  [46580,47040,48300,48600], // Casey’s Folly to the Verandah
+  [50180,50600,50756,50850], // Hailwood’s Rise to Brandywell
+  [52800,53240,53860,54100]  // 33rd Milestone
+]){
+  for(let i=entry/stride;i<end/stride;i++){
+    const s=i*stride
+    sweep[i]=smooth(entry,turn,s)*smooth(end,exit,s)
+  }
+}
+
 for(let i=0;i<n;i++)left[i]=Math.max(-limit[i],left[i])
+
+// Release the fast right before Brandywell along a tangent arc. Riding
+// the inside edge until the next turn forces an early, sharper flick.
+const kink=50764/stride,radius=390
+const centreX=X[kink]+U[kink]*(limit[kink]+radius)
+const centreZ=Z[kink]+V[kink]*(limit[kink]+radius)
+for(let i=kink;i<50854/stride;i++){
+  const dx=centreX-X[i],dz=centreZ-Z[i]
+  const across=dx*U[i]+dz*V[i],along=dz*U[i]-dx*V[i]
+  limit[i]=Math.min(limit[i],across-Math.sqrt(radius*radius-along*along))
+}
 
 // Signed inverse radius of the circle through three samples of the line.
 function measureBends(h){
@@ -81,14 +108,13 @@ for(const h of [32,16,8,4,2,1]){
     for(let i=0;i<n;i++){
       const a=arc[(i-h+n)%n],b=arc[i],c=arc[(i+h)%n]
       let delta=b-.5*(a+c)
-      // Weight tighter radii through the long left at Quarry Bends so
-      // the rider uses the width on entry and carries lean past the apex.
+      // Penalise peaks in curvature more strongly than short changes
+      // of direction to carry speed across a sequence of fast bends.
       const s=i*stride
-      if(s>29744&&s<30046){
-        const blend=smooth(29744,29864,s)*smooth(30046,29960,s)
+      if(sweep[i]){
         const peak=Math.max(.002**2,a*a,b*b,c*c)
         const weighted=(b**3-.5*(a**3+c**3))/(3*peak)
-        delta+=blend*(weighted-delta)
+        delta+=sweep[i]*(weighted-delta)
       }
       // Across a wide junction the inside arc can be a third shorter
       // than the centreline. Reduce the correction to match its spacing.
