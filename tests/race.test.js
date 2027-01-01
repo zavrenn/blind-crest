@@ -48,7 +48,7 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   let firstJump=0,secondJump=0,clearance=Infinity
   const bridgeJumps=new Set(),milntownJumps=new Set()
   let lightest=1
-  let sulby=0,tucked=0,braking=0
+  let sulby=0,tucked=0,braking=0,mile=0,sheltered=0
   while(!r.result&&r.time<2400){
     step(r,referenceInput(r,.962))
     if(p.s>21015&&p.s<21064)compression=Math.max(compression,p.load)
@@ -56,6 +56,10 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
     if(p.s>24380&&p.s<24445)firstJump=Math.max(firstJump,p.air)
     if(p.s>24710&&p.s<24770)secondJump=Math.max(secondJump,p.air)
     if(p.s>35820&&p.s<35890)lightest=Math.min(lightest,p.frontLoad)
+    if(p.s>43800&&p.s<45800){
+      mile=Math.max(mile,3.6*p.v)
+      if(deepTuck(p)>.78&&Math.abs(p.lean)>.18)sheltered+=STEP
+    }
     if(p.s>31400&&p.s<31920){
       sulby=Math.max(sulby,3.6*p.v)
       tucked=Math.max(tucked,deepTuck(p))
@@ -89,6 +93,7 @@ test('a full lap clears every bend, resolves late finishes and preserves the spl
   assert.ok(lightest<.08,'the fork unloads at K Tree')
   assert.equal(milntownJumps.size,r.riders.length,'every bike lifts over Milntown Bridge')
   assert.ok(compression>1.5&&rebound<.85&&rebound>0,'suspension loads and releases at Barregarrow')
+  assert.ok(mile>300&&mile<325&&sheltered>3,'the rider stays low through the Mountain Mile kinks')
   assert.ok(tucked>.95&&sulby>310&&sulby<325,'the rider gets behind the screen on Sulby Straight')
   assert.ok(braking<.01,'the rider carries speed out of the tuck before braking for Sulby Bridge')
   assert.ok(metres>=FINISH&&p.finish>990&&p.finish<1100)

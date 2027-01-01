@@ -22,7 +22,7 @@ function bike(s, x,v=62) {
   return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
     heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
-    posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, hips:0, hipsV:0,
+    posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, settled:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontSlide:0, rearSlide:0, frontCorner:0, rearCorner:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
     frontStep:roadRelief(s+halfBase,x), rearStep:roadRelief(s-halfBase,x),
@@ -238,8 +238,14 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   const power=521+(rival?styles[b.number].pull*smooth(54,49,b.v):0)
   const torque=.82+.18*smooth(8940,11550,b.rpm)
   const drive=Math.min(rival?11.1:10.7,power/Math.max(1,b.v))*torque
-  const upright=smooth(.22,.039,Math.abs(b.lean))*smooth(.28,.035,Math.abs(b.rollRate))
-  const target=upright*smooth(.127,.025,Math.abs(b.load-1))*smooth(.78,.98,b.tuck)
+  const lean=Math.abs(b.lean),roll=Math.abs(b.rollRate),bump=Math.abs(b.load-1)
+  const tucked=smooth(.78,.98,b.tuck)
+  const upright=smooth(.22,.039,lean)*smooth(.28,.035,roll)*smooth(.127,.025,bump)
+  // On a sustained run a rider can keep the helmet behind the screen
+  // even through a gentle bend. Braking, a hit or a flick breaks the tuck.
+  const steady=tucked*smooth(65,71,b.v)*smooth(.72,.45,lean)*smooth(.48,.17,roll)*smooth(.19,.065,bump)
+  b.settled=damp(b.settled,steady,steady>b.settled?.39:1.49,dt)
+  const target=tucked*Math.max(upright,.83*smooth(.64,.89,b.settled))
   b.crouch=damp(b.crouch,target,target>b.crouch?.59:3,dt)
   const drag=dragFor(b,draft)
   const limit=contact&&b.gear<6?1:smooth(1,.976,b.rearSpeed*gearing/vmax[b.gear])

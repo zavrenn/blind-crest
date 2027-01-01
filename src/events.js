@@ -33,7 +33,7 @@ export const sprints=[
   event('Sprint',2,'Glen Helen',150),
   event('Sprint',3,'Ballaugh Bridge',180),
   event('Sprint',4,'Ramsey Hairpin',200),
-  event('Sprint',5,'Mountain Mile',150),
+  event('Sprint',5,'Mountain Mile',145),
   event('Sprint',6,'Creg-ny-Baa',195)
 ]
 export const sectors=[
@@ -41,5 +41,5 @@ export const sectors=[
   event('Sector',2,'Northern Villages',375),
   event('Sector',3,'Mountain Road',340)
 ]
-export const fullCourse=event('Full Course',1,'Mountain Course',1045)
+export const fullCourse=event('Full Course',1,'Mountain Course',1040)
 export const events=[...sprints,...sectors,fullCourse]
