@@ -143,19 +143,19 @@ export function cameraRig(canvas,maps) {
   // of that probe so the glass only reflects the view behind the rider.
   camera.layers.enable(4)
   scene.environment=maps.environment
-  scene.environmentIntensity=.305
+  scene.environmentIntensity=.335
   // Align the bright bank around the sun in the original panorama.
   scene.environmentRotation.y=.626-Math.atan2(skyDir.z,skyDir.x)
   const sky = new T.Mesh(new T.SphereGeometry(4800,56,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{sky:{value:maps.sky},horizon:{value:scene.fog.color}},
+    uniforms:{...sunFilter,sky:{value:maps.sky},horizon:{value:scene.fog.color}},
     vertexShader:`varying vec3 ray;
       void main(){
         ray=position;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         gl_Position.z=gl_Position.w;
       }`,
-    fragmentShader:`varying vec3 ray;uniform sampler2D sky;uniform vec3 horizon;
+    fragmentShader:cloudLight+`varying vec3 ray;uniform sampler2D sky;uniform vec3 horizon;
       ${skyProjection}
       void main(){
         vec3 d=normalize(ray);
@@ -165,7 +165,27 @@ export function cameraRig(canvas,maps) {
         // the full solar radiance into half-float reflection filters.
         cloud*=24./max(24.,max(max(cloud.r,cloud.g),cloud.b));
         float white=smoothstep(.39,.83,cloud.r/max(.02,cloud.b));
-        vec3 c=cloud*mix(vec3(.89,1.48,1.4),vec3(1.18,1.16,1.13),white);
+        vec3 c=cloud*mix(vec3(.706,1.2,1.27),vec3(1.18,1.16,1.13),white);
+        // The low cloud has thickness. A shallow ray crosses the edge
+        // of the bank before reaching its sunlit top.
+        vec2 slope=d.xz/max(.06,d.y);
+        vec2 at=cloudUV(cameraPosition,slope);
+        vec2 reach=(slope-sunSlope)*.012;
+        float base=texture2D(cloudCover,at-reach).r;
+        float top=texture2D(cloudCover,at+reach).r;
+        float centre=texture2D(cloudCover,at).r;
+        float detail=texture2D(cloudCover,at.yx*6.63).r-.5;
+        float density=.54*centre+.23*(base+top)+.106*detail;
+        float shade=smoothstep(.403,.827,.56*density+.44*base);
+        float opacity=smoothstep(.418,.632,density)*smoothstep(.06,.234,d.y);
+        vec3 bank=mix(vec3(1.096,1.137,1.18),vec3(.275,.322,.388),shade);
+        bank+=.162*smoothstep(-.044,.29,top-base)+.118*detail;
+        c=mix(c,bank,opacity);
+        // Look across the broader weather front as the path through
+        // the marine haze lengthens towards the horizon.
+        float cover=textureLod(cloudCover,cloudUV(cameraPosition,d.xz*1.61),6.).r;
+        float grey=smoothstep(.334,.617,cover)*(1.-smoothstep(.052,.396,d.y));
+        c=mix(c,horizon*vec3(.87,.838,.796),grey);
         gl_FragColor=vec4(mix(horizon,c,smoothstep(.003,.085,d.y)),1.);
       }`
   }))
@@ -173,7 +193,7 @@ export function cameraRig(canvas,maps) {
   // and all six reflection views before running the sky shader.
   sky.renderOrder=100
   scene.add(sky)
-  const sun=new SunLight(0xffe5c4,sunlight)
+  const sun=new SunLight(0xffebd3,sunlight)
   sun.castShadow=true
   sun.shadow.mapSize.set(4096,4096)
   sun.position.copy(skyDir)
@@ -188,7 +208,7 @@ export function cameraRig(canvas,maps) {
   depthTexture.compareFunction=T.LessEqualCompare
   depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
   sun.shadow.map=new T.WebGLRenderTarget(atlasSize.x,atlasSize.y,{format:T.RedFormat,depthTexture})
-  const diffuse=new T.HemisphereLight(0xc2dcff,0xd2bc9b,.941)
+  const diffuse=new T.HemisphereLight(0xfff6eb,0xc6b8a6,1.79)
   // Keep the same lights in every view of this scene. The depth passes
   // ignore them, but a change in light count makes Three.js recheck the
   // shader program for every lit material on the next colour pass.
@@ -242,7 +262,7 @@ export function cameraRig(canvas,maps) {
   helmet.layers.enable(5)
   scene.add(helmet)
   let world,cull,pack,revision=-1,lastStem=-Infinity
-  const daylight=survey(renderer,maps.sky)
+  const daylight=survey(renderer)
   const target=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
   // The shield needs depth testing, but only its two colour outputs are sampled.
   const shield=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,count:2,resolveDepthBuffer:false})
@@ -277,7 +297,7 @@ export function cameraRig(canvas,maps) {
         logSum+=w*log2(clamp(light,.022,.85));
         weight+=w;
       }
-      float targetEv=clamp(.56*(-2.64-logSum/weight),-.35,.65);
+      float targetEv=clamp(.68*(-2.5-logSum/weight),-.362,1.03);
       float old=log2(max(.01,textureLod(history,vec2(.5),0.).r));
       float speed=targetEv>old?3.1:5.7;
       float ev=interval<0.?targetEv:mix(old,targetEv,1.-exp(-speed*interval));
@@ -782,6 +802,7 @@ export function cameraRig(canvas,maps) {
     mark?.('camera')
     const b=race.player,exterior=!!onGridCamera(race)
     pane.material.uniforms.grime.value=residue(11,b.struck>=.5)
+    sunFilter.windDrift.value.set(5.4,3.4).multiplyScalar(race.elapsed)
     sky.position.copy(camera.position)
     shutterPath.value.copy(ahead).multiplyScalar(b.v*shutter)
     // Do not carry motion blur or reflection history across the cut.

@@ -97,7 +97,10 @@ export function ocean(clock,sky){
       vec3 waterN=normalize(vec3(.076*(chop-.91),1.,.138*(n-.91)));
       vec3 reflection=reflect(d/dist,waterN);
       float litSky=texture2D(sky,skyUv(reflection)).g;
-      float cumulus=smoothstep(.305,.547,litSky)*smoothstep(.009,.046,reflection.y);
+      vec2 slope=reflection.xz/max(.06,reflection.y);
+      float lowCloud=textureLod(cloudCover,cloudUV(pos,slope),4.).r;
+      float cumulus=max(smoothstep(.305,.547,litSky),smoothstep(.42,.64,lowCloud)*smoothstep(.06,.23,reflection.y))
+        *smoothstep(.009,.046,reflection.y);
       float shafts=smoothstep(.27,.757,value(vec2(3.4*ray.x-5.6*ray.y,cloud*.65-spray*.22)));
       vec2 drift=p+vec2(.093,-.34)*clock+.186*chop;
       float fine=sparkle(drift*vec2(1.34,.23),8.13);

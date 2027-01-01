@@ -79,7 +79,7 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
       else skyDepths.add(this.target.depthTexture)
     }
   }
-  const light=survey(renderer,new T.Texture())
+  const light=survey(renderer)
   function checkOrigin(x,z){
     const frame=sunFilter.toMap.value
     assert.equal(frame.x,Math.fround(eye.x))
@@ -92,6 +92,11 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
   const original=sunFilter.lightField.value,shadow=terrainDepth.reliefDepth.value
   const projection=terrainDepth.terrainMatrix.value.clone()
   assert.ok(original&&shadow)
+  assert.equal(original.format,T.RedFormat)
+  const clouds=sunFilter.cloudCover.value
+  assert.equal(clouds.wrapS,T.RepeatWrapping)
+  assert.equal(clouds.wrapT,T.RepeatWrapping)
+  assert.equal(clouds.generateMipmaps,true)
   assert.deepEqual(draws.map(d=>d.first),[true,false,false,true,false,false])
   draws.length=0
   eye.z=-200
@@ -107,6 +112,7 @@ test('a lighting refresh publishes both maps at once and cancels partial work on
   }
   light(world,eye,.016)
   checkOrigin(0,-200)
+  assert.equal(sunFilter.cloudCover.value,clouds)
   assert.notEqual(sunFilter.lightField.value,original)
   assert.notEqual(terrainDepth.reliefDepth.value,shadow)
   assert.equal(draws.filter(d=>d.land).length,3)
@@ -141,7 +147,7 @@ test('a survey cannot bring back buffers from a section removed between batches'
   const light=survey({
     setRenderTarget(){},
     render(scene){count+=scene.children.filter(m=>m.geometry===retired).length}
-  },new T.Texture())
+  })
   light(world,eye,0)
   assert.equal(count,2)
   eye.z=200

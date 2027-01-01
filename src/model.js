@@ -23,7 +23,7 @@ export const skyProjection=`
 export const shutter=1/408
 export const shutterPath={value:new T.Vector3()}
 export const probeShift={value:Array.from({length:3},()=>new T.Vector3())}
-export const sunlight=4.52/skyDir.y
+export const sunlight=4.05/skyDir.y
 export const surroundings={value:null}
 export const controls={value:null}
 export const bodywork={value:null}

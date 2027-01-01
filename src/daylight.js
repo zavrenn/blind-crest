@@ -1,11 +1,10 @@
 import * as T from 'three'
-import {skyDir,skyProjection} from './model.js'
+import {rng} from './math.js'
+import {skyDir} from './model.js'
 import {terrainDepth} from './contact.js'
 import {courseSurfaces} from './culling.js'
 
-// A vertical survey of the course, in metres. The second channel holds
-// the cloud cover projected onto the sea-level plane along the sun rays.
-// The two fields have very different footprints, so filter them separately.
+// A vertical survey of the course, in metres.
 const span=1280
 // Measure both the sample and the active survey from the moving eye.
 // This preserves local precision and avoids a driver stall on the first
@@ -15,28 +14,59 @@ const sunSlope={value:new T.Vector2(skyDir.x,skyDir.z).divideScalar(skyDir.y)}
 const lightField={value:null}
 // Only the exterior reflection cube needs distance in its alpha channel.
 export const probeRange={value:false}
-export const sunFilter={lightField,toMap,sunSlope}
+export const sunFilter={lightField,toMap,sunSlope,cloudCover:{value:null},windDrift:{value:new T.Vector2()}}
 export const cloudLight=`
-  uniform highp sampler2D lightField;
+  uniform highp sampler2D lightField,cloudCover;
   uniform vec4 toMap;
-  uniform vec2 sunSlope;
+  uniform vec2 sunSlope,windDrift;
   const vec2 mapScale=vec2(1.,-.5)/${span.toFixed(1)};
   vec2 surveyUV(vec3 p){
     return .5+((p.xz-toMap.xy)+toMap.zw)*mapScale;
   }
+  // Trace both the view and the direct beam to the same moving layer.
+  vec2 cloudUV(vec3 p,vec2 slope){
+    return (p.xz+(1450.-p.y)*slope-windDrift)/8192.;
+  }
   float sunshine(vec3 p){
-    vec2 uv=surveyUV(p)-sunSlope*p.y*mapScale;
-    vec2 edge=min(uv,1.-uv);
-    float cover=textureLod(lightField,uv,4.).g;
-    return 1.-.816*cover*smoothstep(0.,.05,min(edge.x,edge.y));
+    float cover=textureLod(cloudCover,cloudUV(p,sunSlope),1.2).r;
+    return 1.-.932*smoothstep(.423,.642,cover);
   }
 `
 
+// Advect a seamless field of optical depth. Double the resolution at
+// each octave so the fine wisps cost only one lookup while riding.
+function clouds(){
+  const random=rng(4240)
+  let field=new Float32Array([.5]),amplitude=.52
+  const size=1024
+  for(let n=2;n<=size;n*=2){
+    const next=new Float32Array(n*n)
+    for(let y=0;y<n;y++){
+      const a=(y>>1)*n/2,b=(((y+1)%n)>>1)*n/2
+      for(let x=0;x<n;x++){
+        const i=x>>1,j=((x+1)%n)>>1
+        const mean=.25*(field[a+i]+field[b+i]+field[a+j]+field[b+j])
+        next[y*n+x]=mean+(n>=8?(random()-.5)*amplitude:0)
+      }
+    }
+    field=next
+    if(n>=8)amplitude*=.712
+  }
+  const depth=new Uint8Array(size*size)
+  for(let i=0;i<depth.length;i++)depth[i]=Math.max(0,Math.min(255,255*field[i]+.5))
+  const sky=new T.DataTexture(depth,size,size,T.RedFormat)
+  sky.wrapS=sky.wrapT=T.RepeatWrapping
+  sky.magFilter=T.LinearFilter
+  sky.minFilter=T.LinearMipmapLinearFilter
+  sky.generateMipmaps=sky.needsUpdate=true
+  return sky
+}
+
 // Build the next pair of static maps in small batches. Never sample an
 // incomplete map or move the projection while the old one is in use.
-export function survey(renderer,sky){
-  // Only the height and cloud colours survive a survey. The next survey
-  // can reuse the depth tests while the previous colours are still live.
+export function survey(renderer){
+  sunFilter.cloudCover.value??=clouds()
+  // Reuse depth while the previous height survey is still live.
   const skyDepth=new T.DepthTexture(2048,4096,T.UnsignedIntType)
   const maps=Array.from({length:2},()=>{
     const depthTexture=new T.DepthTexture(6144,3072,T.UnsignedIntType)
@@ -45,7 +75,7 @@ export function survey(renderer,sky){
     return {
       land:new T.WebGLRenderTarget(6144,3072,{depthTexture,format:T.RedFormat}),
       sky:new T.WebGLRenderTarget(2048,4096,{
-        depthTexture:skyDepth,format:T.RGFormat,type:T.HalfFloatType,
+        depthTexture:skyDepth,format:T.RedFormat,type:T.HalfFloatType,
         generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
       })
     }
@@ -54,28 +84,19 @@ export function survey(renderer,sky){
   function coating(cutout){
     if(!materials.has(cutout))materials.set(cutout,new T.ShaderMaterial({
       side:T.DoubleSide,
-      uniforms:{sky:{value:sky},sunSlope,leaves:{value:cutout}},
+      uniforms:{leaves:{value:cutout}},
       vertexShader:`varying vec3 p;varying vec2 st;
         void main(){
           p=(modelMatrix*vec4(position,1.)).xyz;
           st=uv;
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         }`,
-      fragmentShader:`uniform sampler2D leaves,sky;
-        uniform vec2 sunSlope;
+      fragmentShader:`uniform sampler2D leaves;
         varying vec3 p;
         varying vec2 st;
-        ${skyProjection}
         void main(){
           ${cutout?'if(textureLod(leaves,st,2.).a<.36)discard;':''}
-          // A low bank of broken cumulus. Neutral areas of the HDR sky
-          // intercept more of the solar disc than the clear blue gaps.
-          vec2 at=sin(p.xz/853.)*853.+490.*sunSlope;
-          vec3 ray=normalize(vec3(at.x,490.,at.y));
-          vec3 cloud=texture2D(sky,skyUv(ray)).rgb;
-          // The sun itself is white and much brighter than the cloud tops.
-          float density=smoothstep(.43,.79,cloud.r/max(.001,cloud.b))*(1.-smoothstep(1.25,3.25,cloud.g));
-          gl_FragColor=vec4(p.y,density,0.,1.);
+          gl_FragColor=vec4(p.y,0.,0.,1.);
         }`
     }))
     return materials.get(cutout)
@@ -134,7 +155,7 @@ export function survey(renderer,sky){
   function* refresh(world,mark){
     mark?.('map setup')
     const parts=[],solid=[],bounds=new T.Box3()
-    // Snap to the cloud mip's ten-metre grid to avoid swimming shadows.
+    // Snap to the mip grid to avoid swimming shadows.
     overhead.position.set(10*Math.round(centre.x/10),740,10*Math.round(centre.z/10))
     overhead.lookAt(overhead.position.x,0,overhead.position.z)
     base.position.copy(overhead.position).setY(-128)
@@ -267,7 +288,6 @@ const atmosphere=`
 `
 
 // Keep each material's normal maps, local shadows and reflection model.
-// The cloud attenuates the direct beam only. Sky visibility affects fill.
 const seen=new WeakSet()
 export function lightCourse(scene){
   scene.traverse(({material:m})=>{
@@ -306,8 +326,11 @@ export function lightCourse(scene){
           #include <lights_fragment_end>
           vec2 exposure=${normal?'skyCover':'shelter(surfacePos,nonPerturbedNormal*mat3(viewMatrix))'};
           float cover=exposure.x;
-          vec3 openSky=1.-cover*vec3(.837,.812,.752);
-          vec3 reflectedSun=vec3(.91,.658,.391)*(exposure.y*sunThrough);
+          // Cloud scatters some of the missing direct light back
+          // into shaded surfaces. Occlude this fill under cover too.
+          vec3 openSky=1.-cover*vec3(.692,.704,.711);
+          openSky*=1.+(1.-sunThrough)*vec3(.294,.212,.146);
+          vec3 reflectedSun=vec3(.751,.581,.408)*(exposure.y*sunThrough);
           reflectedLight.indirectDiffuse*=openSky+reflectedSun;
           reflectedLight.indirectSpecular*=1.-cover*.71;
         `)
