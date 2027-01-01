@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {color} from './geometry.js'
 import {point,width,rng,roadRelief,setback} from './track.js'
-import {kerbHeight,kerbOffset} from './verge.js'
+import {kerbHeight,kerbOffset,flushPath,pathEdge,pathRise} from './verge.js'
 export {footwayHeight} from './verge.js'
 
 export function flags(maps){
@@ -36,6 +36,22 @@ export function pavement(b,side,start,end,from,to,flagsFrom=from){
   const height=s=>kerbHeight(s,side,from,to)
   const top=(s,d,h=0)=>point(s,side*(width(s)+d),height(s)+h)
   const open=start===from?start-.69:start,close=end===to?end+.64:end
+  if(flushPath(start,side)){
+    const tint=color(0xb6aea0),edge=color(0x806e5c)
+    const row=s=>{
+      const d=pathEdge(s,side)
+      return [top(s,-.037),top(s,d,pathRise(height(s),d)),top(s,d+.067,-.128)]
+    }
+    let last=row(open)
+    for(let s=open;s<close;){
+      const t=Math.min(close,s+.64),next=row(t)
+      path.quad(last[0],next[0],next[1],last[1],tint,t-s,pathEdge(s,side),s,0,edge)
+      path.quad(last[1],next[1],next[2],last[2],edge,t-s,.15,s,1)
+      last=next
+      s=t
+    }
+    return
+  }
   const stone=color(from===13744||from===14170?0xcead97:0xb3afa9).multiplyScalar(1.31+.59*random())
   const granite=color(0xc3c0b7).multiplyScalar(1.994)
   const iron=color(0x766f68)
@@ -58,7 +74,7 @@ export function pavement(b,side,start,end,from,to,flagsFrom=from){
     const striped=side<0?s>2171&&s<2227||s>556&&s<575||s>15188&&s<15300||s>23027&&s<23149||s>23826&&s<24934||s>25412&&s<26070||s>26285&&s<26587||
       s>27049&&s<27380||s>27702&&s<28198||s>28598&&s<29650||s>29773&&s<30395||s>30652&&s<30686||s>31078&&s<31129||s>31971&&s<32365||s>32902&&s<33465:(s>1088&&s<1162||s>2061&&s<2227||s>2843&&s<2943||s>4176&&s<4257||s>6060&&s<6161||
       s>9470&&s<9580||s>10020&&s<10114||s>11222&&s<11315||s>13748&&s<13932||s>14175&&s<14236||
-      s>16581&&s<17469||s>19334&&s<19628||s>20193&&s<20466||s>22894&&s<23176||s>27127&&s<27238||s>27657&&s<27686||s>29632&&s<29771||s>30008&&s<30164||s>32350&&s<32438||s>32711&&s<32878)
+      s>19334&&s<19628||s>20193&&s<20466||s>22894&&s<23176||s>27127&&s<27238||s>27657&&s<27686||s>29632&&s<29771||s>30008&&s<30164||s>32350&&s<32438||s>32711&&s<32878)
     const paint=side>0&&s>32350&&s<32438?4.63:1.88
     const lip=granite.clone().multiplyScalar((striped?(Math.floor(s)%2?paint:.043):1)*(.93+.69*noise()+.238*Math.cos(.733*s)))
     const strike=s=>point(s,side*(width(s)+d0(s)),.001)

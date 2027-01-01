@@ -3,7 +3,7 @@ import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
 import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,wooded,junctionClearance} from './track.js'
 import {racingLine,pace} from './course/line.js'
-import {roadLip} from './verge.js'
+import {roadLip,levelPath} from './verge.js'
 import {grid,Batch} from './geometry.js'
 import {bankVertex,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
 import {paintMask} from './markings.js'
@@ -349,6 +349,7 @@ function asphalt(maps,junction) {
       float stripe=1.-smoothstep(edgeWidth-.003-dx,edgeWidth+.004+dx,edge+erosion);
       float edgeDash=1.-smoothstep(.614,.66,abs(mod(y+.81,2.25)-1.125)+.115*wave);
       float shoulderPaint=mix(.914,edgeDash,smoothstep(838.,865.,y)*(1.-smoothstep(924.,964.,y))*step(0.,x));
+      if(x>0.&&y>${levelPath[0]}.&&y<${levelPath[1]}.)shoulderPaint=edgeDash;
       shoulderPaint*=.66+.39*smoothstep(.134,.791,wash+.306*chip+.237*variation);
       // Break the centre dash on both sides of the timing mat. Rough
       // aggregate nicks the paint along the edges of each chequer.

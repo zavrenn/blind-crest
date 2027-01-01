@@ -546,7 +546,7 @@ function wide(s,side,distance,lean=0){
 }
 
 test('paving, drains and soft ground change tyre response without moving the course limits',()=>{
-  const entrance=wide(4640,-1,.45),path=wide(16731,1,.45)
+  const entrance=wide(4640,-1,.45),path=wide(17731,1,.45)
   const drain=wide(54754,-1,.45),grass=wide(43780,-1,.45)
   for(const r of [entrance,path,drain,grass]){
     assert.equal(r.result,'')
@@ -560,6 +560,16 @@ test('paving, drains and soft ground change tyre response without moving the cou
   }
   assert.ok(entrance.player.verge<drain.player.verge)
   assert.ok(drain.player.verge<grass.player.verge)
+})
+
+test('the broken right edge at Lambfell runs onto a flush walking strip',()=>{
+  const raised=wide(17731,1,.45).player.verge
+  for(const s of [16503,16731,17261,17511]){
+    const r=wide(s,1,.45)
+    assert.equal(r.result,'')
+    for(const step of [r.player.frontStep,r.player.rearStep])assert.ok(Math.abs(step)<.023)
+    assert.ok(r.player.verge<raised)
+  }
 })
 
 test('a rider can cross from asphalt to the grass and recover as the suspension settles',()=>{
@@ -577,7 +587,7 @@ test('a rider can cross from asphalt to the grass and recover as the suspension 
 
 test('a grazing tyre climbs the kerb on its shoulder and releases grip on rebound',()=>{
   const r=newRace(),p=r.player
-  place(p,16731,width(16731)-.15,50,1.71)
+  place(p,17731,width(17731)-.15,50,1.71)
   let front=false,rear=false,clear=0
   for(let i=0;i<210;i++){
     const free=p.load===p.frontLoad

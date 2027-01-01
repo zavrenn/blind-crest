@@ -1,4 +1,4 @@
-import {point,width,station,urban,streetGrade,paved,mountain,mountainGrade,mountainBank,junctionClearance,channelWidth,paths,roadRelief,tramway,elevation} from './track.js'
+import {point,width,setback,station,urban,streetGrade,paved,mountain,mountainGrade,mountainBank,junctionClearance,channelWidth,paths,roadRelief,tramway,elevation} from './track.js'
 import {clamp,mix,smooth} from './math.js'
 
 export function ground(distance,x,clearance){
@@ -207,10 +207,18 @@ function shoulder(s,side,d){
   return mix(at(a),at(b),clamp((d-a)/(b-a)))
 }
 
+// Between Lambfell and the Cronk-y-Voddy crossroads the walking strip
+// is flush with the road. Broken white paint marks its inside edge.
+export const levelPath=[16481,17554]
+export const flushPath=(s,side)=>side>0&&s>levelPath[0]&&s<levelPath[1]
+export const pathEdge=(s,side)=>setback(s,side)+.36
+export const pathRise=(height,d)=>.014*d*smooth(-.012,0,height)
+
 // Each length of kerb has settled separately. Stone flags have a slight
 // crossfall for drainage. The footway dips through the gates at either end.
 export function kerbHeight(s,side,from,to){
   const ramp=smooth(from-.687,from+1.184,s)*smooth(to+.63,to-1.28,s)
+  if(flushPath(s,side))return -.012+ramp*(.016+.003*Math.sin(s*1.16))
   return .014+ramp*(.086+.009*Math.sin(2.57*s)+.015*Math.cos(.87*s)+.011*Math.sin(.39*s+side))
 }
 
@@ -248,6 +256,7 @@ export function kerbProfile(s,side){
   const run=kerbRun(s,side)
   if(!run)return
   const [from,to,flags=from]=run
+  if(flushPath(s,side))return {near:0,far:pathEdge(s,side),height:kerbHeight(s,side,from,to),flush:true}
   const near=kerbOffset(s,side)
   return {near,far:flags>from&&s<flags?near+.15:Infinity,height:kerbHeight(s,side,from,to)}
 }
@@ -260,6 +269,7 @@ export function vergeLoss(s,x,d){
   if(side<0&&d<channelWidth(s))return .38
   if(apron(s,x)!==undefined)return .16
   const kerb=kerbProfile(s,side)
+  if(kerb?.flush)return .22+.78*smooth(kerb.far-.12,kerb.far+.12,d)
   if(kerb&&d<=kerb.far)return .37+.63*smooth(.12,0,Math.abs(d-kerb.near))
   return .16+.84*smooth(.18,1.1,junctionClearance(s,side,d))
 }
@@ -282,6 +292,7 @@ export function wheelRelief(s,x){
     const z=d-kerb.near
     if(kerb.painted)return mix(base,kerb.height,smooth(-.006,.009,z)*smooth(.006,-.009,d-kerb.far))
     if(d>kerb.far)return base
+    if(kerb.flush)return Math.max(base,kerb.height+pathRise(kerb.height,d))
     // Round the sharp corner over the width of the contact patch.
     const top=kerb.height+Math.max(0,z-.153)*.016
     return mix(Math.max(road,.001),top,smooth(-.005,.014,z))
