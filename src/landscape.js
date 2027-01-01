@@ -341,7 +341,7 @@ function asphalt(maps,junction) {
       float end=mix(1.75,1.514,openRoad);
       // Longer hazard markings link blind bends and mark the approaches to junctions.
       if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<34412.||
-        y>50572.&&y<51036.||y>52164.&&y<52496.)end=period/3.;
+        y>50572.&&y<51036.||y>52164.&&y<55536.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
       float edgeWidth=y>=41400.&&y<55300.?.05:.07;
@@ -370,6 +370,26 @@ function asphalt(maps,junction) {
       if(y>=7880.&&y<8350.||y>=17542.&&y<17882.){
         float pair=abs(lane-.146)+erosion;
         paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
+      }
+      // Each downhill approach has a deflection arrow and then a
+      // continuous left line. The dashes change sides after the bend.
+      float dashAA=min(.7,fwidth(y));
+      if((y>=53409.&&y<53895.)||(y>=54192.&&y<55065.)){
+        float pair=1.-smoothstep(.045-dx,.055+dx,abs(lane-.114)+erosion);
+        bool entry=y<53562.||y>=54192.&&y<54338.;
+        bool leaving=y>=53782.&&y<53895.||y>=54925.;
+        float broken=1.-smoothstep(.44,.516+dashAA,abs(mod(y,6.)-3.)+erosion);
+        if((entry&&x>0.)||(leaving&&x<0.))pair*=broken;
+        paint=max(pair,stripe*shoulderPaint);
+      }
+      float toArrow=y-(y<53740.?53359.5:54133.5);
+      if(abs(toArrow)<3.48){
+        float t=toArrow+3.;
+        float axis=x-.33+.035*t*t;
+        float tail=abs(axis)-.103;
+        float head=max(abs(axis)-.251*(6.-t),4.41-t-.69*abs(axis));
+        float arrow=max(max(-t,t-6.),min(tail,head));
+        paint=max(1.-smoothstep(-dx,dx+.012,arrow+erosion),stripe*shoulderPaint);
       }
       // Windy Corner opens into two separate lanes around a painted
       // median. The diagonal bars meet broken lines at either side.
