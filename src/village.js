@@ -956,7 +956,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
 }
 // Vinyl impact sleeves. Webbing compresses the foam at three heights and
 // loose fabric puckers towards the vertical overlap.
-function pad(batch,s,x,height,vinyl) {
+function pad(batch,s,x,height,vinyl,radius=.241,taper=0) {
   const seed=.42*s
   const foot=ground(s,x)
   const base=point(s,x,foot-.026)
@@ -971,7 +971,7 @@ function pad(batch,s,x,height,vinyl) {
     const pull=Math.min(...straps.map(k=>Math.abs(cinch(u,v)-k)))
     const fold=40*v+3*Math.sin(4*a+v*13)+4.64*Math.cos(3*a-seed)
     const crease=(.5+.5*Math.cos(fold))**2
-    let r=.241-.026*Math.exp(-126*pull)-.015*Math.exp(-625*pull*pull)
+    let r=radius-v*taper-.026*Math.exp(-126*pull)-.015*Math.exp(-625*pull*pull)
       +.011*Math.sin(4*a+v*2.11)+.006*Math.cos(a*3-v*10)-.018*crease*(.56+.44*Math.cos(a+seed+11*v))
       +.01*Math.exp(-2401*dist*dist)+wrap
     if(v>.979)r*=1-.47*((v-.979)/.021)**2
@@ -1747,6 +1747,19 @@ export function streets(section,batch,from,to,heights){
       const mid=(a+b)/2
       if(mid>=from&&mid<to)street(batch,side,a,b,tan,heights)
     }
+  }
+  if(from<=35909&&to>35909){
+    // The K is brushed onto the fluted trunk just above its blue wrap.
+    const s=35909,x=-width(s)-1.68
+    pad(batch,s-.093,x+.047,1.23,color(0x345b88),.731,.103)
+    const paint=(u,h)=>{
+      const r=.505-.043*(h-1.42)+.184*Math.abs(u-.056)
+      return point(s+.416*u-.909*r,x+.909*u+.416*r,ground(s,x)+h)
+    }
+    const line=(a,b,r)=>batch.trim.line(paint(...a),paint(...b),r,white,r*.9,6)
+    line([-.103,1.368],[-.119,1.746],.042)
+    line([-.106,1.54],[.136,1.738],.039)
+    line([-.071,1.566],[.153,1.361],.041)
   }
   for(const [s,side,d,paint=0xffdc16] of lezayrePoles){
     if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(paint))

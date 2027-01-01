@@ -992,6 +992,48 @@ export function planting(section,from,to,heights){
         }
       }
     }
+    if(from<36272&&to>35817){
+      if(side<0&&from<=35909&&to>35909){
+        trees.push({variant:3,position:field(35909,1.68,-.39),shape:1.47,scale:1.32,angle:-heading(35909)})
+      }
+      // Orchard trees stand well inside the field. The avenue opens up
+      // after the K Tree before closing over both footway and road again.
+      for(const [s,bank,d,size,k] of [
+        [35828,-1,3.28,1.73,6],[35841,-1,2.87,1.81,3],[35858,-1,2.94,1.72,0],
+        [35869,-1,3.37,1.71,3],[35884,-1,2.68,1.69,6],[35897,-1,3.36,1.76,4],
+        [35919,-1,4.16,1.38,3],[35934,-1,3.16,1.62,6],[35974,-1,8.98,1.12,5],
+        [36018,-1,12.17,1.26,1],[36050,-1,3.27,1.49,6],[36068,-1,3.53,1.42,0],
+        [36093,-1,2.82,1.52,3],[36116,-1,11.57,1.27,4],[36141,-1,3.25,1.42,5],
+        [36167,-1,10.49,1.16,1],[36215,-1,3.87,1.4,5],[36228,-1,5.71,1.31,6],
+        [36239,-1,5.39,1.48,9],[36253,-1,3.14,1.4,8],[36264,-1,3.25,1.12,4],
+        [35831,1,6.76,1.63,6],[35852,1,21.68,1.43,2],[35868,1,16.81,1.22,1],
+        [35842,1,5.32,1.27,5],[35862,1,9.38,1.24,4],[35876,1,7.01,1.57,6],
+        [35893,1,6.92,1.32,0],[35903,1,16.25,1.28,3],[35909,1,6.47,1.41,5],
+        [35918,1,8.37,1.72,3],[35928,1,5.83,1.68,6],[35962,1,8.15,1.27,2],
+        [35991,1,4.78,1.29,5],[36002,1,5.28,1.19,1],[36021,1,3.81,1.31,3],[36081,1,4.58,1.44,0],[36093,1,6.07,1.59,5],
+        [36106,1,3.48,1.39,6],[36133,1,2.41,1.43,3],[36172,1,5.11,1.38,4],
+        [36196,1,2.69,1.43,3],[36229,1,2.47,1.4,6],[36263,1,2.72,1.46,7]]){
+        if(side===bank&&s>=from&&s<to)trees.push({variant:k,position:field(s,d,-.37),
+          shape:size,scale:size,angle:s,ivy:k>=6&&s>36162})
+      }
+      const first=Math.max(from,35818),end=Math.min(to,36270)
+      if(side<0){
+        for(let s=first;s<Math.min(36182,end);s+=8.6+seed()*11.43){
+          const size=.79+.38*seed()
+          trees.push({variant:Math.floor(seed()*6),position:field(s,15+seed()*29,-.45),
+            shape:size,scale:size,angle:s})
+        }
+      }else{
+        for(let s=first;s<end;s+=.95+seed()){
+          if(s<35987){
+            clump(grass,field(s,.64,.13),.86,.67+.63*seed(),green,7)
+            if(s<35854||s>35897&&s<35909||s>35983)clump(leaves,field(s,4.89,-.13),2.17,1.48+2.78*seed(),green,6)
+          }else if(s<36041||s>36067&&s<36112||s>36151){
+            clump(leaves,field(s,2.9+seed()*2.71,-.14),3.2,2.56+seed()*3.71,green,6)
+          }
+        }
+      }
+    }
     if(from<34412&&to>34166){
       // From the apex the salt store is screened by a line of trees on
       // top of the bank. The next opening looks across the workshop lawn.
@@ -1217,7 +1259,7 @@ export function planting(section,from,to,heights){
       if(side>0&&s>=54688&&s<54737&&d<23)continue
       if(s>24560&&s<34412&&!room(s,side*(width(s)+d),.28))continue
       const tint=green.clone().lerp(gold,rand()**3).multiplyScalar(.67+.66*rand())
-      const pasture=s>34412&&s<35356||s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
+      const pasture=side<0&&s>35687&&s<36189||s>34412&&s<35356||s>=33616&&s<34166||side<0&&s>31968&&s<32608||side>0&&(s>33170&&s<33250||s>33381&&s<33465)||s>31442&&s<31697||side<0&&s>8325&&s<8835||s>16652&&s<17295||side>0&&s>21100&&s<21630||s>22255&&s<22532||side<0&&(s>24215&&s<24447||s>25206&&s<25418)
       const root=field(s,d,-.14),slope=bank(s,d)
       const upland=mountain(s),wind=upland?exposure(root,slope):0
       if(upland)tint.lerp(green,.61).multiplyScalar(1.17)

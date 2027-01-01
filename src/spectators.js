@@ -1058,6 +1058,20 @@ export function audience(section,batch,from,to,heights){
     group(section,batch,{s:35681,side:-1,n:3,area:'chairs',places})
     group(section,batch,{s:35680,side:-1,n:1,area:'marshals',places:[onBank(heights,35680,-6.1)]})
   }
+  // A low bank separates the crowd from the fast left through Conker Fields.
+  for(const [s,n] of [[35846,9],[35862,19],[35887,11],[35908,16],[35936,19],[35956,14],[35974,8]]){
+    if(s<from||s>=to)continue
+    const places=Array.from({length:n},(_,i)=>{
+      const t=s+i*.903+.075*Math.sin(s+i*4.36)
+      return onBank(heights,t,width(t)+2.72+.19*Math.sin(t*1.68)+.51*(i%5===0))
+    })
+    group(section,batch,{s,side:1,n,area:'garden',places})
+  }
+  if(from<=36201&&36201<to){
+    const places=[[36195,-6.27],[36196.3,-6.89],[36198.5,-6.39],[36201.4,-6.64],
+      [36203.3,-6.18],[36204.4,-6.65]].map(([s,x])=>onBank(heights,s,x))
+    group(section,batch,{s:36201,side:-1,n:places.length,area:'marshals',places})
+  }
   if(from<=35812&&35812<to){
     barrier(batch.trim,35809.4,-1,3,false,3.92)
     const places=[[35809.3,-6.38],[35810.2,-6.57],[35811.37,-6.7],[35811,-5.83],

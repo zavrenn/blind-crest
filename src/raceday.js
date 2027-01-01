@@ -1090,6 +1090,8 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=32550&&32550<to)displayCar(batch,heights,32550,8.89,3.17,0x173362,true)
   if(from<=32221&&32221<to)displayCar(batch,heights,32221,9.06,3.15,0x232429)
   if(from<=32224&&32224<to)displayCar(batch,heights,32224,10.16,3.27,0xf3f4f6,'van')
+  if(from<=36190&&36190<to)displayCar(batch,heights,36190,-9.43,.69,0xf3eee8,'van')
+  if(from<=36206&&36206<to)displayCar(batch,heights,36206,-9.45,1.49,0x43464b,true)
   if(from<=35309&&35309<to)airFence(batch,35309,1,1,4.38,heights)
   if(from<=34618&&34618<to)displayCar(batch,heights,34618,-8.92,.28,0x16283e,true)
   if(from<=33091&&33091<to)displayCar(batch,heights,33091,-9.36,.4,0xe3e5e5,true)

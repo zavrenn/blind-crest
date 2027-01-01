@@ -810,14 +810,15 @@ function churchtownFences({trim},from,to){
       trim.quad(p(s,top,.145),p(t,top,.145),p(t,top),p(s,top),oak)
     }
   }
-  for(const [a,b,n] of [[35684,35694,5],[35701,35797,53]]){
-    const field=a===35701,tint=field?iron:white
-    const p=(t,h)=>point(t,-width(t)-1.49,h)
+  for(const [a,b,n] of [[35684,35694,5],[35701,35797,53],[35817,35908.22,49],[35909.77,36186,149]]){
+    const field=a!==35684,tint=field?iron:white
+    const rails=a>=35817?[.22,.51,.79,1.06]:field?[.31,.66,1.06]:[.47,.96]
+    const p=(t,h)=>point(t,-width(t)-(a<35817?1.49:1.74),h)
     for(let j=0;j<=n;j++){
       const s=a+(b-a)*j/n
       if(s<from||s>=to)continue
       trim.box(p(s,-.29),.068,1.39,.068,heading(s),tint,iron)
-      if(j<n)for(const h of field?[.31,.66,1.06]:[.47,.96]){
+      if(j<n)for(const h of rails){
         const r=field?.018:.052
         trim.line(p(s,h),p(a+(b-a)*(j+1)/n,h),r,tint,r,4)
       }
@@ -1171,8 +1172,30 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
-  if(to>35471&&from<35797)churchtownFences(batch,from,to)
+  if(to>35471&&from<36187)churchtownFences(batch,from,to)
   if(here(35789.9))lezayreMemorial(batch)
+  if(to>35817&&from<36136){
+    const post=(s,h)=>point(s,width(s)+1.77,ground(s,width(s)+1.77)+h)
+    for(let s=35841;s<36136;s+=3.6){
+      if(s<from||s>=to)continue
+      batch.trim.box(post(s,-.31),.101,1.42,.108,heading(s),white,zinc)
+      for(const h of [.41,.76,1.04])batch.trim.line(post(s,h),post(s+3.6,h),.008,iron,.008,4)
+    }
+  }
+  if(here(36201)){
+    const p=(s,d,h)=>point(s,-width(s)-d,h)
+    for(const s of [36186.33,36193.67,36209.34]){
+      batch.ashlar.box(p(s,1.83,-.26),.68,2.11,.66,heading(s),cream,grey)
+      batch.trim.box(p(s,1.83,1.83),.78,.131,.75,heading(s),grey)
+    }
+    // Open shelter and low table for the marshals at the end of the estate.
+    const s=36200,a=heading(s)
+    batch.trim.box(p(s,5.72,-.17),.109,2.34,3.7,a,grey,iron)
+    for(const t of [s-1.8,s+1.8])batch.trim.box(p(t,4.73,-.16),2.1,2.33,.082,a,cream,zinc)
+    batch.trim.box(p(s,4.61,2.13),2.56,.13,3.98,a,iron)
+    batch.trim.box(p(s,4.95,.51),.42,.065,3.54,a,zinc)
+    for(const t of [s-1.66,s+1.66])batch.trim.box(p(t,4.95,-.13),.36,.64,.085,a,iron)
+  }
   for(const [s,x] of [[35671,-5.11],[35770.6,4.1]]){
     if(!here(s))continue
     const p=h=>point(s,x,h)
