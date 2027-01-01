@@ -954,14 +954,21 @@ function weather(material,maps,key){
     previous.call(material,shader)
     shader.uniforms.salt={value:maps.damage}
     shader.uniforms.film={value:maps.moss}
-    shader.vertexShader='attribute float wallHeight; varying vec3 wallCoord;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    const coords='varying vec3 wallCoord; flat varying vec2 wallAxis;\n'
+    shader.vertexShader='attribute float wallHeight; '+coords+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       wallCoord=vec3(position.x,wallHeight,position.z);
+      // Project onto the nearest of four horizontal axes. Snapping keeps
+      // stains aligned across adjacent faces even far from the origin.
+      vec2 n=abs(normal.xz);
+      wallAxis=n.x<n.y*.414214?vec2(1.,0.):n.y<n.x*.414214?vec2(0.,1.)
+        :vec2(.707107,-sign(normal.x*normal.z)*.707107);
+      if(abs(normal.y)>.8)wallAxis=vec2(0.);
     `)
-    shader.fragmentShader='uniform sampler2D salt,film; varying vec3 wallCoord;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D salt,film; '+coords+shader.fragmentShader
     .replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec2 uvWall=vec2(wallCoord.x-wallCoord.z,wallCoord.y);
+      vec2 uvWall=wallAxis==vec2(0.)?wallCoord.xz:vec2(dot(wallCoord.xz,wallAxis),wallCoord.y);
       float wet=texture2D(film,uvWall*vec2(.35,.529)).r;
       float chalk=texture2D(salt,uvWall*vec2(.444,.31),-.47).r;
       float fleck=texture2D(film,uvWall*vec2(1.41,1.243),-.37).r;
