@@ -4,6 +4,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { smooth, point, heading } from './track.js'
 
 import {slip,ridingPose,GRID_TIME,HELMET_AT,onGridCamera} from './race.js'
+import {roadPaint} from './markings.js'
 import {visibility} from './horizon.js'
 import {canopies} from './trees.js'
 import {screenGlass,residue} from './cowling.js'
@@ -126,6 +127,7 @@ export async function textures() {
       maps[key]=tex
     }
   }))
+  maps.junction=roadPaint()
   return maps
 }
 

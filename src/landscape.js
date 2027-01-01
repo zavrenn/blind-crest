@@ -5,7 +5,7 @@ import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,w
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
 import {landPoint,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
-import {roadPaint,paintMask} from './markings.js'
+import {paintMask} from './markings.js'
 
 function asphalt(maps,junction) {
   const [[first,a],[second,b],[last,c]]=resurfaced
@@ -637,7 +637,7 @@ function roadside(section,heights,side,from,to){
 
 export function landscape(maps,cover){
   const clock={value:0}
-  const junction=roadPaint()
+  const junction={value:maps.junction}
   const {mat:road,track,roadMaterial}=asphalt(maps,junction)
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
   turf.userData.earlyDepth=true

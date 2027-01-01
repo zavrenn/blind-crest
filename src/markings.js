@@ -107,7 +107,7 @@ export function roadPaint(){
   })
   map.colorSpace=T.NoColorSpace
   map.format=T.RGFormat
-  return {value:map}
+  return map
 }
 
 export const paintMask=`

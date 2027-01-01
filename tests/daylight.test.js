@@ -11,7 +11,8 @@ import {sectionLength} from '../src/section.js'
 
 test('the lighter road shader keeps the player and hands off before a rival reaches either seam',()=>{
   const map=new T.Texture()
-  const {road,roadMaterial}=landscape({road:map,roadN:map,field:map})
+  const junction=new T.Texture()
+  const {road,roadMaterial}=landscape({road:map,roadN:map,field:map,junction})
   const select=(s,from=0)=>roadMaterial(from,sectionLength,[{s:2100},{s},{s:3900}])
   const solo=select(1000)
   assert.notEqual(solo,road)
@@ -23,6 +24,7 @@ test('the lighter road shader keeps the player and hands off before a rival reac
   for(const material of [solo,road]){
     const shader={...T.ShaderLib.standard,uniforms:{}}
     material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.junction.value,junction)
     const start=material===solo?3:0
     assert.ok(shader.fragmentShader.includes(`for(int i=${start};i<4;i++){`))
     assert.ok(shader.fragmentShader.includes('fwidth(rays[3].xy)'))
@@ -31,7 +33,7 @@ test('the lighter road shader keeps the player and hands off before a rival reac
 
 test('sky visibility uses the displaced foliage and road vertices and stays per pixel on walls',()=>{
   const map=new T.Texture()
-  const {road}=landscape({road:map,roadN:map,field:map})
+  const {road}=landscape({road:map,roadN:map,field:map,junction:map})
   const leaves=foliage(map,false,true),wall=new T.MeshStandardMaterial()
   bend(leaves,{value:0},.032,false)
   const scene=new T.Scene()
