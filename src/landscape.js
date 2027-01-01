@@ -644,14 +644,18 @@ function roadside(section,heights,side,from,to){
   for(let s=from;s<=to;s+=.5){
     const row=[],w=width(s)
     const scale=bankScale(s,side,w)
-    const country=!urban(s),trees=wooded(s,side)
+    const country=!urban(s)
+    // Blend shade across the edges of the woodland survey cells.
+    const cell=Math.floor((s-10)/20)*20+10
+    const here=wooded(cell,side)?1:0,there=wooded(cell+20,side)?1:0
+    const trees=here+(there-here)*smooth(cell,cell+20,s)
     for(let i=0;i<strips.length;i++){
       const k=side<0?strips.length-1-i:i,d=strips[k]
       const lateral=bankOffset(d,scale)
       const x=side*(lateral+w)
       const edge=junctionClearance(s,side,lateral)
       const p=bankVertex(heights,s,x,d,edge)
-      const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
+      const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(1-.24*trees)
       const heather=smooth(180,305,p[1])*smooth(.42,4,lateral)
       const dry=side<0&&s>32417&&s<32526?smooth(32417,32426,s)*smooth(32518,32512,s+lateral/2.34)
         *smooth(.52,3,lateral)*smooth(76,56,lateral):0
@@ -692,7 +696,9 @@ export function landscape(maps,cover){
       // On the steepest facets the soil gives way to fractured slate.
       vec3 planeN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
       vec3 slopeN=normalize(mix(vNormal,planeN*sign(dot(vNormal,planeN)),.417)*mat3(viewMatrix));
-      vec3 p=(cameraPosition-vViewPosition*mat3(viewMatrix))*.173;
+      vec3 groundPos=cameraPosition-vViewPosition*mat3(viewMatrix);
+      float heath=smoothstep(176.,318.,groundPos.y);
+      vec3 p=groundPos*.173;
       vec3 blend=pow(abs(slopeN),vec3(4.));
       blend/=max(.0001,blend.x+blend.y+blend.z);
       // Project up the bank as well as down onto its crown. The planes of
@@ -702,7 +708,11 @@ export function landscape(maps,cover){
       p.xz+=.387*seam;
       vec3 rock=texture2D(scree,p.yz).rgb*blend.x+texture2D(scree,p.xz).rgb*blend.y+texture2D(scree,p.yx).rgb*blend.z;
       float split=texture2D(scree,vec2(.961*p.y+.111*p.x-.18*p.z,p.x-.83*p.z)).g;
-      float face=1.-smoothstep(.712,.938,abs(slopeN.y)+.566*detailN.y+.617*(split-.157));
+      // A steep bank in a sheltered lane still carries grass and moss.
+      // On the exposed upland, thinner soil gives way to slate sooner.
+      float incline=abs(slopeN.y)+.566*detailN.y+.617*(split-.157);
+      float face=1.-smoothstep(.414+.298*heath,.693+.245*heath,incline);
+      turf*=mix(vec3(.769,.982,.869),vec3(1.),heath);
       float steep=smoothstep(.46,.977,face);
       rock=mix(rock*vec3(1.29,1.207,1.19),rock.ggg*vec3(1.113,1.172,1.246),steep);
       rock*=(.493+.654*smoothstep(.064,.277,split))*(.681+.537*smoothstep(.05,.235,seam.g));
@@ -717,7 +727,6 @@ export function landscape(maps,cover){
       float grain=clamp(1.+2.05*(turfNoise.g-.173)+.92*(split-.15),.52,1.52);
       // The same gust which bends the tall grasses turns the pale
       // undersides of the shorter blades into the sun.
-      vec3 groundPos=cameraPosition-vViewPosition*mat3(viewMatrix);
       vec2 pos=groundPos.xz;
       float front=dot(pos,vec2(.83,.52))-breezeClock*3.7;
       float gust=.93*front+1.53*sin(.43*pos.y+.114*front);
@@ -735,7 +744,6 @@ export function landscape(maps,cover){
       float grassEdge=smoothstep(-.11,.14,verge.z+.57*detailN.x);
       // Exposed peat alternates with fresh shoots along the drainage
       // channels. Carry the same heath patches into the distant hills.
-      float heath=smoothstep(176.,318.,groundPos.y);
       vec3 pasture=fieldTint(pos,map,heath);
       soil*=mix(vec3(1.),mix(vec3(.68,1.06,.91),vec3(1.13,.97,1.06),patchy),
         heath*(1.-apronEdge)*(1.-face));
