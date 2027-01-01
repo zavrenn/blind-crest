@@ -5,8 +5,9 @@ import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,w
 import {racingLine,pace} from './course/line.js'
 import {grid,Batch} from './geometry.js'
 import {landPoint,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
+import {roadPaint,paintMask} from './markings.js'
 
-function asphalt(maps) {
+function asphalt(maps,junction) {
   const [[first,a],[second,b],[last,c]]=resurfaced
   const mat=new T.MeshStandardMaterial({map:maps.road,normalMap:maps.roadN,
     normalScale:new T.Vector2(.508,.508),roughness:.799,vertexColors:true})
@@ -53,6 +54,7 @@ function asphalt(maps) {
     shader.skyNormal='vNormal'
     shader.uniforms.shadowDisk={value:shadowDisk}
     shader.uniforms.raceLines=raceLines
+    shader.uniforms.junction=junction
     Object.assign(shader.uniforms,bikeDepth,{broad:{value:maps.broad},patches:{value:maps.damage},riders,treads,bases,loads,angles,knees,pipes,cans,twin,leftPipe,leftCan})
     shader.vertexShader=`uniform mat4 lights[${count}]; uniform vec3 tiles[${count}]; varying vec3 rays[${count}]; attribute vec3 crossing; attribute vec2 trajectory; varying vec2 pathWear; varying vec3 service;\n`+shader.vertexShader.replace(
       '#include <project_vertex>',`
@@ -66,6 +68,7 @@ function asphalt(maps) {
       varying vec3 rays[${count}]; uniform vec3 tiles[${count}];
       varying vec3 service;
       uniform sampler2D broad, patches;
+      ${paintMask}
       uniform vec4 riders[${count}],treads[${count}];
       uniform vec2 bases[${count}],loads[${count}];
       uniform vec3 knees[${count}],pipes[${count}],cans[${count}];
@@ -418,6 +421,11 @@ function asphalt(maps) {
       float stem=(1.-smoothstep(.105,.124+dx,shaft))*step(abs(arrowD),2.35);
       float head=(1.-smoothstep(.082,.12+dx,abs(shaft-.51*abs(arrowD-2.35))))*step(1.26,arrowD)*step(arrowD,2.35);
       paint=max(paint,max(stem,head));
+      if(y>2070.&&y<2201.){
+        vec2 mark=markings((cameraPosition-vViewPosition*mat3(viewMatrix)).xz);
+        paint=mark.r*mix(.78,1.,smoothstep(.32,.67,wash+.16*chip));
+        base*=mix(vec3(1.),vec3(1.23,.84,.77),mark.g*.75);
+      }
       float finishStep=1.-smoothstep(.651,.663,abs(toLine)+erosion);
       float timing=1.-smoothstep(.089,.103,abs(toLine)+.61*erosion);
       vec2 tile=vec2(x+.25,toLine-.161*sign(toLine))+.004*vec2(chip-.5,wave-.5);
@@ -448,6 +456,7 @@ function asphalt(maps) {
       if(y>=23786.&&y<24132.)restriction=(x<0.||y>23902.&&y<23989.)?1.:0.;
       if(y>=31809.&&y<34412.)restriction=(x>0.?y<31989.:y>31847.&&y<31893.)?1.:0.;
       float yellow=noParking*restriction*(.31+.63*agePaint)*(.59+.41*flake);
+      if(y>(x>0.?2109.:2097.)&&y<2248.)yellow=0.;
       if(y>519.&&y<697.||y>3020.&&y<12535.||y>=27423.&&y<31809.)yellow=0.;
       if(y>=23027.&&y<23786.){
         bool restricted=x<0.?(y<23146.||y>23440.&&y<23535.||y>23739.):(y>23181.&&y<23239.);
@@ -634,20 +643,22 @@ function roadside(section,heights,side,from,to){
 
 export function landscape(maps,cover){
   const clock={value:0}
-  const {mat:road,track,roadMaterial}=asphalt(maps)
+  const junction=roadPaint()
+  const {mat:road,track,roadMaterial}=asphalt(maps,junction)
   const turf=new T.MeshLambertMaterial({map:maps.field,vertexColors:true,side:T.DoubleSide})
   turf.userData.earlyDepth=true
   turf.onBeforeCompile=shader=>{
     terrainLight(shader)
     fieldColours(shader,cover)
     shader.uniforms.breezeClock=clock
+    shader.uniforms.junction=junction
     shader.uniforms.grass={value:maps.grass}
     shader.uniforms.detail={value:maps.lawn}
     shader.uniforms.scree={value:maps.cliff}
     shader.uniforms.tar={value:maps.road}
     shader.uniforms.boulder={value:maps.lichen}
     shader.vertexShader='attribute vec3 blend; varying vec3 verge;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n verge=blend;')
-    shader.fragmentShader='varying vec3 verge; uniform float breezeClock; uniform sampler2D scree,boulder,tar;\n'+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying vec3 verge; uniform float breezeClock; uniform sampler2D scree,boulder,tar;\n'+paintMask+turfShader+shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 detailN;
       vec3 turf=turfAt(vMapUv,map,scree,detailN);
       // On the steepest facets the soil gives way to fractured slate.
@@ -692,6 +703,7 @@ export function landscape(maps,cover){
       // vegetation tint and leaf transmission off the asphalt.
       float road=texture2D(tar,pos/3.4).g;
       vec3 sealed=vec3(.86,.955,1.067)*(.081+.316*road)*vColor.g;
+      if(verge.z<.3)sealed=mix(sealed,vec3(.49,.514,.52)*(.82+road),markings(pos).r);
       float grassEdge=smoothstep(-.11,.14,verge.z+.57*detailN.x);
       // Exposed peat alternates with fresh shoots along the drainage
       // channels. Carry the same heath patches into the distant hills.

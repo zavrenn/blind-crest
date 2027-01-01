@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,junctionsBySide,lezayrePoles} from './track.js'
+import {point,heading,width,wallEdge,quarterbridge,junctionsBySide,lezayrePoles} from './track.js'
 import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -148,6 +148,35 @@ function boards(batch,start,end,side,label,reach){
       batch.trim.quad(pt(l,.39),pt(r,.39),pt(r,1.163),pt(l,1.163),blue)
     }
     batch.trim.line(pt(s,1.19),pt(t,1.19),.031,black)
+  }
+}
+
+// Padded closures follow the pavement, then sweep across the mouths
+// of Peel Road and New Castletown Road. Leave the painted islands free.
+function raceBanners({trim,print},side,stations){
+  for(let i=1;i<stations.length;i++){
+    const [a,d]=stations[i-1],[b,e]=stations[i]
+    const start=side>0?1:0
+    const panel=(t,h,depth=0)=>{
+      const s=a+(b-a)*t
+      const fold=(.016*Math.sin(t*21+i*17)+.014*Math.cos(t*15+4*h))*Math.sin(Math.PI*t)
+      const x=side*(width(s)+d+(e-d)*t+depth+fold)
+      const foot=Math.min(.11,ground(s,x))
+      return point(s,x,h+foot-.028*Math.sin(Math.PI*t)*h)
+    }
+    const top=1.122+.023*Math.sin(i*137)
+    for(const u of [0,1])trim.line(panel(u,-.16,.078),panel(u,1.11,.078),.033,iron)
+    const sections=12
+    for(let k=0;k<sections;k++){
+      const u=start-side*k/sections,v=start-side*(k+1)/sections
+      print.sign(3,panel(u,-.057),panel(v,-.057),panel(v,top),panel(u,top),k/sections,1/sections)
+      trim.quad(panel(u,top),panel(v,top),panel(v,top,.27),panel(u,top,.27),red)
+      trim.quad(panel(u,-.13,.27),panel(u,top,.27),panel(v,top,.27),panel(v,-.13,.27),red)
+      if(!k||k===sections-1){
+        const t=k?v:u
+        trim.quad(panel(t,-.1),panel(t,top),panel(t,top,.27),panel(t,-.1,.27),red)
+      }
+    }
   }
 }
 
@@ -599,8 +628,7 @@ export function landmarks(batch,from,to){
       }
     }
   }
-  if(here(2099))boards(batch,2099,2139,-1,3,1.37)
-  if(here(2111))boards(batch,2111,2141,1,14,1.91)
+  for(const [side,stations] of quarterbridge)if(here(stations[0][0]))raceBanners(batch,side,stations)
   if(here(2770))boards(batch,2770,2805,-1,14,.16)
   if(here(2806))for(const side of [-1,1])parapet(batch,side)
   if(here(2854))boards(batch,2854,2904,-1,14,.19)

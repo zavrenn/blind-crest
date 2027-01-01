@@ -1216,6 +1216,7 @@ function ballaughGate(batch){
 
 function street(batch,side,from,to,skew,heights){
   const s=(from+to)/2,half=(to-from)/2
+  if(side<0&&s>2096&&s<2171)return // Both mini-roundabouts share the main carriageway markings.
   if(side<0&&s>34268&&s<34271){
     // Protective sleeves either side of the closure on the B14.
     for(const [t,paint] of [[34265.4,0xd02d20],[34273.3,0xf8c927]]){

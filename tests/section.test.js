@@ -543,6 +543,24 @@ test('adjoining road sections share their edge vertices after transfer',()=>{
   assert.deepEqual(finish.slice(-row),before.slice(0,row))
 })
 
+test('Quarterbridge opens both side roads and keeps the race barriers outside the islands',()=>{
+  const centres=[[2117.1,-6.2],[2158.4,-2.6]]
+  for(const [s] of centres){
+    for(let d=0;d<=24;d+=.5)assert.ok(junctionClearance(s-.15*d,-1,d)<0)
+    assert.ok(junctionClearance(s,1,2)>0)
+  }
+  const {meshes}=transfer(2080)
+  // No part of a banner or coping slab may cross the arrows around the disc.
+  for(const m of meshes){
+    if(m.name!=='print'&&m.name!=='parget')continue
+    const vertices=Object.fromEntries(m.attributes).position
+    for(const [s,x] of centres){
+      const [a,,b]=point(s,x)
+      for(let i=0;i<vertices.length;i+=3)assert.ok(Math.hypot(vertices[i]-a,vertices[i+2]-b)>3)
+    }
+  }
+})
+
 test('the gravel shoulder stops independently on each side of a paved junction',()=>{
   function verges(s){
     let verge

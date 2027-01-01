@@ -59,9 +59,10 @@ export function wall(section,side,start,end,high){
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
-  const fieldWall=side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
+  const bridge=side>0&&start>=2064&&end<=2248
+  const fieldWall=bridge&&start>=2129&&end<=2171||side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
   const sleepers=side>0&&start>=34276&&end<=34291
-  const town=!fieldWall&&urban((start+end)/2)
+  const town=!bridge&&!fieldWall&&urban((start+end)/2)
   const top=s=>fieldWall||sleepers?high:wallTop(s,high)
   const length=end-start
   const rendered=renderedWalls.some(([a,b,bank=-1])=>side===bank&&start>=a&&end<=b)
@@ -124,8 +125,8 @@ export function wall(section,side,start,end,high){
   if(fieldWall){
     const cap=grid(3,Math.ceil(length*2),(b,u,v,j)=>{
       const s=start+v*length
-      const d=[.53,.53,-.143,-.143][j],h=j===1||j===2?.107:-.024
-      b.vertex(point(s,-edge(s)-d,high+h),[1.12,1.03,.91],s*.61,j*.21)
+      const d=[.53,.53,-.143,-.143][side<0?j:3-j],h=j===1||j===2?.107:-.024
+      b.vertex(point(s,side*(edge(s)+d),high+h),[1.12,1.03,.91],s*.61,j*.21)
     })
     section.add('parget',cap)
   }
@@ -163,11 +164,9 @@ export function wall(section,side,start,end,high){
       const damp=smooth(.77,.12,y)*smooth(-.35,.68,Math.sin(s*.61+side)+.53*Math.sin(s*.241))
       const bedTint=col*(.817+.419*slate)*(1-.352*damp)
       const red=r*(1.034-.164*slate-.16*damp),green=1+.054*damp,cool=blue*(.953+.216*slate-.289*damp)
-      // Whitewash the ends of village walls and alternate dark and
-      // light bands on the low inside stones at the apex.
-      const marked=side>0&&s>2090&&s<2167&&low<.387
+      // Whitewash the ends of village walls.
       const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46
-      const paint=capped&&side>0&&start>=31080&&start<31113?2.21:marked?(Math.floor(s/2.74)%2?.216:3.19):endPaint?1.37:1
+      const paint=capped&&side>0&&start>=31080&&start<31113?2.21:endPaint?1.37:1
       const endFace=next===end?1:prev===start?-1:0
       const u0=random(),v0=random(),scale=rand(.43,1.09)
       const slope=(top(next)-top(prev))/(next-prev)

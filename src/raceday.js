@@ -48,7 +48,7 @@ function airFence({pads,trim},start,side,n,distance){
 }
 
 const graphite=color(0x242729),ivory=color(0xe8e7e3),glass=color(0x34454a)
-const labels=['MOUNTAIN COURSE','ISLE OF MAN','GRANDSTAND','QUARTERBRIDGE','BRADDAN BRIDGE','UNION MILLS',
+const labels=['MOUNTAIN COURSE','ISLE OF MAN','GRANDSTAND','MOTUL','BRADDAN BRIDGE','UNION MILLS',
   '300','250','200','150','100','50','START  /  FINISH','PIT LANE','BLIND CREST','RAMSEY',
   'DOUGLAS','60.72 KM','ROAD RACING','BLIND CREST']
 const pitBoards=[14,0,17,1,1,16,18,19,14,14,13,0,17,1,16,1,18,14,19]
@@ -59,7 +59,7 @@ function lettering(){
       const crest=i===14||i===19,flag=i===12||i===17,light=board||i===16||i===19
       ctx.save()
       ctx.translate(0,128*i)
-      ctx.fillStyle=light?'#f4f3ea':i===5||i===18?'#164779':i===1||i===13?'#b5261f':'#131921'
+      ctx.fillStyle=i===3?'#cf2722':light?'#f4f3ea':i===5||i===18?'#164779':i===1||i===13?'#b5261f':'#131921'
       ctx.fillRect(0,0,2048,128)
       if(crest){
         ctx.save()
@@ -74,9 +74,9 @@ function lettering(){
         ctx.fillRect(x+(Math.floor(k/4)*2+row%2)*32,row*32,32,32)
       }
       ctx.textAlign='center'
-      ctx.font='italic 900 96px Arial'
+      ctx.font=i===3?'italic 100px Arial Black, sans-serif':'italic 900 96px Arial'
       ctx.translate(crest?1136:1024,99)
-      ctx.scale((board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
+      ctx.scale((i===3?1090:board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
       ctx.fillText(text,0,0)
       ctx.restore()
     }
@@ -575,7 +575,7 @@ function campsite(trim,heights,from,to){
 
 function flags(trim,section,from,to,heights){
   const graphite=color(0x383b3f)
-  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],[2109,-1,4,3.2],[2786,1,3,2.14],[2871,-1,4,3.55],
+  for(const [start,side,count,setback] of [[17,-1,13,5.94],[482,-1,3,4.6],[578,-1,1,15.6],[1111,-1,4,3],[2786,1,3,2.14],[2871,-1,4,3.55],
     [22758,1,2,4.7],[23345,-1,2,3.63],[23601,1,1,4.74],
     [24280,-1,2,6.71],[24337,-1,2,6.66],[24417,-1,1,6.42],[27655,-1,1,5.48],[31988.1,1,1,2.8],[32137,1,1,3.26]]){
     if(start<from||start>=to)continue

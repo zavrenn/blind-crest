@@ -198,6 +198,18 @@ export function junctionClearance(s,side,d){
   // The yard widens behind the entrance and reaches the rear workshop.
   let yard=4
   if(side>0&&s>30264&&s<30316)yard=Math.max(30268-s,s-30312,d-34,10-d,.74*(s-30299)+5-d)
+  // The two mini-roundabouts at Quarterbridge open onto the A1 and A5.
+  // On the outside of the bend the first mouth narrows quickly with distance.
+  if(side<0&&s>2090&&s<2180){
+    const peel=s+.12*d
+    const flare=Math.max(0,1-d/8)**2
+    const radius=5.43/(1+.033*d)
+    const first=Math.max(Math.abs(peel-2116)-radius-9*flare,d-35)
+    const castletown=s+.18*d
+    const second=Math.max(2152-14*flare-castletown,castletown-2162-9*flare,d-38)
+    const apron=Math.max(2097-s,s-2129,d-.59*(s-2097),d-.51*(2132-s),d-7.5)
+    yard=Math.min(first,second,apron)
+  }
   // The school drive turns behind the grass verge into the parking bays.
   if(side>0&&s>31134&&s<31215)yard=Math.max(31139-s,s-31210,14-d,d-28)
   if(side<0&&s>31783&&s<31809)yard=Math.max(31788-s,s-31804,11-d,d-38)
@@ -242,7 +254,7 @@ for(const [s,kind] of woodland)forest.fill(kind,s/20)
 export const wooded=(s,side)=>forest[Math.floor(station(s)/20)]>>(side>0?2:0)&3
 
 const clearings=[
-  [558,593,1],[584,689,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
+  [558,593,1],[584,689,-1],[2090,2141,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
   [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1],
   [12883,13038,-1],[13248,13355,-1],[13265,13407,1],[14208,14324,-1],
   [14349,14397,-1],[14649,14733,1],[15534,15663,1],[15889,15961,-1],[15973,16093,1],
@@ -269,7 +281,7 @@ const clearings=[
 export const cleared=(s,side)=>clearings.some(([a,b,bank])=>s>a&&s<b&&(!bank||bank===side))
 
 export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.68],
-  [1110,1,11,.19],[1136,-1,7,.47],[2081,-1,12,.39],[2768,-1,12,.32],
+  [1110,1,11,.19],[1136,-1,7,.47],[2768,-1,12,.32],
   [2807,1,9,.23],[2860,-1,17,.34],[2895,1,8,.34],
   [9770,1,6,.36],[10692,1,9,.47],[13978,-1,6,.3],[14408,1,5,.32],
   [15646,-1,5,.31],[15687,-1,4,.27],[21831,-1,8,.29],
@@ -348,7 +360,8 @@ export function setback(s,side){
   const apex=side<0?.267*smooth(32654,32665,u)*smooth(32719,32714,u):0
   const base=mix(.57-apex+path+lawn+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
-  return Math.max(base,mix(edge[i],edge[i+1],u-i))+.68*trough
+  const approach=smooth(2050,2075,u)*smooth(2115,2095,u)
+  return Math.max(mix(base,1.37,approach),mix(edge[i],edge[i+1],u-i))+.68*trough
 }
 export const stationGarden=s=>2.28+.49*Math.max(0,27679-s)
 export const wallEdge=(s,side)=>width(s)+setback(s,side)
@@ -361,7 +374,7 @@ function uninterrupted(side){
     [52372,54370],[54500,55340])
   // The bridge plinths replace the pavement up to the two side roads.
   gaps.push([side<0?27617:27635.6,27651])
-  if(side<0)gaps.push([0,246],[4399,4436],[33086,33095],[60620,LENGTH])
+  if(side<0)gaps.push([0,246],[2102,2130],[2138,2171],[4399,4436],[33086,33095],[60620,LENGTH])
   gaps.sort((a,b)=>a[0]-b[0])
   let start=0
   for(const [a,b] of [...gaps,[LENGTH,LENGTH]]){
@@ -398,6 +411,8 @@ export const paved=(s,side)=>!!(flags[Math.floor(station(s))]&(side<0?1:2))
 // A zero pair leaves the view open across a lawn or forecourt.
 const verges=[
   [558,.82,0,0,0],[587,.79,0,.72,0],[630,.52,0,.66,0],[695],
+  [2064,.64,1.94,.81,0],[2076,.57,0,.83,0],[2096,0,0,.79,0],[2129,0,0,.8,1.69],
+  [2149,0,0,.85,0],[2171,.57,1.94,.89,0],[2248],
   [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
   [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4030,.71,1.04,.43,1.39],
   [4153,0,0,.42,1.89],[4235,.69,0,.41,2.31],[4306,.56,1.25,0,0],
@@ -698,5 +713,20 @@ export const lezayrePoles=[
 for(const [s,side,d] of lezayrePoles){
   const edge=side<0?leftObstacles:rightObstacles
   if(d)edge.push([s-.26,s+.26,d-.265])
+}
+// Padded barriers around the two mini-roundabouts, measured from the kerb.
+export const quarterbridge=[
+  [-1,[[2077,.27],[2081,.27],[2085,.27],[2089,.27],[2093,.27],[2097,.27]]],
+  [-1,[[2109,6.06],[2111.5,6.29],[2114,6.57],[2116.5,6.59],[2119,6.18],
+    [2121.5,5.33],[2124,4.02],[2126.5,2.83],[2129,1.73],[2132.6,1.11],[2136.6,1.08]]],
+  [1,[[2110,1.21],[2116.7,1.27],[2123.4,1.37],[2129,1.6]]],
+  [-1,[[2171,.44],[2175,.43],[2179,.44],[2183,.46],[2187,.48]]]
+]
+for(const [side,run] of quarterbridge){
+  const edge=side<0?leftObstacles:rightObstacles
+  for(let i=1;i<run.length;i++){
+    const [a,d]=run[i-1],[b,e]=run[i]
+    edge.push([a,b,Math.min(d,e)-.03])
+  }
 }
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles
