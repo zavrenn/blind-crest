@@ -1229,6 +1229,42 @@ export function chapel(batch,site,angle,length,depth,s){
   trim.line(pt(0,eaves+pitch,-l-.25),pt(0,eaves+pitch,l+.25),.136,lead)
 }
 
+// Holy Trinity stands back behind the churchyard. The west tower
+// faces oncoming riders and carries a tapering stone spire.
+export function lezayreChurch(batch,site,a){
+  const {trim,stone,roof}=batch
+  const {pt,block,coping,rock,finish}=stonework(batch,site,a,1.48)
+  const base=site.bottom,slate=color(0x56585c)
+  coping.set(0x827e76)
+  block(1,base,0,9.8,6.03-base,18.4)
+  for(const side of [-1,1]){
+    const t=1+9.2*side,d=5.07*side
+    stone.quad(pt(t,6.03,-4.9),pt(t,6.03,4.9),pt(t,8.87,0),pt(t,8.87,0),rock,9.8,2.84)
+    roof.quad(pt(-8.41,5.95,d),pt(10.39,5.95,d),pt(10.39,8.87,0),pt(-8.41,8.87,0),slate,9.1,2.54)
+    trim.line(pt(-8.38,5.97,d),pt(10.36,5.97,d),.085,lead)
+    for(let j=0;j<6;j++){
+      const u=-7.77+3.51*j
+      block(u,base,d,.51,5.34-base,.72)
+      trim.box(pt(u,5.34,d),.62,.174,.81,a,coping)
+      if(j<5)lancet(trim,(t,h,r)=>pt(t,h+.52,side*(4.9+r)),u+1.76,3.06,coping)
+    }
+  }
+  trim.line(pt(-8.43,8.87,0),pt(10.4,8.87,0),.112,lead)
+  const tower=-8.31
+  block(tower,base,0,5.42,16.65-base,5.42)
+  for(const h of [3.16,10.83,15.84,16.57])trim.box(pt(tower,h,0),5.73,.186,5.73,a,coping,lead)
+  for(const side of [-1,1]){
+    block(tower-2.62,base,side*2.51,.52,15.71-base,.68)
+    lancet(trim,(u,h,r)=>pt(tower-2.71-r,h+10.63,u*.63),side*1.01,2.98,coping)
+  }
+  for(const i of [-1,0,1])lancet(trim,(u,h,r)=>pt(tower-2.71-r,h+7.38,u*.43),i*2.04,1.04,coping)
+  lancet(trim,(u,h,r)=>pt(tower-2.71-r,h+2.62,u),0,2.6,coping)
+  trim.box(pt(tower-2.71,-.14,0),.21,2.82,1.91,a,iron)
+  trim.line(pt(tower,16.67,0),pt(tower,27.69,0),2.7,slate,.041,8)
+  trim.line(pt(tower,27.61,0),pt(tower,28.77,0),.046,iron)
+  finish()
+}
+
 // The gable faces the course. The square corner of the chapel gives
 // way to an octagonal belfry and a flared slate spire.
 export function sulbyChurch(batch,site,a){

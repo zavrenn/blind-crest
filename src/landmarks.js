@@ -753,6 +753,78 @@ function quarryPost({trim,parget,window}){
   }
 }
 
+// Lezayre Parish War Memorial at the east end of Church Road.
+// Both plinths and the shaft are octagonal. A pale figure stands
+// under the gabled canopy on the face towards the road.
+function lezayreMemorial({trim}){
+  const s=35789.9,a=heading(s)+.26
+  const [x,y,z]=point(s,8.1,ground(s,8.1))
+  const stone=color(0x8d7464),edge=color(0x9e8773),shade=color(0x655043)
+  const profile=[[-.36,1.25],[.22,1.25],[.22,1.16],[.83,1.16],[.87,1.22],[.96,1.22],
+    [1.04,.72],[1.14,.72],[1.18,.65],[1.84,.65],[1.87,.72],[1.98,.72],[2.06,.4],
+    [2.34,.4],[2.39,.33],[2.56,.33],[2.64,.27],[3.55,.27],[3.59,.32],[3.69,.32],
+    [3.74,.2],[4.38,.16],[4.46,.22],[4.52,.22],[4.58,.13],[4.58,0]]
+  const face=b=>(u,h,d)=>[x-d*Math.cos(b)+u*Math.sin(b),y+h,z-d*Math.sin(b)-u*Math.cos(b)]
+  for(let i=0;i<8;i++){
+    const b=a+i*Math.PI/4,p=face(b)
+    const corner=(side,r,h)=>p(side*r*Math.tan(Math.PI/8),h,r)
+    for(let j=1;j<profile.length;j++){
+      const [v,r]=profile[j-1],[w,t]=profile[j]
+      const cap=t>r?shade:t<r?edge:stone
+      trim.quad(corner(1,r,v),corner(-1,r,v),corner(-1,t,w),corner(1,t,w),cap,1,1,0,0,v===w?cap:shade)
+    }
+    for(const [d,h,l,w] of [[1.17,.31,.42,.64],[.66,1.28,.44,.38]]){
+      trim.box(p(0,h,d),.047,l,w,b,cream,zinc)
+      for(let j=0;j<6;j++)trim.box(p(0,h+.08+.054*j,d+.023),.012,.014,w*.73,b,zinc)
+    }
+  }
+  const p=face(a)
+  trim.box(p(0,4.51,0),.177,1.04,.202,a,stone,shade)
+  trim.box(p(0,5.07,0),.178,.17,.78,a,edge,stone)
+  trim.box(p(0,2.74,.38),.301,.081,.5,a,edge,shade)
+  trim.box(p(0,2.82,.27),.024,.74,.228,a,iron)
+  for(const side of [-1,1]){
+    const u=.18*side
+    trim.box(p(u,2.82,.34),.18,.679,.085,a,stone,shade)
+    trim.line(p(u*1.42,3.49,.37),p(0,3.81,.37),.088,edge)
+    trim.line(p(u*.24,2.81,.375),p(u*.16,3.13,.385),.037,cream,.048)
+    trim.line(p(u*.42,3.31,.38),p(u*.32,3.11,.43),.032,white)
+  }
+  trim.line(p(0,3.01,.38),p(0,3.34,.38),.103,white,.077)
+  trim.line(p(0,3.32,.38),p(0,3.45,.38),.044,cream,.062)
+  trim.line(p(0,3.44,.38),p(0,3.5,.38),.078,white,.023)
+}
+
+// Opposite the churchyard a low timber fence sits on the wall.
+// The lane opens onto estate railings beside the campsite.
+function churchtownFences({trim},from,to){
+  const oak=color(0x6c503e)
+  for(let s=35471;s<35508;s+=2){
+    if(s<from||s>=to)continue
+    const p=(t,h,d=.21)=>point(t,-wallEdge(t,-1)-d,h)
+    trim.box(p(s,.39),.108,1.12,.107,heading(s),oak,iron)
+    const t=Math.min(35508,s+2)
+    for(const h of [.547,.739,.931,1.123,1.315]){
+      const top=h+.18
+      trim.quad(p(s,h,.145),p(t,h,.145),p(t,top,.145),p(s,top,.145),scale(oak,.89+.13*Math.sin(h*39)),2,1,0,0,iron)
+      trim.quad(p(s,top,.145),p(t,top,.145),p(t,top),p(s,top),oak)
+    }
+  }
+  for(const [a,b,n] of [[35684,35694,5],[35701,35797,53]]){
+    const field=a===35701,tint=field?iron:white
+    const p=(t,h)=>point(t,-width(t)-1.49,h)
+    for(let j=0;j<=n;j++){
+      const s=a+(b-a)*j/n
+      if(s<from||s>=to)continue
+      trim.box(p(s,-.29),.068,1.39,.068,heading(s),tint,iron)
+      if(j<n)for(const h of field?[.31,.66,1.06]:[.47,.96]){
+        const r=field?.018:.052
+        trim.line(p(s,h),p(a+(b-a)*(j+1)/n,h),r,tint,r,4)
+      }
+    }
+  }
+}
+
 export function landmarks(batch,from,to){
   const here=s=>s>=from&&s<to
   for(const s of [274,284,527,575,1112,1156,7655,7684,23361]){
@@ -1099,6 +1171,22 @@ export function landmarks(batch,from,to){
     }
   }
   if(here(32431))bridgeGates(batch)
+  if(to>35471&&from<35797)churchtownFences(batch,from,to)
+  if(here(35789.9))lezayreMemorial(batch)
+  for(const [s,x] of [[35671,-5.11],[35770.6,4.1]]){
+    if(!here(s))continue
+    const p=h=>point(s,x,h)
+    batch.trim.line(p(-.28),p(2.68),.046,zinc)
+    batch.trim.box(p(2.13),.45,.48,.069,heading(s),white)
+    batch.trim.box(p(2.61),.48,.08,.085,heading(s),blue)
+    batch.trim.box(p(1.26),.061,.543,.34,heading(s),cream,grey)
+  }
+  if(here(35804.2)){
+    const a=heading(35804.2)+1.08,p=h=>point(35804.2,9,ground(35804.2,9)+h)
+    batch.trim.line(p(-.33),p(.68),.073,iron)
+    batch.trim.box(p(.65),.45,.69,.39,a,red)
+    batch.trim.box(p(1.34),.49,.049,.431,a,red)
+  }
   const end=lezayrePoles.at(-1)[0]+1
   if(to>32433&&from<end)overhead(batch,from,to,32433,end,1,[32950,33385],18)
   if(here(32494))gardenWalls(batch,1,32488,[32492.2,32496.4,32500.4])

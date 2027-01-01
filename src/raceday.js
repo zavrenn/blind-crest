@@ -22,7 +22,7 @@ function airFence({pads,trim},start,side,n,distance,heights,taper=0){
     else if(start===15935||start===15968)panel=red
     else if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
-    else if(bank||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
+    else if(bank||start===35309||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===32691||start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
@@ -594,7 +594,8 @@ function displayCar({trim,window},heights,s,x,angle,paint,estate){
 // Race-week camping at Pennybridge and the motorhome outside Lambfell.
 function campsite(trim,heights,from,to){
   const pitches=[[16489,-9.36,-48],[24227,13.5,76],[24250,13.8,14],[24268,15.3,95],[24275,31.2,-11],
-    [24288,26.2,77],[24296,34.8,86],[24352,28.2,68],[24364,33.4,74]]
+    [24288,26.2,77],[24296,34.8,86],[24352,28.2,68],[24364,33.4,74],
+    [35732,-27.6,18],[35743,-24.35,-9],[35760,-42.9,81],[35767,-34.61,36]]
   const tyre=color(0x191b21),chrome=color(0xbdbdb6),pane=color(0x2b404b)
   for(const [s,x,l,tint] of [[24219,-12.5,3.6,ivory],[24256,-13.9,2.46,color(0xc1c3c6)]]){
     if(s<from||s>=to)continue
@@ -1089,6 +1090,7 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=32550&&32550<to)displayCar(batch,heights,32550,8.89,3.17,0x173362,true)
   if(from<=32221&&32221<to)displayCar(batch,heights,32221,9.06,3.15,0x232429)
   if(from<=32224&&32224<to)displayCar(batch,heights,32224,10.16,3.27,0xf3f4f6,'van')
+  if(from<=35309&&35309<to)airFence(batch,35309,1,1,4.38,heights)
   if(from<=34618&&34618<to)displayCar(batch,heights,34618,-8.92,.28,0x16283e,true)
   if(from<=33091&&33091<to)displayCar(batch,heights,33091,-9.36,.4,0xe3e5e5,true)
   if(from<=33234&&to>33234){
@@ -1135,7 +1137,7 @@ export function raceFurniture(section,batch,from,to,heights){
       if(s>=from&&s<to&&i%8!==4&&i!==12)displayCar(batch,heights,s,x,angle,paint,i%3===1)
     }
   }
-  if(from<=16489&&to>16489||from<24370&&to>24216)campsite(batch.trim,heights,from,to)
+  if(from<=16489&&to>16489||from<24370&&to>24216||from<35768&&to>35731)campsite(batch.trim,heights,from,to)
   if(from<24370&&to>24216){
     for(const [s,x,a,paint,type] of [
       [24294,-22,.14,0x242330,1],[24297.3,-22,.18,0xcac7bd],[24300.6,-22,.21,0x1f2033,1],

@@ -8,7 +8,7 @@ import {footwayHeight} from './footway.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
-  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===2562.61||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173||start===32362||start>=32529&&start<32666?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===2562.61||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173||start===32362||start>=32529&&start<32666||start===35694||start===35809.4?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+distance)
@@ -1048,6 +1048,22 @@ export function audience(section,batch,from,to,heights){
   }
   if(from<=34270&&34270<to)group(section,batch,{s:34266,side:-1,n:5,area:'marshals',setback:.52})
   if(from<=34367&&34367<to)group(section,batch,{s:34367,side:1,n:1,area:'garden',setback:1.39})
+  if(from<=35326&&35326<to){
+    const places=[onBank(heights,35326,6.29),{...onBank(heights,35321.1,8.6),marshal:true}]
+    group(section,batch,{s:35326,side:1,n:2,area:'garden',places})
+  }
+  if(from<=35681&&35681<to){
+    barrier(batch.trim,35694,-1,3,false,4.22)
+    const places=[35676.4,35677.55,35678.6].map(s=>({...onBank(heights,s,-6.29),marshal:true}))
+    group(section,batch,{s:35681,side:-1,n:3,area:'chairs',places})
+    group(section,batch,{s:35680,side:-1,n:1,area:'marshals',places:[onBank(heights,35680,-6.1)]})
+  }
+  if(from<=35812&&35812<to){
+    barrier(batch.trim,35809.4,-1,3,false,3.92)
+    const places=[[35809.3,-6.38],[35810.2,-6.57],[35811.37,-6.7],[35811,-5.83],
+      [35812.08,-5.63],[35813.1,-6.21],[35814.4,-5.86]].map(([s,x])=>onBank(heights,s,x))
+    group(section,batch,{s:35812,side:-1,n:places.length,area:'marshals',places})
+  }
   if(from<=34620&&34620<to){
     group(section,batch,{s:34620,side:-1,n:1,area:'chairs',places:[{...onBank(heights,34619.92,-5.63),marshal:true}]})
     group(section,batch,{s:34621,side:-1,n:1,places:[{...onBank(heights,34620.83,-6.18),marshal:true}]})

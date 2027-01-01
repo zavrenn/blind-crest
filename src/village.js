@@ -6,7 +6,7 @@ import {masonry,wall} from './masonry.js'
 import {pavingRuns} from './verge.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,kirkBraddan,braddanHouse,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
+import {signPaint,shopfront,church,kirkBraddan,braddanHouse,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,lezayreChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
 import {surroundings} from './model.js'
 import {marshalBox,katesCottage} from './mountain.js'
 
@@ -172,7 +172,8 @@ const sulbyFronts={
   33456.2:{wall:0xf7f8f1,door:1,bays:3},
   33509.6:{wall:0xf7fcff,door:2,bays:6,porch:true},
   34188.3:{wall:0xf5d18c,door:3,bays:5},
-  34325.1:{wall:0xe9e6db,door:1,bays:3}
+  34325.1:{wall:0xe9e6db,door:1,bays:3},
+  35346:{wall:0xfff7e1,door:1,bays:3}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -638,7 +639,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const ballacaley=s===30585.4
   const plot=sulbyFronts[s]
   const hip=s===2189.8||s===25232.8?depth*.5:s===32294.4?4.17:0
-  const roof=sarahs?1.93:plot?Math.min(2.36,depth*.249):s===31025?1.93:s===30616.8?1.44:ballacaley?1.68:elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const roof=s===35346?3.59:sarahs?1.93:plot?Math.min(2.36,depth*.249):s===31025?1.93:s===30616.8?1.44:ballacaley?1.68:elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
   const eave=sarahs?5.42:stories*2.75+(plot?s===31865.1?.41:.092:terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
   const [px,cy,pz]=centre
@@ -803,7 +804,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=s===35346?color(0x57575e):s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
   if(s===32682.6||s===34188.3){
     const t=s===32682.6?length*.1:0
     face.box(pt(t,eave+roof-.84,depth*.5),1.08,1.91,.73,a,tint)
@@ -1361,6 +1362,32 @@ function street(batch,side,from,to,skew,heights){
     const x=side*(width(t)+d)
     return point(t,x,h+ground(t,x))
   }
+  if(side>0&&s>35290&&s<35308){
+    // Lezayre Church Road runs obliquely out of the turn. The closure
+    // stands across that road, behind the grass triangle at its mouth.
+    const norm=Math.hypot(1,skew)
+    const rail=(u,y,d=0)=>p(u*norm,5.57-u*skew/norm+d,y)
+    const yellow=color(0xf9b314)
+    for(const dir of [-1,1]){
+      const start=dir*3.16
+      for(const y of [.18,1.13])batch.trim.line(rail(0,y),rail(start,y),.034,yellow)
+      for(let j=0;j<=12;j++){
+        const u=start*j/12
+        batch.trim.line(rail(u,.18),rail(u,1.13),j%12?.016:.033,yellow)
+      }
+      for(const u of [start*.16,start*.86]){
+        batch.trim.line(rail(u,.28),rail(u,-.09,-.17),.029,grey)
+        batch.trim.line(rail(u,.28),rail(u,-.09,.17),.029,grey)
+      }
+    }
+    for(const t of [35312.5,35317.4]){
+      const post=y=>point(t,width(t)+2.16,y)
+      batch.trim.line(post(-.15),post(.81),.077,white,.077,6)
+      batch.trim.box(post(.55),.28,.29,.144,heading(t)+.18,white,stone)
+      batch.trim.box(point(t-.079,width(t)+2.16,.63),.159,.11,.051,heading(t)+.18,iron)
+    }
+    return
+  }
   if(side>0&&s>16477&&s<16484){
     const edge=half-.29
     for(const t of [-edge,edge]){
@@ -1670,6 +1697,8 @@ export function streets(section,batch,from,to,heights){
       sulbyGlenHotel(batch,site,a,length,depth)
     }else if(s===31100.2){
       sulbyChurch(batch,site,a)
+    }else if(s===35459.2){
+      lezayreChurch(batch,site,a)
     }else if(s===31253||s===31273.7){
       sulbySchool(batch,site,a,length,depth,s===31273.7)
     }else if(s===31308.5){
