@@ -602,6 +602,26 @@ test('a rider can cross from asphalt to the grass and recover as the suspension 
   assert.equal(r.result,'')
 })
 
+test('a tall kerb lifts the chassis as the fork and swingarm reach their stops',()=>{
+  const r=newRace(),p=r.player
+  place(p,50841,-width(50841)+.15,50,-1.71)
+  let front=false,rear=false
+  for(let i=0;i<52;i++){
+    step(r,{...open,gas:0})
+    const rise=p.heave+p.ripple,pitch=.706*Math.sin(p.dive+p.rock)
+    if(p.frontStep>.115){
+      assert.ok(p.frontStep-rise-pitch<.085)
+      front=true
+    }
+    if(p.rearStep>.115){
+      assert.ok(front&&p.rearStep-rise+pitch<.085)
+      rear=true
+    }
+  }
+  assert.ok(front&&rear)
+  assert.equal(r.result,'')
+})
+
 test('a grazing tyre climbs the kerb on its shoulder and releases grip on rebound',()=>{
   const r=newRace(),p=r.player
   place(p,17731,width(17731)-.15,50,1.71)

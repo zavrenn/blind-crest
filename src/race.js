@@ -426,6 +426,14 @@ function damper(speed){
   return speed*(.32+.68*knee/(knee+Math.abs(speed)))
 }
 
+// The elastomer at the end of the stroke stiffens near full
+// compression. Any remaining wheel movement lifts the sprung frame.
+function bumpStop(compression){
+  const rubber=.012
+  const squeeze=Math.max(0,compression-(.075-rubber))
+  return squeeze*squeeze/(rubber+squeeze)
+}
+
 // Resolve millimetre-scale motion separately from weight transfer. A
 // ridge reaches the fork first. Each damper reacts to relative velocity
 // across it, then the springs bring the frame back to ride height.
@@ -456,13 +464,19 @@ function roadInput(b,tilt,dt){
   b.rockV+=dt*(20.4*df-18.9*dr)
   spring(b,'ripple',.5*(front+rear),3.15,.17,dt)
   spring(b,'rock',(front-rear)/(2*halfBase),3.72,.18,dt)
-  // A kerb can kick one wheel clear without launching the whole bike.
-  // Release its grip over the last millimetres of tyre deflection.
-  if(edge&&b.load){
-    const extension=b.wheelLift+b.heave+b.ripple-SAG
-    const bias=halfBase*(Math.sin(b.pitch-tilt)+Math.sin(b.dive+b.rock))
-    const rearLoad=(b.load-b.frontLoad)*smooth(.008,0,extension-bias-rStep)
-    b.frontLoad*=smooth(.008,0,extension+bias-fStep)
+  // Measure suspension stroke along the chassis. At the bump stop,
+  // a step under one tyre raises and pitches just that end of the bike.
+  if(edge){
+    const up=Math.cos(angle)
+    const height=b.heave+b.ripple+b.wheelLift/up
+    const bias=halfBase*(Math.sin(b.pitch-tilt)/up+Math.sin(b.dive+b.rock))
+    const fork=fStep/up-height-bias,swing=rStep/up-height+bias
+    const nose=bumpStop(fork),tail=bumpStop(swing)
+    b.ripple+=.5*(nose+tail)
+    b.rock+=(nose-tail)/(2*halfBase)
+    // Unload each tyre separately over the last few mm of extension.
+    const rearLoad=(b.load-b.frontLoad)*smooth(.008,0,-up*(swing+SAG))
+    b.frontLoad*=smooth(.008,0,-up*(fork+SAG))
     b.load=b.frontLoad+rearLoad
   }
   // Course limits depend on where the wheels are, regardless of grip.

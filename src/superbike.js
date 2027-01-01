@@ -3,7 +3,7 @@ import {bodywork} from './fairing.js'
 import {canvasMap, TAU, grid} from './geometry.js'
 import {rng, bank, camber, surfaceY} from './track.js'
 import {profile,rearProfile,support,tyreDrop,tyreRelief} from './tyres.js'
-import {SAG,slip} from './race.js'
+import {SAG} from './race.js'
 import {mesh, group, finish, bar, tube, box, ring, loft, weld, fixToParent, shutter} from './model.js'
 
 // All four machines use the same rubber and rotors. The contact plane
@@ -147,9 +147,8 @@ function slick(roadPlane,sweep,deflection){
 
 // Same raised lip, camber and aggregate profile used to build the mesh.
 // Follow the path under both contact patches, including sideways travel.
-function axleHeight(b,z,patch,angle){
+function axleHeight(b,z,patch,angle,yaw){
   const s=b.s-z*Math.cos(b.pitch)
-  const yaw=b.vx/Math.max(1,b.v)+slip(b)
   const axis=b.x-z*yaw
   const across=axis+patch.x
   const height=tyreRelief(s,axis,angle,z>0,patch,yaw)
@@ -1036,7 +1035,7 @@ export function superbike(parent,m) {
     contacts.leftPipe=new T.Vector3()
     contacts.leftCan=new T.Vector3()
   }
-  return {frame,contacts,update(b) {
+  return {frame,contacts,update(b,drift) {
     sweep.value=b.frontSpeed*b.frontRatio*shutter/.318
     driven.value=b.rearSpeed*b.rearRatio*shutter/.336
     rear.userData.expose()
@@ -1051,8 +1050,9 @@ export function superbike(parent,m) {
     const rearY=support(angle,.105,rearProfile,contacts.rear)
     const frontY=support(angle,.063,profile,contacts.front)
     const side=bank(b.s,b.x)-.008*b.x
-    const rearH=axleHeight(b,.706,contacts.rear,angle)-side*contacts.rear.x
-    const frontH=axleHeight(b,-.706,contacts.front,angle)-side*contacts.front.x
+    const yaw=b.vx/Math.max(1,b.v)+drift
+    const rearH=axleHeight(b,.706,contacts.rear,angle,yaw)-side*contacts.rear.x
+    const frontH=axleHeight(b,-.706,contacts.front,angle,yaw)-side*contacts.front.x
     const road=.706*Math.sin(b.pitch)+.5*(rearH-frontH)
     const clearance=parent.position.y-.5*(frontH+rearH)
     normal.set(-Math.sin(angle),Math.cos(angle),-road/.706).applyQuaternion(parent.quaternion)

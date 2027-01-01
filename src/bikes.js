@@ -33,8 +33,10 @@ function pose(root,machine,animate,b,other,race,pixels=0,eye){
   b.heave+=b.ripple
   b.dive+=b.rock
   root.position.set(...point(b.s,b.x,b.air))
-  root.rotation.set(b.pitch,-heading(b.s)-Math.atan2(b.vx,b.v)-slip(other),-b.lean,'YXZ')
-  machine.update(b)
+  // Slip depends on the combined lean, before the rider hangs off.
+  const drift=slip(other)
+  root.rotation.set(b.pitch,-heading(b.s)-Math.atan2(b.vx,b.v)-drift,-b.lean,'YXZ')
+  machine.update(b,drift)
   // A five-millimetre fold drops below half a pixel at 100 px/m.
   // Keep the player's full suit for the exterior shot and its initial
   // light bake. Only the moving silhouette remains in helmet view.
