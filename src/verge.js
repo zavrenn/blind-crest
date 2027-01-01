@@ -7,7 +7,8 @@ export function ground(distance,x,clearance){
   const edge=clearance??junctionClearance(s,Math.sign(x),d)
   if(edge<2.4){
     const depot=x>0&&s>34260&&s<34409
-    const sideRoad=-.012+(depot?2.03*smooth(.3,18,d):.16*smooth(.3,8,d))
+    const track=x>0&&s>16079&&s<16143
+    const sideRoad=-.012+(depot?2.03*smooth(.3,18,d):track?1.39*smooth(.26,9,d):.16*smooth(.3,8,d))
     if(edge<.18)return sideRoad
     // A retaining wall lifts the lawn sharply behind the apron.
     const garden=x<0&&s>15903&&s<15929?smooth(15903,15906,s)*smooth(15929,15926,s):0
@@ -70,20 +71,34 @@ function bankHeight(s,x,d){
 function countryHeight(s,x,d,natural,rough){
   // The Neb runs below the car park. The road climbs out of the
   // cutting on the left before the hillside changes sides at Sarah's.
-  if(s>15292&&s<16085){
+  if(s>15292&&s<16452){
+    let height=natural
     if(x<0){
       const approach=smooth(15292,15375,s)*smooth(15589,15545,s)
       const exit=smooth(15638,15652,s)*smooth(15799,15745,s)
-      const bank=(2.4*approach+1.61*exit)*smooth(.64,3.68,d)
+      height+=(2.4*approach+1.61*exit)*smooth(.64,3.68,d)*smooth(24,9,d)
       if(s>15903&&s<15929){
         const lawn=smooth(15903,15907,s)*smooth(15929,15924,s)*smooth(11,6,d)
         return mix(natural-.047,.553+rough*.22+.018*d,lawn)
       }
-      return -.047+natural+bank*smooth(24,9,d)
+    }else{
+      const cutting=smooth(15715,15790,s)*smooth(16085,15991,s)
+      const rise=smooth(.27,2.16,d)*1.34+smooth(1.72,5.6,d)*1.53
+      height+=cutting*rise*smooth(21,8,d)
     }
-    const cutting=smooth(15715,15790,s)*smooth(16085,15991,s)
-    const rise=smooth(.27,2.16,d)*1.34+smooth(1.72,5.6,d)*1.53
-    return -.047+natural+cutting*rise*smooth(21,8,d)
+    // Above the cottage the road climbs through two grassy cuts.
+    // The right bank falls away where the footway begins.
+    const climb=x<0?smooth(15967,15981,s)*smooth(16357,16336,s):
+      smooth(15950,15985,s)*smooth(16452,16418,s)
+    if(climb){
+      const path=x>0?smooth(16218,16248,s):0
+      const face=x<0?.73+.17*Math.cos(.061*s):
+        mix(2.18-.83*smooth(16010,16051,s)*smooth(16189,16107,s),.66,path)
+      const dip=x>0?smooth(16104,16126,s)*smooth(16159,16134,s):smooth(16146,16158,s)*smooth(16182,16166,s)
+      const bank=(face+rough+.19*Math.sin(s*.113))*(1-.32*dip)*smooth(.18+path,x<0?1.42:2.74,d)
+      height=mix(height,bank*smooth(24,7,d)+natural*smooth(2.47,5.61,d),climb)
+    }
+    return height-.047
   }
   if(x>0&&s>27918&&s<28051){
     // The garden gives way to a grass spectator bank across the lane.

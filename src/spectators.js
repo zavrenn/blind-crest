@@ -917,6 +917,26 @@ export function audience(section,batch,from,to,heights){
       group(section,batch,{s:start,side:-1,n,places,area})
     }
   }
+  if(from<=16162&&to>16162){
+    // The small marshal platform stands above the pull-in on the climb.
+    const s=16162,x=-width(s)-4.49,a=heading(s)
+    const level=point(s,x,1.46)[1]
+    const p=(u,h,d=0)=>{
+      const q=point(s+u,x+d)
+      q[1]=level+h
+      return q
+    }
+    const wood=color(0x6c5b46),rim=color(0xa6a19b)
+    for(const u of [-1.39,1.39])for(const d of [-.78,.78])
+      batch.trim.box(p(u,-1.65,d),.175,1.61,.171,a,wood)
+    batch.trim.box(p(0,-.203),1.95,.203,3.14,a,rim,wood)
+    const places=[-.42,.47].map(t=>({s:s+t,x:x+.28,pos:p(t,0,.28),marshal:true}))
+    group(section,batch,{s,side:-1,n:2,area:'marshals',places})
+    batch.trim.box(p(-1.24,0,-.38),.068,1.89,.068,a,wood)
+    batch.trim.box(p(-1.302,.636,-.38),.814,1.21,.057,a,color(0xad3824))
+    for(const h of [.748,.85,1.37])
+      batch.trim.box(p(-1.342,h,-.38),.68,.057,.032,a,rim)
+  }
   for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){
     if(s<from||s>=to)continue
     const deck=viewingDeck(batch.trim,heights,s,n)

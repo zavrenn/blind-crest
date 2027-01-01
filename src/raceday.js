@@ -886,9 +886,11 @@ export function stockFence(trim,from,to,heights){
   for(const side of [-1,1]){
     const walls=boundaries(side).filter(([a,b])=>a<to+6&&b>from-6)
     function post(s){
-      if(!mountain(s)||s>49640&&s<49854)return
       let x
-      if(s>=49854&&s<54825||side<0&&s>41895&&s<42827){
+      if(side>0&&(s>=15973&&s<16031||s>16139&&s<16422)){
+        x=width(s)+3.21+.27*Math.sin(.11*s)
+      }else if(!mountain(s)||s>49640&&s<49854)return
+      else if(s>=49854&&s<54825||side<0&&s>41895&&s<42827){
         x=fenceLine(s,side)
         if(x===undefined)return
       }else{
@@ -962,6 +964,7 @@ export function raceFurniture(section,batch,from,to,heights){
   for(const [s,n] of [[2865,21],[2878,22],[2892,20],[2904,17]]){
     if(from<=s&&s<to)braddanStand(section,batch,heights,s,n)
   }
+  if(from<16422&&to>15973)stockFence(batch.trim,from,to,heights)
   if(mountain(from)||mountain(to)){
     mountainFeatures(section,batch,from,to,heights)
     for(const line of fieldWalls)stoneField(batch,heights,line,from,to)

@@ -487,6 +487,22 @@ function chapelGate({trim,parget}){
   for(let s=left+.32;s<right-.22;s+=.128)trim.line(at(s,.22),at(s,1.11),.015,iron,.016,4)
 }
 
+function sarahBoard({trim,sign}){
+  const s=15829,x=-wallEdge(s,-1)-.76,a=heading(s)
+  const p=(d,h,r=.059)=>point(s-r,x+d,h)
+  trim.line(p(0,-.3,0),p(0,3.46,0),.053,zinc)
+  trim.box(p(0,1.03,0),.84,2.54,.082,a,iron)
+  sign.quad(p(-.41,2.43),p(.41,2.43),p(.41,3.07),p(-.41,3.07),white,
+    111/2048,76/2048,801/2048,175/2048)
+  trim.quad(p(-.41,1.21),p(.41,1.21),p(.41,2.43),p(-.41,2.43),color(0xdd4128))
+  for(const u of [-.183,.183])trim.box(p(u,3.12),.318,.43,.032,a,grey)
+  const edge=(t,d)=>p(-.183+.51*t**3+d,1.21+1.22*t,.073)
+  for(let i=0;i<10;i++){
+    const t=i*.1
+    trim.quad(edge(t,-.072),edge(t,.072),edge(t+.1,.072),edge(t+.1,-.072),white)
+  }
+}
+
 function approachBoard({trim,sign},s,side){
   const a=heading(s),x=side*(width(s)+.98)
   const p=(d,h)=>point(s-.055,x+d,h)
@@ -820,6 +836,7 @@ export function landmarks(batch,from,to){
     }
     batch.trim.line(post(15898,.417),post(15902.6,1.472),.051,wood,.051,4)
   }
+  if(here(15829))sarahBoard(batch)
   if(here(16370))chapelGate(batch)
   if(to>16204&&from<16412)overhead(batch,from,to,16204,16412,1,[16321])
   if(to>17195&&from<18295)overhead(batch,from,to,17195,18295,1,[17351,17585,17897])

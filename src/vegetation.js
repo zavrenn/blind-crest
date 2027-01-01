@@ -105,7 +105,8 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
   const n=Math.ceil((hi-lo)/.33)
   const ridge=new Float32Array((n+1)*3)
   const tint=color(0x889c55),shadow=color(0x384624)
-  const leaf=color(wild?0xb5cf74:0xb2cf85)
+  const glen=side>0&&lo>=15709&&hi<=15967
+  const leaf=color(glen?0x95aa81:wild?0xb5cf74:0xb2cf85)
   let last
   for(let j=0;j<=n;j++){
     const s=lo+(hi-lo)*j/n,h=top(s)
@@ -129,6 +130,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     const size=.55+rand()*.41
     const flush=.5+.29*Math.sin(s*.67+side)+.21*Math.sin(s*.18)
     const shade=leaf.clone().lerp(color(0xe6d289),flush*(bank?.23:.67)).multiplyScalar((bank?1.17:.76)+.51*rand()+.27*flush)
+    if(glen)shade.lerp(color(0x667b64),.62)
     const a=heading(s)-side*Math.PI/2
     for(let y=base;y<h-.37;y+=.51){
       // Stagger the shoots across the face, with longer new growth
@@ -136,6 +138,15 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
       const shoot=variation*Math.sin(5.16*s+11.3*y)
       spray(leaves,pt(s+.13*shoot,d-.13+.088*shoot,y+.163*shoot),size*1.24,
         Math.min(size,h-y+.04),a+rand()-.5,.12+.093*shoot,shade,.51,rand()*4|0,rand)
+    }
+    if(glen&&s>15816&&s<15876&&Math.sin(s*.391)+.39*Math.sin(s*1.14)>.18){
+      const bud=rng(Math.round(s*1007)),pink=color(0xbd65f4).multiplyScalar(2.53)
+      pink.b*=2.37
+      for(let i=0;i<9;i++){
+        const y=h-.84+.89*bud()
+        spray(leaves,pt(s+.38*bud(),d-.23,y),.16+.17*bud(),.18+.2*bud(),
+          a+bud()-.5,.06,pink,.43,bud()*4|0,bud)
+      }
     }
     if(side<0&&(s>23828&&s<23877||s>26036&&s<26049)&&Math.sin(s*1.23)+.57*Math.sin(s*.74)>.12){
       const petals=color(Math.cos(s*.53)>.5?0xffca5b:Math.sin(s*1.47)>.2?0xfe7398:0xd74854).multiplyScalar(2.5)
@@ -535,6 +546,52 @@ export function planting(section,from,to,heights){
       for(let s=Math.max(15596,from);s<Math.min(to,15607.6);s+=.54){
         clump(leaves,field(s,1.92,-.28),2.16,4.53+seed()*2.44,dark,8)
         clump(leaves,field(s,2.46,2.82),2.62,4.67+seed()*2.59,green,7)
+      }
+    }
+    // Ivy-covered trunks line the cutting above Sarah's Cottage.
+    // The surviving high crowns knit together over the second bend.
+    if(from<16344&&to>15966){
+      const grow=rng(75029+side)
+      const row=(start,end,spacing,live)=>{
+        for(let s=start;s<end;s+=spacing*(.63+.74*grow())){
+          const d=2.11+2.62*grow(),scale=1.28+.51*grow()
+          const bare=grow()>live,variant=bare?9+(grow()*3|0):grow()*12|0
+          const shape=scale*(.71+.27*grow())
+          if(s>=from&&s<to&&clear(s,d,1.56))
+            trees.push({variant,position:field(s,d,-.52),shape,scale,angle:s,ivy:true,bare})
+        }
+      }
+      if(side<0){
+        row(15974,16049,5.41,.19)
+        row(16049,16119,4.93,.72)
+        row(16122,16148,16.86,.67)
+        row(16177,16202,16.3,.67)
+        for(const s of [16161,16171])if(s>=from&&s<to)
+          trees.push({variant:s===16161?3:7,position:field(s,10.4,-.57),shape:1.33,scale:1.34,angle:s})
+        row(16229,16242,9.51,.33)
+        row(16286,16330,20,.44)
+      }else{
+        row(16021,16056,4.42,.17)
+        row(16057,16127,5.21,.57)
+        row(16147,16184,7.41,.19)
+        row(16197,16237,13.9,.14)
+      }
+    }
+    if(from<16434&&to>15965){
+      const tuft=rng(from*3+side),shade=color(0x819c6d)
+      for(let s=Math.max(from,15965);s<Math.min(to,side<0?16357:16434);s+=.21+.24*tuft()){
+        const d=(paved(s,side)?1.38:.514)+1.22*tuft()**2
+        if(!clear(s,d,.48))continue
+        const slope=bank(s,d),h=.25+.099*Math.sin(s*.4)+tuft()*.296
+        clump(grass,field(s,d,-.095),.62,h,shade,6,slope,.18)
+        const lip=d+.604+tuft()*.558
+        if(clear(s,lip,.52))clump(grass,field(s,lip,-.091),.89,h*1.22,shade,6,bank(s,lip),.18)
+        const thicket=side<0?s>16032&&s<16124:s<16182||s>16237
+        if(thicket&&Math.sin(s*.217+side)+.63*Math.cos(.57*s)>-.18){
+          const offset=1.97+tuft()*1.56
+          if(clear(s,offset,.72))
+            clump(leaves,field(s,offset,-.24),2.08,1.13+tuft()*1.44,shade,6)
+        }
       }
     }
     if(side<0&&from<16404&&to>16322){
@@ -1015,7 +1072,7 @@ export function planting(section,from,to,heights){
           if(growth>.81)clump(grass,field(s,.345,-.054),.44,.22*growth,tint,4)
           continue
         }
-        if(side<0&&(s>15640&&s<15736||s>=15905&&s<15931||s>=16360&&s<16396))continue
+        if(s>15781&&s<16357||side<0&&(s>15640&&s<15736||s>=15905&&s<15931||s>=16360&&s<16396))continue
         if(!town&&!(side>0&&s>=33250&&s<33289)&&!(side<0&&(s>2833&&s<2863||s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
@@ -1043,7 +1100,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d,mountain(s)?1.6:.5))continue
-      if(side<0&&(s>15895&&s<15942&&d<21||s>=16358&&s<16399&&d<14.5))continue
+      if(side<0&&(s>16159&&s<16166&&d<7||s>15895&&s<15942&&d<21||s>=16358&&s<16399&&d<14.5))continue
       if(side>0&&s>=33250&&s<33273&&d<3.9)continue
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
@@ -1057,8 +1114,9 @@ export function planting(section,from,to,heights){
       const root=field(s,d,-.14),slope=bank(s,d)
       const upland=mountain(s),wind=upland?exposure(root,slope):0
       if(upland)tint.lerp(green,.61).multiplyScalar(1.17)
+      else if(s>15781&&s<16357)tint.lerp(color(0x749159),.75)
       const growth=upland?.69-.33*wind:pasture?.39:1
-      clump(grass,root,.84+rand()*.78,(.53+.48*rand())*growth,tint,4,slope,upland?.42-.39*wind:1)
+      clump(grass,root,.84+rand()*.78,(.53+.48*rand())*growth,tint,4,slope,upland?.42-.39*wind:s>15781&&s<16357?.21:1)
       if(upland){
         const offset=4.1+rand()*Math.min(34,reach-4.1)
         if(reach<5||!clear(s,offset,1.2)||s>49658&&s<49858&&offset<19)continue
