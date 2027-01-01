@@ -420,6 +420,7 @@ function asphalt(maps,junction) {
         paint=mark.r*mix(.78,1.,smoothstep(.32,.67,wash+.16*chip));
         base*=mix(vec3(1.),vec3(1.23,.84,.77),mark.g*.75);
       }
+      if(y>=2609.&&y<2989.)paint=braddanPaint(p)*mix(.78,1.,smoothstep(.32,.67,wash+.16*chip));
       float finishStep=1.-smoothstep(.651,.663,abs(toLine)+erosion);
       float timing=1.-smoothstep(.089,.103,abs(toLine)+.61*erosion);
       vec2 tile=vec2(x+.25,toLine-.161*sign(toLine))+.004*vec2(chip-.5,wave-.5);
