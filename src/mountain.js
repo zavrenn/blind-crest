@@ -166,6 +166,7 @@ function racingKerb(trim,from,to,start,end,side){
 export function mountainFeatures(section,batch,from,to,heights){
   const bridge=49849.8
   if(from<49746&&to>49667)racingKerb(batch.trim,from,to,49667,49746,-1)
+  if(from<51008&&to>50851)racingKerb(batch.trim,from,to,50851,51008,-1)
   if(from<=49681.5&&49681.5<to)warning(batch,heights)
   if(from<=49753.66&&49753.66<to)railway(section,batch,heights)
   if(from<=bridge&&bridge<to)footbridge(section,batch,heights,bridge)

@@ -701,6 +701,35 @@ export function raceDay(){
   return {time,flag:cloth,flagDepth:depth,print}
 }
 
+// Projected field edges in course metres. The posts on Hailwood’s
+// Rise and below Brandywell follow the crest of the cutting.
+const sheepFences=[
+  [[49864,-13.2],[49915,-14.8],[49996,-12],[50140,-8.2],[50225,-6.7],
+    [50394,-7.3],[50544,-7],[50638,-8.1]],
+  [[50699,-13.6],[50751,-15.4],[50782,-15],[50861,-13.2],[50915,-12.4],
+    [50992,-8.2],[51108,-6.9],[51344,-7.4],[51516,-7.7],[51724,-8.4]],
+  [[51737,-8],[51896,-10.2],[52076,-8.4],[52191,-8.6],[52237,-13.8],[52278,-24]],
+  [[49864,18.7],[49906,22.3],[49949,24.6],[50074,20.3],[50267,17],[50317,16.2],
+    [50412,16.4],[50576,12.2],[50761,10.8],[50793,7.9],[50894,19.1]],
+  [[50914,23.4],[51020,15.2],[51087,7.2],[51147,13.7],[51326,12.4],[51416,12.2],
+    [51557,13.3],[51653,14],[51684,18.4],[51770,23.9],[51877,22.8],
+    [51983,12.9],[52146,16.7],[52264,21.4],[52321,19.9]],
+  [[52329,19.9],[52403,28],[52451,18.3],[52525,18],[52604,16.7],[52766,16.3],
+    [52860,13.3],[52988,14],[53171,13],[53241,12.8],[53374,14.3],[53449,13.2],
+    [53536,14.3],[53610,23.4],[53693,22.4],[53749,20.9],[53770,23.4],
+    [53902,17.3],[53968,12],[54071,12.3],[54259,10.1],[54344,17.5]]
+]
+
+function fenceLine(s,side){
+  for(const line of sheepFences){
+    if(s<line[0][0]||s>line.at(-1)[0]||side*line[0][1]<0)continue
+    let i=1
+    while(line[i][0]<s)i++
+    const [a,x]=line[i-1],[b,y]=line[i]
+    return x+(s-a)/(b-a)*(y-x)
+  }
+}
+
 // Weathered stock fences on the open moor. Anchor each span to the
 // same two posts even across a streaming boundary. Leave side roads,
 // buildings and existing dry stone enclosures clear.
@@ -710,13 +739,20 @@ export function stockFence(trim,from,to,heights){
   for(const side of [-1,1]){
     const walls=boundaries(side).filter(([a,b])=>a<to+6&&b>from-6)
     function post(s){
-      if(!mountain(s)||s>49640&&s<49854||Math.sin(s*.009+side*1.7)+.57*Math.cos(.022*s)<.14)return
-      const d=4.87+1.34*Math.cos(.043*s+side)+.68*Math.sin(.087*s)
-      const x=side*(width(s)+d)
+      if(!mountain(s)||s>49640&&s<49854)return
+      let x
+      if(s>=49854&&s<54360){
+        x=fenceLine(s,side)
+        if(x===undefined)return
+      }else{
+        if(Math.sin(s*.009+side*1.7)+.57*Math.cos(.022*s)<.14)return
+        x=side*(width(s)+4.87+1.34*Math.cos(.043*s+side)+.68*Math.sin(.087*s))
+      }
+      const d=Math.abs(x)-width(s)
       if(bankReach(s,side)<Math.abs(x)+1||junctionClearance(s,side,d)<4||
         walls.some(([a,b])=>s>a-2&&s<b+2)||
         local.some(([u,y,w,h])=>Math.abs(u-s)<w/2+4&&Math.abs(y-x)<h/2+4))return
-      const p=landPoint(heights,s,x)
+      const p=bankPoint(heights,s,x)
       return h=>[p[0]+h*.051*Math.sin(s),p[1]+h,p[2]+h*.043*Math.cos(s*.377)]
     }
     const pitch=3.2
@@ -739,6 +775,28 @@ export function stockFence(trim,from,to,heights){
   }
 }
 
+// The rows close up in the turns. Distances are from the Grandstand,
+// with black and white posts on both sides through the lefts and the
+// downhill side only on the exposed straights.
+const markerRuns=[
+  [49856,49960,-1,11],[49856,50596,1,12],
+  [50602,50847,1,10],[50852,50991,1,8],
+  [50809,51008,-1,8],[51001,52244,1,12],
+  [51583,51783,-1,10],[51897,51939,-1,10],
+  [52188,52322,-1,11],[52250,52391,1,8],[52397,52556,1,12]
+]
+
+function *markers(from,to,side){
+  for(const [start,end,bank,pitch] of markerRuns){
+    if(side!==bank||from>end||to<=start)continue
+    const first=start+pitch*Math.max(0,Math.ceil((from-start)/pitch))
+    for(let s=first;s<=end&&s<to;s+=pitch)yield [s,true]
+  }
+  for(let s=Math.ceil(from/16)*16;s<to;s+=16){
+    if(s<49854||s>=52560)yield [s,false]
+  }
+}
+
 // Mark the downhill edge of open moor and the outside of sharper bends.
 // Sample well beyond the drainage channel to read the hillside, and use
 // course distance for the spacing so adjacent sections share one rhythm.
@@ -746,15 +804,17 @@ export function guidePosts(trim,from,to,heights){
   const rubber=color(0x24272a),white=color(0xdeddd6),lens=color(0xb9c3ca)
   for(const side of [-1,1]){
     const walls=boundaries(side).filter(([a,b])=>a<to+3&&b>from-3)
-    for(let s=Math.ceil(from/16)*16;s<to;s+=16){
-      const d=1.23+.06*Math.sin(s)
+    for(const [s,mapped] of markers(from,to,side)){
+      const d=mapped?1.15+.042*Math.sin(s):1.23+.06*Math.sin(s)
       if(!mountain(s)||s>49660&&s<49776||paved(s,side)||junctionClearance(s,side,d)<4||
         walls.some(([a,b])=>s>a-3&&s<b+3))continue
       const w=width(s),x=side*(w+d)
-      const [east,y,south]=landPoint(heights,s,x)
-      const drop=y-landPoint(heights,s,side*(w+20))[1]
-      const bend=side*(heading(s+40)-heading(s-40))
-      if(drop<1&&bend>-.21)continue
+      const [east,y,south]=bankPoint(heights,s,x)
+      if(!mapped){
+        const drop=y-landPoint(heights,s,side*(w+20))[1]
+        const bend=side*(heading(s+40)-heading(s-40))
+        if(drop<1&&bend>-.21)continue
+      }
       const a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
       const p=(u,h,z=0)=>[east+cs*u-sn*z,y+h,south+sn*u+cs*z]
       const top=1.09+.032*Math.cos(s*.71)

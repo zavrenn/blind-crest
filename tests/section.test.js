@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
+import {point,width,boundaries,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -54,6 +54,13 @@ test('mountain guide posts follow the drop and keep their spacing across a secti
   assert.deepEqual(run,[...markers(44480,44560),...markers(44560,44640)])
   assert.ok(markers(47840,47920).some(s=>s<0))
   assert.deepEqual(markers(43040,43120),[])
+
+  const windy=markers(52240,52420)
+  const outside=windy.filter(s=>s<0),inside=windy.filter(s=>s>0)
+  assert.ok(outside.length>=5&&inside.length>=16)
+  assert.ok(inside.every((s,i)=>!i||s-inside[i-1]>=8&&s-inside[i-1]<=13))
+  for(const side of [-1,1])assert.ok(!boundaries(side).some(([a,b])=>b>52110&&a<52420))
+  assert.ok(width(52327)>width(52200)+.7&&width(52327)>width(52450)+.7)
 })
 
 test('unseen scenery shaders compile with the streamed vertex layout and stay outside the course',()=>{

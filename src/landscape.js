@@ -339,11 +339,13 @@ function asphalt(maps,junction) {
       float period=mix(6.,9.,openRoad);
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
-      // Long hazard markings link the blind bends through Greeba and Glen Helen.
-      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<34412.)end=period/3.;
+      // Longer hazard markings link blind bends and mark the approaches to junctions.
+      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<34412.||
+        y>50572.&&y<51036.||y>52164.&&y<52496.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
-      float stripe=1.-smoothstep(.067-dx,.074+dx,edge+erosion);
+      float edgeWidth=y>=41400.&&y<55300.?.05:.07;
+      float stripe=1.-smoothstep(edgeWidth-.003-dx,edgeWidth+.004+dx,edge+erosion);
       float edgeDash=1.-smoothstep(.614,.66,abs(mod(y+.81,2.25)-1.125)+.115*wave);
       float shoulderPaint=mix(.914,edgeDash,smoothstep(838.,865.,y)*(1.-smoothstep(924.,964.,y))*step(0.,x));
       shoulderPaint*=.66+.39*smoothstep(.134,.791,wash+.306*chip+.237*variation);
@@ -361,13 +363,26 @@ function asphalt(maps,junction) {
       if(x>0.&&(y>26072.&&y<26212.||y>26497.&&y<26565.||y>29908.&&y<30002.||y>30336.&&y<30548.||y>31052.&&y<31233.||y>31338.&&y<31404.||y>31542.&&y<31637.||y>31686.&&y<31725.||y>31778.&&y<31808.))whiteEdge=1.;
       if(y>=32951.&&y<34412.)whiteEdge=x>0.&&(y<33234.||y>33377.&&y<33448.||y>34141.&&y<34183.||y>34202.&&y<34232.||y>34285.&&y<34337.)?1.:0.;
       if(x>0.&&y>=27640.&&y<=27714.)whiteEdge=1.;
-      if(y>49799.1&&y<49811.4&&x>0.)whiteEdge=0.;
+      if(x>0.&&(y>49799.1&&y<49811.4||y>50906.8&&y<50916.4))whiteEdge=0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
       // Double white lines over the crests at Crosby and Cronk-y-Voddy.
       if(y>=7880.&&y<8350.||y>=17542.&&y<17882.){
         float pair=abs(lane-.146)+erosion;
         paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
+      }
+      // Windy Corner opens into two separate lanes around a painted
+      // median. The diagonal bars meet broken lines at either side.
+      if(y>=52249.&&y<52412.){
+        float taper=smoothstep(52249.,52278.,y)*(1.-smoothstep(52377.,52412.,y));
+        float halfGap=.872*taper;
+        float rim=1.-smoothstep(.045-dx,.057+dx,abs(lane-halfGap)+erosion);
+        float skew=y+1.58*x;
+        float aa=min(.33,.54*fwidth(skew));
+        float diagonal=abs(mod(skew-52249.,3.51)-1.755);
+        float hatching=(1.-smoothstep(.117-aa,.146+aa,diagonal+erosion))
+          *(1.-smoothstep(halfGap-.05-dx,halfGap+dx,lane));
+        paint=max(max(rim*dash,hatching),stripe*shoulderPaint);
       }
       // Flush rail heads at the Bungalow. The stop bars and solid
       // centre lines survive on both sides of the diagonal cut.
