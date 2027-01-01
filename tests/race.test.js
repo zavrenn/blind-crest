@@ -226,6 +226,24 @@ test('the fork and shock cross a service repair in wheelbase order',()=>{
   assert.ok(Math.abs(rear-front-1.412)<STEP*p.v)
 })
 
+test('hard braking compresses the fork while the tail rises, then releases the front progressively',()=>{
+  const r=newRace(),p=r.player
+  const ends=()=>{
+    const {rise,dive}=ridingPose(r)
+    const pitch=.706*Math.sin(dive+p.rock)
+    return [rise+pitch,rise-pitch]
+  }
+  for(let j=0;j<330;j++)step(r,{gas:0,brake:1,steer:0})
+  const [fork,tail]=ends()
+  assert.ok(fork<-.062&&fork>-.088)
+  assert.ok(tail>.018&&tail<.04)
+  step(r,open)
+  assert.ok(Math.abs(ends()[0]-fork)<.003)
+  for(let j=0;j<90;j++)step(r,open)
+  assert.ok(ends()[0]>0)
+  assert.ok(!r.result)
+})
+
 test('free wheels cannot transmit road ripples or brake load through the arms',()=>{
   const r=newRace(),p=r.player
   while(!r.result&&p.flight<.17)step(r,open)
@@ -234,6 +252,7 @@ test('free wheels cannot transmit road ripples or brake load through the arms',(
     step(r,{gas:0,brake:1,steer:0})
     assert.ok(p.air>0)
     assert.ok(p.frontStep===0&&p.rearStep===0)
+    assert.ok(Math.abs(p.plunge)<.001)
     assert.ok(Math.abs(p.surge)<.003&&p.posture<.01)
   }
 })

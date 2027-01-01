@@ -2,7 +2,7 @@ import * as T from 'three'
 import {bodywork} from './fairing.js'
 import {canvasMap, TAU, grid} from './geometry.js'
 import {rng, bank, camber, surfaceY} from './track.js'
-import {profile,rearProfile,support,tyreDrop,tyreRelief} from './tyres.js'
+import {forkAngle,profile,rearProfile,support,tyreDrop,tyreRelief} from './tyres.js'
 import {SAG} from './race.js'
 import {mesh, group, finish, bar, tube, box, ring, loft, weld, fixToParent, shutter} from './model.js'
 
@@ -322,7 +322,6 @@ function floatingDisc(sweep,rear){
   }
   return material
 }
-const forkAngle=.37
 function stoppingGear(frame,ax,m,i){
   const fork=group(ax,[i*.103,.318,-.706])
   const upper=group(frame,[i*.103,.318,-.706])

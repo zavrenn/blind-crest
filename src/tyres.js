@@ -2,7 +2,7 @@ import {SplineCurve,Vector2} from 'three'
 import {kerbProfile,pavingTop,wheelRelief} from './verge.js'
 import {bank,width,station,roadRelief,clamp,damp,smooth} from './track.js'
 
-export const halfBase=.706
+export const halfBase=.706, forkAngle=.37
 
 // Round the shoulder of the force curve, reaching the limit with zero slope.
 export function tyreForce(request,limit){
@@ -55,7 +55,7 @@ export function tyreForces(b,request,lateral,dt){
   b.frontCorner=Math.sqrt(Math.max(0,f*f-fx*fx))
   b.rearCorner=Math.sqrt(Math.max(0,r*r-rx*rx))
   b.cornerGrip=b.frontCorner+b.rearCorner
-  return {force:fx+rx,grip:frontGrip+rearGrip,front:fx/Math.max(.1,f),rear:rx/Math.max(.1,r),excess:drive-rx}
+  return {force:fx+rx,frontBrake:-fx,grip:frontGrip+rearGrip,front:fx/Math.max(.1,f),rear:rx/Math.max(.1,r),excess:drive-rx}
 }
 
 // A sliding tyre loses both camber thrust and cornering stiffness.

@@ -4,7 +4,7 @@ import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, 
   urban, mountain, guidePost, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {vergeLoss} from './verge.js'
 import {disturb,wakeState} from './wake.js'
-import {corneringForce,halfBase,kerbReach,tyreRelief,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
+import {corneringForce,forkAngle,halfBase,kerbReach,tyreRelief,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
 import {fullCourse} from './events.js'
 
 export const STEP = 1/180
@@ -12,6 +12,9 @@ const G = 9.81
 const maxLean=Math.atan(17.8/G)
 // Suspension extension from laden ride height, in metres.
 export const SAG = .035
+// Project the contact force along the raked fork, then the spring
+// displacement back onto the chassis vertical (260 kg, two 10 N/mm legs).
+const forkCompliance=260*Math.sin(forkAngle)*Math.cos(forkAngle)/20000
 // Upright road speeds in m/s at 14,000 rpm, with the spacing of
 // a crossplane superbike gearbox and a long final drive.
 const vmax = [0, 44.2, 52.8, 62.4, 72.8, 83.3, TOP_SPEED]
@@ -22,7 +25,7 @@ function bike(s, x,v=62) {
   const thrust=v?521/v:0, dive=thrust*.0043
   return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
-    heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, sprungLoad:1, sideLoad:0, accel:0, brake:0, gas:1,
+    heave:0, heaveV:0, dive, diveV:0, plunge:0, plungeV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, sprungLoad:1, sideLoad:0, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, settled:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontSlide:0, rearSlide:0, frontCorner:0, rearCorner:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
@@ -273,7 +276,10 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   // At walking pace the brakes can also hold against a downhill grade.
   const gravity=G*(contact?grade(b.s,b.x):b.vy/Math.max(1,b.v))
   const braking=Math.max(0,b.v/dt-drag-gravity-resistance)
-  const {force,grip,front,rear,excess}=tyreForces(b,Math.max(-braking,request),lateral,dt)
+  const {force,frontBrake,grip,front,rear,excess}=tyreForces(b,Math.max(-braking,request),lateral,dt)
+  // The front brake compresses the fork in addition to the load
+  // transferred from the rear. Engine braking only transfers load.
+  spring(b,'plunge',frontBrake*forkCompliance,3.55,b.plungeV<0?.86:.72,dt)
   b.thrust=force-resistance
   b.accel = Math.max(-b.v/dt,b.thrust-drag-gravity)
   const previousSpeed=b.v
@@ -325,7 +331,8 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
 const crown=.082,arm=.57-crown
 // The rear tyre has a broader crown. The two tread profiles lift
 // the axles about 28 mm either side of the mean rise at 60 degrees.
-const frameDive=(b,angle)=>b.dive-.028*(1/Math.cos(angle)-1)/halfBase
+const frameDive=(b,angle)=>b.dive-(.028*(1/Math.cos(angle)-1)+.5*b.plunge)/halfBase
+const frameHeave=b=>b.heave-.5*b.plunge
 // The rider carries about a quarter of the weight, with more travel
 // at the shoulders than at the saddle.
 const massShift=(hips,shoulders)=>.035*hips+.03*shoulders
@@ -339,7 +346,10 @@ function chassisLean(b,hips=b.hips,shoulders=b.shoulders,slope=roadTilt(b)){
 // same balance to find the load angle the rider can ask for. Compression
 // uses up clearance, hanging off buys more turn for the same bike angle.
 function clearPegs(b,target){
-  const side=Math.sign(target),limit=1.014+Math.min(0,b.heave)
+  // Under braking the leading edge of the belly pan just behind
+  // the front wheel can run out of room before the footrest.
+  const nose=b.heave+.35*b.dive-.75*b.plunge
+  const side=Math.sign(target),limit=1.014+Math.min(0,b.heave,1.55*nose)
   const s=Math.sin(limit),c=Math.cos(limit)
   const shift=side*massShift(b.hips,b.shoulders)
   const load=Math.atan2(arm*s+shift*c,arm*c-shift*s+crown)
@@ -416,7 +426,9 @@ function steer(b,input,dt,direct=false){
 // before the tyres break traction. The effect fades as they unload.
 export function slip(b) {
   const lateral=Math.tan(b.lean)
-  return b.yaw+lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.load)
+  // Use the load on the chassis. Unloading one tyre at full extension
+  // must not instantly rotate both contact patches across a kerb.
+  return b.yaw+lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.sprungLoad)
 }
 
 // At high shaft speeds the damper valves open. Sharp edges move the
@@ -428,9 +440,8 @@ function damper(speed){
 
 // The elastomer at the end of the stroke stiffens near full
 // compression. Any remaining wheel movement lifts the sprung frame.
-function bumpStop(compression){
-  const rubber=.012
-  const squeeze=Math.max(0,compression-(.075-rubber))
+function bumpStop(compression,limit,rubber){
+  const squeeze=Math.max(0,compression-(limit-rubber))
   return squeeze*squeeze/(rubber+squeeze)
 }
 
@@ -447,7 +458,7 @@ function roadInput(b,tilt,dt){
   b.frontEdge=f?f*vergeLoss(ahead,b.x+dx,frontEdge):0
   b.rearEdge=r?r*vergeLoss(behind,b.x-dx,rearEdge):0
   const edge=Math.max(frontEdge,rearEdge)>-kerbReach
-  const angle=edge?chassisLean(b)+roadTilt(b):0
+  const angle=chassisLean(b)+roadTilt(b)
   const yaw=edge?dx/halfBase+slip(b):0
   const offset=halfBase*yaw
   const fStep=edge?tyreRelief(ahead,b.x+offset,angle,false,null,yaw):roadRelief(ahead,b.x+dx)
@@ -466,15 +477,15 @@ function roadInput(b,tilt,dt){
   spring(b,'rock',(front-rear)/(2*halfBase),3.72,.18,dt)
   // Measure suspension stroke along the chassis. At the bump stop,
   // a step under one tyre raises and pitches just that end of the bike.
+  const up=Math.cos(angle)
+  const height=b.heave+b.ripple+b.wheelLift/up
+  const bias=halfBase*(Math.sin(b.pitch-tilt)/up+Math.sin(b.dive+b.rock))
+  const fork=fStep/up-height-bias+b.plunge,swing=rStep/up-height+bias
+  const nose=bumpStop(fork,.078,.006),tail=bumpStop(swing,.07,.012)
+  b.ripple+=.5*(nose+tail)
+  b.rock+=(nose-tail)/(2*halfBase)
+  // Unload each tyre separately over the last few mm of extension.
   if(edge){
-    const up=Math.cos(angle)
-    const height=b.heave+b.ripple+b.wheelLift/up
-    const bias=halfBase*(Math.sin(b.pitch-tilt)/up+Math.sin(b.dive+b.rock))
-    const fork=fStep/up-height-bias,swing=rStep/up-height+bias
-    const nose=bumpStop(fork),tail=bumpStop(swing)
-    b.ripple+=.5*(nose+tail)
-    b.rock+=(nose-tail)/(2*halfBase)
-    // Unload each tyre separately over the last few mm of extension.
     const rearLoad=(b.load-b.frontLoad)*smooth(.008,0,-up*(swing+SAG))
     b.frontLoad*=smooth(.008,0,-up*(fork+SAG))
     b.load=b.frontLoad+rearLoad
@@ -1152,7 +1163,7 @@ export function ridingPose(race) {
   const slope=roadTilt(b)
   const roll=chassisLean(b,b.hips,b.shoulders,slope)
   const angle=roll+slope
-  const rise=b.heave+b.ripple+crown*(1/Math.cos(angle)-1)
+  const rise=frameHeave(b)+b.ripple+crown*(1/Math.cos(angle)-1)
   // At full throttle keep the head in the bubble through shallow kinks.
   // Let the shoulders come across as drive eases or the bank steepens.
   const sheltered=tuck*(.76+.24*b.tuck)
@@ -1202,7 +1213,7 @@ function helmet(r,dt){
   const hill=clear*.185*(grade(s+v*46,b.x)-slope)
   // The neck resists a sudden change of pitch while the fork dives or
   // rebounds. The eyes follow a sustained change in gradient normally.
-  const steady=clamp(.022*b.pitchV+.012*b.diveV,-.014,.014)
+  const steady=clamp(.022*b.pitchV+.012*(b.diveV-.5*b.plungeV/halfBase),-.014,.014)
   // At speed, look down the road through the bubble. Keep the closer
   // sightline for the launch and tight, low-speed turns.
   const pitch=.57*b.pitch+.43*slope-.246+.113*smooth(6,43,b.v)+chin+hill+.16*dive-steady
@@ -1508,7 +1519,7 @@ export function ridingStyle(b,race){
   const slope=roadTilt(b)
   if(b===race.player){
     const lean=chassisLean(b,b.hips,b.shoulders,slope)
-    return {lean,dive:frameDive(b,lean+slope),check:race.look/.399}
+    return {lean,heave:frameHeave(b),dive:frameDive(b,lean+slope),check:race.look/.399}
   }
   const {lead,shift,hung}=posture[b.number]
   const entering=Math.sign(b.rollRate)*smooth(.19,.66,Math.abs(b.rollRate))
@@ -1516,7 +1527,7 @@ export function ridingStyle(b,race){
   const shoulders=clamp(hung*b.shoulders+.45*(hips-b.hips)+.32*lead*entering,-.91,.91)
   const gaze=b.gaze*(1+.77*lead)+.28*lead*b.gazeV
   const lean=chassisLean(b,hips,shoulders,slope)
-  return {hips,shoulders,gaze,lean,dive:frameDive(b,lean+slope)}
+  return {hips,shoulders,gaze,lean,heave:frameHeave(b),dive:frameDive(b,lean+slope)}
 }
 
 function riderResponse(b,race,dt){
