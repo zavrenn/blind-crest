@@ -17,7 +17,8 @@ function airFence({pads,trim},start,side,n,distance,heights,taper=0){
   for(let j=0;j<n;j++){
     const s=start+2.05*j
     let panel=j%4<2?red:alternate
-    if(start===32385)panel=color(0xc11c32)
+    if(start===54374)panel=j%2?cream:red
+    else if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
     else if(bank||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===32691||start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
@@ -709,7 +710,7 @@ export function raceDay(){
 // Rise and below Brandywell follow the crest of the cutting.
 const sheepFences=[
   [[52576,-19.3],[52578,-13.2],[52622,-15],[52817,-15.7],[52935,-13.5],[52966,-10]],
-  [[54366,10.29],[54422,10.4],[54477,8.6],[54527,9.3]],
+  [[54411,10.29],[54422,10.4],[54477,8.6],[54527,9.3]],
   [[49864,-13.2],[49915,-14.8],[49996,-12],[50140,-8.2],[50225,-6.7],
     [50394,-7.3],[50544,-7],[50638,-8.1]],
   [[50699,-13.6],[50751,-15.4],[50782,-15],[50861,-13.2],[50915,-12.4],
@@ -844,6 +845,24 @@ function fenceLine(s,side){
   }
 }
 
+// Two leaves between the ends of the drystone enclosures at Keppel.
+function fieldGate(trim,heights){
+  const timber=color(0x786b54),zinc=color(0x939895)
+  function foot(s){
+    const [x,y,z]=bankPoint(heights,s,-9.9-(s-54351)/30)
+    return h=>[x,y+h,z]
+  }
+  for(const s of [54351.23,54359.77]){
+    const post=foot(s)
+    trim.line(post(-.42),post(1.54),.112,timber,.112,5)
+    const dir=Math.sign(54355-s)
+    const a=foot(s+dir*.16),b=foot(54355.5-dir*.036)
+    for(const p of [a,b])trim.line(p(.12),p(1.26),.039,zinc,.039,6)
+    for(const h of [.14,.29,.47,.7,.95,1.24])trim.line(a(h),b(h),.023,zinc,.023,5)
+    trim.line(a(.16),b(1.23),.022,zinc,.022,5)
+  }
+}
+
 // Weathered stock fences on the open moor. Anchor each span to the
 // same two posts even across a streaming boundary. Leave side roads,
 // buildings and existing dry stone enclosures clear.
@@ -931,10 +950,21 @@ export function raceFurniture(section,batch,from,to,heights){
   if(mountain(from)||mountain(to)){
     mountainFeatures(section,batch,from,to,heights)
     for(const line of fieldWalls)stoneField(batch,heights,line,from,to)
+    if(from<=54355&&54355<to)fieldGate(batch.trim,heights)
     stockFence(batch.trim,from,to,heights)
     guidePosts(batch.trim,from,to)
     // Beyond the Windy Corner runoff the fence converges on the field wall.
     if(from<=52336&&52336<to)airFence(batch,52336,-1,33,15.04,heights,-.068)
+    if(from<=53864&&53864<to)displayCar(batch,heights,53864,-6.42,-1.41,0xe1e3de,1)
+    if(from<=54398&&54398<to){
+      // The access track climbs behind the closure to a parking area.
+      for(const [s,x,a,paint,type] of [
+        [54382,26.8,.31,0xdde1dc,'van'],[54378,26,-.41,0x445261,1],
+        [54397,27.84,.39,0xd3d1cf],[54404,31.43,-.04,0x1b1e24],
+        [54412,34.65,1.86,0xdb6d28,1],[54419,31.88,.39,0xeceeee,'van'],
+        [54423.6,32.41,-.47,0x3b434d]
+      ])displayCar(batch,heights,s,x,a,paint,type)
+    }
     if(from<=50911&&50911<to){
       // Park along Brandywell Road behind the B10 closure.
       for(const [s,x,a,paint,type] of [

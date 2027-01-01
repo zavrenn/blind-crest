@@ -107,6 +107,27 @@ test('mountain guide posts follow the drop and keep their spacing across a secti
   assert.ok(inside.every((s,i)=>!i||s-inside[i-1]>=8&&s-inside[i-1]<=13))
   for(const side of [-1,1])assert.ok(!boundaries(side).some(([a,b])=>b>52110&&a<52420))
   assert.ok(width(52327)>width(52200)+.7&&width(52327)>width(52450)+.7)
+
+  const keppel=markers(54320,54400)
+  assert.ok(keppel.filter(s=>s<0).length>=9)
+  assert.ok(keppel.every(s=>s<54370))
+})
+
+test('the Keppel Gate closure follows the chevron and spans the access track',()=>{
+  const [s]=mountainBoards.find(([s,,face])=>s>54300&&face==='chevron')
+  const [a,b,d]=vergeObstacles(1).find(([a,b])=>a<54387&&b>54387)
+  assert.ok(a>s&&b>54400&&junctionClearance(54387,1,12)<0)
+  const mesh=transfer(Math.floor(a/sectionLength)*sectionLength).meshes.find(m=>m.name==='pads')
+  const p=mesh.attributes.find(([k])=>k==='position')[1]
+  let min=Infinity,max=-Infinity,edge=Infinity
+  for(let i=0;i<p.length;i+=3){
+    const [u,x]=roadCoordinates(54387,p[i],p[i+2])
+    min=Math.min(min,u)
+    max=Math.max(max,u)
+    edge=Math.min(edge,x-width(u))
+  }
+  assert.ok(Math.abs(min-a)<.06&&Math.abs(max-b)<.06)
+  assert.ok(edge>.7&&Math.abs(edge-d)<.05)
 })
 
 test('unseen scenery shaders compile with the streamed vertex layout and stay outside the course',()=>{

@@ -176,7 +176,9 @@ export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3]
   [33463,33468,-1,8.79,true],[33520,33529,1,12.39,true],[33553,33558,-1,5.6,true],
   [33565,33571,1,9.85,true],[33616,33621,-1,7.15,true],[33691,33696,1,4.32,true],
   [33743,33749,1,5.86,true],[34199,34205,1,9.41,true],
-  [34232,34242,-1,8.15,true],[34263,34276,1,21,true],[34393,34406,1,21,true]]
+  [34232,34242,-1,8.15,true],[34263,34276,1,21,true],[34393,34406,1,21,true],
+  [53809,53871,-1,2.32],[53856,53871,-1,4.3],[54300,54322,-1,1.68],
+  [54370,54412,1,4.33]]
 
 // Cut each side road into the bank itself. Use the same flared mouth
 // and skew to keep the trunks and undergrowth out of the carriageway.
@@ -257,6 +259,11 @@ export function junctionClearance(s,side,d){
     const apron=1.66*smooth(4,0,d)
     return Math.max(Math.abs(s-centre)-3.12-apron,d-68)
   }
+  // The farm track runs across the apron then bends up the bank.
+  if(side>0&&s>54382&&s<54396){
+    const centre=54387.2+.607*Math.max(0,d-16.25)
+    yard=Math.min(yard,Math.max(Math.abs(s-centre)-2.09,d-21.6))
+  }
   if(d>22)return Math.min(4,yard)
   const nearby=approaches[side>0?1:0][Math.floor(station(s)/80)]
   let edge=4
@@ -314,7 +321,7 @@ export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.6
   [27611,1,12,.35],[27702,-1,12,1.39],[29716,-1,12,.41],
   [29879,1,6,1.83],[29934,1,11,.48],[29978,1,12,.56],[32385,-1,15,.27],
   [32583,1,17,.38],[32670,1,10,.36],[32691,1,7,.36],[33313,-1,8,.49],
-  [50906,1,6,2.15],[60701,-1,9,.32]]
+  [50906,1,6,2.15],[54374,1,17,.84],[60701,-1,9,.32]]
 // Allow for the inflated packs and the projecting faces of the stones.
 const backing=[new Float32Array(LENGTH+1),new Float32Array(LENGTH+1)]
 for(const [s,side,count,distance] of airFences){
@@ -835,7 +842,10 @@ export function mountainBank(s,x,d){
   const drain=smooth(.73,.06,Math.abs(d-ditch))*(.107+.059*Math.cos(.25*s))
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
   const hollow=.21*Math.sin(.29*x+.061*s)+.16*Math.cos(.63*x-.13*s)+.073*Math.cos(.47*s+.68*x)
-  return -.047-drain+smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
+  // The inside of Keppel Gate is a steep cut below the field track.
+  const cutting=x<0&&s>54318&&s<54474?smooth(54318,54343,s)*smooth(54474,54397,s)
+    *smooth(1.23,3.91,d)*smooth(17,7,d)*(1.27+.68*rough):0
+  return -.047-drain+cutting+smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
 }
 
 // Reflectors follow the exposed edge of each straight and close up in
@@ -853,7 +863,8 @@ const markerRuns=[
   [51583,51783,-1,10],[51897,51939,-1,10],
   [52188,52322,-1,11],[52250,52391,1,8],[52397,52556,1,12],
   [52560,54352,1,16],[53392,53424,-1,16],[54224,54272,-1,16],
-  [54512,54512,1,16],[54608,55296,1,16]
+  [54328,54376,-1,6],[54384,54444,-1,10],[54456,54492,-1,12],
+  [54418,54526,1,12],[54608,55296,1,16]
 ]
 const posts=new Map()
 for(const [start,end,side,pitch] of markerRuns){
