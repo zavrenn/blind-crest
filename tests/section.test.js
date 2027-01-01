@@ -466,15 +466,16 @@ test('distant masonry selects just one complete set of faces at the current pixe
   }
 })
 
-test('standing spectators plant both boots on a steep bank without tilting the torso',()=>{
-  const place=onBank(heights,53720.1,-7.36)
+for(const [station,offset] of [[53720.1,-7.36],[47472.1,-4.98],[26703.34,-5.95]])
+test(`spectators plant both boots on the bank at ${station} m without tilting the torso`,()=>{
+  const place=onBank(heights,station,offset)
   function stand(spot){
     let positions
     group({add(name,mesh){positions=mesh.attributes.position}}, {},
       {s:place.s,side:-1,n:1,places:[spot],area:'marshals'})
     return positions
   }
-  const flat=stand({...place,slope:null}),lean=stand(place)
+  const flat=stand({...place,surface:null}),lean=stand(place)
   let low=Infinity,high=-Infinity
   for(let i=0;i<flat.count;i++){
     const h=flat.getY(i)-place.pos[1]

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch,color,TAU,distanceIndex} from './geometry.js'
 import {rng,width,point,heading,mix,clamp,smooth,urban,quarterbridge,peelGroups,wallEdge,stationGarden,paved as hasFootway,FINISH} from './track.js'
+import {roadCoordinates} from './course/survey.js'
 import {ground,landPoint,bankPoint} from './terrain.js'
 import {sprints} from './events.js'
 import {footwayHeight} from './footway.js'
@@ -149,16 +150,9 @@ function viewingDeck(trim,heights,start,n){
   return {front,level}
 }
 
-// Fit a local plane across a standing spectator’s footprint. The
-// longitudinal sample follows the arc at the spectator's own radius.
 export function onBank(heights,s,x){
-  const pos=bankPoint(heights,s,x)
-  const left=bankPoint(heights,s,x-.17),right=bankPoint(heights,s,x+.17)
-  const back=bankPoint(heights,s-.18,x),front=bankPoint(heights,s+.18,x)
-  const across=(right[1]-left[1])/.34
-  const along=(front[1]-back[1])/Math.hypot(front[0]-back[0],front[2]-back[2])
-  const a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
-  return {s,x,pos,slope:[cs*across+sn*along,sn*across-cs*along]}
+  const surface=(east,south)=>bankPoint(heights,...roadCoordinates(s,east,south))[1]
+  return {s,x,pos:bankPoint(heights,s,x),surface}
 }
 
 export function group(section,batch,{s:start,side,n,area,rails,deck,places,setback=0,heights}){
@@ -304,6 +298,10 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     const oval=(u,y,z,dx,dy,dz,mat,n=9)=>shape([[-1,.03],[-.73,.713],[0,1],[.73,.713],[1,.03]].map(([a,r])=>[y+dy*a,z,r*dx,r*dz,.901+.19*a,u]),mat,n)
     const chest=slim?.181:.211
     const turf=(u,d)=>{
+      if(place?.surface){
+        const [east,,south]=p(u,0,d)
+        return (place.surface(east,south)-cy)/scale
+      }
       const across=Math.cos(stanceYaw),along=side*Math.sin(stanceYaw)
       const t=s-(along*u+across*d)*scale,v=x+(across*u-along*d)*scale
       if(heights)return (bankPoint(heights,t,v)[1]-cy)/scale
@@ -370,6 +368,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
       const stride=place?.tread?-.044:rand(-.066,.045)+i*leadHand*heel
       const ankle=i*(place?.tread?.069:rand(.098,.211)),knee=i*rand(.063,.14)
       const cuff=i*.091
+      const first=bodies.vertices.length
       box([ankle,.002,stride+.045],.113,.019,.238,light(shoes,.4))
       oval(ankle,.048,stride+.052,.055,.045,.13,shoes)
       shape([[.066,stride,.068,.079,.43,ankle],[.113,stride,.075,.088,.69,ankle],
@@ -377,14 +376,22 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
         [.34,stride*.48,.071,.081,.96,knee],[.46,.061,.073,.077,.79,knee],
         [.489,.069,.084,.09,.87,knee],[.524,.069,.078,.088,.93,knee],
         [.759,0,.098,.108,.79,cuff],[.909,0,.103,.13,.64,cuff],[1,0,.088,.114,.4,cuff]],denim,9,true)
-    }
-    if(place?.slope&&!seated){
-      // Seat both soles on the bank and take up the height difference
-      // through the legs. Keep the hips and upper body level.
-      const [dx,dz]=place.slope,v=bodies.vertices
-      for(let i=begin*3;i<v.length;i+=3){
-        const rise=dx*(v[i]-cx)+dz*(v[i+2]-cz)
-        v[i+1]+=(rise-.007)*smooth(.88,.128,(v[i+1]-cy)/scale)
+      if(place?.surface){
+        // Fit each sole separately. On a ridge one foot can be on the
+        // level verge while the other is well down the slope.
+        const [x,,z]=p(ankle,0,stride+.045)
+        const floor=(u,d)=>place.surface(x+c*u-a*d,z+a*u+c*d)
+        const half=.056*scale,length=.118*scale
+        const frontLeft=floor(-half,length),frontRight=floor(half,length)
+        const backLeft=floor(-half,-length),backRight=floor(half,-length)
+        const across=(frontRight+backRight-frontLeft-backLeft)/(4*half),along=(frontRight+frontLeft-backRight-backLeft)/(4*length)
+        const base=(frontLeft+frontRight+backLeft+backRight)*.25-cy-.007
+        const v=bodies.vertices
+        for(let j=first;j<v.length;j+=3){
+          const dx=v[j]-x,dz=v[j+2]-z
+          const rise=base+across*(dx*c+dz*a)+along*(dz*c-dx*a)
+          v[j+1]+=rise*smooth(.88,.128,(v[j+1]-cy)/scale)
+        }
       }
     }
     const bulk=chest*w
