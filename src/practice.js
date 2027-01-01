@@ -1,7 +1,7 @@
-import {FINISH,BEND_EXIT,clamp} from './track.js'
+import {FINISH,PRACTICE_START,BEND_EXIT,clamp} from './track.js'
 import {drawCourse,nearestStation} from './course-map.js'
 
-const quarterbridge={from:1608,to:BEND_EXIT}
+const quarterbridge={from:PRACTICE_START,to:BEND_EXIT}
 // The original braking drill keeps its own approach and timing record.
 // Give it the same map, distance and progress display as a custom run.
 export function practiceGates(race){

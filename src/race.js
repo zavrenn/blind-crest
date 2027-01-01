@@ -1,6 +1,6 @@
 import {racingLine,lineSlope,lineBend,crestRisk,pace,TOP_SPEED} from './course/line.js'
 import {corners,cornerIndex} from './course/guidance.js'
-import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, BEND_EXIT,
+import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, PRACTICE_START, BEND_EXIT,
   urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
 import {corneringForce,halfBase,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
@@ -159,24 +159,16 @@ export function practiceStart(section){
     if(custom?.section.from!==from||custom.section.to!==to)custom=sectionApproach(from,to)
     return structuredClone(custom)
   }
-  if(!checkpoint){
-    const r=newRace()
-    while(!r.result&&r.player.s<1570)step(r,approach)
-    r.time=-.5
-    r.practice=true
-    checkpoint=structuredClone(r)
-    rollIn(r,1)
-    checkpoint.gate=r.player
-  }
+  if(!checkpoint)checkpoint=sectionApproach(PRACTICE_START,BEND_EXIT,true)
   return structuredClone(checkpoint)
 }
 
 // Run in from up the road so the suspension, gears and rider have settled
 // even when the selected gate is halfway through a bend or a jump. Keep
 // the last half-second for the moving countdown and time the gate exactly.
-function sectionApproach(from,to){
-  const r=rollingStart()
-  if(from>310){
+function sectionApproach(from,to,fullThrottle=false){
+  const r=fullThrottle?newRace():rollingStart()
+  if(!fullThrottle&&from>310){
     for(const [i,b] of r.riders.entries()){
       const s=from-260+[0,17,38,62][i],v=.9*pace(s)
       const gear=vmax.findIndex(limit=>v<=limit*.98)
@@ -184,17 +176,22 @@ function sectionApproach(from,to){
     }
     rank(r.riders)
   }
+  // Quarterbridge preserves the full-throttle run down Bray Hill.
+  const advance=race=>step(race,fullThrottle?approach:referenceInput(race))
+  // Save the countdown approach near the gate so a retry never has
+  // to simulate the long run from the line twice.
+  while(r.player.s<from-TOP_SPEED&&!r.result)advance(r)
   const start=structuredClone(r)
   let ticks=0
   while(r.player.s<from&&!r.result){
-    step(r,referenceInput(r))
+    advance(r)
     ticks++
   }
   if(r.result)throw new Error('Unable to reach the practice gate')
-  for(let i=0;i<ticks-Math.round(.5/STEP);i++)step(start,referenceInput(start))
+  for(let i=0;i<ticks-Math.round(.5/STEP);i++)advance(start)
   start.time=-.5
   start.practice=true
-  start.section={from,to}
+  if(!fullThrottle)start.section={from,to}
   // Keep the state at handover for the countdown. The lead-in can be
   // on the opposite side of a chicane to the selected gate.
   start.gate=r.player

@@ -59,6 +59,7 @@ export {clamp,mix,smooth,rng,damp} from './math.js'
 export const FINISH=LENGTH
 export const CREST=1252
 export const BRAKE_BOARD=1840
+export const PRACTICE_START=1608
 export const TURN_IN=2080
 export const BEND_EXIT=2250
 export const resurfaced=[[1201.3,22.75],[1506.4,34.71],[1706.5,14.82]]
