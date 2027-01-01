@@ -37,6 +37,27 @@ test('mountain fence spans clear the road and meet across streamed sections',()=
   }
 })
 
+test('the dry-stone wall above the 33rd joins across sections on the high bank',()=>{
+  const seam=53520
+  function edge(from){
+    const end=new Set()
+    for(const mesh of transfer(from).meshes.filter(m=>m.name==='ashlar')){
+      const pos=mesh.attributes.find(([key])=>key==='position')[1]
+      for(let i=0;i<pos.length;i+=3){
+        const [s,x]=roadCoordinates(seam,pos[i],pos[i+2])
+        if(Math.abs(s-seam)>.15||x>0)continue
+        assert.ok(-x>width(s)+5)
+        end.add(pos.slice(i,i+3).join(','))
+      }
+    }
+    return end
+  }
+  const approach=edge(seam-sectionLength)
+  assert.ok(approach.size>=4)
+  assert.deepEqual(approach,edge(seam))
+  for(const side of [-1,1])assert.ok(!boundaries(side).some(([a,b])=>b>54370&&a<54500))
+})
+
 test('A18 boards clear the road and low panels limit verge clearance',()=>{
   const trim=new Batch(),sign=new Batch()
   const collect=[...mountainBoards,...windyCountdown.map(([s])=>[s,-width(s)-1.29,'countdown',.44,.694])]

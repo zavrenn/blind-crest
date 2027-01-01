@@ -708,6 +708,8 @@ export function raceDay(){
 // Projected field edges in course metres. The posts on Hailwood’s
 // Rise and below Brandywell follow the crest of the cutting.
 const sheepFences=[
+  [[52576,-19.3],[52578,-13.2],[52622,-15],[52817,-15.7],[52935,-13.5],[52966,-10]],
+  [[54366,10.29],[54422,10.4],[54477,8.6],[54527,9.3]],
   [[49864,-13.2],[49915,-14.8],[49996,-12],[50140,-8.2],[50225,-6.7],
     [50394,-7.3],[50544,-7],[50638,-8.1]],
   [[50699,-13.6],[50751,-15.4],[50782,-15],[50861,-13.2],[50915,-12.4],
@@ -724,13 +726,121 @@ const sheepFences=[
     [53902,17.3],[53968,12],[54071,12.3],[54259,10.1],[54344,17.5]]
 ]
 
+// The long upland walls sit on the lip of the cuttings. Several turn
+// back up the hill on either side of a field gate.
+const fieldWalls=[
+  [[41906,-11.2],[41965,-53.2],[42019,-70],[42038,-50.3],[42060,-23.8],[42066,-17.6]],
+  [[42087,-12.1],[42114,-11.8],[42175,-14.7]],
+  [[42200,-16.2],[42328,-15],[42375,-12.7],[42413,-13.6],[42460,-10.9],[42507,-10.5]],
+  [[42528,-9.9],[42665,-10.1],[42733,-10],[42793,-8.3],[42823,-9.5]],
+  [[52342,-21.8],[52354,-28.9],[52395,-23.7],[52408,-15.4],[52479,-14.4],[52555,-14.1]],
+  [[52576,-19.3],[52643,-76]],[[52921,-72],[52935,-13.5]],
+  [[52966,-10],[53042,-10.8],[53107,-13.4],[53155,-13.5],[53214,-11.1],[53243,-12],
+    [53281,-11.6],[53338,-12.9],[53407,-14.2],[53448,-13],[53503,-13.2],[53563,-10.1],
+    [53585,-9.4],[53625,-11.4],[53653,-14.2],[53690,-14.5],[53713,-16.8],
+    [53733,-16.8],[53769,-10.8],[53784,-10.9],[53804,-14.3],[53856,-20.5],
+    [53878,-21.4],[53905,-11.8],[53988,-19.2],[54029,-18.8],[54066,-14.6],
+    [54105,-13.9],[54155,-15],[54228,-14.1],[54257,-12.4],[54307,-11],[54351,-9.9]],
+  [[54360,-10.2],[54386,-14],[54433,-19.1],[54479,-23.2],[54503,-22.7],[54529,-17.3],
+    [54538,-16],[54655,-13.6],[54695,-12.7],[54745,-7.6],[54793,-42.6],[54825,-64]]
+]
+
+// The texture follows the actual length of the field boundary, including
+// the steep returns at gates. Retain that distance over streaming joins.
+for(const line of fieldWalls){
+  line[0].push(0)
+  for(let j=1;j<line.length;j++){
+    const [s,x,u]=line[j-1],[t,y]=line[j]
+    line[j].push(u+Math.hypot(t-s,y-x))
+  }
+}
+
+function fieldOffset(line,s,axis=1){
+  let i=1
+  while(line[i][0]<s)i++
+  const a=line[i-1],b=line[i]
+  return a[axis]+(s-a[0])/(b[0]-a[0])*(b[axis]-a[axis])
+}
+
+function stoneField({ashlar,lichen,trim},heights,line,from,to){
+  const start=line[0][0],end=line.at(-1)[0]
+  if(start>=to||end<=from)return
+  const foot=[.55,.633,.67],dark=color(0x4b4841),wire=color(0x716f66)
+  function column(s){
+    const x=fieldOffset(line,s)
+    const [u,y,v]=bankPoint(heights,s,x)
+    const slope=(fieldOffset(line,Math.min(end,s+1))-fieldOffset(line,Math.max(start,s-1)))/(s===start||s===end?1:2)
+    const a=heading(s)+Math.atan(slope),c=Math.cos(a),sn=Math.sin(a)
+    return (d,h)=>[u+d*c,y+h,v+d*sn]
+  }
+  function profile(s,p){
+    const h=.886+.056*Math.sin(s*.54)+.048*Math.sin(s*1.6)
+    return [p(-.36,-.32),p(.36,-.32),p(.224,h),p(-.224,h)]
+  }
+  const first=Math.max(start,from)
+  let p=column(first),a=profile(first,p)
+  for(let s=first;s<Math.min(end,to);s++){
+    const q=column(s+1),b=profile(s+1,q)
+    const light=2.08+.34*Math.sin(s*.74)+.24*Math.cos(s*.156)
+    const stone=[light,light*1.176,light*1.378]
+    const u=fieldOffset(line,s,2)*.48
+    const span=fieldOffset(line,s+1,2)*.48-u
+    ashlar.quad(a[1],b[1],b[2],a[2],stone,span,.58,u,0,foot)
+    ashlar.quad(a[0],b[0],b[3],a[3],stone,span,.58,u,0,foot)
+    ashlar.quad(a[2],b[2],b[3],a[3],stone,span,.238,u,.58)
+    if(s===start)ashlar.quad(...a,stone,.32,.58,0,0,foot)
+    if(s===end-1)ashlar.quad(...b,stone,.32,.58,0,0,foot)
+    // Uneven capstones and their dark joints break up the skyline.
+    const random=rng(s*13+941)
+    const n=Math.round(span*(6.3+1.88*random()))
+    let t=0
+    for(let j=0;j<n;j++){
+      const next=(j+1+(j<n-1?.36*random()-.18:0))/n
+      const rise=.092+.158*random(),lean=.036*random(),shade=.68+1.18*random()
+      const rock=[shade,shade*.989,shade*.94]
+      const at=(f,i,h)=>[0,1,2].map(k=>a[i][k]+(b[i][k]-a[i][k])*f+(k===1?h:0))
+      const l=at(t,2,-.097),r=at(next,2,-.097)
+      const c=at(t+lean,2,rise),d=at(next-.014,2,rise*(.69+.46*random()))
+      const e=at(next-.029,3,rise*.87),f=at(t+.021,3,rise*.93)
+      lichen.quad(l,r,d,c,rock,.34,.23,t,.25,dark)
+      lichen.quad(c,d,e,f,rock,.34,.38,t,.48)
+      lichen.quad(l,c,f,at(t,3,-.065),rock,.23,.34,.15,t)
+      lichen.quad(r,d,e,at(next,3,-.065),rock,.23,.34,.15,t)
+      t=next
+    }
+    // Long pieces of split slate project from the battered face. Stagger
+    // the courses and bury the edges in the smaller stone behind them.
+    for(let row=0;row<5;row++){
+      if(random()<.48)continue
+      const t=.06+.86*random()
+      const reach=.019+.015*random(),hh=.047+.037*random(),r=(.057+.073*random())/span
+      const base=.11+row*.167+.067*random()
+      const value=.72+.936*random(),hue=[value*.94,value,value*1.075]
+      const corner=(f,h,d=reach)=>{
+        const height=base+hh*h
+        const offset=.324-.117*height+d
+        const v=p(offset,height),w=q(offset,height)
+        return v.map((a,k)=>a+(w[k]-a)*(t+r*f))
+      }
+      const l=corner(-1,-.8),r0=corner(.89,-.95),r1=corner(1,.66),l1=corner(-.79,.99)
+      lichen.quad(l,r0,r1,l1,hue,.43,.19,t,base,[value*.43,value*.46,value*.48])
+      lichen.quad(l1,r1,corner(.81,1,-.02),corner(-.9,1.2,-.02),hue,.43,.09,t,base+.19)
+      lichen.quad(l,l1,corner(-1.19,.61,-.02),corner(-1.14,-.64,-.02),hue,.09,.19,t,base,dark)
+    }
+    if(s%5===0&&span<.78){
+      const tip=p(-.34,1.42+.085*Math.cos(s))
+      trim.line(p(-.39,-.41),tip,.053,dark,.047,5)
+      if(s>=start+5&&fieldOffset(line,s,2)-fieldOffset(line,s-5,2)<5.37)trim.line(column(s-5)(-.34,1.3),p(-.34,1.3),.008,wire,.008,3)
+    }
+    p=q
+    a=b
+  }
+}
+
 function fenceLine(s,side){
   for(const line of sheepFences){
     if(s<line[0][0]||s>line.at(-1)[0]||side*line[0][1]<0)continue
-    let i=1
-    while(line[i][0]<s)i++
-    const [a,x]=line[i-1],[b,y]=line[i]
-    return x+(s-a)/(b-a)*(y-x)
+    return fieldOffset(line,s)
   }
 }
 
@@ -745,7 +855,7 @@ export function stockFence(trim,from,to,heights){
     function post(s){
       if(!mountain(s)||s>49640&&s<49854)return
       let x
-      if(s>=49854&&s<54360){
+      if(s>=49854&&s<54537||side<0&&(s>41895&&s<42827||s>=54537&&s<54825)){
         x=fenceLine(s,side)
         if(x===undefined)return
       }else{
@@ -820,6 +930,7 @@ export function raceFurniture(section,batch,from,to,heights){
   }
   if(mountain(from)||mountain(to)){
     mountainFeatures(section,batch,from,to,heights)
+    for(const line of fieldWalls)stoneField(batch,heights,line,from,to)
     stockFence(batch.trim,from,to,heights)
     guidePosts(batch.trim,from,to)
     // Beyond the Windy Corner runoff the fence converges on the field wall.
