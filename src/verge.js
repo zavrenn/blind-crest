@@ -54,6 +54,19 @@ function bankHeight(s,x,d){
   const rise=.061*Math.sin(s*.017+side)
   const start=d<4&&paved(s,side)?2.31:.25
   const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+  // The Neb runs below the car park. The road climbs out of the
+  // cutting on the left before the hillside changes sides at Sarah's.
+  if(s>15292&&s<16085){
+    if(x<0){
+      const approach=smooth(15292,15375,s)*smooth(15589,15545,s)
+      const exit=smooth(15638,15652,s)*smooth(15799,15745,s)
+      const bank=(2.4*approach+1.61*exit)*smooth(.64,3.68,d)
+      return -.047+natural+bank*smooth(24,9,d)
+    }
+    const cutting=smooth(15715,15790,s)*smooth(16085,15991,s)
+    const rise=smooth(.27,2.16,d)*1.34+smooth(1.72,5.6,d)*1.53
+    return -.047+natural+cutting*rise*smooth(21,8,d)
+  }
   if(x>0&&s>27918&&s<28051){
     // The garden gives way to a grass spectator bank across the lane.
     const garden=smooth(27918,27929,s)*smooth(27986,27975,s)

@@ -513,6 +513,50 @@ export function planting(section,from,to,heights){
       }
     }
     const seed=rng(139+from*421+side)
+    // Mature trees behind the car park and the sheltered copper beech
+    // above the right bank. Keep the gaps into the car park open.
+    if(side>0&&from<15672&&to>15554){
+      for(const [s,d,k,size] of [
+        [15557,8.2,0,1.24],[15568,11.2,1,1.5],[15576,8.2,2,1.13],
+        [15584,14,4,1.23],[15589,19,1,1.41],[15596,11.6,4,1.56],
+        [15599,18.7,3,1.82],[15609,12.1,1,1.55],[15614,22.7,4,1.88],
+        [15620,12.2,2,1.64],[15628,16.4,3,1.81],[15631,11.2,1,1.88],
+        [15638,9.6,5,1.79],[15645,7.52,5,1.83],[15652,8.8,3,1.63],[15661,9.2,1,1.17]
+      ]){
+        if(s<from||s>=to)continue
+        const shape=Math.min(size*1.16,(d-.91)/7.5)
+        trees.push({variant:roadsideTypes+k,position:field(s,d,-.37),angle:s,scale:size,shape})
+      }
+    }
+    if(side<0&&from<15608&&to>15586){
+      for(const [s,d,k,r,scale] of [[15588,5.92,4,.76,1.47],[15596,5.36,2,.62,1.62],[15601,4.13,4,.5,1.47]]){
+        if(s>=from&&s<to)trees.push({variant:roadsideTypes+k,position:field(s,d,-.37),angle:s,shape:r,scale})
+      }
+      for(let s=Math.max(15596,from);s<Math.min(to,15607.6);s+=.54){
+        clump(leaves,field(s,1.92,-.28),2.16,4.53+seed()*2.44,dark,8)
+        clump(leaves,field(s,2.46,2.82),2.62,4.67+seed()*2.59,green,7)
+      }
+    }
+    // Evergreen scrub below the trunks fills the gaps between the high
+    // canopy and the ivy on the banks. Rhododendrons flower in late spring.
+    if(from<15909&&to>15303){
+      const shade=green.clone().lerp(dark,.67).multiplyScalar(.82)
+      const pink=color(0xb375ad)
+      for(let s=Math.max(15303,from);s<Math.min(to,15909);s+=.47+seed()*1.14){
+        if(side<0&&s>15606&&s<15642||side<0&&s>15843)continue
+        const parking=side>0&&s>15575&&s<15644
+        const d=parking?9.9+seed()*5.53:2.65+seed()*2.17
+        if(!clear(s,d,1.21)||!room(s,side*(width(s)+d),.88))continue
+        const h=1.47+seed()*2.17+.84*Math.sin(.093*s)
+        clump(leaves,field(s,d,-.35),3.37,h,shade,6)
+        if(parking)clump(leaves,field(s,d+2,.21),4.13,h+3.8,green,7)
+        if(side>0&&s>15708&&Math.sin(s*.267)+.5*Math.sin(.12*s)>.93){
+          for(let j=0;j<9;j++){
+            clump(leaves,field(s+.27*j,d-1.1,h*(.31+.49*seed())),.36,.32,pink,4)
+          }
+        }
+      }
+    }
     // On the exposed straight the grass is cut along the white line.
     // Taller flower heads follow the ditch beyond that narrow strip.
     for(let i=Math.max(16642,from);i<Math.min(17294,to);i+=.24){
@@ -897,6 +941,19 @@ export function planting(section,from,to,heights){
           clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
           if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
         }
+        if(s>15303&&s<15878){
+          const bank=side<0?s<15496||s>15525&&s<15600||s>15642&&s<15776:s>15519&&s<15580
+          const cover=.46+.38*Math.cos(s*.17+side)+.31*Math.sin(s*.39)
+          if(bank&&h&&cover>.04){
+            const foot=Math.max(.04,h-.95*cover)
+            const yaw=heading(s)-side*Math.PI/2
+            for(let k=0;k<4;k++){
+              spray(leaves,field(s+k*.082,d-.082,foot),.77,h+.27-foot,
+                yaw+.44*rand()-.22,.09*rand(),dark,.52,rand()*4|0,rand)
+            }
+            clump(leaves,field(s,d+.54,h-.23),1.08,.67+cover*.33,green,6)
+          }
+        }
         // Ivy overhangs the low wall along the Peel Road footway.
         if(side>0&&s>=2130&&s<2747&&clear(s,d,.46)){
           const fall=.155+.32*growth+.16*rand()
@@ -1018,9 +1075,9 @@ function specimens(bark,oak,hedge){
       tree(wood,crown,base,pruned?10:8,pruned&&i%3===0,wind,pruned)
     if(i===roadsideTypes+woodlandTypes-1){
       for(let j=0;j<crown.colors.length;j+=3){
-        crown.colors[j]*=1.23
-        crown.colors[j+1]*=.156
-        crown.colors[j+2]*=.83
+        crown.colors[j]*=.81
+        crown.colors[j+1]*=.225
+        crown.colors[j+2]*=.62
       }
     }
     const sample=new T.Group()

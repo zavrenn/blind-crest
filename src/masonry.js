@@ -61,6 +61,7 @@ export function wall(section,side,start,end,high){
   const edge=s=>wallEdge(s,side)
   const bridge=side>0&&start>=2014&&end<=2248
   const peel=start>=2129&&end<=2974
+  const valley=start>=15303&&end<=15957
   const fieldWall=side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
   const sleepers=side>0&&start>=34276&&end<=34291
   const town=!bridge&&!peel&&!fieldWall&&urban((start+end)/2)
@@ -163,7 +164,7 @@ export function wall(section,side,start,end,high){
       // courses carry moss, while exposed slate bleaches along the top.
       const slate=.5+.32*Math.sin(s*.087+side)+.18*Math.cos(s*.033)
       const damp=smooth(.77,.12,y)*smooth(-.35,.68,Math.sin(s*.61+side)+.53*Math.sin(s*.241))
-      const bedTint=col*(peel?.71:1)*(.817+.419*slate)*(1-.352*damp)
+      const bedTint=col*(valley?.52:peel?.71:1)*(.817+.419*slate)*(1-.352*damp)
       const red=r*(1.034-.164*slate-.16*damp),green=1+.054*damp,cool=blue*(.953+.216*slate-.289*damp)
       // Whitewash the ends of village walls.
       const endPaint=s<478&&Math.min(s-start,end-s)<.891&&length<46

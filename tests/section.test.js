@@ -142,6 +142,22 @@ test('the gable at Kate’s Cottage meets the stone pens and leaves a clear mars
   assert.ok(junctionClearance(54729,1,2)<0)
 })
 
+test('the Glen Helen cutting changes sides and leaves room for the car park entrances',()=>{
+  const rise=(s,side)=>ground(s,side*(width(s)+3.7))
+  assert.ok(rise(15409,-1)>rise(15409,1)+1.6)
+  assert.ok(rise(15828,1)>rise(15828,-1)+1.4)
+  const {grove}=transfer(15600)
+  const trees=grove.filter(({position:[x,,z]})=>{
+    const [s,d]=roadCoordinates(15640,x,z)
+    return d>0&&s<15661
+  })
+  assert.ok(trees.length>=6)
+  for(const {position:[x,,z]} of trees){
+    const [s,d]=roadCoordinates(15640,x,z)
+    assert.ok(junctionClearance(s,1,d-width(s))>1)
+  }
+})
+
 test('the inside bank at Kate’s rises behind a shallow concrete drain',()=>{
   const s=54744,w=width(s)
   const edge=point(s,-w)[1]
