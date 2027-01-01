@@ -14,13 +14,13 @@ Hold **W**, **RT** or **Gas** through the countdown. The bike launches at green 
 
 ## Races
 
-All ten races are open from the start. Each Sector combines two consecutive Sprints. Allow about **17:25** for the **Full Course**.
+All ten races are open from the start. Each Sector combines two consecutive Sprints. Allow about **17:20** for the **Full Course**.
 
 | Sector | First Sprint | Second Sprint |
 | --- | --- | --- |
 | Western Valleys (5:40) | Bray Hill (3:10) | Glen Helen (2:30) |
 | Northern Villages (6:15) | Ballaugh Bridge (3:00) | Ramsey Hairpin (3:20) |
-| Mountain Road (5:40) | Mountain Mile (2:30) | Creg-ny-Baa (3:15) |
+| Mountain Road (5:40) | Mountain Mile (2:25) | Creg-ny-Baa (3:15) |
 
 Your browser saves your selection, race bests and four split times per Sprint. After your first finish, each split shows the difference from your fastest time there in the same event. A negative time means you went faster.
 
@@ -96,7 +96,7 @@ These links require the development server. Inspection runs leave personal bests
 
 - [Inspect a frame](http://127.0.0.1:5188/?test=0). Set `test` to a distance in metres from the Grandstand. Press **J** to jump, **[** or **]** to step, **G** to ride and **F** to freeze. **H** toggles measurements and **Shift+H** toggles the HUD.
 - [Inspect a race](http://127.0.0.1:5188/?test=0&race=sprint-1&pace=0.94). Use `sprint-1` through `sprint-6`, `sector-1` through `sector-3` or `standing` for a full lap.
-- [Watch the outside pass on Mountain Mile](http://127.0.0.1:5188/?test=41980&race=sprint-5&pace=0.96&rivals=95.7&seed=23241&rate=0.25). Press **G** to ride. Set `rivals` to a percentage and reuse the same `seed` to repeat the field’s braking decisions.
+- [Watch the outside pass on Mountain Mile](http://127.0.0.1:5188/?test=41980&race=sprint-5&pace=0.965&rivals=95.7&seed=23241&rate=0.25). Press **G** to ride. Set `rivals` to a percentage and reuse the same `seed` to repeat the field’s braking decisions.
 - Benchmark the reference rider for [14 seconds](http://127.0.0.1:5188/?test=0&grid&pace=0.94&bench=14&cpu) or [a full lap](http://127.0.0.1:5188/?test=0&grid&pace=0.94&bench=1200&cpu). After 12 warm-up frames the panel reports frame times and rendering costs. Remove `&cpu` to sample GPU timings where supported.
 
 Compare runs at normal speed with the tab active and the same render resolution. Use `&rate=3` to stress scenery loading.
