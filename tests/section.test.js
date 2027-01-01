@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {LENGTH,roadCoordinates} from '../src/course/survey.js'
-import {point,width,urban,mountain,boundaries,wallEdge,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,mountainBoards,windyCountdown} from '../src/track.js'
+import {point,width,urban,mountain,boundaries,wallEdge,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,roadBoards,windyCountdown} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,bankPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -15,7 +15,7 @@ import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 import {sprints} from '../src/events.js'
 import {chequeredFlag,seatedRows,group,onBank} from '../src/spectators.js'
-import {mountainSigns} from '../src/roadsigns.js'
+import {roadSigns} from '../src/roadsigns.js'
 import {railPoint} from '../src/railway.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -91,13 +91,13 @@ test('the dry-stone wall above the 33rd joins across sections on the high bank',
   for(const side of [-1,1])assert.ok(!boundaries(side).some(([a,b])=>b>54370&&a<54500))
 })
 
-test('A18 boards clear the road and low panels limit verge clearance',()=>{
+test('Road signs clear the road and low panels limit verge clearance',()=>{
   const trim=new Batch(),sign=new Batch()
-  const collect=[...mountainBoards,...windyCountdown.map(([s])=>[s,-width(s)-1.29,'countdown',.44,.694])]
+  const collect=[...roadBoards,...windyCountdown.map(([s])=>[s,-width(s)-1.29,'countdown',.44,.694])]
   for(const [s,x,name,h,w] of collect){
     const start=sign.vertices.length
     let inner=Infinity
-    mountainSigns({trim,sign},heights,s,s+1)
+    roadSigns({trim,sign},heights,s,s+1)
     const side=Math.sign(x)
     for(let i=start;i<sign.vertices.length;i+=3){
       const [t,d]=roadCoordinates(s,sign.vertices[i],sign.vertices[i+2])
@@ -261,7 +261,7 @@ test('the inside bank at Kate’s rises behind a shallow concrete drain',()=>{
 })
 
 test('the Keppel Gate closure follows the chevron and spans the access track',()=>{
-  const [s]=mountainBoards.find(([s,,face])=>s>54300&&face==='chevron')
+  const [s]=roadBoards.find(([s,,face])=>s>54300&&face==='chevron')
   const [a,b,d]=vergeObstacles(1).find(([a,b])=>a<54387&&b>54387)
   assert.ok(a>s&&b>54400&&junctionClearance(54387,1,12)<0)
   const mesh=transfer(Math.floor(a/sectionLength)*sectionLength).meshes.find(m=>m.name==='pads')

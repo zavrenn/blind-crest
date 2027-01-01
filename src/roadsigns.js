@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {heading,point,width,mountainBoards,windyCountdown} from './track.js'
+import {heading,point,width,roadBoards,windyCountdown} from './track.js'
 import {bankPoint} from './terrain.js'
 
 // Spare area at the right edge of the high street sign sheet, in pixels.
@@ -12,7 +12,7 @@ const plates={
   douglas:[2058,1690,320,134],chevron:[2390,1690,154,80],
   brandywell:[2058,1836,76,200],windy:[2146,1836,76,200],
   speed:[2234,1836,154,60],distance:[2234,1908,154,60],turning:[2234,1980,154,60],
-  mile:[2390,1780,154,46]
+  mile:[2390,1780,154,46],fifty:[2406,1954,87,87]
 }
 
 export function paintRoadSigns(ctx){
@@ -29,7 +29,16 @@ export function paintRoadSigns(ctx){
       ctx.font=weight+' '+size+'px Arial'
       ctx.fillText(label,x,y,span)
     }
-    if(name==='douglas'){
+    if(name==='fifty'){
+      rect('#dc8b43')
+      for(const [radius,ink] of [[38,'#c01d18'],[31,white]]){
+        ctx.fillStyle=ink
+        ctx.beginPath()
+        ctx.arc(43.5,43.5,radius,0,2*Math.PI)
+        ctx.fill()
+      }
+      text('50',43.5,44,39,black,54)
+    }else if(name==='douglas'){
       rect('#165842')
       ctx.strokeStyle=white
       ctx.lineWidth=4
@@ -204,8 +213,8 @@ export function countdown(trim,s,bands,x=-width(s)-1.48,h=.83){
   }
 }
 
-export function mountainSigns(batch,heights,from,to){
-  for(const board of mountainBoards)if(board[0]>=from&&board[0]<to)signboard(batch,heights,...board)
+export function roadSigns(batch,heights,from,to){
+  for(const board of roadBoards)if(board[0]>=from&&board[0]<to)signboard(batch,heights,...board)
   for(const [s,n] of windyCountdown)if(s>=from&&s<to){
     const x=-width(s)-1.29
     countdown(batch.trim,s,n,x,bankPoint(heights,s,x)[1]-point(s,x)[1]+.44)

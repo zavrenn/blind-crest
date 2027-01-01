@@ -5,6 +5,7 @@ import {roadCoordinates,bankReach} from './course/survey.js'
 import {ground,landPoint,bankPoint} from './terrain.js'
 import {seatedRows} from './spectators.js'
 import {landmarks} from './landmarks.js'
+import {roadSigns} from './roadsigns.js'
 import {mountainFeatures} from './mountain.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
@@ -1027,18 +1028,11 @@ export function guidePosts(trim,from,to){
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new RaceSigns()
   landmarks(batch,from,to)
+  roadSigns(batch,heights,from,to)
   if(from<=15634&&to>15634)displayCar(batch,heights,15634,-6.68,-1.289,0xa82d23)
   if(from<=2881&&2881<to)braddanChurchyard(batch,heights)
   for(const [s,n] of [[2865,21],[2878,22],[2892,20],[2904,17]]){
     if(from<=s&&s<to)braddanStand(section,batch,heights,s,n)
-  }
-  if(from<=16528&&to>16528){
-    // Back of the sign just beyond the field entrance.
-    const s=16528,x=width(s)+1.26,a=heading(s)
-    const p=(d,h)=>point(s,x+d,h)
-    batch.trim.line(p(0,-.27),p(0,2.37),.044,steel)
-    batch.trim.box(point(s+.072,x,1.65),.623,.86,.082,a,graphite)
-    for(const h of [1.81,2.29])batch.trim.box(point(s-.016,x,h),.558,.04,.043,a,steel)
   }
   if(from<16664&&to>15973)stockFence(batch.trim,from,to,heights)
   if(mountain(from)||mountain(to)){

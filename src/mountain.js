@@ -5,7 +5,6 @@ import {racingKerbs,racingHeight,kerbLength} from './verge.js'
 import {bankPoint} from './terrain.js'
 import {group,onBank} from './spectators.js'
 import {railway,warning} from './railway.js'
-import {mountainSigns} from './roadsigns.js'
 
 const steel=color(0x4a535a),dark=color(0x25292f),galvanised=color(0x939495)
 const blue=color(0x193670),white=color(0xe6e5df),red=color(0xbe4636)
@@ -458,7 +457,6 @@ function channel({paving},from,to){
 }
 
 export function mountainFeatures(section,batch,from,to,heights){
-  mountainSigns(batch,heights,from,to)
   if(from<54787&&to>54717)channel(batch,from,to)
   if(from<=54710&&54710<to)pens(batch,heights)
   for(const [s,x,seated] of [[50657.6,-7.64],[51898.2,-7.71],[52194.48,-6.51,true],[53569,8.5]]){

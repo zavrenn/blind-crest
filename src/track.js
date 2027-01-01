@@ -870,7 +870,9 @@ for(const [side,run] of [...quarterbridge,...braddanBanners]){
 }
 // Station, lateral position, face, height above verge, width and height.
 // The backs of downhill signs also break the skyline on the climb.
-export const mountainBoards=[
+export const roadBoards=[
+  [16528,4.84,null,1.65,.623,.86],
+  [16680,-4.91,'fifty',.86,.78,.81],[16680,5.32,'fifty',.83,.78,.81],
   [49910,5.92,null,1.59,1.15,1.68],
   [50266,-4.98,'skid',1.83,.93,.87],[50266,4.9,'skid',1.84,.93,.87],
   [50589,-4.96,'brandywell',.21,.68,1.87],[50591,-6.38,'double',1.87,1.2,1.12],
@@ -897,7 +899,7 @@ export const mountainBoards=[
 ]
 
 export const windyCountdown=[[52077,3],[52156,2],[52236,1]]
-for(const [s,x,,bottom,w] of mountainBoards){
+for(const [s,x,,bottom,w] of roadBoards){
   const edge=Math.abs(x)-width(s)
   // Above the handlebar only the supporting columns occupy the verge.
   const inset=bottom<=1.26?w/2:w<.98?.038:.29*w+.038
