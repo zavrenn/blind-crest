@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color} from './geometry.js'
-import {point,width,rng,smooth,roadRelief,setback} from './track.js'
+import {point,width,rng,smooth,roadRelief,setback,paths} from './track.js'
 
 export function flags(maps){
   const mat=new T.MeshStandardMaterial({vertexColors:true,map:maps.broad,normalMap:maps.roadN,
@@ -28,15 +28,22 @@ export function flags(maps){
 
 // Each length of kerb has settled separately. Stone flags have a slight
 // crossfall for drainage. The footway dips through the gates at either end.
+function kerbHeight(s,side,from,to){
+  const ramp=smooth(from-.687,from+1.184,s)*smooth(to+.63,to-1.28,s)
+  return .014+ramp*(.086+.009*Math.sin(2.57*s)+.015*Math.cos(.87*s)+.011*Math.sin(.39*s+side))
+}
+
+export function footwayHeight(s,side){
+  const run=paths(side).find(([a,b])=>s>=a-.69&&s<=b+.64)
+  if(run)return kerbHeight(s,side,...run)
+}
+
 export function pavement(b,side,start,end,from,to,flagsFrom=from){
   const random=rng(6215+start*437+side)
   const noise=()=>random()-.5
   const path=b.paving
   const shade=color(0x4f4740),black=color(0x141512)
-  const height=s=>{
-    const ramp=smooth(from-.687,from+1.184,s)*smooth(to+.63,to-1.28,s)
-    return .014+ramp*(.086+.009*Math.sin(2.57*s)+.015*Math.cos(.87*s)+.011*Math.sin(.39*s+side))
-  }
+  const height=s=>kerbHeight(s,side,from,to)
   const top=(s,d,h=0)=>point(s,side*(width(s)+d),height(s)+h)
   const open=start===from?start-.69:start,close=end===to?end+.64:end
   const stone=color(from===13744||from===14170?0xcead97:0xb3afa9).multiplyScalar(1.31+.59*random())

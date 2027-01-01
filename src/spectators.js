@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth,urban,stationGarden,paved as hasFootway,FINISH} from './track.js'
-import {ground,landPoint} from './terrain.js'
+import {rng,width,point,heading,mix,clamp,smooth,urban,quarterbridge,stationGarden,paved as hasFootway,FINISH} from './track.js'
+import {ground,landPoint,bankPoint} from './terrain.js'
 import {sprints} from './events.js'
+import {footwayHeight} from './footway.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
@@ -195,10 +196,10 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     if(rails&&pair>.694)top.set(j%2?0xa5292d:0xb3b3ab)
     top.multiplyScalar(.61+.213*Math.abs(pair))
     const tee=color(pick([0xede8d3,0x3a3b41,0xc6342a,0x323640,0x8f9baa]))
-    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2084,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
+    const marshal=starter||place?.marshal||area==='marshals'||start===27667&&j<7||j===0&&[4,493,1107,1855,2776,2890,4312,12390,17518,20414,20961,21836,23014,24377,24734,25595,26045,26527,26733,27553,28001,28345,39462,55555,60095].includes(start)
     const jacket=random()<.48||marshal
     if(marshal){
-      top.set(place||start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
+      top.set(place&&!area||start===33160&&j===1?0xcafa27:0xff5b0f).multiplyScalar(1.19)
       tee.set(0xe4ebe1)
       stanceYaw=.443
     }
@@ -538,16 +539,47 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
       sight.push(stanceYaw+aimBias,Math.abs(x))
     }
   }
+  // Clothing and skin are shaded entirely from the vertex colours.
+  bodies.uv.length=0
   const observers=bodies.geometry()
   observers.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
   observers.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
   section.add(starter?'marshal':'crowd',observers)
 }
 
+// Place spectators at walking distances along the barrier. The outside
+// of the first roundabout is considerably longer than the course line.
+function frontRow(section,batch,heights,start,run,open){
+  const places=[]
+  const bank=(s,d)=>point(s,-width(s)-d)
+  const seed=rng(start*103)
+  for(let i=1;i<run.length;i++){
+    const [a,d]=run[i-1],[b,e]=run[i]
+    const [x,,z]=bank(a,d),[u,,v]=bank(b,e)
+    const span=Math.hypot(u-x,v-z)
+    const n=Math.round(span/(open?.89:.769))
+    for(let j=0;j<n;j++){
+      const t=(j+.42+.16*seed())/n
+      const s=mix(a,b,t)
+      if(s>2094.8&&s<2096||s>2111&&s<2112||s>2121&&s<2122||s>2135.1)continue
+      const x=-width(s)-mix(d,e,t)-(open?.61:.681)-seed()*.087
+      const h=footwayHeight(s,-1)
+      const pos=h===undefined?bankPoint(heights,s,x):point(s,x,h)
+      places.push({s,x,pos,marshal:s>2096&&s<2099})
+    }
+  }
+  // Separate short groups so an observer just behind the rider doesn't
+  // keep the entire front row visible in a mirror or shadow frustum.
+  for(let i=0;i<places.length;i+=14){
+    const row=places.slice(i,i+14)
+    group(section,batch,{s:row[0].s,side:-1,n:row.length,area:'paving',places:row})
+  }
+}
+
 const crowds=[
   [4,-1,10],[32,-1,14],[102,-1,17],[168,1,8],[239,1,7],[411,-1,9],[493,1,9],[525,-1,14],
   [552,-1,12],[578,-1,12],[598,-1,16],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
-  [1855,1,7],[2084,-1,13],[2150,1,14],[2220,-1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
+  [1855,1,7],[2220,-1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
   [4312,1,15],[6094,-1,10],[7684,1,14],[10647,-1,8],[12352,-1,17],[12390,-1,12],[15662,1,7],
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
@@ -567,6 +599,27 @@ export function spectators(){
 }
 
 export function audience(section,batch,from,to,heights){
+  if(from<2170&&to>2060){
+    for(const [side,run,mesh] of quarterbridge){
+      const s=run[0][0]
+      if(side<0&&s>=from&&s<to&&s<2140)frontRow(section,batch,heights,s,run,mesh==='open')
+    }
+    if(from<=2067&&to>2067)group(section,batch,{s:2067,side:1,n:3,area:'marshals',setback:1.18})
+    if(from<=2081&&to>2081){
+      const places=Array.from({length:15},(_,i)=>{
+        const s=2081+.901*i,x=-width(s)-2.41-.19*Math.cos(i*2.12)
+        return {s,x,pos:bankPoint(heights,s,x)}
+      })
+      group(section,batch,{s:2081,side:-1,n:places.length,places})
+    }
+    if(from<=2138&&to>2138){
+      const places=[2138.86,2139.67,2140.46,2141.28,2142.1].map((s,i)=>{
+        const x=-width(s)-1.74-.24*Math.sin(3*i)
+        return {s,x,pos:bankPoint(heights,s,x)}
+      })
+      group(section,batch,{s:2138,side:-1,n:places.length,area:'marshals',places})
+    }
+  }
   for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){
     if(s<from||s>=to)continue
     const deck=viewingDeck(batch.trim,heights,s,n)
@@ -661,7 +714,7 @@ export function audience(section,batch,from,to,heights){
   for(const [s,side,n] of crowds){
     if(s<from||s>=to)continue
     const area=s<150||s>2750&&s<2900?'fence':urban(s)||s>24132&&s<24216?'paving':'bank'
-    const rails=area==='paving'&&![525,1107,1140,2084].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
+    const rails=area==='paving'&&![525,1107,1140].includes(s)?{start:s-.23,count:Math.ceil(n*.68/2.33)}:null
     group(section,batch,{s,side,n,area,rails})
   }
   for(const {to:finish} of sprints){

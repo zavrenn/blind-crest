@@ -153,6 +153,31 @@ function boards(batch,start,end,side,label,reach){
 
 // Padded closures follow the pavement, then sweep across the mouths
 // of Peel Road and New Castletown Road. Leave the painted islands free.
+// Galvanised temporary fencing spans Peel Road. On the outside of the
+// bend only the part above the pads is exposed.
+function catchFence({trim},stations,open){
+  const steel=color(0xa5a7a8),wire=color(0x696b68)
+  for(let i=1;i<stations.length;i++){
+    const [a,d]=stations[i-1],[b,e]=stations[i]
+    const p=(s,r)=>{
+      const x=-width(s)-r-(open?.084:.328)
+      return point(s,x,ground(s,x))
+    }
+    const start=p(a,d),end=p(b,e)
+    const at=(t,h)=>start.map((v,k)=>v+(end[k]-v)*t+(k===1?h:0))
+    const n=Math.round(Math.hypot(end[0]-start[0],end[2]-start[2])/.106)
+    const low=open?.133:1.059
+    for(const j of [0,1]){
+      const t=j?1-.1/n:.1/n
+      trim.line(at(t,-.12),at(t,2.04),.021,steel)
+      if(open)trim.box(at(t,-.038),.62,.138,.21,heading(j?b:a),iron)
+    }
+    for(const h of [low,2.02])trim.line(at(0,h),at(1,h),.021,steel)
+    for(let j=1;j<n;j++)trim.line(at(j/n,low),at(j/n,2.02),.0038,wire,.0038,3)
+    for(let h=low+.186;h<1.985;h+=.186)trim.line(at(0,h),at(1,h),.004,wire,.004,3)
+  }
+}
+
 function raceBanners({trim,print},side,stations){
   for(let i=1;i<stations.length;i++){
     const [a,d]=stations[i-1],[b,e]=stations[i]
@@ -628,7 +653,10 @@ export function landmarks(batch,from,to){
       }
     }
   }
-  for(const [side,stations] of quarterbridge)if(here(stations[0][0]))raceBanners(batch,side,stations)
+  for(const [side,stations,mesh] of quarterbridge)if(here(stations[0][0])){
+    if(mesh!=='open')raceBanners(batch,side,stations)
+    if(mesh)catchFence(batch,stations,mesh==='open')
+  }
   if(here(2770))boards(batch,2770,2805,-1,14,.16)
   if(here(2806))for(const side of [-1,1])parapet(batch,side)
   if(here(2854))boards(batch,2854,2904,-1,14,.19)

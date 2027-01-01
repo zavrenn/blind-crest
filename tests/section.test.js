@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance,boards} from '../src/track.js'
+import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -550,6 +550,27 @@ test('Quarterbridge opens both side roads and keeps the race barriers outside th
     assert.ok(junctionClearance(s,1,2)>0)
   }
   const {meshes}=transfer(2080)
+  // Front-row observers follow the arc of the temporary fencing.
+  const feet=new Map()
+  for(const mesh of meshes.filter(m=>m.name==='crowd')){
+    const {position,joint}=Object.fromEntries(mesh.attributes)
+    for(let k=0;k<position.length/3;k++){
+      const id=joint[4*k+2]
+      if(!feet.has(id)||feet.get(id)[1]>position[3*k+1])feet.set(id,position.subarray(k*3,k*3+3))
+    }
+  }
+  let across=0
+  for(const [x,,z] of feet.values()){
+    const [s,offset]=roadCoordinates(2117,x,z)
+    if(s<2100||s>=2135)continue
+    const [,run]=quarterbridge.find(([side,posts])=>side<0&&s>=posts[0][0]&&s<posts.at(-1)[0])
+    const i=run.findIndex(([u])=>u>s)
+    const [a,d]=run[i-1],[b,e]=run[i]
+    const front=d+(e-d)*(s-a)/(b-a)
+    assert.ok(-offset-width(s)>front+.24)
+    if(s>=2111&&s<=2120)across++
+  }
+  assert.ok(across>=12)
   // No part of a banner or coping slab may cross the arrows around the disc.
   for(const m of meshes){
     if(m.name!=='print'&&m.name!=='parget')continue
