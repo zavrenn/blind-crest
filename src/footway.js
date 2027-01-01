@@ -105,7 +105,10 @@ export function pavement(b,side,start,end,from,to,flagsFrom=from){
       const v=j/segments,w=(j+1)/segments
       const delta=.0045*noise()
       const tint2=tint.clone().multiplyScalar(.896+.226*noise())
-      path.quad(post(s,v,-.021),post(t,v,-.021),post(t,w,-.021),post(s,w,-.021),shade,t-s,.736,s,v)
+      // Carry the bedding under the kerb so a chipped back edge or
+      // an open joint between blocks cannot expose the soil below it.
+      const bed=u=>j===0?top(u,d0(u)+far,-.024):post(u,v,-.021)
+      path.quad(bed(s),bed(t),post(t,w,-.021),post(s,w,-.021),shade,t-s,.736,s,v)
       let last
       for(const [z,h] of [[s,-.014],[s+.018,0],[t-.016,.001],[t,-.014]]){
         const lo=post(z,v,delta+h),hi=post(z,w,h+delta+.006*noise())
