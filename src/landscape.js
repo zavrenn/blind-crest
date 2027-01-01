@@ -341,7 +341,7 @@ function asphalt(maps,junction) {
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
       // Longer hazard markings link blind bends and mark the approaches to junctions.
-      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17882.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<34412.||
+      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17562.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<34412.||
         y>50572.&&y<51036.||y>52164.&&y<55536.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
@@ -368,8 +368,8 @@ function asphalt(maps,junction) {
       if(x>0.&&(y>49799.1&&y<49811.4||y>50906.8&&y<50916.4))whiteEdge=0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
       if(y>=12402.&&y<12431.)paint=stripe*shoulderPaint*whiteEdge;
-      // Double white lines over the crests at Crosby and Cronk-y-Voddy.
-      if(y>=7880.&&y<8350.||y>=17542.&&y<17882.){
+      // Solid double white lines over the crest at Crosby.
+      if(y>=7880.&&y<8350.){
         float pair=abs(lane-.146)+erosion;
         paint=max(1.-smoothstep(.051-dx,.064+dx,pair),stripe*shoulderPaint*rural);
       }
@@ -393,17 +393,21 @@ function asphalt(maps,junction) {
         float arrow=max(max(-t,t-6.),min(tail,head));
         paint=max(1.-smoothstep(-dx,dx+.012,arrow+erosion),stripe*shoulderPaint);
       }
-      // Windy Corner opens into two separate lanes around a painted
-      // median. The diagonal bars meet broken lines at either side.
-      if(y>=52249.&&y<52412.){
-        float taper=smoothstep(52249.,52278.,y)*(1.-smoothstep(52377.,52412.,y));
-        float halfGap=.872*taper;
+      // A narrow hatched strip runs over Cronk-y-Voddy. At Windy
+      // the same broken lines spread apart around a broad median.
+      bool cronk=y>=17562.&&y<17958.;
+      if(cronk||(y>=52249.&&y<52412.)){
+        float halfGap=cronk?
+          .221*smoothstep(17562.,17593.,y)*(1.-smoothstep(17921.,17958.,y)):
+          .872*smoothstep(52249.,52278.,y)*(1.-smoothstep(52377.,52412.,y));
         float rim=1.-smoothstep(.045-dx,.057+dx,abs(lane-halfGap)+erosion);
         float skew=y+1.58*x;
         float aa=min(.33,.54*fwidth(skew));
-        float diagonal=abs(mod(skew-52249.,3.51)-1.755);
+        float diagonal=cronk?abs(mod(skew+6.01,9.)-4.5):abs(mod(skew-52249.,3.51)-1.755);
+        if(cronk)diagonal=min(diagonal,abs(diagonal-2.43));
         float hatching=(1.-smoothstep(.117-aa,.146+aa,diagonal+erosion))
           *(1.-smoothstep(halfGap-.05-dx,halfGap+dx,lane));
+        if(cronk)hatching*=dash*smoothstep(.06,.18,halfGap);
         paint=max(max(rim*dash,hatching),stripe*shoulderPaint);
       }
       // Flush rail heads at the Bungalow. The stop bars and solid
