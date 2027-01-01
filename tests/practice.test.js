@@ -4,7 +4,7 @@ import {newRace,practiceStart,referenceInput,rollIn,rollOut,step,STEP} from '../
 import {BEND_EXIT,FINISH} from '../src/track.js'
 import {braking,feedback,personalBest} from '../src/results.js'
 import {gateGuidance} from '../src/course/guidance.js'
-import {practiceGates} from '../src/practice.js'
+import {practiceGates,sectionLabel} from '../src/practice.js'
 
 const open={gas:1,brake:0,steer:0}
 const corner=(p,marker=1840)=>({
@@ -72,6 +72,19 @@ test('the field on either side of No. 27 at the practice exit leaves room during
       assert.equal(r.bump,0)
       if(Math.abs(p.s-o.s)<1.7)assert.ok(Math.abs(p.x-o.x)>.3)
     }
+  }
+})
+
+test('Ballacraine and Glen Helen each have a timed approach and exit',()=>{
+  for(const [name,from,apex,to] of [['Ballacraine',11900,12458,14000],['Glen Helen',14500,15610,16600]]){
+    const section={from,to}
+    assert.equal(sectionLabel(section),name)
+    const r=practiceStart(section)
+    rollIn(r,1)
+    assert.ok(r.player.s<apex)
+    while(!r.result&&r.time<65)step(r,referenceInput(r))
+    assert.equal(r.result,'Section clear')
+    assert.ok(r.player.s>apex&&r.practiceTime>0)
   }
 })
 

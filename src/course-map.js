@@ -244,7 +244,7 @@ export function drawCourse(canvas,race,section){
     stroke(c,road,'#d9e1ea',3.3)
     stroke(c,highlight,paint[0],4.2)
   }
-  const labels=[[0,'Grandstand',1,14],[13000,'Glen Helen',1,0],[27640,'Ballaugh',-1,-6],
+  const labels=[[0,'Grandstand',1,14],[15610,'Glen Helen',1,0],[27640,'Ballaugh',-1,-6],
     [38350,'Ramsey',-1,-18],[49500,'Mountain',1,0]]
   c.font='bold 12px Arial'
   c.textBaseline='middle'
