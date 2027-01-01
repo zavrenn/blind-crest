@@ -177,6 +177,16 @@ test('riders set up outside Quarterbridge and switch sides through Braddan',()=>
   assert.ok(pace(39462)<pace(2795)&&pace(59955)<pace(2795))
 })
 
+test('the Quarterbridge approach has one footway with the wooded bank tight on the left',()=>{
+  for(const s of [1780,1923,1996,2042]){
+    assert.ok(paved(s,1)&&!paved(s,-1))
+    assert.ok(setback(s,-1)<.8&&setback(s,1)>1.8)
+    const bank=boundaries(-1).find(([a,b])=>s>=a&&s<b)
+    assert.ok(bank[3]>2.5)
+  }
+  assert.ok(paved(2088,-1)&&paved(2088,1))
+})
+
 test('walls and hedges respect the junctions and forecourts on both sides',()=>{
   const covers=s=>([a,b])=>s>=a&&s<b
   for(const side of [-1,1]){

@@ -1327,9 +1327,22 @@ function street(batch,side,from,to,skew,heights){
   for(const u of [1.27-half,0,half-1.27])batch.trim.line(p(u,3.6,-.12),p(u,3.6,1.18),.049,iron)
 }
 
-function lamp(batch,s,side){
-  const x=side*(width(s)+.59)
+function lamp(batch,s,side,d=.59){
+  const x=side*(width(s)+d)
   const p=(d,h)=>point(s,x-side*d,h)
+  if(s<2795){
+    const shaft=color(0xcfd1cd),aluminium=color(0x8b8a82),a=heading(s)
+    batch.trim.line(p(0,0),p(0,7.35),.087,shaft,.046,9)
+    batch.trim.line(p(0,1.82),p(0,1.87),.097,aluminium)
+    batch.trim.line(p(0,7.35),p(.043,7.48),.046,shaft)
+    batch.trim.line(p(.043,7.48),p(.156,7.55),.046,shaft)
+    batch.trim.line(p(.156,7.55),p(.53,7.56),.041,shaft)
+    batch.trim.box(p(.674,7.503),.67,.084,.28,a,aluminium)
+    batch.trim.box(p(.596,7.586),.448,.036,.241,a,aluminium)
+    batch.trim.box(p(.785,7.479),.39,.024,.243,a,white)
+    pad(batch,s,x,1.88)
+    return
+  }
   const post=color(s===31086||s===31933?0x373940:0x949998)
   batch.trim.line(p(0,0),p(0,7.15),.086,post,.048,9)
   batch.trim.line(p(0,7.15),p(.29,7.52),.049,post)
@@ -1547,11 +1560,14 @@ export function streets(section,batch,from,to,heights){
   for(const [s,side,d,paint=0xffdc16] of lezayrePoles){
     if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(paint))
   }
+  for(const s of [1711,1745,1780,1819,1862,1899,1946,1987,2029,2061,2096,2167,2208,2246]){
+    if(s>=from&&s<to)lamp(batch,s,1,s>2050&&s<2100?.93:1.57)
+  }
   for(const s of [23839,23883,27016,27642,31086,31933])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>31000&&s<31140||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>1690&&s<2255||s>31000&&s<31140||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

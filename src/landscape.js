@@ -415,12 +415,6 @@ function asphalt(maps,junction) {
         float w=t<.71?.104:.37*(1.-t)/.29;
         paint=max(paint,(1.-smoothstep(w-.014-dx,w+.014+dx,offset))*step(0.,t)*step(t,1.));
       }
-      // Direction arrows on the run down to the junction.
-      float arrowD=y-(y<1985.?1941.:2030.);
-      float shaft=abs(lane-1.87);
-      float stem=(1.-smoothstep(.105,.124+dx,shaft))*step(abs(arrowD),2.35);
-      float head=(1.-smoothstep(.082,.12+dx,abs(shaft-.51*abs(arrowD-2.35))))*step(1.26,arrowD)*step(arrowD,2.35);
-      paint=max(paint,max(stem,head));
       if(y>2070.&&y<2201.){
         vec2 mark=markings((cameraPosition-vViewPosition*mat3(viewMatrix)).xz);
         paint=mark.r*mix(.78,1.,smoothstep(.32,.67,wash+.16*chip));

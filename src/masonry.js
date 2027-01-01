@@ -59,7 +59,7 @@ export function wall(section,side,start,end,high){
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
-  const bridge=side>0&&start>=2064&&end<=2248
+  const bridge=side>0&&start>=2014&&end<=2248
   const fieldWall=bridge&&start>=2129&&end<=2171||side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
   const sleepers=side>0&&start>=34276&&end<=34291
   const town=!bridge&&!fieldWall&&urban((start+end)/2)

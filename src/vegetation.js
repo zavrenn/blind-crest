@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,vergeObstacles,junctionClearance,buildings} from './track.js'
+import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
@@ -88,17 +88,19 @@ function spray(b,p,w,h,angle,tilt,c,shadow,variant,rnd,slope){
 // The woody interior keeps a hedge opaque in silhouette. A longer wave
 // follows the bank under the hedge, with much smaller breaks in its crown.
 function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
-  const wild=!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027&&hi<=23786||lo>=24142)
+  const bank=side<0&&lo>=1703&&hi<=2075
+  const wild=bank||!urban((lo+hi)*.5)&&(hi<=22663||lo>=23027&&hi<=23786||lo>=24142)
   const clipped=side<0&&(lo>=29104&&hi<=29127||lo>=32534&&hi<=32608||lo>=33095&&hi<=33102||lo>=33175&&hi<=33194)
   const variation=clipped?.11:wild?1:.28
   const paling=side<0&&(lo>=24622&&hi<=24700||lo>=27135&&hi<=27353)
-  const reach=(stone||paling)?.53:.088
+  const reach=bank?.09:(stone||paling)?.53:.088
   const base=stone?stone-.15:-.17
-  // The advance board stands in a recess cut into the hedge.
-  const recess=s=>side<0&&s>32533&&s<32540?1.23*Math.min(1,(32540-s)/3):
+  // Tuck the distance boards into the hedge and keep the approach clear.
+  const recess=s=>bank?boards.reduce((d,t)=>Math.max(d,.91*smooth(t-12,t-1,s)*smooth(t+2.5,t+.52,s)),0):
+    side<0&&s>32533&&s<32540?1.23*Math.min(1,(32540-s)/3):
     side<0&&s>29532&&s<29541?.89*Math.min(1,(s-29532)/3,(29541-s)/2):0
-  const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d+recess(s)),h)
-  const top=s=>high+variation*(.16*Math.sin(.389*s)+.086*Math.sin(1.41*s+side)+.069*Math.sin(3.71*s)
+  const pt=(s,d,h)=>point(s,side*(wallEdge(s,side)+reach+d+recess(s)+(bank?.086*h:0)),h)
+  const top=s=>high+(bank?.59*Math.cos(.117*s)+.23*Math.sin(.533*s):0)+variation*(.16*Math.sin(.389*s)+.086*Math.sin(1.41*s+side)+.069*Math.sin(3.71*s)
     +.32*Math.max(0,Math.sin(s*.217+side)+.3*Math.cos(.61*s))**3)
   const n=Math.ceil((hi-lo)/.33)
   const ridge=new Float32Array((n+1)*3)
@@ -126,7 +128,7 @@ function hedgerow(core,leaves,side,lo,hi,stone,high,rand){
     if(j===n)break
     const size=.55+rand()*.41
     const flush=.5+.29*Math.sin(s*.67+side)+.21*Math.sin(s*.18)
-    const shade=leaf.clone().lerp(color(0xe6d289),flush*.67).multiplyScalar(.76+.51*rand()+.27*flush)
+    const shade=leaf.clone().lerp(color(0xe6d289),flush*(bank?.23:.67)).multiplyScalar((bank?1.17:.76)+.51*rand()+.27*flush)
     const a=heading(s)-side*Math.PI/2
     for(let y=base;y<h-.37;y+=.51){
       // Stagger the shoots across the face, with longer new growth
@@ -426,6 +428,41 @@ export function planting(section,from,to,heights){
         if(s>=from&&s<to)trees.push({variant:roadsideTypes+1,position:field(s,d,-.59),shape:.83,scale:.91,angle:s})
       }
     }
+    if(from<2250&&to>1680){
+      // Low overhanging boughs and mature riverside trees behind the two
+      // side roads. The trunks stand clear of the junction mouths.
+      for(const [s,bank,d,size,kind] of [
+        [1714,-1,2.17,1.34,7],[1738,-1,1.84,1.26,10],[1764,1,3.35,1.31,7],[1784,-1,2.7,1.28,3],
+        [1805,-1,3.63,1.31,8],[1818,-1,1.9,1.22,11],[1889,-1,3.32,1.42,10],
+        [1906,1,3.1,1.46,9],[1929,-1,2.84,1.44,6],[1959,-1,2.1,1.21,7],[1982,-1,2.84,1.3,7],
+        [2018,-1,1.92,1.38,10],[2043,-1,2.28,1.21,6],[2061,-1,2.49,1.19,9],
+        [2096,-1,21.24,1.32,2],[2100,-1,14.42,1.64,7],[2104,-1,20.21,1.54,5],
+        [2107,-1,25.74,1.23,6],[2116,-1,33,1.54,1],[2120,-1,30.8,1.24,8],
+        [2125,1,3.58,1.37,10],[2137,1,4.57,1.49,3],[2146,1,3.17,1.38,5],[2159,1,4.21,1.24,7],
+        [2143,-1,12.8,1.37,8],[2141,-1,19.4,1.46,9],[2140,-1,26,1.25,6],
+        [2163,-1,18.5,1.51,3],[2165,-1,29,1.32,2],[2166,-1,12.71,1.17,8],
+        [2173,-1,8.55,1.53,10],[2181,-1,18,1.32,1],[2204,-1,3.82,1.31,8],
+        [2214,1,3.4,1.32,4],[2238,-1,3.11,1.26,6]
+      ])if(bank===side&&s>=from&&s<to)
+        trees.push({variant:kind,position:field(s,d,-.35),shape:size,scale:size,angle:s,ivy:kind>=6})
+      if(side<0){
+        // Behind the fencing, the bushy lower storey follows each road
+        // back to the woods lining the River Glass.
+        for(const [s,d,size,kind] of [
+          [1807,5.63,.83,1],[1831,10.5,1.12,2],[1859,15.81,1.27,3],[1887,6.79,1.09,3],
+          [1924,6.31,.96,2],[1939,7.13,.86,4],[1987,6.14,.93,1],[2008,7.71,1.11,0],
+          [2023,7.97,1.18,0],[2034,8.41,1.31,2],[2053,8.31,1.24,3],[2065,6.12,1.19,1],
+          [2099,12.72,1.39,0],[2105,18.89,1.63,3],[2108,20.6,1.18,1],
+          [2110,14.1,1.41,4],[2109,24,1.59,0],[2111,38.1,1.78,3],[2114,41,1.51,1],
+          [2117,20.89,1.19,2],[2120,23.2,1.54,4],[2123,25.9,1.49,0],
+          [2140,25.46,1.27,0],[2145,21.2,1.52,2],[2146,14.6,1.39,4],
+          [2142,40,1.84,1],[2153,42.8,1.62,0],[2164,39.9,1.79,2],
+          [2163,23.94,1.67,2],[2165,16.51,1.44,3],[2168,9.41,1.25,0],[2171,5.44,.72,4],
+          [2176,4.22,.43,2],[2201,7.36,1.23,1]
+        ])if(s>=from&&s<to)
+          trees.push({variant:roadsideTypes+kind,position:field(s,d,-.43),shape:Math.min((d-.82)/7.2,size*1.13),scale:size,angle:s})
+      }
+    }
     const seed=rng(139+from*421+side)
     // On the exposed straight the grass is cut along the white line.
     // Taller flower heads follow the ditch beyond that narrow strip.
@@ -620,7 +657,7 @@ export function planting(section,from,to,heights){
     }
     if(side<0&&to>33076&&from<33190){
       for(const [s,d,k,size] of [[33084,11.2,0,.94],[33091,14.67,2,1.22],[33099,8.15,4,1.08],
-        [33125,6.52,4,1.03],[33126,13.23,1,.87],[33153,13.45,0,.98],[33167,5.02,3,.76],
+        [33125,7.58,4,1.03],[33126,13.23,1,.87],[33153,13.45,0,.98],[33167,5.02,3,.76],
         [33172,7.13,4,.91],[33185,9.73,1,1.06]]){
         if(s>=from&&s<to)trees.push({variant:roadsideTypes+k,position:field(s,d,-.24),shape:size,scale:size,angle:s})
       }
@@ -651,7 +688,7 @@ export function planting(section,from,to,heights){
         if(s<from||s>=to)continue
         const grow=rng(s*151)
         const size=1.04+.39*grow()
-        const pos=field(s,8.12+grow()*3.61,-.29)
+        const pos=field(s,Math.max(size*6.94+.43,8.12+grow()*3.61),-.29)
         trees.push({variant:roadsideTypes+Math.floor(grow()*5),position:pos,shape:size,scale:size,angle:s})
       }
       if(side<0)for(let s=Math.max(33621,from);s<Math.min(34166,to);s+=.84+seed()*.63){

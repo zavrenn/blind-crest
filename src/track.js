@@ -322,11 +322,15 @@ const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18
   [32519,32550,.36],[32550,32618,1.07],[32618,32650,2.38],[32665,32711,.83],[32711,32878,.45],
   [33475,33518,.76],[33518,33566,.93],[33566,33594,.53]]
 
+// The left footway ends above Alexander Drive. Only the island between
+// its two arms is paved before the spectators at Quarterbridge.
+const townPaths=side=>side>0?streets:[[0,1703],[1829,1884],[2075,streets[0][1]],...streets.slice(1)]
+
 // Blend the space behind the kerb from one path width to the next.
 // A joining pavement continues through the transition into a village.
-function widening(paths){
+function widening(paths,side){
   const extra=new Float32Array(LENGTH+1)
-  const runs=[...streets.map(([a,b])=>[a,b,1.51]),...paths].sort((p,q)=>p[0]-q[0])
+  const runs=[...townPaths(side).map(([a,b])=>[a,b,1.51]),...paths].sort((p,q)=>p[0]-q[0])
   for(const [j,[a,b,w=0]] of runs.entries()){
     const before=runs[j-1],after=runs[j+1]
     const approach=before?.[1]===a?before[2]:0
@@ -338,7 +342,7 @@ function widening(paths){
   }
   return extra
 }
-const leftWidth=widening(leftPaths),rightWidth=widening(rightPaths)
+const leftWidth=widening(leftPaths,-1),rightWidth=widening(rightPaths,1)
 export function setback(s,side){
   const u=station(s),i=Math.floor(u)
   const extra=side<0?leftWidth:rightWidth
@@ -360,7 +364,7 @@ export function setback(s,side){
   const apex=side<0?.267*smooth(32654,32665,u)*smooth(32719,32714,u):0
   const base=mix(.57-apex+path+lawn+.13*Math.sin(u*Math.PI*2*1198/LENGTH),.32,Math.max(inside,bridge,pit))
   const edge=backing[side>0?1:0]
-  const approach=smooth(2050,2075,u)*smooth(2115,2095,u)
+  const approach=smooth(side<0?2070:2050,2075,u)*smooth(2115,2095,u)
   return Math.max(mix(base,1.37,approach),mix(edge[i],edge[i+1],u-i))+.68*trough
 }
 export const stationGarden=s=>2.28+.49*Math.max(0,27679-s)
@@ -389,7 +393,7 @@ export const kerbs=side=>side<0?leftKerbs:rightKerbs
 // A dropped kerb at each intersection leaves the way into the side road clear.
 function footpaths(runs,side){
   const result=[]
-  const areas=[...streets,...runs].sort((p,q)=>p[0]-q[0])
+  const areas=[...townPaths(side),...runs].sort((p,q)=>p[0]-q[0])
   for(const [u,v] of kerbs(side))for(const [a,b] of areas){
     const start=Math.max(u,a),end=Math.min(v,b)
     if(end<=start+.7)continue
@@ -411,7 +415,8 @@ export const paved=(s,side)=>!!(flags[Math.floor(station(s))]&(side<0?1:2))
 // A zero pair leaves the view open across a lawn or forecourt.
 const verges=[
   [558,.82,0,0,0],[587,.79,0,.72,0],[630,.52,0,.66,0],[695],
-  [2064,.64,1.94,.81,0],[2076,.57,0,.83,0],[2096,0,0,.79,0],[2129,0,0,.8,1.69],
+  [1703,.26,3.19,.81,1.96],[1829,1.34,0,.82,2.09],[1884,.52,2.71,.91,2.34],
+  [1942,0,3.02,.64,1.98],[2014,0,2.87,.77,0],[2075,.57,0,.83,0],[2096,0,0,.79,0],[2129,0,0,.8,1.69],
   [2149,0,0,.85,0],[2171,.57,1.94,.89,0],[2248],
   [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
   [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4030,.71,1.04,.43,1.39],

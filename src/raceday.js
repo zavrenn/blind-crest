@@ -796,12 +796,13 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=591&&to>591)bridge(batch,591)
   for(const [i,s] of boards.entries())if(s>=from&&s<to){
     for(const side of [-1,1]){
-      const x=side*(width(s)+.84)
+      const x=side*(width(s)+.78)
       const p=(d,y)=>point(s,x+d,y)
       // The printed face marks the braking distance. Mount its post
       // behind it, clear of the numerals on both sides of the road.
-      batch.trim.line(point(s+.055,x,0),point(s+.055,x,1.61),.043,steel)
-      batch.print.sign(6+i,p(-.5,.88),p(.5,.88),p(.5,1.66),p(-.5,1.66))
+      batch.trim.line(point(s+.087,x,-.147),point(s+.087,x,1.52),.039,steel)
+      batch.trim.box(point(s+.026,x,.896),.956,.706,.031,heading(s),steel)
+      batch.print.sign(6+i,p(-.466,.907),p(.466,.907),p(.466,1.59),p(-.466,1.59))
     }
   }
   section.add('print',batch.print.geometry())
