@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,color,TAU} from './geometry.js'
+import {Batch,color,TAU,distanceIndex} from './geometry.js'
 import {rng,width,point,heading,mix,clamp,smooth,urban,quarterbridge,stationGarden,paved as hasFootway,FINISH} from './track.js'
 import {ground,landPoint,bankPoint} from './terrain.js'
 import {sprints} from './events.js'
@@ -155,6 +155,12 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
   const bodies=new Batch(),joints=[],sight=[]
+  // A second index range reuses the very same animated vertices and
+  // normals. Preserve limbs, phones and cameras, omit subpixel fittings.
+  const distant=[]
+  const keep=n=>{
+    for(let i=bodies.index.length-n;i<bodies.index.length;i++)distant.push(bodies.index[i])
+  }
   const extra=rng(218454+start*1933)
   const paved=area==='paving'
   const grip=rails&&barrier(batch.trim,rails.start,side,rails.count,paved,rails.distance)
@@ -241,10 +247,17 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
       u+=stance*smooth(.22,.934,y)
       return [cx+(c*u-a*d)*scale,cy+y*scale,cz+(a*u+c*d)*scale]
     }
-    const line=(l,r,t,mat,q=t,k=7)=>bodies.line(p(...l),p(...r),t*scale,mat,q*scale,k)
-    const box=(pt,l,h,d,mat)=>bodies.box(p(...pt),l*scale,h*scale,d*scale,yaw,mat)
+    const line=(l,r,t,mat,q=t,k=7)=>{
+      bodies.line(p(...l),p(...r),t*scale,mat,q*scale,k)
+      if(t>=.016)keep(6*k)
+    }
+    const box=(pt,l,h,d,mat)=>{
+      bodies.box(p(...pt),l*scale,h*scale,d*scale,yaw,mat)
+      if(Math.max(l,h,d)>.045)keep(36)
+    }
     // Contours [height, depth, half width, half depth, light, lateral].
     const shape=(rows,mat,count=12,tailor=false)=>{
+      const start=bodies.vertices.length/3
       let prev
       for(const [y,z,half,fat,shade=1,l=0] of rows){
         const ring=bodies.vertices.length/3
@@ -260,6 +273,19 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
           }
         }
         prev=ring
+      }
+      // Connect alternate points on a contour and skip the finest folds.
+      // Very small features (pupils, ears and fingertips) fall below a pixel.
+      if(rows.every(row=>row[2]<.032&&row[3]<.032))return
+      const stride=count>17?3:2
+      for(let j=0;j<rows.length-1;){
+        const a=start+j*count
+        j=Math.min(rows.length-1,j+(rows.length>6?2:1))
+        const b=start+j*count
+        for(let i=0;i<count;i+=stride){
+          const k=i+stride<count?i+stride:0
+          distant.push(a+i,a+k,b+k,a+i,b+k,b+i)
+        }
       }
     }
     const oval=(u,y,z,dx,dy,dz,mat,n=9)=>shape([[-1,.03],[-.73,.713],[0,1],[.73,.713],[1,.03]].map(([a,r])=>[y+dy*a,z,r*dx,r*dz,.901+.19*a,u]),mat,n)
@@ -292,6 +318,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
         line([u,1.064,.246],[u,1.064,-.196],.026,seat)
       }
       bodies.quad(p(-.26,1.356,-.298),p(.26,1.356,-.298),p(.26,.824,-.151),p(-.26,.824,-.151),seat)
+      keep(6)
       box([0,.811,.036],.508,.033,.41,seat)
     }
     const shorts=seated&&layout()<.273
@@ -544,6 +571,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
   const observers=bodies.geometry()
   observers.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
   observers.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
+  if(!starter)distanceIndex(observers,[distant])
   section.add(starter?'marshal':'crowd',observers)
 }
 

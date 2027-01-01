@@ -204,7 +204,12 @@ export function visibility(world){
       // A stone rim spans less than a pixel at 19 cm per pixel. Leaves
       // thin gradually from the outer edge of the reflection volume.
       const {detailCount:count,leaves}=obj.geometry.userData
-      if(count){
+      if(count&&obj.geometry.hasAttribute('joint')){
+        // Animated observers share their draw range across every pass.
+        // Switch only once the nearest member of the group is distant.
+        const far=dx*dx+dz*dz>(.053*focal+whole.r)**2
+        obj.geometry.setDrawRange(far?count:0,far?obj.geometry.index.count-count:count)
+      }else if(count){
         if(!near&&dx*dx+dz*dz>(.19*focal+whole.r)**2)trim.start=count
         else trim.end=count
       }

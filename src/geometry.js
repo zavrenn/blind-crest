@@ -118,6 +118,20 @@ export class Batch {
   }
 }
 
+// Both ranges share positions, normals and material. The near indices
+// alone determine the normals so a distant approximation can't change
+// the shading of close-up details.
+export function distanceIndex(g,rows){
+  const full=g.index.array
+  const index=new full.constructor(full.length+rows.reduce((n,row)=>n+row.length,0))
+  index.set(full)
+  let offset=full.length
+  for(const row of rows){index.set(row,offset);offset+=row.length}
+  g.setIndex(new T.BufferAttribute(index,1))
+  g.userData.detailCount=full.length
+  g.setDrawRange(0,full.length)
+}
+
 export function grid(slices,rows,vertex) {
   const batch=new Batch()
   for(let i=0;i<=rows;i++)for(let j=0;j<=slices;j++){

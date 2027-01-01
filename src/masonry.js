@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Batch,color,grid} from './geometry.js'
+import {Batch,color,grid,distanceIndex} from './geometry.js'
 import {terrainStride} from './culling.js'
 import {rng,point,heading,smooth,wallEdge,wallTop,urban} from './track.js'
 
@@ -226,15 +226,6 @@ export function wall(section,side,start,end,high){
   }
   b.index=[].concat(...strips)
   const g=b.geometry()
-  if(g&&g.index.count>=3*terrainStride){
-    const full=g.index.array
-    const index=new full.constructor(full.length+distant.reduce((n,row)=>n+row.length,0))
-    index.set(full)
-    let offset=full.length
-    for(const row of distant){index.set(row,offset);offset+=row.length}
-    g.setIndex(new T.BufferAttribute(index,1))
-    g.userData.detailCount=full.length
-    g.setDrawRange(0,full.length)
-  }
+  if(g&&g.index.count>=3*terrainStride)distanceIndex(g,distant)
   section.add('lichen',g)
 }

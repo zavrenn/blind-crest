@@ -283,6 +283,20 @@ test('distant masonry selects just one complete set of faces at the current pixe
   }
 })
 
+test('distant spectators use the same animated vertices and restore fine detail at close range',()=>{
+  const part=transfer(0).meshes.find(p=>p.name==='crowd')
+  const draw=visibleRange(part),full=part.detailCount,reduced=part.index.length-full
+  assert.ok(reduced>0&&reduced<full*.5)
+  assert.equal(reduced%3,0)
+  const {joint,position}=part.mesh.geometry.attributes
+  const leads=indices=>new Set(indices.map(i=>joint.getZ(i)))
+  assert.deepEqual(leads(Array.from(part.index.subarray(full))),leads(Array.from(part.index.subarray(0,full))))
+  assert.ok(part.index.every(i=>i<position.count))
+  for(const [distance,focal,far] of [[8,900,false],[89,900,true],[89,2200,false],[130,900,true],[11,900,false]]){
+    assert.deepEqual(draw(distance,focal),far?{start:full,count:reduced}:{start:0,count:full})
+  }
+})
+
 test('garden foliage thins in whole leaflets and returns before the reflection range',()=>{
   const plots=transfer(880).meshes.filter(p=>p.name==='trim')
   assert.ok(plots.length>1)
