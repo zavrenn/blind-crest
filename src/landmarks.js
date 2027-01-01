@@ -437,7 +437,7 @@ function bendWarning({sign,trim},s,side=-1){
   const a=heading(s),x=side*(width(s)+(s===34287?.82:1.31))
   const p=(d,h)=>point(s-.047,x+d,h)
   trim.line(point(s+.083,x,-.22),point(s+.083,x,3.15),.048,grey)
-  if(s===32537||s===34287){
+  if(s===32537||s===34287||s===35055){
     sign.quad(p(.451,2.26),p(-.451,2.26),p(-.451,3.08),p(.451,3.08),white,272/2048,232/2048,1656/2048,1304/2048)
     return
   }
@@ -520,9 +520,10 @@ function approachBoard({trim,sign},s,side){
 }
 
 // Posts and wire continue beside the footway as the fields open up.
-function wireFence(trim,from,to,start,end){
-  const p=(s,h)=>point(s,-wallEdge(s,-1)+.22,h)
+function wireFence(trim,from,to,start,end,side=-1){
+  const p=(s,h)=>point(s,side*wallEdge(s,side)+.22,h)
   const wood=color(0x827565)
+  if(from<end&&end<=to)trim.box(p(end,-.26),.099,1.36,.097,heading(end),wood,iron)
   for(let s=Math.max(start,from);s<Math.min(end,to);s+=4){
     trim.box(p(s,-.26),.099,1.36,.097,heading(s),wood,iron)
     for(const h of [.33,.64,.98])trim.line(p(s,h),p(s+4,h),.012,zinc,.012,4)
@@ -1285,6 +1286,22 @@ export function landmarks(batch,from,to){
     batch.trim.box(point(34266.83,-width(34267)-3.57,1.86),.08,.44,1.17,heading(34267),white)
   }
   if(here(34287))bendWarning(batch,34287,1)
+  if(to>34900&&from<35028)wireFence(batch.trim,from,to,34900,35028,1)
+  if(here(35055))bendWarning(batch,35055)
+  if(here(35010)){
+    // The marshal post faces the drive opposite the estate fence.
+    const p=(s,h,d)=>point(s,-width(s)-d,h)
+    for(const s of [35007.29,35012.71]){
+      batch.ashlar.box(p(s,-.19,1.74),.66,2.14,.58,heading(s),cream,grey)
+      batch.trim.box(p(s,1.95,1.74),.76,.112,.68,heading(s),grey)
+      batch.ashlar.box(p(s,-.19,2.51),1.63,1.81,.395,heading(s),cream,grey)
+    }
+    const green=color(0x324a40)
+    batch.trim.box(p(35010,-.11,3.23),.12,1.86,5.47,heading(35010),green,iron)
+    for(let i=-13;i<=13;i++){
+      batch.trim.box(p(35010+i*.196,.06,3.164),.043,1.69,.026,heading(35010),iron)
+    }
+  }
   if(here(30923)){
     const s=30923,a=heading(s),x=-width(s)-2.54
     const p=(u,h)=>point(s-.055,x+u,h)

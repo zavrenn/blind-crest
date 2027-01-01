@@ -1048,6 +1048,14 @@ export function audience(section,batch,from,to,heights){
   }
   if(from<=34270&&34270<to)group(section,batch,{s:34266,side:-1,n:5,area:'marshals',setback:.52})
   if(from<=34367&&34367<to)group(section,batch,{s:34367,side:1,n:1,area:'garden',setback:1.39})
+  if(from<=34620&&34620<to){
+    group(section,batch,{s:34620,side:-1,n:1,area:'chairs',places:[{...onBank(heights,34619.92,-5.63),marshal:true}]})
+    group(section,batch,{s:34621,side:-1,n:1,places:[{...onBank(heights,34620.83,-6.18),marshal:true}]})
+  }
+  if(from<=35011&&35011<to){
+    const places=[onBank(heights,35010.61,-5.65),onBank(heights,35011.16,-6.38)]
+    group(section,batch,{s:35011,side:-1,n:2,area:'marshals',places})
+  }
   if(from<=34398&&34398<to)group(section,batch,{s:34398,side:1,n:2,area:'garden',setback:2.71})
   if(from<=34006&&34006<to)group(section,batch,{s:34006,side:-1,n:1,area:'garden',setback:2.65})
   for(const [s,n] of [[28267,15],[28731,19]]){

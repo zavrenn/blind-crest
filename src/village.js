@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,smooth,boundaries,buildings,urban,junctionsBySide,stationGarden,lezayrePoles,peelLights} from './track.js'
+import {width,point,rng,heading,mix,smooth,boundaries,buildings,urban,junctionsBySide,stationGarden,glenDrives,lezayrePoles,peelLights} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {pavingRuns} from './verge.js'
@@ -1312,8 +1312,36 @@ function ballaughGate(batch){
   }
 }
 
+function driveGate({parget,trim},{from,to,side,d,timber,half,r}){
+  const s=(from+to)/2,a=heading(s)
+  const p=(t,y,v=d)=>point(t,side*(width(t)+v),y)
+  const frame=timber?color(0x725841):white
+  const height=timber?1.26:1.53
+  for(const dir of [-1,1]){
+    const t=s+dir*(half+r)
+    const wall=timber?trim:parget
+    wall.box(p(t,-.21),2*r,height+.21,2*r,a,frame)
+    trim.box(p(t,height),2*r+.056,.061,2*r+.056,a,grey)
+    for(const h of [.28,.96])trim.line(p(t,h),p(s+dir*half,h,d+.63),.054,grey)
+    if(!timber){
+      const span=(to-from)/2-half
+      parget.box(p(s+dir*(half+span/2),-.25),.336,1.44,span,a,frame)
+    }
+  }
+  const wood=timber?color(0x82654e):color(0xe8e7dc)
+  const gate=(u,h)=>p(s+u,h,d+.63)
+  for(let i=0;i<=4;i++){
+    const h=.221+.208*i
+    trim.line(gate(-half,h),gate(half,h),.071,wood,.071,4)
+  }
+  for(const u of [-half,0,half])trim.line(gate(u,.043),gate(u,1.19),.093,frame,.093,4)
+  for(const u of [-half,half])trim.line(gate(u,.221),gate(0,1.053),.051,frame,.051,4)
+}
+
 function street(batch,side,from,to,skew,heights){
   const s=(from+to)/2,half=(to-from)/2
+  const drive=glenDrives.find(g=>side===g.side&&s>g.from&&s<g.to)
+  if(drive)return driveGate(batch,drive)
   if(side<0&&s>2096&&s<2171)return // Both mini-roundabouts share the main carriageway markings.
   if(side>0&&s===2796||side<0&&s>2934&&s<2936)return // Braddan roundabouts
   if(side<0&&s>34268&&s<34271){
@@ -1668,7 +1696,7 @@ export function streets(section,batch,from,to,heights){
     }else if(s===31744.36||s>=31778&&s<=31808&&x<0){
       const inward=s===31782||s===31807.3
       roadsideGables(batch,site,inward?a+(s===31782?-1:1)*Math.PI/2:a,s,inward?depth:length,inward?length:depth)
-    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4||s===33251.5||s===33377.8||s===33524.9||s===34198.6){
+    }else if(s===24829||s===24845.9||s===24872.2||s===26048.4||s===26823||s===33117.6||s===33133.4||s===33251.5||s===33377.8||s===33524.9||s===34198.6||s===34658){
       roadsideGables(batch,site,a,s,length,depth)
     }else if(rhencullenRow(s)){
       cottage(batch,s,x,length+.045,rise,depth,a,true,site)

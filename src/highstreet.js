@@ -769,6 +769,27 @@ export function roadsideGables({lime,milk,ashlar,trim,window,roof,sign},site,a,s
     roof.ridges.push(new Float32Array([...pt(t,peak,d),...pt(t,peak,depth)]))
     trim.line(pt(t,peak,d-.19),pt(t,peak,depth+.16),.105,lead)
   }
+  if(s===34658){
+    // Twin white gables and two lifts of scaffolding at the end wall.
+    for(const dir of [-1,1]){
+      const t=dir*length/4,d=dir<0?.91:0
+      wing(t,length*.5,d,5.36,2.16)
+      casement(t,.62,d,2.28,1.73,3)
+      casement(t,3.36,d,1.27,1.39,2)
+    }
+    const end=length/2,pole=color(0x8f9294)
+    box(end-.42,5.16,2.49,.77,2.87,1.23,plaster)
+    for(const d of [2.21,2.77])trim.line(pt(end-.42,8,d),pt(end-.42,8.6,d),.16,color(0x82381e))
+    for(const t of [end+.21,end+1.29]){
+      for(const d of [-.49,1.84,4.17,6.5]){
+        trim.line(pt(t,-.15,d),pt(t,7.37,d),.026,pole)
+        if(d<6)trim.line(pt(t,3.73,d),pt(t,6.23,d+2.33),.022,pole)
+      }
+      for(const h of [2.87,3.72,6.16,6.68,7.26])trim.line(pt(t,h,-.56),pt(t,h,6.55),.027,pole)
+    }
+    for(const h of [2.87,6.16])box(end+.75,h,3.01,1.18,.088,7.11,color(0xa19379))
+    return
+  }
   if(s===33117.6){
     // Two arched openings, one onto the yard and one onto the footway.
     wing(0,length,0,4.38,1.97)

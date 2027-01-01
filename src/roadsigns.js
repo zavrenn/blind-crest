@@ -174,12 +174,34 @@ const red=color(0xb9281a),gold=color(0xf3bb29),post=color(0x6c6961)
 // Keep the face level on the bank. Only the feet follow the verge.
 function signboard({sign,trim},heights,s,x,name,bottom,w,h,reverse=false,plate){
   // The one-way sign faces the driver leaving the cottage across the road.
-  const a=name==='oneWay'?heading(s)-Math.PI/2:heading(s-12)
+  const a=name==='oneWay'?heading(s)-Math.PI/2:heading(s-12)+(name==='repeater'&&reverse?Math.PI:0)
   const c=Math.cos(a),sn=Math.sin(a)
   const [px,py,pz]=bankPoint(heights,s,x)
   const p=(u,y,t=0)=>[px+c*u+sn*t,py+y,pz+sn*u-c*t]
   const top=bottom+h
   const single=w<.98,back=name?1:-1
+  if(name==='repeater'){
+    // Only the round face of the 50 sign is used on the smaller posts.
+    const [u,v,span]=plates.fifty,cy=bottom+h*.5,r=w*.5
+    trim.line(p(0,-.26,back*.068),p(0,cy+r*.72,back*.068),.032,zinc,.032,6)
+    const start=sign.vertices.length/3
+    const centre=p(0,cy,.014)
+    trim.line(centre,p(0,cy,-.014),r,zinc,r,24)
+    sign.vertex(p(0,cy,-.014),white,(u+span*.5)/2048,1-(v+span*.5)/2048)
+    const rim=i=>{
+      const angle=i*Math.PI/12,c=Math.cos(angle),s=Math.sin(angle)
+      sign.vertex(p(r*c,cy+r*s,-.014),white,(u+span*.5+c*37.6)/2048,1-(v+span*.5-s*37.6)/2048)
+      return p(r*c,cy+r*s,.014)
+    }
+    let prev=rim(0)
+    for(let i=1;i<=24;i++){
+      const next=rim(i)
+      sign.index.push(start,start+i,start+i+1)
+      trim.quad(centre,next,prev,centre,zinc)
+      prev=next
+    }
+    return
+  }
   const extension=single&&bottom>1.26?.26:.042
   const border=name==='chevron'&&x>0?.064:0
   for(const u of single?[0]:[-.29*w,.29*w]){
