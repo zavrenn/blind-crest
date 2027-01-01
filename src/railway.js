@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {group} from './spectators.js'
+import {group,onBank} from './spectators.js'
 import {point,width,heading,tramway} from './track.js'
 import {landPoint,railHeight,bankPoint} from './terrain.js'
 
@@ -266,11 +266,7 @@ export function railway(section,batch,heights){
   // Officials watch from behind the gates and the temporary spectator
   // barrier around the station. Sample the same slope as the rail bed.
   const bank=(start,side,spots)=>{
-    const places=spots.map(([s,x,marshal])=>{
-      const pos=bankPoint(heights,s,x)
-      pos[1]-=.023
-      return {s,x,marshal,pos}
-    })
+    const places=spots.map(([s,x,marshal])=>({...onBank(heights,s,x),marshal}))
     group(section,batch,{s:start,side,n:places.length,places})
   }
   bank(49752,-1,[[49750.71,-14],[49751.64,-13.8,true],[49761.9,-14.3],[49762.63,-14.9],[49764.12,-15.45]])

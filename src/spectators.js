@@ -149,6 +149,18 @@ function viewingDeck(trim,heights,start,n){
   return {front,level}
 }
 
+// Fit a local plane across a standing spectator’s footprint. The
+// longitudinal sample follows the arc at the spectator's own radius.
+export function onBank(heights,s,x){
+  const pos=bankPoint(heights,s,x)
+  const left=bankPoint(heights,s,x-.17),right=bankPoint(heights,s,x+.17)
+  const back=bankPoint(heights,s-.18,x),front=bankPoint(heights,s+.18,x)
+  const across=(right[1]-left[1])/.34
+  const along=(front[1]-back[1])/Math.hypot(front[0]-back[0],front[2]-back[2])
+  const a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
+  return {s,x,pos,slope:[cs*across+sn*along,sn*across-cs*along]}
+}
+
 export function group(section,batch,{s:start,side,n,area,rails,deck,places,setback=0}){
   const starter=area==='finish',hillside=area==='hillside',bench=area==='bench'
   const random=rng(2349+start*83)
@@ -357,6 +369,15 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
         [.34,stride*.48,.071,.081,.96,knee],[.46,.061,.073,.077,.79,knee],
         [.489,.069,.084,.09,.87,knee],[.524,.069,.078,.088,.93,knee],
         [.759,0,.098,.108,.79,cuff],[.909,0,.103,.13,.64,cuff],[1,0,.088,.114,.4,cuff]],denim,9,true)
+    }
+    if(place?.slope&&!seated){
+      // Seat both soles on the bank and take up the height difference
+      // through the legs. Keep the hips and upper body level.
+      const [dx,dz]=place.slope,v=bodies.vertices
+      for(let i=begin*3;i<v.length;i+=3){
+        const rise=dx*(v[i]-cx)+dz*(v[i+2]-cz)
+        v[i+1]+=(rise-.007)*smooth(.88,.128,(v[i+1]-cy)/scale)
+      }
     }
     const bulk=chest*w
     shape([[.839,0,bulk*.71,.128,.41],[.874,0,bulk*.95,.144,.67],[.938,slack*.12,bulk*.98,.15,.91],
@@ -803,14 +824,14 @@ export function audience(section,batch,from,to,heights){
     if(from<=2081&&to>2081){
       const places=Array.from({length:15},(_,i)=>{
         const s=2081+.901*i,x=-width(s)-2.41-.19*Math.cos(i*2.12)
-        return {s,x,pos:bankPoint(heights,s,x)}
+        return onBank(heights,s,x)
       })
       group(section,batch,{s:2081,side:-1,n:places.length,places})
     }
     if(from<=2138&&to>2138){
       const places=[2138.86,2139.67,2140.46,2141.28,2142.1].map((s,i)=>{
         const x=-width(s)-1.74-.24*Math.sin(3*i)
-        return {s,x,pos:bankPoint(heights,s,x)}
+        return onBank(heights,s,x)
       })
       group(section,batch,{s:2138,side:-1,n:places.length,area:'marshals',places})
     }
@@ -820,7 +841,7 @@ export function audience(section,batch,from,to,heights){
       const places=Array.from({length:n},(_,i)=>{
         const s=start+.84*i+.065*Math.sin(i*2.13)
         const x=wallEdge(s,1)+1.02+.128*Math.cos(i*2.17)
-        return {s,x,pos:bankPoint(heights,s,x)}
+        return onBank(heights,s,x)
       })
       group(section,batch,{s:start,side:1,n,places})
     }
@@ -828,7 +849,7 @@ export function audience(section,batch,from,to,heights){
       barrier(batch.trim,2562.61,1,2,false,1.81)
       const places=[2564.25,2565.37].map(s=>{
         const x=width(s)+.93
-        return {s,x,pos:bankPoint(heights,s,x)}
+        return onBank(heights,s,x)
       })
       group(section,batch,{s:2564,side:1,n:2,area:'marshals',places})
     }
@@ -843,7 +864,7 @@ export function audience(section,batch,from,to,heights){
     if(start<from||start>=to)continue
     const places=Array.from({length:n},(_,i)=>{
       const s=start+i*(side>0?.53:.83),x=side*(width(s)+d+.11*Math.sin(i*2.17))
-      return {s,x,pos:bankPoint(heights,s,x)}
+      return onBank(heights,s,x)
     })
     group(section,batch,{s:start,side,n,places,area:marshal?'marshals':'bank'})
   }

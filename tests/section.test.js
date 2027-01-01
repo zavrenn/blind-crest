@@ -5,7 +5,7 @@ import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
 import {point,width,boundaries,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
 import {houseSite} from '../src/village.js'
-import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
+import {terrainHeight,landCover,ground,landPoint,bankPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
 import {fieldGeometry,fieldRows} from '../src/pasture.js'
 import {buildSection,buffers,sectionLength} from '../src/section.js'
@@ -14,7 +14,7 @@ import {Batch} from '../src/geometry.js'
 import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 import {sprints} from '../src/events.js'
-import {chequeredFlag,seatedRows} from '../src/spectators.js'
+import {chequeredFlag,seatedRows,group,onBank} from '../src/spectators.js'
 import {railPoint} from '../src/railway.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -288,6 +288,29 @@ test('distant masonry selects just one complete set of faces at the current pixe
   for(const [distance,focal,coarse] of [[45,500,false],[356,1080,true],[356,2160,false],[670,2160,true],[8,1080,false]]){
     assert.deepEqual(draw(distance,focal),coarse?{start:full,count:reduced}:{start:0,count:full})
   }
+})
+
+test('standing spectators plant both boots on a steep bank without tilting the torso',()=>{
+  const place=onBank(heights,53720.1,-7.36)
+  function stand(spot){
+    let positions
+    group({add(name,mesh){positions=mesh.attributes.position}}, {},
+      {s:place.s,side:-1,n:1,places:[spot],area:'marshals'})
+    return positions
+  }
+  const flat=stand({...place,slope:null}),lean=stand(place)
+  let low=Infinity,high=-Infinity
+  for(let i=0;i<flat.count;i++){
+    const h=flat.getY(i)-place.pos[1]
+    if(h>1)assert.equal(lean.getY(i),flat.getY(i))
+    if(h>.003)continue
+    const [s,x]=roadCoordinates(place.s,lean.getX(i),lean.getZ(i))
+    const y=lean.getY(i)
+    assert.ok(Math.abs(y-bankPoint(heights,s,x)[1])<.024)
+    low=Math.min(y,low)
+    high=Math.max(y,high)
+  }
+  assert.ok(high-low>.06)
 })
 
 test('seated spectators turn above the bench and plant both feet on the tread',()=>{
