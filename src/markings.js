@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {canvasMap} from './geometry.js'
+import {roundabouts} from './course/survey.js'
 import {point} from './track.js'
 
 // Painted in plan, in metres. The same stencil continues out across the
@@ -61,7 +62,7 @@ function quarterbridge(ctx){
   giveWay(2107,-5.85,.27,true)
   giveWay(2109.2,1.62,5.88,true)
   line([[-10.6,43.6],[-3.3,46.9]],.2,[.6,.32])
-  for(const [s,x] of [[2117.1,-6.2],[2158.4,-2.6]]){
+  for(const [s,x] of roundabouts){
     ctx.save()
     ctx.translate(...xy(s,x))
     ctx.beginPath()

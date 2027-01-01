@@ -77,6 +77,9 @@ export function roadCoordinates(near,x,z){
 
 export const grade=s=>(elevation(s+.705)-elevation(s-.705))/1.41
 
+// Centre of each painted mini-roundabout, measured along and across the road.
+export const roundabouts=[[2117.1,-6.2],[2158.4,-2.6]]
+
 // Estimated half-width in metres between kerbs, narrowing at bridges and
 // widening across the junctions. Keep the surface continuous at the line.
 const edges=[

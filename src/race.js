@@ -642,7 +642,10 @@ function driveAt(b,ratio){
 
 function steeringEffort(b){
   const k=lineBend(b.s+.3*b.v)
-  return Math.sign(k)*smooth(2.7,9.5,Math.abs(k)*b.v*b.v)*smooth(.0022,.009,Math.abs(k))
+  // A slow, tight turn still takes bar input even at modest lean.
+  // Keep that input in the turn so holding it does not cut the kerb.
+  const speed=Math.max(b.v,22)
+  return Math.sign(k)*smooth(2.7,9.5,Math.abs(k)*speed**2)*smooth(.0022,.009,Math.abs(k))
 }
 export function referenceInput(race,ratio=.905){
   const p=race.player

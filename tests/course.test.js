@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LENGTH,heading,curvature,elevation,position,width} from '../src/course/survey.js'
+import {LENGTH,heading,curvature,elevation,position,width,roundabouts} from '../src/course/survey.js'
 import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,roadRelief,vergeObstacles} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace,TOP_SPEED} from '../src/course/line.js'
 
@@ -157,7 +157,9 @@ test('the route turns north at Ballacraine, climbs from Ramsey and returns to Do
 test('the line leaves room to lean and respects braking and acceleration limits',()=>{
   for(let s=0;s<LENGTH;s+=2){
     assert.ok(Math.abs(racingLine(s))<width(s)-1.7)
-    assert.ok(Math.abs(lineSlope(s))<.16)
+    // Allow a steeper crossing angle between the two mini-roundabouts.
+    const junction=roundabouts.some(([at])=>Math.abs(s-at)<40)
+    assert.ok(Math.abs(lineSlope(s))<(junction?.3:.16))
     const v=pace(s)
     assert.ok(v>0&&v<=TOP_SPEED)
     const acceleration=(pace(s+2)**2-v*v)/4
@@ -171,7 +173,8 @@ test('the line leaves room to lean and respects braking and acceleration limits'
 })
 
 test('riders set up outside Quarterbridge and switch sides through Braddan',()=>{
-  assert.ok(racingLine(2050)<-1.5&&racingLine(2115)>.9)
+  assert.ok(racingLine(2050)<-1.5&&racingLine(2115)>4.4)
+  assert.ok(racingLine(2135)>2&&racingLine(2158)>1&&racingLine(2192)<0)
   assert.ok(pace(1850)>65&&pace(2000)<50&&pace(2115)<20&&pace(2250)>40)
   assert.ok(racingLine(2795)<-1.5&&racingLine(2872)>1.5)
   assert.ok(pace(39462)<pace(2795)&&pace(59955)<pace(2795))

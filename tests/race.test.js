@@ -238,7 +238,7 @@ test('the rider looks through the bend before tipping in and holds the upper bod
     while(!r.result&&p.s<s)step(r,controls(p))
     assert.ok(!r.result)
   }
-  reach(2075)
+  reach(2071)
   assert.ok(p.gaze>.1&&Math.abs(p.lean)<.04)
   reach(2085)
   assert.ok(p.hips>p.shoulders+.06&&p.shoulders>0)
@@ -249,7 +249,7 @@ test('the rider looks through the bend before tipping in and holds the upper bod
 })
 
 test('braking early costs track position at Quarterbridge and a crash freezes the race',()=>{
-  const slow=run(p=>controls(p,1819))
+  const slow=run(p=>controls(p,1817))
   const fast=run(controls)
   assert.equal(slow.player.position,4)
   assert.ok(slow.rival.s>slow.player.s&&fast.rival.s<fast.player.s)

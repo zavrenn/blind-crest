@@ -1,5 +1,5 @@
 import {clamp,smooth} from '../math.js'
-import {LENGTH,grade,curvature,heading,position,station,width} from './survey.js'
+import {LENGTH,grade,curvature,heading,roundabouts,position,station,width} from './survey.js'
 
 // Road speed in sixth at the rev limit, before tyre slip (m/s).
 export const TOP_SPEED=92
@@ -11,13 +11,28 @@ const X=new Float64Array(n),Z=new Float64Array(n)
 const U=new Float64Array(n),V=new Float64Array(n)
 const xs=new Float64Array(n),zs=new Float64Array(n)
 const offset=new Float64Array(n),limit=new Float64Array(n)
+const left=new Float64Array(n),junction=new Float64Array(n)
 const arc=new Float64Array(n),speed=new Float64Array(n),slope=new Float64Array(n)
 const crestBend=new Float64Array(n)
+
+// Both mini-roundabouts at Quarterbridge open to the right. Leave the
+// discs and arrows to the left and release the line over a broad arc.
+left.fill(-Infinity)
+for(const [s,x] of roundabouts){
+  for(let i=Math.ceil((s-80)/stride);i<=(s+80)/stride;i++){
+    const d=i*stride-s
+    junction[i]=Math.max(junction[i],smooth(80,20,Math.abs(d)))
+    left[i]=Math.max(left[i],x+4.1-d*d/500)
+  }
+}
+
 for(let i=0;i<n;i++){
   const s=i*stride,a=heading(s)
   const [x,,z]=position(s)
   X[i]=x;Z[i]=z;U[i]=Math.cos(a);V[i]=Math.sin(a)
-  limit[i]=Math.min(2.12,width(s)-clearance)*(1-.68*smooth(.025,.103,Math.abs(curvature(s))))
+  const space=width(s)-clearance
+  const lane=Math.min(2.12,space)*(1-.68*smooth(.025,.103,Math.abs(curvature(s))))
+  limit[i]=lane+junction[i]*(space-lane)
 }
 
 // Over a sharp crest the tyres can lose contact. Leave extra room to
@@ -43,6 +58,8 @@ for(let i=0;i<n;i++){
     limit[j]=Math.min(limit[j],width(s+d)-clearance-extra)
   }
 }
+
+for(let i=0;i<n;i++)left[i]=Math.max(-limit[i],left[i])
 
 // Signed inverse radius of the circle through three samples of the line.
 function measureBends(h){
@@ -73,8 +90,11 @@ for(const h of [32,16,8,4,2,1]){
         const weighted=(b**3-.5*(a**3+c**3))/(3*peak)
         delta+=blend*(weighted-delta)
       }
-      const step=.18*(h*stride)**2*delta
-      offset[i]=clamp(offset[i]+step,-limit[i],limit[i])
+      // Across a wide junction the inside arc can be a third shorter
+      // than the centreline. Reduce the correction to match its spacing.
+      const scale=junction[i]?1-junction[i]*Math.max(0,offset[i]*curvature(s)):1
+      const step=.18*(h*stride*scale)**2*delta
+      offset[i]=clamp(offset[i]+step,left[i],limit[i])
     }
   }
 }
@@ -93,11 +113,15 @@ for(let i=28710/stride;i<=29020/stride;i++){
   offset[i]+=blend*(target-offset[i])
 }
 
-// Smooth the transition into and out of a constrained apex.
+// Smooth the transition into and out of a constrained apex. Use a
+// shorter window on a wide junction to keep the line close to the kerb.
 function smoothLine(){
   const next=new Float64Array(n)
   for(let j=0;j<22;j++){
-    for(let i=0;i<n;i++)next[i]=(offset[(i-1+n)%n]+2*offset[i]+offset[(i+1)%n])*.25
+    for(let i=0;i<n;i++){
+      const blend=(offset[(i-1+n)%n]+2*offset[i]+offset[(i+1)%n])*.25
+      next[i]=blend+.64*junction[i]*(offset[i]-blend)
+    }
     offset.set(next)
   }
 }

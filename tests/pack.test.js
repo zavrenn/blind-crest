@@ -7,10 +7,10 @@ import {racingLine} from '../src/course/line.js'
 import {sprints} from '../src/events.js'
 
 const open={gas:1,brake:0,steer:0}
-function race(marker,watch){
+function race(marker,watch,drive=2135){
   const r=newRace(),p=r.player
   while(!r.result&&p.s<BEND_EXIT&&r.time<42){
-    step(r,{gas:p.s<marker||p.s>2135,brake:p.s>=marker&&p.v>20&&p.s<2112,
+    step(r,{gas:p.s<marker||p.s>drive,brake:p.s>=marker&&p.v>20&&p.s<2112,
       steer:p.s>=2080&&p.s<2165?1:0})
     assert.equal(r.contacts,0,'unexpected contact at '+p.s)
     watch?.(r)
@@ -83,12 +83,23 @@ test('all four places agree with the live timing beam, including late replies',(
 
 test('earlier braking lets No. 27 pass and the player respond at Quarterbridge',()=>{
   let ahead=false,reply=false
-  const r=race(1823,({player:p,rival:b})=>{
+  const r=race(1822,({player:p,rival:b})=>{
     if(p.s>2050&&b.s>p.s+1)ahead=true
     if(p.s>2100&&ahead&&b.s<p.s-1)reply=true
-  })
+  },2125)
   assert.ok(ahead&&reply)
-  assert.equal(r.player.position,4)
+  assert.equal(r.player.position,2)
+  assert.ok(r.player.s>r.rival.s+1)
+})
+
+test('a slow rider can hold the turn past both painted islands with room for a following bike',()=>{
+  for(const marker of [1819,1823]){
+    const r=race(marker,({player:p})=>{
+      if(p.s>2114&&p.s<2120)assert.ok(p.x>4&&p.x<width(p.s)-1.25)
+      if(p.s>2156&&p.s<2160)assert.ok(p.x>.65)
+    })
+    assert.equal(r.player.position,3)
+  }
 })
 
 test('the pack can get past a rider braking unusually early without hitting the rear wheel',()=>{
@@ -110,7 +121,7 @@ test('rivals can complete a pass and a reply between Quarterbridge and Braddan',
   const [a,b]=r.rivals
   let passed=false,replied=false
   while(!r.result&&r.player.s<3200&&r.time<90){
-    step(r,referenceInput(r,.94))
+    step(r,referenceInput(r,.939))
     assert.equal(r.contacts,0)
     if(r.player.s<2000)continue
     // A momentary swap while side by side does not count as a pass.
