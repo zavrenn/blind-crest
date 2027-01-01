@@ -605,14 +605,15 @@ function campsite(trim,heights,from,to){
   for(const [s,x,turn] of pitches){
     if(s<from||s>=to)continue
     const a=heading(s)+turn*Math.PI/180,c=Math.cos(a),sn=Math.sin(a)
-    const [px,y,pz]=landPoint(heights,s,-x)
-    const p=(u,h,t)=>[px+c*u+sn*t,y+h,pz+sn*u-c*t]
+    const [px,,pz]=point(s,-x),first=trim.vertices.length
+    const p=(u,h,t)=>[px+c*u+sn*t,h,pz+sn*u-c*t]
     const box=(u,h,t,w,r,l,tint,base=tint)=>trim.box(p(u,h,t),w,r,l,a,tint,base)
     const panel=s%2?ivory:cream
     const stripe=s%3?s%5?navy:steel:red
     const camper=s%4!==0,end=camper?1.39:2.87
+    const stations=camper?[-1.63,2.08]:[-.441,.441],half=1.09
     const centre=(end-2.87)/2,length=2.87+end
-    box(0,.218,0,2.08,.37,5.8,graphite)
+    box(0,.218,0,1.76,.37,5.8,graphite)
     box(0,.48,centre,2.29,2.1,length,panel,chrome)
     box(0,2.58,centre,2.12,.107,length-.13,panel)
     box(0,2.32,-2.883,1.22,.086,.048,red)
@@ -632,32 +633,73 @@ function campsite(trim,heights,from,to){
         box(side*1.181,1.453,t,.036,.755,1.23,pane,tyre)
       }
       trim.line(p(side*1.066,2.58,-2.79),p(side*1.066,2.58,end-.05),.093,panel,.093,8)
-      for(const t of camper?[-1.63,2.08]:[-.35,.35]){
-        const hub=p(side*1.09,0,t)
-        const [station,offset]=roadCoordinates(s,hub[0],hub[2])
-        const base=landPoint(heights,station,offset)[1]
-        const axle=u=>[hub[0]+c*side*u,base+.302,hub[2]+sn*side*u]
-        trim.line(axle(-.25),axle(.03),.326,tyre,.326,12)
-        trim.line(axle(.03),axle(.057),.326,tyre,.192,12)
-        trim.line(axle(.057),axle(.069),.193,chrome,.085,12)
-        trim.line(axle(.069),axle(.081),.086,graphite,.001,12)
+      for(const t of stations){
+        const x=side*(t>1.5?1.032:1.154)
+        const edge=(a,r)=>p(x,.322+r*Math.sin(a),t+r*Math.cos(a))
+        for(let i=0;i<10;i++){
+          const l=i*Math.PI/10,r=l+Math.PI/10
+          trim.quad(edge(l,.331),edge(r,.331),edge(r,.402),edge(l,.402),graphite)
+          trim.line(edge(l,.413),edge(r,.413),.027,chrome,.027,5)
+        }
       }
     }
     if(camper){
       box(0,.45,2.25,2,.85,1.82,panel,steel)
       box(0,1.3,1.94,1.98,.89,1.15,pane,tyre)
       trim.quad(p(-.99,1.3,2.98),p(.99,1.3,2.98),p(.99,2.19,2.51),p(-.99,2.19,2.51),pane,1,1,0,0,tyre)
-      box(0,2.19,2.04,2.15,.48,1.41,panel,chrome)
-      box(0,2.67,1.74,2.08,.12,1.88,panel)
+      // Round the front of the overcab bunk into the roof.
+      const crown=[[1.34,2.19],[2.974,2.19],[3.11,2.32],[3.046,2.48],
+        [2.74,2.68],[2.24,2.814],[1.66,2.843],[1.23,2.68]]
+      for(let i=1;i<crown.length;i++){
+        const [u,h]=crown[i-1],[v,k]=crown[i]
+        trim.quad(p(-1.113,h,u),p(1.113,h,u),p(1.113,k,v),p(-1.113,k,v),panel)
+        for(const d of [-1.11,1.11]){
+          const centre=p(d,2.431,1.334)
+          trim.quad(p(d,h,u),p(d,k,v),centre,centre,panel)
+          trim.line(p(d,h,u),p(d,k,v),.034,chrome,.034,5)
+        }
+      }
       box(0,.68,3.16,1.32,.46,.064,graphite)
+      for(let i=0;i<4;i++)box(0,.736+i*.104,3.206,1.23,.027,.026,steel)
+      box(0,.514,3.161,1.91,.146,.116,graphite)
+      box(0,.541,3.223,.547,.124,.039,ivory)
       for(const side of [-1,1]){
         box(side*.8,1,3.17,.35,.173,.079,ivory)
         box(side*1.093,1.47,2.19,.24,.28,.14,graphite)
+        for(const t of [1.4,2.38])box(side*1.003,1.29,t,.045,.876,.052,panel)
+        box(side*1.002,1.11,1.61,.039,.065,.176,ironWire)
+        box(side,1.28,1.88,.058,.072,.98,graphite)
         const sill=p(side*.99,1.3,2.98),top=p(side*.99,2.19,2.51)
         trim.quad(sill,top,p(side*.99,1.3,2.51),sill,glass)
         trim.line(sill,top,.048,panel)
       }
     }else box(0,1.26,end+.024,1.94,1.02,.063,glass,tyre)
+
+    // A rigid body rests on the mean plane of the contact patches.
+    // Keep each axle end on the actual triangulated field beneath it.
+    const rows=stations.map(t=>[-half,half].map(u=>{
+      const [east,,south]=p(u,0,t)
+      return bankPoint(heights,...roadCoordinates(s,east,south))[1]
+    }))
+    const [[rl,rr],[fl,fr]]=rows
+    const pitch=(fl+fr-rl-rr)/(2*(stations[1]-stations[0]))
+    const roll=(rr+fr-rl-fl)/(4*half)
+    const height=(rl+rr)/2-stations[0]*pitch
+    const up=new T.Vector3(-c*roll-sn*pitch,1,c*pitch-sn*roll).normalize()
+    const tilt=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),up)
+    const v=new T.Vector3(),vertices=trim.vertices
+    for(let j=first;j<vertices.length;j+=3){
+      v.set(vertices[j]-px,vertices[j+1],vertices[j+2]-pz).applyQuaternion(tilt)
+      v.set(v.x+px,v.y+height,v.z+pz).toArray(vertices,j)
+    }
+    for(const [j,t] of stations.entries())for(const side of [-1,1]){
+      const y=rows[j][side>0?1:0]
+      const axle=u=>p(side*(half+u),y+.315,t)
+      trim.line(axle(-.25),axle(.05),.326,tyre,.326,12)
+      trim.line(axle(.05),axle(.071),.326,tyre,.192,12)
+      trim.line(axle(.071),axle(.083),.193,chrome,.085,12)
+      trim.line(axle(.083),axle(.097),.086,graphite,.001,12)
+    }
   }
 }
 
