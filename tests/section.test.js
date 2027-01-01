@@ -338,6 +338,19 @@ test('standing spectators plant both boots on a steep bank without tilting the t
   assert.ok(high-low>.06)
 })
 
+test('both boots of the seated Windy Corner marshal meet the downhill verge',()=>{
+  const {meshes}=transfer(52160)
+  const crowd=meshes.find(m=>m.name==='crowd')
+  const pos=crowd.attributes.find(([key])=>key==='position')[1]
+  const soles=[Infinity,Infinity]
+  for(let i=0;i<pos.length;i+=3){
+    const [s,x]=roadCoordinates(52194.48,pos[i],pos[i+2])
+    const side=s>52194.48?1:0
+    soles[side]=Math.min(soles[side],pos[i+1]-bankPoint(heights,s,x)[1])
+  }
+  for(const gap of soles)assert.ok(Math.abs(gap)<.018)
+})
+
 test('seated spectators turn above the bench and plant both feet on the tread',()=>{
   const rand=rng(116)
   for(const [distance,step] of [[7,.458],[26,.418]]){

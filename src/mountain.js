@@ -1,4 +1,4 @@
-import {color} from './geometry.js'
+import {Batch,color} from './geometry.js'
 import {heading,point,width,mix} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {bankPoint} from './terrain.js'
@@ -218,6 +218,54 @@ function cubicle(trim,heights,s,x){
   for(let i=0;i<4;i++)box(0,1.76+i*.051,-.602,.389,.014,.024,blue)
 }
 
+// Single-bay timber flag posts, with the open side towards the A18.
+function flagPost(section,batch,heights,s,x,seated=false){
+  const {trim}=batch,side=Math.sign(x)
+  const [u,y,v]=bankPoint(heights,s,x),a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
+  const p=(t,h,d)=>[u+sn*t+side*cs*d,y+h,v-cs*t+side*sn*d]
+  const box=(t,h,d,w,b,l,c)=>trim.box(p(t,h,d),l,b,w,a,c)
+  const plank=color(0x51433c),stain=color(0x382e2b),oak=color(0x796451)
+  for(const t of [-.64,.64]){
+    for(const d of [-.53,.53])box(t,-.49,d,.086,3.01,.092,plank)
+    box(t,.16,0,.092,2.29,1.05,stain)
+    for(let j=-3;j<=3;j++)box(t,.16,j*.144,.102,2.29,.139,j%2?plank:color(0x4a3e38))
+    for(const h of [.16,2.32])box(t,h,0,.138,.101,1.12,oak)
+  }
+  box(0,.11,.536,1.29,2.34,.082,stain)
+  box(0,.14,0,1.4,.14,1.19,oak)
+  box(0,.33,-.33,1.29,.109,.42,plank)
+  box(0,2.4,0,1.53,.139,1.24,stain)
+  box(0,2.53,0,1.58,.047,1.32,dark)
+  if(seated){
+    const place=onBank(heights,s,x-side*.423)
+    place.seat=y+.439
+    group(section,batch,{s,side,n:1,area:'marshals',places:[place],heights})
+  }
+}
+
+// The Windy Corner sock streams with the other course flags. Use a
+// single cloth coordinate around each hoop so the mouth stays open.
+function windsock(section,trim,heights,s,x){
+  const [u,h,v]=bankPoint(heights,s,x)
+  const tube=new Batch(),orange=color(0xe96c32),seam=color(0xca4e27)
+  const pole=y=>[u,h+y,v]
+  trim.line(pole(-.31),pole(3.66),.036,galvanised,.026)
+  const nose=pole(3.51)
+  function hoop(t,i){
+    const a=i*Math.PI/6,r=.216-.118*t
+    const q=r*Math.sin(a)
+    return [u+.846*(.39+1.63*t)-.533*q,h+3.51-.34*t*t+r*Math.cos(a),v+.533*(.39+1.63*t)+.846*q]
+  }
+  for(let i=0;i<12;i++){
+    if(i%4===0)trim.line(nose,hoop(0,i),.007,steel,.007,4)
+    for(let j=0;j<12;j++){
+      const t=j/12,next=(j+1)/12
+      tube.quad(hoop(t,i),hoop(next,i),hoop(next,i+1),hoop(t,i+1),j===0||j===11?seam:orange,1/12,0,t,0)
+    }
+  }
+  section.add('flag',tube.geometry())
+}
+
 // The weather instruments stand separately from the stone shelter.
 function weatherStation(trim,heights,s,x){
   const [u,y,z]=bankPoint(heights,s,x),a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
@@ -238,10 +286,13 @@ function weatherStation(trim,heights,s,x){
 
 // Keep the officials above the runoff, in front of their shelters.
 const observers=[
+  [[50655.19,-6.56],[50656.07,-6.48]],
   [[50895.8,10.8],[50896.7,11.27],[50898.4,10.5],[50899.3,10.32],[50901.9,9.67],
     [50907.4,7.75],[50908.3,7.69],[50910.1,7.74],[50912.6,7.72],[50913.34,7.65]],
   [[51734.8,-7.36],[51735.69,-7.63]],
+  [[51896.7,-6.77]],
   [[52324.7,-17.66],[52325.49,-17.8],[52328.71,-17.29],[52330.09,-16.88]],
+  [[53567.33,7.46],[53570.13,7.04]],
   [[53720.1,-7.36],[53723.32,-7.1],[53724.92,-7.4]],
   [[54348,10.26],[54349.28,10.13],[54351.4,10.46],[54356.2,10.77],[54356.97,10.48]]
 ]
@@ -271,6 +322,15 @@ function racingKerb(trim,from,to,start,end,side){
 
 export function mountainFeatures(section,batch,from,to,heights){
   mountainSigns(batch,heights,from,to)
+  for(const [s,x,seated] of [[50657.6,-7.64],[51898.2,-7.71],[52194.48,-6.51,true],[53569,8.5]]){
+    if(from<=s&&s<to)flagPost(section,batch,heights,s,x,seated)
+  }
+  if(from<=52176&&52176<to)windsock(section,batch.trim,heights,52176,7.7)
+  if(from<=53569&&53569<to){
+    const [x,y,z]=bankPoint(heights,53569.92,9.06)
+    batch.trim.line([x,y-.32,z],[x,y+4.8,z],.049,galvanised,.036)
+    batch.trim.box([x,y+4.57,z],.17,.28,.19,heading(53569),steel)
+  }
   const bridge=49849.8
   for(const line of observers){
     const [[s]]=line

@@ -5,7 +5,7 @@ import {bankPoint} from './terrain.js'
 // Spare area at the right edge of the high street sign sheet, in pixels.
 const plates={
   bend:[2058,1378,154,144],double:[2224,1378,154,144],skid:[2390,1378,154,144],
-  junction:[2058,1534,154,144],wind:[2224,1534,154,144],slow:[2390,1534,154,144],
+  junction:[2058,1534,154,144],wind:[2224,1534,154,144],control:[2390,1534,154,144],motorcycle:[2404,1836,110,110],
   douglas:[2058,1690,320,134],chevron:[2390,1690,154,80],
   brandywell:[2058,1836,76,200],windy:[2146,1836,76,200],
   speed:[2234,1836,154,60],distance:[2234,1908,154,60]
@@ -56,12 +56,25 @@ export function paintRoadSigns(ctx){
         text('speed',43,36,19,black)
         text('40',106,30,46,black)
       }
-    }else if(name==='slow'){
+    }else if(name==='motorcycle'){
+      rect(white)
+      ctx.fillStyle=black
+      for(const x of [25,84]){
+        ctx.beginPath()
+        ctx.arc(x,64,15,0,2*Math.PI)
+        ctx.fill()
+      }
+      ctx.fill(new Path2D('M9 25L45 36 55 29H69L55 12 81 23 94 40 80 45 69 68H40Z'))
+      ctx.lineWidth=5
+      ctx.strokeStyle=black
+      ctx.stroke(new Path2D('M25 64L47 54M72 37L84 64'))
+      for(let j=0;j<8;j++)rect(j%2?black:amber,j*14,95,14,15)
+    }else if(name==='control'){
       rect('#bb251f')
       ctx.strokeStyle=white
       ctx.lineWidth=4
       ctx.strokeRect(7,7,140,130)
-      for(const [j,line] of ['REDUCE','SPEED','NOW'].entries())text(line,77,38+j*36,35,white,124)
+      for(const [j,line] of ['TRAFFIC','CONTROL','AHEAD'].entries())text(line,77,38+j*36,35,white,124)
     }else if(name==='brandywell'||name==='windy'){
       rect('#de5a31')
       rect('#1c2a3c',0,0,w,45)
@@ -131,6 +144,10 @@ function signboard({sign,trim},heights,s,x,name,bottom,w,h,reverse=false,plate){
       (flip?-du:du)/2048,dv/2048,(flip?u+du:u)/2048,1-(v+dv)/2048)
   }
   const split=plate?bottom+h*.294:bottom
+  if(name==='control'){
+    trim.box(p(0,bottom-.76),w-.25,.69,.042,a,zinc)
+    face('motorcycle',bottom-.76,bottom-.07,.125)
+  }
   if(plate)face(plate,bottom,split)
   face(name,split+border,top-border,border,reverse)
 }

@@ -8,7 +8,7 @@ import {landmarks} from './landmarks.js'
 import {mountainFeatures} from './mountain.js'
 
 const cream=color(0xf1f0df),red=color(0xc12e1e),navy=color(0x1a2b43),steel=color(0x9a9993)
-function airFence({pads,trim},start,side,n,distance,heights){
+function airFence({pads,trim},start,side,n,distance,heights,taper=0){
   const bank=mountain(start)
   const rnd=rng(start*113)
   const web=color(0x282727)
@@ -30,7 +30,7 @@ function airFence({pads,trim},start,side,n,distance,heights){
       const dip=Math.max(0,1-Math.min(Math.abs(t-.407),Math.abs(t-1.632))/.087)
       const round=Math.max(0,1-Math.min(t,2.047-t)/.084)
       const seam=.041*dip+.082*round
-      const station=s+t,edge=width(station)+setback
+      const station=s+t,edge=width(station)+setback+taper*(station-start)
       const base=bank?bankPoint(heights,station,side*(edge+.22))[1]:0
       const next=profile.map(([y,d],k)=>{
         const x=side*(edge+d+seam*(1-4*d)+.016*Math.sin(k*23+t*16))
@@ -822,6 +822,8 @@ export function raceFurniture(section,batch,from,to,heights){
     mountainFeatures(section,batch,from,to,heights)
     stockFence(batch.trim,from,to,heights)
     guidePosts(batch.trim,from,to)
+    // Beyond the Windy Corner runoff the fence converges on the field wall.
+    if(from<=52336&&52336<to)airFence(batch,52336,-1,33,15.04,heights,-.068)
     if(from<=50911&&50911<to){
       // Park along Brandywell Road behind the B10 closure.
       for(const [s,x,a,paint,type] of [

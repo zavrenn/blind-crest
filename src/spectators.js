@@ -161,7 +161,7 @@ export function onBank(heights,s,x){
   return {s,x,pos,slope:[cs*across+sn*along,sn*across-cs*along]}
 }
 
-export function group(section,batch,{s:start,side,n,area,rails,deck,places,setback=0}){
+export function group(section,batch,{s:start,side,n,area,rails,deck,places,setback=0,heights}){
   const starter=area==='finish',hillside=area==='hillside',bench=area==='bench'
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
@@ -192,8 +192,9 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     const pair=Math.sin(j*2.11+start)
     const back=hillside?layout()<.137:!place&&!bench&&area!=='bank'&&!paved&&!behind&&layout()<.479
     behind=back
-    const seated=bench||hillside&&!back
-    const chair=bench||seated&&layout()<.217
+    const seat=place?.seat!==undefined
+    const seated=bench||seat||hillside&&!back
+    const chair=bench||seated&&!seat&&layout()<.217
     const step=hillside?.936:area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=place?.s??start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
@@ -244,14 +245,14 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     }else if(!back&&!rails&&area!=='bank'){
       slack+=.094+.066*pair
     }
-    if(place)stanceYaw=place.tread?.058+.07*pair:.39+.21*pair
+    if(place)stanceYaw=seat?1.48:place.tread?.058+.07*pair:.39+.21*pair
     const yaw=(place?.yaw??heading(s))+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const offset=start===27667?stationGarden(s)-.354:setback+(rails?.distance??.354)-.354
     const x=place?.x??side*(width(s)+offset+(starter?1.28:rest?.354+.57*scale:verge))
     const base=(paved||starter)&&hasFootway(s,side)?.085:ground(s,x)-(area==='bank'&&start!==28001&&start!==28017?.102:.023)
     const [cx,roadY,cz]=place?.pos??point(s,x,base)
-    const cy=deck?deck.level-.015:seated?roadY-(chair?.511:.787)*scale:roadY
+    const cy=deck?deck.level-.015:seat?place.seat-.839*scale:seated?roadY-(chair?.511:.787)*scale:roadY
     const stance=seated?0:extra()*.16-.08
     const heel=.08+extra()*.08
     const light=(c,k)=>c.clone().multiplyScalar(k)
@@ -305,6 +306,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     const turf=(u,d)=>{
       const across=Math.cos(stanceYaw),along=side*Math.sin(stanceYaw)
       const t=s-(along*u+across*d)*scale,v=x+(across*u-along*d)*scale
+      if(heights)return (bankPoint(heights,t,v)[1]-cy)/scale
       return (point(t,v,ground(t,v))[1]-cy)/scale
     }
     if(bench){
@@ -333,17 +335,19 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
       keep(6)
       box([0,.811,.036],.508,.033,.41,seat)
     }
-    const shorts=seated&&layout()<.273
+    const shorts=seated&&!marshal&&layout()<.273
     for(const i of [-1,1]){
       if(seated){
         // Plant each heel on the slope. Two equal leg segments meet at
         // the raised knee, keeping the thighs clear of the bank.
         const u=i*rand(.076,.246)
         let d=chair?rand(.404,.619):rand(.345,.762)
-        let y=turf(u,d)+.086
+        // Keep the heel on the surface when the seat fixes the hips.
+        const lift=seat?.106:.086
+        let y=turf(u,d)+lift
         while(Math.hypot(.92-y,d)>.897&&d>.327){
           d-=.032
-          y=turf(u,d)+.086
+          y=turf(u,d)+lift
         }
         const drop=.92-y,span=Math.hypot(drop,d)
         const bend=Math.sqrt(Math.max(0,.451**2-span*span*.25))/span
@@ -352,6 +356,10 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
         const calf=shorts?skin:denim
         oval(...knee,.086,.09,.092,light(calf,.91))
         line(knee,[u,y,d],.081,calf,.056,10)
+        if(marshal){
+          const calfAt=t=>knee.map((v,k)=>v+([u,y,d][k]-v)*t)
+          line(calfAt(.21),calfAt(.44),.078,tee,.073,10)
+        }
         line([u,y+.049,d],[u,y,d],.066,shorts?tee:light(denim,.69))
         oval(u,y-.021,d+.026,.063,.069,.1,shoes)
         line([u,y-.038,d-.033],[u,y+.019,d+.163],.057,shoes,.043,9)
