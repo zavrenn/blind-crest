@@ -545,6 +545,23 @@ function wide(s,side,distance,lean=0){
   return r
 }
 
+test('sustained cornering compresses the springs without adding grip from the road',()=>{
+  function settled(side){
+    const r=newRace(),b=r.player,steer=.72*side
+    place(b,2730,0,32)
+    Object.assign(r,{directLean:true,time:0,pressure:steer})
+    b.lean=.77*side
+    for(let i=0;i<46;i++)step(r,{gas:.18,brake:0,steer})
+    return b
+  }
+  const upright=settled(0)
+  for(const side of [-1,1]){
+    const turned=settled(side)
+    assert.ok(turned.heave<upright.heave-.008&&turned.heave>upright.heave-.014)
+    assert.ok(Math.abs(turned.load-upright.load)<.025)
+  }
+})
+
 test('paving, drains and soft ground change tyre response without moving the course limits',()=>{
   const entrance=wide(4640,-1,.45),path=wide(17731,1,.45)
   const drain=wide(54754,-1,.45),grass=wide(43780,-1,.45)

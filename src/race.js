@@ -22,7 +22,7 @@ function bike(s, x,v=62) {
   const thrust=v?521/v:0, dive=thrust*.0043
   return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
-    heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, sprungLoad:1, accel:0, brake:0, gas:1,
+    heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, sprungLoad:1, sideLoad:0, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, settled:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontSlide:0, rearSlide:0, frontCorner:0, rearCorner:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
@@ -400,10 +400,12 @@ function steer(b,input,dt,direct=false){
   else spring(b,'yaw',drift*smooth(0,.43,b.load),2.56,.73,dt)
   b.bar=damp(b.bar,b.air?0:steerAngle-.71*b.yaw-rollAccel*1.21/Math.max(430,v*v),26,dt)
   // In free flight only the road turns. The bike keeps its heading.
-  const lateral=b.air?0:corneringForce(b,camber,steerAngle,lever*rollAccel)+gravityAssist
-  b.vx+=((lateral-demand)*forward+across*b.accel)*dt
+  const lateral=b.air?0:corneringForce(b,camber,steerAngle,lever*rollAccel)
+  const turn=b.air?0:lateral+gravityAssist
+  b.vx+=((turn-demand)*forward+across*b.accel)*dt
   b.vx=clamp(b.vx,-v*.37,v*.37)
   b.x+=b.vx*dt
+  return lateral
 }
 
 // At sustained lateral load, the wheels point slightly further into
@@ -470,6 +472,9 @@ function roadInput(b,tilt,dt){
   return (b.rippleV-previous)/dt
 }
 
+// The contact patch takes up both normal and lateral load over time.
+const loadRate=52
+
 // Spring and damper reaction per unit mass, with a progressive bump stop.
 // An extended fork cannot push on the road across an air gap.
 function suspension(height,speed){
@@ -480,7 +485,7 @@ function suspension(height,speed){
   return Math.max(0,G-rate*height+15000*stop*stop-(damping+1500*stop)*speed)
 }
 
-function travel(b,race,dt,rival=false) {
+function travel(b,race,dt,lateral,rival=false) {
   const s=b.s
   const speed=Math.sqrt(Math.max(0,b.v*b.v-b.vx*b.vx))
   // Station already includes the climb. Only the vertical component
@@ -511,6 +516,15 @@ function travel(b,race,dt,rival=false) {
     moment=.5*halfBase*(front-rear)
     if(front+rear>0)frontShare=front/(front+rear)
   }
+  // Resolve the spring reaction along the leaned chassis. Cornering
+  // adds to compression, while grip depends on normal load alone.
+  if(support>0){
+    const bank=roadTilt(b)
+    const angle=chassisLean(b,b.hips,b.shoulders,bank)+bank
+    const extra=lateral*Math.sin(angle)-G*b.sprungLoad*(1-Math.cos(angle))
+    b.sideLoad=damp(b.sideLoad,extra,loadRate,dt)
+    support=Math.max(0,support-b.sideLoad)
+  }else b.sideLoad=0
   const vy=velocity+(support-G)*dt
   const offset=b.y+b.heave+(velocity+vy)*.5*dt-road
 
@@ -531,7 +545,7 @@ function travel(b,race,dt,rival=false) {
   // The contact patches carry spring and damper reaction. Filtering
   // the short impact spike keeps one hard landing from granting a
   // whole frame of unlimited grip. There is no grip in free flight.
-  b.sprungLoad=b.air?0:damp(b.sprungLoad,Math.min(3,support/G),52,dt)
+  b.sprungLoad=b.air?0:damp(b.sprungLoad,Math.min(3,support/G),loadRate,dt)
   b.load=b.sprungLoad
 
   if(support>0||(!rival&&b.air>0&&Math.abs(split)>b.air&&vy<vertical)){
@@ -1107,8 +1121,8 @@ function ride(b,race,dt){
   const rival=b.number!==0
   const holding=rival&&b.launching&&race.time<styles[b.number].reaction
   engine(b,holding?styles[b.number].launch:b.drive,b.stop,b.draft,dt,rival,holding)
-  steer(b,b.line,dt)
-  travel(b,race,dt,rival)
+  const lateral=steer(b,b.line,dt)
+  travel(b,race,dt,lateral,rival)
 }
 
 // The helmet follows the sprung frame. Share the hang-off position
@@ -1250,14 +1264,15 @@ export function step(race, input, dt=STEP) {
   const release=reverse?0:smooth(0,.5,Math.abs(race.pressure)-Math.abs(input.steer))
   race.pressure=damp(race.pressure,input.steer,19-6*release,dt)
   // Keep the flying lead-in on the same line until the rider takes over.
-  if(race.directLean&&race.time>=0)steer(p,race.pressure,dt,true)
+  let lateral
+  if(race.directLean&&race.time>=0)lateral=steer(p,race.pressure,dt,true)
   else{
     const effort=steeringEffort(p)
     race.effort=damp(race.effort,effort,effort?12:6,dt)
     const adjust=steeringAssist(race)
-    steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
+    lateral=steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
   }
-  travel(p,race,dt)
+  travel(p,race,dt,lateral)
   for(const b of race.rivals)ride(b,race,dt)
   race.time+=dt
   race.bump=Math.max(0,race.bump-dt)
