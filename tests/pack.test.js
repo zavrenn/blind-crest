@@ -184,6 +184,21 @@ test('the reference rider matches a closing wheel and accelerates when the lane 
   assert.ok(referenceInput(r).gas<.2)
 })
 
+test('an open lane beyond a rider alongside is not a route to a second pass',()=>{
+  const r=newRace(),p=r.player,[a,b,c]=r.rivals
+  place(b,5652,-2.47,73.5,.08)
+  place(a,b.s-36,-.56,72)
+  place(p,b.s+1.4,-.4,72.2,-.4)
+  place(c,b.s+6,.25,71.8,-.14)
+  for(const bike of r.riders)Object.assign(bike,{gear:5,frontSpeed:bike.v,rearSpeed:bike.v,rpm:12100})
+  Object.assign(b,{passTarget:0,passSide:-1,lean:.21})
+  for(let i=0;i<1/STEP;i++){
+    step(r,referenceInput(r,.89))
+    assert.equal(r.contacts,0)
+    if(Math.abs(p.s-b.s)<2.05)assert.ok(p.x-b.x>1)
+  }
+})
+
 test('a rider abandoning an inside pass leaves room for the leader to turn across',()=>{
   const r=newRace(),p=r.player,[a,b,c]=r.rivals
   place(a,10647,0,56)

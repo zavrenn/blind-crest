@@ -695,6 +695,9 @@ function passRoom(b,lead,field,centre,x,t,outer,inner){
     const at=closing?clamp(gap/closing,0,t):t
     if(Math.abs(gap-at*closing)>3.6)continue
     const reach=lane(o,centre,Math.min(.75,at))+.38*Math.sin(o.lean)
+    // A gap beyond a bike already alongside cannot be reached
+    // without crossing its wheels.
+    if(Math.abs(gap)<2.05&&(x-reach)*(b.x-o.x)<0)return -Infinity
     space=Math.min(space,Math.abs(x-reach)-.97)
   }
   return space
