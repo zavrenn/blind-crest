@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {color} from './geometry.js'
-import {point,width,rng,smooth,roadRelief,setback,paths} from './track.js'
+import {point,width,rng,roadRelief,setback} from './track.js'
+import {kerbHeight,kerbOffset} from './verge.js'
+export {footwayHeight} from './verge.js'
 
 export function flags(maps){
   const mat=new T.MeshStandardMaterial({vertexColors:true,map:maps.broad,normalMap:maps.roadN,
@@ -26,18 +28,6 @@ export function flags(maps){
   return mat
 }
 
-// Each length of kerb has settled separately. Stone flags have a slight
-// crossfall for drainage. The footway dips through the gates at either end.
-function kerbHeight(s,side,from,to){
-  const ramp=smooth(from-.687,from+1.184,s)*smooth(to+.63,to-1.28,s)
-  return .014+ramp*(.086+.009*Math.sin(2.57*s)+.015*Math.cos(.87*s)+.011*Math.sin(.39*s+side))
-}
-
-export function footwayHeight(s,side){
-  const run=paths(side).find(([a,b])=>s>=a-.69&&s<=b+.64)
-  if(run)return kerbHeight(s,side,...run)
-}
-
 export function pavement(b,side,start,end,from,to,flagsFrom=from){
   const random=rng(6215+start*437+side)
   const noise=()=>random()-.5
@@ -50,7 +40,7 @@ export function pavement(b,side,start,end,from,to,flagsFrom=from){
   const granite=color(0xc3c0b7).multiplyScalar(1.994)
   const iron=color(0x766f68)
   let nextDrain=start+2+random()*4
-  const d0=s=>.112+.032*Math.sin(s*.76)+.013*Math.cos(s*3.44)+.027*Math.cos(.287*s+side)
+  const d0=s=>kerbOffset(s,side)
   const inner=s=>setback(s,side)+.646
   const edge=(s,i)=>{
     const d=d0(s)+.153

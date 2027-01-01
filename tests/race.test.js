@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace, rollingStart, rollIn, rollOut, ridingPose, deepTuck, seatLift, SAG, STEP, step, referenceInput} from '../src/race.js'
+import {wheelRelief} from '../src/verge.js'
 import {TOP_SPEED,racingLine} from '../src/course/line.js'
 import {BEND_EXIT, CREST, FINISH, elevation, width, roadRelief, surfaceY, grade, heading, point} from '../src/track.js'
 
@@ -536,10 +537,67 @@ function place(b,s,x,v,vx=0){
 function wide(s,side,distance,lean=0){
   const r=newRace(),x=side*(width(s)+distance)
   place(r.player,s,x,32)
-  r.player.lean=lean
+  // Start on the verge at ride height. Dropping the bike from the
+  // asphalt plane would start the recovery with the front in the air.
+  const front=wheelRelief(s+.706,x),rear=wheelRelief(s-.706,x)
+  Object.assign(r.player,{lean,frontStep:front,rearStep:rear,ripple:(front+rear)/2,rock:(front-rear)/1.412})
   step(r,open)
   return r
 }
+
+test('paving, drains and soft ground change tyre response without moving the course limits',()=>{
+  const entrance=wide(4640,-1,.45),path=wide(16731,1,.45)
+  const drain=wide(54754,-1,.45),grass=wide(43780,-1,.45)
+  for(const r of [entrance,path,drain,grass]){
+    assert.equal(r.result,'')
+    assert.equal(r.offTime,STEP)
+  }
+  for(const axle of ['frontStep','rearStep']){
+    assert.ok(path.player[axle]>.075)
+    assert.ok(entrance.player[axle]>-.015&&entrance.player[axle]<0)
+    assert.ok(drain.player[axle]<-.016&&drain.player[axle]>-.025)
+    assert.ok(grass.player[axle]<-.035)
+  }
+  assert.ok(entrance.player.verge<drain.player.verge)
+  assert.ok(drain.player.verge<grass.player.verge)
+})
+
+test('a rider can cross from asphalt to the grass and recover as the suspension settles',()=>{
+  const r=newRace(),p=r.player
+  place(p,43780,-width(43780)+.17,32,-1.2)
+  let verge=false
+  for(let i=0;i<360;i++){
+    step(r,{...open,gas:0})
+    if(p.verge>.98&&p.frontStep<-.035&&p.rearStep<-.035)verge=true
+  }
+  assert.ok(verge&&Math.abs(p.x)<width(p.s))
+  assert.equal(r.offTime,0)
+  assert.equal(r.result,'')
+})
+
+test('a grazing tyre climbs the kerb on its shoulder and releases grip on rebound',()=>{
+  const r=newRace(),p=r.player
+  place(p,16731,width(16731)-.15,50,1.71)
+  let front=false,rear=false,clear=0
+  for(let i=0;i<210;i++){
+    const free=p.load===p.frontLoad
+    step(r,{...open,gas:0})
+    if(!front&&p.frontStep>.05){
+      assert.ok(p.rearStep<.02&&p.x-width(p.s)<.06)
+      front=true
+    }
+    if(p.rearStep>.075)rear=true
+    if(free&&p.load===p.frontLoad&&p.frontLoad>0&&p.x<width(p.s)){
+      assert.equal(p.patchRear,0)
+      assert.equal(p.rearCorner,0)
+      assert.equal(p.thrust,0)
+      clear++
+    }
+  }
+  assert.ok(front&&rear&&clear>=2)
+  assert.ok(p.load>p.frontLoad&&p.rearCorner>0)
+  assert.equal(r.result,'')
+})
 
 test('leaning over an open verge with both tyres on asphalt is safe',()=>{
   const r=wide(43700,-1,-.05,-.44)

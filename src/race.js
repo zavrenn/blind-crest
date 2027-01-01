@@ -2,8 +2,9 @@ import {racingLine,lineSlope,lineBend,crestRisk,pace,TOP_SPEED} from './course/l
 import {corners,cornerIndex} from './course/guidance.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, PRACTICE_START, BEND_EXIT,
   urban, mountain, guidePost, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
+import {vergeLoss} from './verge.js'
 import {disturb,wakeState} from './wake.js'
-import {corneringForce,halfBase,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
+import {corneringForce,halfBase,kerbReach,tyreRelief,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
 import {fullCourse} from './events.js'
 
 export const STEP = 1/180
@@ -21,7 +22,7 @@ function bike(s, x,v=62) {
   const thrust=v?521/v:0, dive=thrust*.0043
   return { number:0,position:4,s,x,v, vx:v*lineSlope(s), y:surfaceY(s,x), vy:v*grade(s), air:0, wheelLift:0, flight:0, closing:0,
     lean:Math.atan(v*v*lineBend(s)/G), pitch:grade(s), pitchV:0, rollRate:0, bar:0,
-    heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, accel:0, brake:0, gas:1,
+    heave:0, heaveV:0, dive, diveV:0, brace:0, braceV:0, flex:0,flexV:0, nod:0,nodV:0, load:1, sprungLoad:1, accel:0, brake:0, gas:1,
     posture:0, postureV:0, fold:0, foldV:0, tuck:1, tuckV:0, crouch:0, settled:0, hips:0, hipsV:0,
     shoulders:0, shouldersV:0, gaze:0, gazeV:0, surge:0, surgeV:0,
     frontSlide:0, rearSlide:0, frontCorner:0, rearCorner:0, frontEdge:0, rearEdge:0, yaw:0, yawV:0,
@@ -31,7 +32,7 @@ function bike(s, x,v=62) {
     flutter:0, flutterV:0, chin:0, chinV:0, legOut:0, legOutV:0, legSweep:0,
     forkPulse:0, forkPulseV:0, drivePulse:0, drivePulseV:0, struck:0, nextSite:0,
     patchFront:.515-dive*9.6, patchRear:.485+dive*9.6, frontRatio:1, rearRatio:1, frontArc:0, rearArc:0,
-    gear:4, rpm:14000*v/vmax[4], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0,
+    gear:4, rpm:14000*v/vmax[4], cut:0, power:1, thrust, frontLoad:.515-dive*9.6, cornerGrip:17.8, scrub:0, verge:0, outside:0,
     frontSpeed:v, rearSpeed:v, frontRoll:0, rearRoll:0, landed:0, finish:0,
     clutch:1,launching:0,foot:0,covered:0,guard:0,
     opponent:-1,duelUntil:0,switchAt:0,switchTarget:-1,runUntil:0 }
@@ -282,7 +283,9 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   // motor only has to spin the rear wheel and driveline. The opposite
   // torque raises the nose under power and lowers it on the brakes.
   const speed=Math.min(b.v,58)
-  if(contact){
+  // At touchdown the tread meets the road one step before the damper
+  // develops load. A rebounding rear wheel can miss the surface alone.
+  if(contact&&(!b.sprungLoad||b.load>b.frontLoad)){
     // Slip builds under torque. The rear takes longer to regain road
     // speed than the free front wheel after a landing or a gear change.
     const rearSlip=speed*(rear*(.017+.054*b.rearSlide)+clamp(excess/8,-1,1)*.044)
@@ -298,7 +301,7 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
     b.pitchV+=.0067*(rear-b.rearSpeed)
     b.rearSpeed=rear
   }
-  // The front can still be free while the rear is driving.
+  // Each wheel can still be free with the other on the ground.
   if(b.frontLoad>0){
     b.frontSpeed=Math.max(0,b.v+damp(b.frontSpeed-previousSpeed,front*speed*(.034+.07*b.frontSlide),48,dt))
   }else{
@@ -411,17 +414,6 @@ export function slip(b) {
   return b.yaw+lateral*(.012+.008*lateral*lateral+.012*b.scrub)*smooth(.034,.87,b.load)
 }
 
-// Sample the broken edge separately at each axle. Both tyres cross
-// the same ridges a wheelbase apart, independent of frame rate.
-function verge(s,x){
-  return Math.abs(x)<2.4?0:smooth(.02,.3,Math.abs(x)-width(s))
-}
-function relief(s,x,loose){
-  if(!loose)return roadRelief(s,x)
-  const rough=-.044+.014*Math.sin(s*1.16+x)+.009*Math.cos(s*2.23-.7*x)+.005*Math.sin(s*4.07)
-  return (1-loose)*roadRelief(s,x)+loose*rough
-}
-
 // At high shaft speeds the damper valves open. Sharp edges move the
 // wheel more than the chassis. Rebound is more restricted than bump.
 function damper(speed){
@@ -432,15 +424,22 @@ function damper(speed){
 // Resolve millimetre-scale motion separately from weight transfer. A
 // ridge reaches the fork first. Each damper reacts to relative velocity
 // across it, then the springs bring the frame back to ride height.
-function roadInput(b,dt){
+function roadInput(b,tilt,dt){
   const dx=halfBase*b.vx/Math.max(1,b.v)
   const touch=smooth(.033,.66,b.load)
-  const frontEdge=verge(b.s+halfBase,b.x+dx),rearEdge=verge(b.s-halfBase,b.x-dx)
-  b.frontEdge=frontEdge
-  b.rearEdge=rearEdge
-  b.verge=b.load?(frontEdge*b.frontLoad+rearEdge*(b.load-b.frontLoad))/b.load:0
-  const front=b.frontLoad>0?relief(b.s+halfBase,b.x+dx,frontEdge)*touch:0
-  const rear=b.load>b.frontLoad?relief(b.s-halfBase,b.x-dx,rearEdge)*touch:0
+  // Both tyres meet the same broken edge a wheelbase apart.
+  const ahead=b.s+halfBase,behind=b.s-halfBase
+  const frontEdge=Math.abs(b.x+dx)-width(ahead),rearEdge=Math.abs(b.x-dx)-width(behind)
+  const f=smooth(.02,.3,frontEdge),r=smooth(.02,.3,rearEdge)
+  b.frontEdge=f?f*vergeLoss(ahead,b.x+dx,frontEdge):0
+  b.rearEdge=r?r*vergeLoss(behind,b.x-dx,rearEdge):0
+  const edge=Math.max(frontEdge,rearEdge)>-kerbReach
+  const angle=edge?chassisLean(b)+roadTilt(b):0
+  const offset=edge?dx+halfBase*slip(b):dx
+  const fStep=edge?tyreRelief(ahead,b.x+offset,angle,false):roadRelief(ahead,b.x+dx)
+  const rStep=edge?tyreRelief(behind,b.x-offset,angle,true):roadRelief(behind,b.x-dx)
+  const front=b.frontLoad>0?fStep*touch:0
+  const rear=b.load>b.frontLoad?rStep*touch:0
   const pitch=halfBase*b.rockV
   const df=damper((front-b.frontStep)/dt-b.rippleV-pitch)
   const dr=damper((rear-b.rearStep)/dt-b.rippleV+pitch)
@@ -451,6 +450,19 @@ function roadInput(b,dt){
   b.rockV+=dt*(20.4*df-18.9*dr)
   spring(b,'ripple',.5*(front+rear),3.15,.17,dt)
   spring(b,'rock',(front-rear)/(2*halfBase),3.72,.18,dt)
+  // A kerb can kick one wheel clear without launching the whole bike.
+  // Release its grip over the last millimetres of tyre deflection.
+  if(edge&&b.load){
+    const extension=b.wheelLift+b.heave+b.ripple-SAG
+    const bias=halfBase*(Math.sin(b.pitch-tilt)+Math.sin(b.dive+b.rock))
+    const rearLoad=(b.load-b.frontLoad)*smooth(.008,0,extension-bias-rStep)
+    b.frontLoad*=smooth(.008,0,extension+bias-fStep)
+    b.load=b.frontLoad+rearLoad
+  }
+  // Course limits depend on where the wheels are, regardless of grip.
+  const share=b.load?b.frontLoad/b.load:0
+  b.outside=b.load?f*share+r*(1-share):0
+  b.verge=b.load?b.frontEdge*share+b.rearEdge*(1-share):0
   // Mean vertical speed through the saddle. A single sharp joint
   // shouldn't put the rider on the pegs like a run of bumps does.
   b.rough=damp(b.rough,Math.min(.25,Math.abs(b.rippleV)),1.8,dt)
@@ -518,7 +530,8 @@ function travel(b,race,dt,rival=false) {
   // The contact patches carry spring and damper reaction. Filtering
   // the short impact spike keeps one hard landing from granting a
   // whole frame of unlimited grip. There is no grip in free flight.
-  b.load=b.air?0:damp(b.load,Math.min(3,support/G),52,dt)
+  b.sprungLoad=b.air?0:damp(b.sprungLoad,Math.min(3,support/G),52,dt)
+  b.load=b.sprungLoad
 
   if(support>0||(!rival&&b.air>0&&Math.abs(split)>b.air&&vy<vertical)){
     const rate=b.pitchV
@@ -601,7 +614,7 @@ function travel(b,race,dt,rival=false) {
   spring(b,'gaze',exit+.071*expected+.032*b.rollRate-b.yaw,1.83,.9,dt)
   // Shoulders keep moving as the suspension takes the load. The
   // helmet follows through the neck, independently of wheel travel.
-  const buzz=roadInput(b,dt)
+  const buzz=roadInput(b,tilt,dt)
   b.flexV+=.43*(support-G+buzz)*dt
   spring(b,'flex',0,2.11,.97,dt)
   spring(b,'nod',b.flex,2.42,.95,dt)
@@ -1260,7 +1273,7 @@ export function step(race, input, dt=STEP) {
   const outside=Math.abs(p.x)-width(p.s)
   // A shallow brush with the verge costs less recovery time than
   // running both tyres fully off. Kerbs leave little room in town.
-  race.offTime=outside>0?race.offTime+dt*p.verge:0
+  race.offTime=outside>0?race.offTime+dt*p.outside:0
   const margin=urban(p.s)?.17:.85
   if(outside>margin||race.offTime>.9||outside>-1.57&&hitsRoadside(race,outside))race.result='Off course'
   if(race.section){

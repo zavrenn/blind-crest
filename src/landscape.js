@@ -3,6 +3,7 @@ import {slip} from './race.js'
 import {terrainLight,bikeDepth,shadowDisk,sunShadows} from './contact.js'
 import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,wooded,junctionClearance} from './track.js'
 import {racingLine,pace} from './course/line.js'
+import {roadLip} from './verge.js'
 import {grid,Batch} from './geometry.js'
 import {landPoint,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
 import {paintMask} from './markings.js'
@@ -762,7 +763,7 @@ export function roadSurface(section,heights,from,to){
   const ribbon=grid(26,2*(to-from),(b,u,v,j)=>{
     const s=from+v*(to-from),w=width(s),k=j-13,side=Math.sign(k)
     const outer=Math.abs(k)>12,town=urban(s)
-    const lip=town?.025:.076+.023*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
+    const lip=roadLip(s,side,town)
     const x=outer?side*(w+lip+.32):k/12*(w+lip)
     const cut=crossingAt(s)
     if(cut)crossings.push(x-cut[1],s-cut[0]+cut[2]*x,0)

@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {bodywork} from './fairing.js'
 import {canvasMap, TAU, grid} from './geometry.js'
-import {rng, bank, camber, surfaceY, roadRelief} from './track.js'
-import {profile,rearProfile,support,tyreDrop} from './tyres.js'
+import {rng, bank, camber, surfaceY} from './track.js'
+import {profile,rearProfile,support,tyreDrop,tyreRelief} from './tyres.js'
 import {SAG,slip} from './race.js'
 import {mesh, group, finish, bar, tube, box, ring, loft, weld, fixToParent, shutter} from './model.js'
 
@@ -147,10 +147,12 @@ function slick(roadPlane,sweep,deflection){
 
 // Same raised lip, camber and aggregate profile used to build the mesh.
 // Follow the path under both contact patches, including sideways travel.
-function axleHeight(b,z,x){
+function axleHeight(b,z,patch,angle){
   const s=b.s-z*Math.cos(b.pitch)
-  const across=b.x+x-z*(b.vx/Math.max(1,b.v)+slip(b))
-  return surfaceY(s,across)+camber(s,across)+roadRelief(s,across)
+  const axis=b.x-z*(b.vx/Math.max(1,b.v)+slip(b))
+  const across=axis+patch.x
+  const height=tyreRelief(s,axis,angle,z>0,patch)
+  return surfaceY(s,across)+camber(s,across)+height
 }
 
 // Cast Y spokes, with an inner rib and two shoulders forged into the
@@ -1048,8 +1050,8 @@ export function superbike(parent,m) {
     const rearY=support(angle,.105,rearProfile,contacts.rear)
     const frontY=support(angle,.063,profile,contacts.front)
     const side=bank(b.s,b.x)-.008*b.x
-    const rearH=axleHeight(b,.706,contacts.rear.x)-side*contacts.rear.x
-    const frontH=axleHeight(b,-.706,contacts.front.x)-side*contacts.front.x
+    const rearH=axleHeight(b,.706,contacts.rear,angle)-side*contacts.rear.x
+    const frontH=axleHeight(b,-.706,contacts.front,angle)-side*contacts.front.x
     const road=.706*Math.sin(b.pitch)+.5*(rearH-frontH)
     const clearance=parent.position.y-.5*(frontH+rearH)
     normal.set(-Math.sin(angle),Math.cos(angle),-road/.706).applyQuaternion(parent.quaternion)

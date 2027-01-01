@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide,stationGarden,lezayrePoles,peelLights} from './track.js'
+import {width,point,rng,heading,mix,boundaries,buildings,urban,junctionsBySide,stationGarden,lezayrePoles,peelLights} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
+import {pavingRuns} from './verge.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
 import {signPaint,shopfront,church,kirkBraddan,braddanHouse,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
@@ -1563,19 +1564,14 @@ export function streets(section,batch,from,to,heights){
       const lo=Math.max(a,from),hi=Math.min(b,to)
       if(h&&hi-lo>=.2)wall(section,side,lo,hi,h)
     }
-    for(const [a,b] of paths(side)){
-      // On the inside at Sulby the same kerb runs along the grass and the bridge footway.
-      const start=side>0&&a===32392?32336:a
-      const lo=Math.max(start,from),hi=Math.min(b,to)
-      if(hi>lo)pavement(batch,side,lo,hi,start,b,a)
+    for(const [a,b,flags] of pavingRuns(side)){
+      const lo=Math.max(a,from),hi=Math.min(b,to)
+      if(hi>lo)pavement(batch,side,lo,hi,a,b,flags)
     }
     for(const [a,b,tan] of junctionsBySide[side>0?1:0]){
       const mid=(a+b)/2
       if(mid>=from&&mid<to)street(batch,side,a,b,tan,heights)
     }
-  }
-  for(const [a,b] of [[24522,24612],[27127.3,27238],[30008,30164],[30297,30348],[31135,31206],[31213,31240]]){
-    if(to>a&&from<b)pavement(batch,1,Math.max(a,from),Math.min(b,to),a,b,Infinity)
   }
   for(const [s,side,d,paint=0xffdc16] of lezayrePoles){
     if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(paint))

@@ -2,9 +2,13 @@ import * as T from 'three'
 import {fieldRows,fieldGeometry} from './pasture.js'
 import {grid} from './geometry.js'
 import {ocean} from './coast.js'
-import {point,width,station,urban,paved,mountain,mountainBank,junctionClearance,tramway,elevation} from './track.js'
+import {point,width,urban,mountain,junctionClearance} from './track.js'
+import {ground,ballast,bankStrips} from './verge.js'
 import {LENGTH,position,roadCoordinates,bankReach} from './course/survey.js'
 import {mix,smooth} from './math.js'
+
+export {ground,bankStrips}
+export {railHeight} from './verge.js'
 
 // Copernicus heights in decimetres on a 32 m east/south grid.
 const west=-15360,north=-22528,columns=849,rows=913,step=32
@@ -14,137 +18,6 @@ export function terrainHeight(heights,x,z){
   const a=j*columns+i,b=a+columns
   return .1*mix(mix(heights[a],heights[a+1],u-i),mix(heights[b],heights[b+1],u-i),v-j)
 }
-
-export function ground(distance,x,clearance){
-  const s=station(distance)
-  const d=Math.max(0,Math.abs(x)-width(s))
-  const edge=clearance??junctionClearance(s,Math.sign(x),d)
-  if(edge<2.4){
-    const depot=x>0&&s>34260&&s<34409
-    const sideRoad=-.012+(depot?2.03*smooth(.3,18,d):.16*smooth(.3,8,d))
-    if(edge<.18)return sideRoad
-    return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4,edge))
-  }
-  return bankHeight(s,x,d)
-}
-
-function bankHeight(s,x,d){
-  if(mountain(s))return mountainBank(s,x,d)
-  const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
-  // River Dhoo under Braddan Bridge. Carry the deck beneath the
-  // parking apron on the left and the footway along the right bank.
-  if(s>2820&&s<2866&&d>2.3){
-    const offset=s-2842.51-.377*x
-    const channel=smooth(2.3,4.4,d)*smooth(8.38,4.5,Math.abs(offset))*smooth(28,18,d)
-    if(channel>0)return mix(.052,16.85+rough-point(s,x)[1],channel)
-  }
-  // The Sulby River cuts diagonally beneath the A3. Hold both edges of
-  // the bridge level with the deck until the outside of each parapet.
-  if(s>32391&&s<32425&&d>1.54){
-    const offset=s-32407.75+.1925*x
-    const channel=smooth(1.54,2.96,d)*smooth(10.17,5.52,Math.abs(offset))*smooth(30,17,d)
-    if(channel>0)return mix(-.047,11.66+rough-point(s,x)[1],channel)
-  }
-  if(urban(s)){
-    // The Ballaugh stream runs along the left gardens, then crosses
-    // obliquely below the deck and turns away from Ballaugh Glen Road.
-    if(s>27590&&s<27641&&d>.43){
-      const offset=x<0?x+11-.0096*Math.max(0,s-27608)**2:s-27637.5+.19*(x-5.1)
-      const bank=smooth(.43,1.45,d)*smooth(3.55,1.46,Math.abs(offset))
-      const channel=smooth(27590,27600,s)*smooth(22,14,d)*bank
-      if(channel>0)return mix(-.05,32.29+rough-point(s,x)[1],channel)
-    }
-    // The pub garden is held above the road by the wall past the shelter.
-    if(x>0&&s>27694&&s<27718&&d>.38&&d<5.5){
-      const garden=smooth(27694,27695,s)*smooth(27718,27713,s)
-      const rise=smooth(.38,.8,d)*smooth(5.5,3.3,d)
-      return -.033+garden*rise*(.932+.019*Math.cos(.74*s))
-    }
-    if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
-    if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
-    return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
-  }
-  const side=Math.sign(x)
-  const rise=.061*Math.sin(s*.017+side)
-  const start=d<4&&paved(s,side)?2.31:.25
-  const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
-  if(x>0&&s>27918&&s<28051){
-    // The garden gives way to a grass spectator bank across the lane.
-    const garden=smooth(27918,27929,s)*smooth(27986,27975,s)
-    const meadow=smooth(28008,28013,s)*smooth(28051,28042,s)
-    const lip=smooth(.56,1.71,d)*smooth(9,4,d)
-    return -.047+mix(natural,.862+rough*.37,Math.max(garden,meadow)*lip)
-  }
-  if(x<0&&s>24212&&s<24374){
-    // A grassy lip screens the wheels of the vans at Pennybridge.
-    const bank=smooth(1.41,3.8,d)*(.63+rough+.11*Math.cos(s*.19))
-    return -.047+mix(natural,bank,smooth(24212,24231,s)*smooth(24374,24357,s))
-  }
-  if(x<0&&s>30872&&s<31008){
-    const bank=smooth(1.27,3.58,d)*(.89+rough+.09*Math.cos(.16*s))
-    return -.047+mix(natural,bank,smooth(30872,30898,s)*smooth(31008,30983,s))
-  }
-  if(x>0&&s>31105&&s<31334){
-    // The grass beyond the kerb is almost level across the school grounds.
-    const lawn=smooth(31105,31132,s)*smooth(31334,31316,s)
-    return -.047+mix(natural,smooth(.26,1.27,d)*(.136+.19*rough+.009*d),lawn)
-  }
-  if(x>0&&s>32334&&s<32395){
-    const lawn=smooth(32334,32341,s)*smooth(32395,32390,s)
-    const turf=smooth(.16,.36,d)*(.123+.22*rough+.027*Math.min(d,5))
-    return -.047+mix(natural,turf,lawn)
-  }
-  if(x>0&&s>33473&&s<33524){
-    const lawn=smooth(33473,33486,s)*smooth(33524,33513,s)
-    const turf=smooth(1.79,2.34,d)*(.69+.17*rough-.015*Math.min(d,17))
-    return -.047+mix(natural,turf,lawn)
-  }
-  if(s>33620&&s<34182){
-    // Fields rise to the right while the left pasture falls away beyond the footpath.
-    const run=smooth(33620,33641,s)*smooth(34182,34161,s)
-    const riseFromEdge=x<0?smooth(2.02,3.91,d):smooth(.56,2.6,d)
-    const bank=smooth(33974,33997,s)*smooth(34073,34053,s)
-    const turf=x<0?.345+.59*bank-.021*Math.min(d,17):.44+.063*Math.min(d,16)
-    return -.047+mix(natural,riseFromEdge*(turf+.56*rough+.066*Math.cos(.19*s)),run)
-  }
-  if(x>0&&s>34165&&s<34228){
-    const cottage=smooth(34165,34178,s)*smooth(34228,34211,s)
-    return -.047+mix(natural,smooth(.55,2.21,d)*(.12+.15*rough+.012*d),cottage)
-  }
-  if(x>0&&s>34224&&s<34421){
-    // The quarry yard sits on a shelf cut into the hill above the A3.
-    const yard=smooth(34224,34270,s)*smooth(34421,34407,s)
-    const bank=smooth(.64,1.42,d)*(.94+.24*rough)+smooth(1.94,13,d)*1.13
-    return -.047+mix(natural,bank,yard)
-  }
-  if(x<0&&s>31961&&s<32189){
-    const field=smooth(31961,31979,s)*smooth(32189,32169,s)
-    return -.047+mix(natural,smooth(1.65,3.71,d)*(.26+.57*rough+.012*Math.min(d,17)),field)
-  }
-  if(x<0&&s>=32189&&s<32367){
-    // Cut back the grass above the footpath to form the spectator bank.
-    const bank=smooth(32189,32198,s)*smooth(32367,32350,s)
-    const turf=smooth(1.76,3.48,d)*(.936+rough*.58+.094*Math.cos(.142*s))
-    return -.047+mix(natural,turf,bank*smooth(16,7,d))
-  }
-  if(s>31433&&s<31722){
-    // A low field edge at the foot of the slope leaves a clear view north.
-    const field=smooth(31433,31464,s)*smooth(31722,31668,s)
-    const rise=smooth(x<0?1.74:.41,4,d)*(.21+rough*.47+Math.min(d,16)*(x<0?.032:.012))
-    return -.047+mix(natural,rise,field)
-  }
-  if(x<0&&s>24699&&s<24832){
-    const bank=smooth(24700,24711,s)*smooth(24739,24733,s)
-    const garden=smooth(24769,24789,s)*smooth(24832,24812,s)
-    const rise=smooth(1.5,2.92,d)*(.91+rough)
-    return -.047+mix(natural,rise,Math.max(bank,garden))
-  }
-  return -.047+natural
-}
-
-// The two rails in each pair sit level across the ballast. Both
-// approaches meet the road flush at the edges of the crossing.
-export const railHeight=x=>elevation(49753.66)-.101+(x<0?-.034:.019)*Math.max(0,Math.abs(x)-4)
 
 // Sample the same transition for the banks and the buildings on them.
 // Nearby doorsteps follow the road. Hillside plots follow the height map.
@@ -174,16 +47,12 @@ export function landPoint(heights,s,x,clearance){
     const level=point(s,x)[1]-.012+.16*smooth(.3,8,d)
     p[1]=mix(p[1],level,smooth(3,.06,edge)*smooth(23,16,d))
   }
-  if(s>49701&&s<49783&&d>0){
-    const bed=smooth(7.4,2.76,Math.abs(s-tramway(x)))*smooth(.12,1.1,d)*smooth(86,71,d)
-    p[1]=mix(p[1],railHeight(x)-.135,bed)
-  }
+  if(s>49701&&s<49783&&d>0)p[1]=ballast(s,x,d,p[1])
   return p
 }
 
 // The verges use closely spaced strips near the road and wider ones
 // further out. Squeeze only the outer bands around a hairpin.
-export const bankStrips=[-.25,.015,.25,.54,.8,1.22,1.85,2.4,3.3,4.7,6.9,9.6,14,21,30,44,63,90,119]
 export const bankScale=(s,side,w)=>(Math.min(90,bankReach(s,side)-w)-2.4)/(90-2.4)
 export const bankOffset=(d,scale)=>d<=2.4?d:2.4+(d-2.4)*scale
 

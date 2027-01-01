@@ -1,5 +1,6 @@
 import {SplineCurve,Vector2} from 'three'
-import {bank,clamp,damp,smooth} from './track.js'
+import {kerbProfile,wheelRelief} from './verge.js'
+import {bank,width,station,roadRelief,clamp,damp,smooth} from './track.js'
 
 export const halfBase=.706
 
@@ -107,6 +108,38 @@ export function support(angle,w,section,patch){
 }
 export function rollingRadius(lean,s,x,rear){
   return support(lean+Math.atan(bank(s,x)-.008*x),rear?.105:.063,rear?rearProfile:profile)
+}
+
+// At full lean the tilted rear tyre can reach a raised kerb well
+// before the wheel plane crosses the edge of the road.
+export const kerbReach=.44
+
+// Support a round shoulder against a raised edge even before the crown
+// reaches it. Project the same transverse profile used by the wheel mesh.
+export function tyreRelief(s,x,angle,rear,patch){
+  const d=Math.abs(x)-width(s)
+  if(d<-kerbReach)return roadRelief(s,x+(patch?.x??0))
+  const section=rear?rearProfile:profile,w=rear?.105:.063
+  patch??={}
+  const h=support(angle,w,section,patch)
+  const base=wheelRelief(s,x+patch.x)
+  const side=Math.sign(x),kerb=kerbProfile(station(s),side)
+  if(!kerb||d+kerbReach<kerb.near||d-kerbReach>kerb.far)return base
+  const sn=Math.sin(angle),cs=Math.cos(angle)
+  // As the fork compresses the tread moves sideways with the tilt.
+  // Intersect its path with the bevel at each side of the kerbstone.
+  const shift=side*kerb.height*sn/cs
+  let lift=base
+  for(const p of section){
+    const rise=(h-p.x)*cs-p.y*w*sn
+    if(kerb.height-rise<=lift)continue
+    const across=d+side*p.y*w/cs+shift
+    const near=1+(across-kerb.near)/Math.max(.012,.007-shift)
+    const far=1+(kerb.far-across)/Math.max(.012,.007+shift)
+    const weight=Math.min(1,near,far)
+    if(weight>0)lift=Math.max(lift,weight*kerb.height-rise)
+  }
+  return lift
 }
 
 // The gearbox road speeds are specified upright under a normal load.

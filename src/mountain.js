@@ -1,6 +1,7 @@
 import {Batch,color} from './geometry.js'
 import {heading,point,width,mix,channelWidth} from './track.js'
 import {roadCoordinates} from './course/survey.js'
+import {racingKerbs,racingHeight,kerbLength} from './verge.js'
 import {bankPoint} from './terrain.js'
 import {group,onBank} from './spectators.js'
 import {railway,warning} from './railway.js'
@@ -414,13 +415,13 @@ function marshals(section,batch,heights,line){
 
 // Short painted concrete units on the inside of the mountain bends.
 function racingKerb(trim,from,to,start,end,side){
-  const pitch=.914
+  const pitch=kerbLength
   const p=(s,d,h)=>point(s,side*(width(s)+d),h)
   for(let j=Math.max(0,Math.ceil((from-start)/pitch));start+j*pitch<Math.min(to,end);j++){
     const s=start+j*pitch,t=Math.min(end,s+pitch)-.007
     const paint=color(j%2?0x27282b:0xe7e6de).multiplyScalar(.914+.11*Math.sin(s*6.83))
     const base=color(0x403d35)
-    const h=.126+.006*Math.cos(s*1.61)
+    const h=racingHeight(s)
     const profile=[[.029,-.123],[.042,h-.023],[.061,h],[.231,h],[.245,-.14]]
     const row=u=>profile.map(([x,y])=>p(u,x,y))
     const l=row(s),r=row(t)
@@ -478,8 +479,7 @@ export function mountainFeatures(section,batch,from,to,heights){
     if(from<=s&&s<to)cubicle(batch.trim,heights,s,x)
   }
   if(from<=50903.32&&50903.32<to)weatherStation(batch.trim,heights,50903.32,14)
-  if(from<49746&&to>49667)racingKerb(batch.trim,from,to,49667,49746,-1)
-  if(from<51008&&to>50851)racingKerb(batch.trim,from,to,50851,51008,-1)
+  for(const [a,b,side] of racingKerbs)if(from<b&&to>a)racingKerb(batch.trim,from,to,a,b,side)
   if(from<=49681.5&&49681.5<to)warning(batch,heights)
   if(from<=49753.66&&49753.66<to)railway(section,batch,heights)
   if(from<=bridge&&bridge<to)footbridge(section,batch,heights,bridge)

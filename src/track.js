@@ -107,11 +107,14 @@ function textureHeight(s,x){
 
 export const surfaceY=elevation
 export const bank=s=>-.028*Math.tanh(curvature(s)*238)+.006*Math.sin(station(s)*Math.PI*2*160/LENGTH)
-export const camber=(s,x)=>x*bank(s)-.004*x*x
+export function camber(s,x){
+  const edge=width(s)
+  const across=clamp(x,-edge,edge)
+  return across*bank(s)-.004*across*across
+}
 
 export function point(s,x=0,h=0){
-  const edge=width(s)
-  return position(s,x,surfaceY(s)+h+camber(s,clamp(x,-edge,edge)))
+  return position(s,x,surfaceY(s)+h+camber(s,x))
 }
 
 const streets=[[0,3050],[3590,4610],[5980,6300],[7520,8230],
