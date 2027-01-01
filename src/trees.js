@@ -32,7 +32,8 @@ function branch(batch,path,radii,segments,tint,seed){
   })
 }
 
-export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!pruned?.57:broad?4.65:2.85){
+export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear){
+  const roadside=pruned&&clear===undefined
   const rand=rng(7939+Math.abs(p[2]*7617)|0)
   // Put the thickest limbs first. Drawing a shorter prefix can then
   // omit subpixel twigs without replacing the trunk or leaf canopy.
@@ -47,9 +48,10 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
   // Cool bark on mature, lichen-covered trunks and warmer young wood.
   // Nearby stems share an exposure without all carrying the same hue.
   const age=.5+.31*Math.sin(p[2]*.54)+.19*Math.sin(p[2]*2.71)
-  const stem=color(0xe2d4c5).lerp(color(0xb5d0cb),age).multiplyScalar(range(.98,1.74))
-  const radius=h*(broad?range(.0194,.0226):range(.0156,.0261))
-  const spread=broad?1.91:range(1.07,1.532)
+  const stem=color(0xe1d9ce).lerp(color(0xb2d0cd),age).multiplyScalar(range(.98,1.74))
+  clear??=!pruned?.57:broad?4.03+.72*age:2.04+.64*(1-age)
+  const radius=h*(broad?range(.0194,.0226):range(.0156,.0261))*(roadside?1.13+.23*age:1)
+  const spread=broad?1.91:range(1.07,1.532)*(roadside?1.18:1)
   // Only the roadside row needs a clear trunk. In a wood the leader
   // forks close to the ground and the lowest limbs spread into the gaps.
   const trunk=[vec(p)]
@@ -60,7 +62,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
   for(let i=0;i<=count;i++){
     const y=(.763-first)*i/count+first
     const last=trunk.at(-1)
-    const drift=i?range(.012,.054):range(.019,.086)
+    const drift=i?range(.012,.054):roadside?range(.026,.125):range(.019,.086)
     const dest=last.clone().add(offset(angle+noise()*1.85,h*drift,0))
     // Wind off the sea bends the leader inland. Shorter branches
     // survive on the windward face of the crown.
@@ -70,10 +72,17 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
     trunk.push(dest)
     rings.push(radius*(1-i/count*.81)*range(.866,1.078))
   }
-  const root=trunk[0].clone().lerp(trunk[1],.427).add(offset(angle+2.,.532*radius,0))
+  const root=trunk[0].clone().lerp(trunk[1],roadside?.31+.24*age:.427)
+    .add(offset(angle+2.,radius*(roadside?.87:.532),0))
   trunk.splice(1,0,root)
   rings.splice(1,0,radius*1.129)
-  bough(trunk,rings,13,stem,angle)
+  if(roadside){
+    // Flare at the roots, then twist under the weight of the first fork.
+    const bend=root.clone().lerp(trunk[2],.51).add(offset(angle-1.8,.69*radius,0))
+    const base=trunk[0].clone().lerp(root,.33).add(offset(angle-.67,.341*radius,0))
+    bough([trunk[0],base,root,bend,...trunk.slice(2)],
+      [rings[0],1.33*radius,rings[1],.96*radius,...rings.slice(2)],13,stem,angle)
+  }else bough(trunk,rings,13,stem,angle)
 
   const growth=range(.68,1.07)*(pruned?1:.93)
   const green=color(0xebe2b4).lerp(color(0x9fc3b2),range(0,.93))
@@ -113,7 +122,7 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
     }
   }
 
-  function limb(src,az,reach,gain,radius,level){
+  function limb(src,az,reach,gain,radius,level,fork){
     const path=[src]
     const steps=level===0?6:level===1?4:3
     const twist=noise()*(level===0?.96:.799)
@@ -127,11 +136,20 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
       path.push(path[i-1].clone().add(delta))
       rings.push(radius*(1-t*.885)*range(.824,1.086))
     }
+    // The grain curves into the next section of a large limb.
+    if(level===0)for(let j=1;j<steps;j++){
+      const middle=path[j-1].clone().lerp(path[j+1],.5)
+      path[j].lerp(middle,.38)
+    }
     // The ends still support a fork or a metre-long leaf spray. Keep
     // a core beneath the bark without swelling the smaller side shoots.
     const core=Math.min(radius,level===0?.033:level===1?.019:.011)
     const taper=rings.map((r,i)=>Math.max(r,core*(1-.32*i/steps)))
-    bough(path,taper,level===0?9:level===1?6:4,stem,rand()*4)
+    if(fork){
+      const elbow=fork.clone().lerp(src,.51).add(offset(az+.54,.27,0))
+      src.lerp(elbow.clone().lerp(path[1],.5),.54)
+      bough([fork,elbow,...path],[radius*1.64,radius*1.37,...taper],9,stem,rand()*4)
+    }else bough(path,taper,level===0?9:level===1?6:4,stem,rand()*4)
     const tip=path.at(-1)
     if(level===2){
       const length=Math.min(h*.137,range(1.07,1.504))
@@ -145,9 +163,11 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
     for(let i=0;i<n;i++){
       const t=(i+1)/n
       const idx=Math.ceil(t*steps)
-      const root=path[idx].clone().lerp(path[idx-1],range(.007,.431))
+      const tBack=range(.007,.431)
+      const root=path[idx].clone().lerp(path[idx-1],tBack)
       const a=az+t*twist+(i<n-1?(i%2?1:-1)*range(.55,1.55):noise()*.43)
-      const r=rings[idx-1]*range(.38,.65)
+      // Match each shoot to the thickness at its junction with the parent.
+      const r=mix(taper[idx],taper[idx-1],tBack)*range(.38,.65)
       const size=level===0?.136:.075
       const run=h*size*range(.67,1.38)
       const up=h*size*range(-.45,1.182)+gain*.236
@@ -160,7 +180,15 @@ export function tree(wood,leaves,p,h,broad=false,wind=0,pruned=true,clear=!prune
     const r=rings[k+2]
     const reach=h*range(.161,.289)*spread*(1.139-.612*t)*(1+wind*.557*Math.cos(az-.8))
     const rise=h*(range(.11,.253)-.03*t)*(1-.534*wind)*(pruned?1:.44+.78*t)
-    limb(trunk[k+2],az,reach,rise,r*range(.528,.717),0)
+    // A lower fork rises beside the leader, then reaches out over the
+    // lane. Vary its height and spread with age and exposure.
+    let src=trunk[k+2],fork
+    if(roadside&&k<(broad?3:1+Math.round(1.52*age))){
+      fork=root.clone().lerp(trunk[2],.24*k)
+      src=src.clone().add(offset(az,h*(.094+.115*age),-h*(.077+.053*Math.sin(az))))
+      src.y=Math.max(p[1]+(broad?5.93:4.32),src.y)
+    }
+    limb(src,az,reach,rise,r*range(.528,.717),0,fork)
   }
   if(broad||!pruned){
     // Low spreading boughs on mature oaks, crossing the leader at

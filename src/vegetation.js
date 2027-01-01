@@ -194,7 +194,7 @@ const roadsideTypes=12,woodlandTypes=6,oldOak=roadsideTypes+woodlandTypes
 // stay on the renderer, so only their placement needs to travel with it.
 export function planting(section,from,to,heights){
   const trees=[]
-  const rand=rng(1012+from*9341)
+  const rand=rng(1012+from*9341),cover=rng(12782+from*74)
   const scrub=new Batch(),grass=new Batch(),leaves=new Batch(),core=new Batch()
   const green=color(0x9faf78),gold=color(0xffde87),dark=color(0x97a799)
   const jitter=()=>2*rand()-1
@@ -254,7 +254,11 @@ export function planting(section,from,to,heights){
         const shape=scale*(.79+rand()*.37)
         const angle=rand()*TAU
         const variant=Math.floor(rand()*roadsideTypes)
-        trees.push({variant,position:field(s,d,-.45),shape,scale,angle})
+        // Ivy persists in sheltered runs, sometimes outlasting the crown.
+        const shade=(dense?.41:.14)+.19*Math.sin(.078*s+side)+.16*Math.cos(.032*s)
+        const ivy=!town&&cover()<shade
+        const bare=ivy&&variant>5&&cover()<.095
+        trees.push({variant,position:field(s,d,-.45),shape,scale,angle,ivy,bare})
       }
       s+=spacing*(.56+rand()*.86)
     }

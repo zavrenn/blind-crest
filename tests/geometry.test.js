@@ -306,6 +306,23 @@ test('a shared tree retains the trunk and restores every twig on approach',()=>{
   assert.equal(draw(12),g.index.count)
 })
 
+test('roadside trees fork below the crown and keep the lower span clear of leaves',()=>{
+  for(let i=0;i<12;i++){
+    const wood=new Batch(),leaves=new Batch()
+    const {trunk}=tree(wood,leaves,[0,0,i*3.45],10,i%3===0,i>8?.45:0)
+    const leader=new T.Line3(trunk[1],trunk[2])
+    const p=new T.Vector3(),q=new T.Vector3()
+    let reach=0
+    for(let j=0;j<wood.vertices.length;j+=3){
+      p.fromArray(wood.vertices,j)
+      if(p.y>=leader.start.y&&p.y<4.7)
+        reach=Math.max(reach,p.distanceTo(leader.closestPointToPoint(p,true,q)))
+    }
+    assert.ok(reach>.8,`No low fork on tree ${i}`)
+    for(let j=1;j<leaves.vertices.length;j+=3)assert.ok(leaves.vertices[j]>3.5)
+  }
+})
+
 test('each pair of leaf sprays starts on a woody shoot',()=>{
   const wood=new Batch(),leaves=new Batch()
   tree(wood,leaves,[0,0,0],10,true)
