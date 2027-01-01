@@ -794,6 +794,38 @@ for(const [side,run] of [...quarterbridge,...braddanBanners]){
     edge.push([a,b,Math.min(d,e)-.03])
   }
 }
+// Station, lateral position, face, height above verge, width and height.
+// The backs of downhill signs also break the skyline on the climb.
+export const mountainBoards=[
+  [49910,5.92,null,1.59,1.15,1.68],
+  [50266,-4.98,'skid',1.83,.93,.87],[50266,4.9,'skid',1.84,.93,.87],
+  [50589,-4.96,'brandywell',.21,.68,1.87],[50591,-6.38,'double',1.87,1.2,1.12],
+  [50621,-5.38,'junction',.37,1.09,1.48,false,'speed'],
+  [50693,-6.68,'douglas',1.27,2.98,1.26],
+  [50845,5.91,'chevron',.59,2.05,.96,true],[50894,-5.94,null,1.61,1.13,1.47],
+  [50925,6.53,'chevron',.56,2.11,.98,true],
+  [51044,5.72,null,1.45,1.16,1.64],[51077,6.1,null,1.72,1.14,1.1],
+  [51776,-5.68,'bend',1.49,1.14,1.07,true],
+  [51991,-5.79,'bend',1.18,1.12,1.52,false,'speed'],
+  [52046,-5.82,'bend',1.17,1.12,1.52,false,'distance'],
+  [52090,-5.44,'windy',.46,.74,1.98],
+  [52132,-5.7,'bend',1.32,1.17,1.08],
+  [52193,-5.94,'wind',2.08,1.1,1.04],
+  [52362,-8.4,'chevron',.28,1.73,.83],[52406,-8.05,'chevron',.34,1.73,.83],
+  [52464,5.55,null,1.44,1.14,1.48],
+  [53561,-5.4,'slow',1.29,1.34,1.22],[54371,6.59,'chevron',.39,2.13,.99,true]
+]
+
+export const windyCountdown=[[52077,3],[52156,2],[52236,1]]
+for(const [s,x,,bottom,w] of mountainBoards){
+  const edge=Math.abs(x)-width(s)
+  // Above the handlebar only the supporting columns occupy the verge.
+  const inset=bottom<=1.26?w/2:w<.98?.038:.29*w+.038
+  const obstacles=x<0?leftObstacles:rightObstacles
+  if(edge-inset<1.65)obstacles.push([s-.14,s+.14,edge-inset])
+}
+for(const [s] of windyCountdown)leftObstacles.push([s-.08,s+.08,.94])
+
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles
 
 // A shallow drainage channel cuts into the shoulder below the lip of

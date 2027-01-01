@@ -1,0 +1,155 @@
+import {color} from './geometry.js'
+import {heading,point,width,mountainBoards,windyCountdown} from './track.js'
+import {bankPoint} from './terrain.js'
+
+// Spare area at the right edge of the high street sign sheet, in pixels.
+const plates={
+  bend:[2058,1378,154,144],double:[2224,1378,154,144],skid:[2390,1378,154,144],
+  junction:[2058,1534,154,144],wind:[2224,1534,154,144],slow:[2390,1534,154,144],
+  douglas:[2058,1690,320,134],chevron:[2390,1690,154,80],
+  brandywell:[2058,1836,76,200],windy:[2146,1836,76,200],
+  speed:[2234,1836,154,60],distance:[2234,1908,154,60]
+}
+
+export function paintRoadSigns(ctx){
+  const white='#fffef5',black='#181919',amber='#ffb823'
+  for(const [name,[x,y,w,h]] of Object.entries(plates)){
+    ctx.save()
+    ctx.translate(x,y)
+    const rect=(ink,l=0,t=0,a=w,b=h)=>{
+      ctx.fillStyle=ink
+      ctx.fillRect(l,t,a,b)
+    }
+    const text=(label,x,y,size,ink=white,span=w-14,weight='bold')=>{
+      ctx.fillStyle=ink
+      ctx.font=weight+' '+size+'px Arial'
+      ctx.fillText(label,x,y,span)
+    }
+    if(name==='douglas'){
+      rect('#165842')
+      ctx.strokeStyle=white
+      ctx.lineWidth=4
+      ctx.strokeRect(7,7,306,120)
+      rect(white,8,64,303,4)
+      text('↑',35,32,50)
+      text('Douglas',130,40,38)
+      text('A18',262,40,38,amber)
+      rect(white,16,74,245,45)
+      text('Kirk Michael  B10',138,98,33,black,232)
+      text('→',284,94,42)
+    }else if(name==='chevron'){
+      rect(black)
+      for(const u of [0,77]){
+        ctx.save()
+        ctx.translate(u,0)
+        ctx.fillStyle=white
+        ctx.fill(new Path2D('M4 0H43L75 40 43 80H4L36 40Z'))
+        ctx.restore()
+      }
+    }else if(name==='speed'||name==='distance'){
+      rect(amber)
+      rect(black,6,0,142,54)
+      rect(white,9,3,136,48)
+      if(name==='distance')text('200 yds',77,29,32,black,126)
+      else{
+        text('Max',43,18,19,black)
+        text('speed',43,36,19,black)
+        text('40',106,30,46,black)
+      }
+    }else if(name==='slow'){
+      rect('#bb251f')
+      ctx.strokeStyle=white
+      ctx.lineWidth=4
+      ctx.strokeRect(7,7,140,130)
+      for(const [j,line] of ['REDUCE','SPEED','NOW'].entries())text(line,77,38+j*36,35,white,124)
+    }else if(name==='brandywell'||name==='windy'){
+      rect('#de5a31')
+      rect('#1c2a3c',0,0,w,45)
+      rect(white,0,45,w,16)
+      text('TT',37,25,38,white,57,'italic 900')
+      text(name==='brandywell'?'BRANDYWELL':'WINDY CORNER',38,54,12,black,73)
+      ctx.lineWidth=10
+      ctx.strokeStyle=white
+      ctx.stroke(new Path2D(name==='brandywell'?'M24 186C22 138 96 129 10 76':'M24 186Q20 96 76 89'))
+      for(let j=0;j<16;j++)rect((j^(j>>3))&1?white:black,j%8*9.5,184+(j>>3)*8,9.5,8)
+    }else{
+      rect(amber)
+      ctx.lineJoin='round'
+      ctx.lineWidth=12
+      ctx.strokeStyle='#ba201b'
+      ctx.fillStyle=white
+      const triangle=new Path2D('M77 10L145 131H9Z')
+      ctx.fill(triangle)
+      ctx.stroke(triangle)
+      ctx.lineWidth=14
+      ctx.strokeStyle=ctx.fillStyle=black
+      if(name==='junction')ctx.stroke(new Path2D('M77 118V51M77 92H53'))
+      if(name==='bend')ctx.stroke(new Path2D('M62 119V99Q62 81 92 71'))
+      if(name==='double')ctx.stroke(new Path2D('M56 119V111C56 97 101 106 90 89L70 62'))
+      if(name==='skid'){
+        ctx.fill(new Path2D('M55 87L59 73H64L69 61H86L91 73H96L100 87H95V93H87V87H68V93H60V87Z'))
+        rect(white,71,65,13,7)
+        ctx.lineWidth=5
+        for(const d of [0,29]){
+          ctx.save()
+          ctx.translate(d,0)
+          ctx.stroke(new Path2D('M64 96C64 106 37 100 46 107S72 107 80 120'))
+          ctx.restore()
+        }
+      }
+      if(name==='wind'){
+        rect(black,54,81,5,37)
+        ctx.fill(new Path2D('M59 81L104 96V107L59 102Z'))
+        rect(white,68,87,7,15)
+        rect(white,84,93,6,11)
+      }
+    }
+    ctx.restore()
+  }
+}
+
+const zinc=color(0x939495),steel=color(0x4a535a),white=color(0xf3f3ed)
+const red=color(0xb9281a),gold=color(0xf3bb29),post=color(0x6c6961)
+
+// Keep the face level on the bank. Only the feet follow the verge.
+function signboard({sign,trim},heights,s,x,name,bottom,w,h,reverse=false,plate){
+  const a=heading(s-12),c=Math.cos(a),sn=Math.sin(a)
+  const [px,py,pz]=bankPoint(heights,s,x)
+  const p=(u,y,t=0)=>[px+c*u+sn*t,py+y,pz+sn*u-c*t]
+  const top=bottom+h
+  const single=w<.98,back=name?1:-1
+  const border=name==='chevron'&&x>0?.064:0
+  for(const u of single?[0]:[-.29*w,.29*w]){
+    trim.line(p(u,-.55,back*.092),p(u,top+(single?.26:.042),back*.092),.038,zinc,.038,6)
+  }
+  for(const y of [bottom+.13*h,top-.13*h])trim.box(p(0,y,back*.043),w*.92,.047,.042,a,steel)
+  trim.box(p(0,bottom),w,h,.04,a,border?color(0xe7ef49):zinc)
+  if(!name)return
+  function face(key,b,t,margin=0,flip=false){
+    const [u,v,du,dv]=plates[key],r=w*.5-margin
+    sign.quad(p(-r,b,-.032),p(r,b,-.032),p(r,t,-.032),p(-r,t,-.032),white,
+      (flip?-du:du)/2048,dv/2048,(flip?u+du:u)/2048,1-(v+dv)/2048)
+  }
+  const split=plate?bottom+h*.294:bottom
+  if(plate)face(plate,bottom,split)
+  face(name,split+border,top-border,border,reverse)
+}
+
+// Yellow braking markers at Sulby Bridge and on the Windy descent.
+export function countdown(trim,s,bands,x=-width(s)-1.48,h=.83){
+  const front=(u,y)=>point(s-.082,x+u,h+y)
+  trim.line(point(s,x,h-.98),point(s,x,h+1.28),.043,post)
+  trim.box(point(s,x,h),.694,1.47,.126,heading(s),gold)
+  for(let j=0;j<bands;j++){
+    const y=.736+(j-(bands-1)/2)*.303
+    trim.quad(front(-.261,y-.207),front(.261,y+.044),front(.261,y+.202),front(-.261,y-.049),red)
+  }
+}
+
+export function mountainSigns(batch,heights,from,to){
+  for(const board of mountainBoards)if(board[0]>=from&&board[0]<to)signboard(batch,heights,...board)
+  for(const [s,n] of windyCountdown)if(s>=from&&s<to){
+    const x=-width(s)-1.29
+    countdown(batch.trim,s,n,x,bankPoint(heights,s,x)[1]-point(s,x)[1]+.44)
+  }
+}

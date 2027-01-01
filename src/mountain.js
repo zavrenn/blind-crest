@@ -4,6 +4,7 @@ import {roadCoordinates} from './course/survey.js'
 import {bankPoint} from './terrain.js'
 import {group,onBank} from './spectators.js'
 import {railway,warning} from './railway.js'
+import {mountainSigns} from './roadsigns.js'
 
 const steel=color(0x4a535a),dark=color(0x25292f),galvanised=color(0x939495)
 const blue=color(0x193670),white=color(0xe6e5df),red=color(0xbe4636)
@@ -269,6 +270,7 @@ function racingKerb(trim,from,to,start,end,side){
 }
 
 export function mountainFeatures(section,batch,from,to,heights){
+  mountainSigns(batch,heights,from,to)
   const bridge=49849.8
   for(const line of observers){
     const [[s]]=line

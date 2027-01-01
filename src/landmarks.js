@@ -1,3 +1,4 @@
+import {countdown} from './roadsigns.js'
 import {color} from './geometry.js'
 import {point,heading,width,wallEdge,quarterbridge,braddanBanners,jubileeOak,peelLights,junctionsBySide,lezayrePoles} from './track.js'
 import {ground} from './terrain.js'
@@ -449,19 +450,6 @@ function approachBoard({trim,sign},s,side){
   trim.box(point(s,x,.36),.91,1.99,.074,a,grey)
   sign.quad(p(-.45,.37),p(.45,.37),p(.45,2.34),p(-.45,2.34),white,
     111/2048,246/2048,801/2048,5/2048)
-}
-
-// Yellow approach markers sit just beyond the kerb before Sulby Bridge.
-function countdown(trim,s,bands){
-  const x=-width(s)-1.48
-  const h=.83
-  const front=(u,y)=>point(s-.082,x+u,h+y)
-  trim.line(point(s,x,-.15),point(s,x,h+1.28),.043,zinc)
-  trim.box(point(s,x-.001,h),.694,1.47,.126,heading(s),color(0xf3bb29))
-  for(let j=0;j<bands;j++){
-    const y=.736+(j-(bands-1)/2)*.303
-    trim.quad(front(-.261,y-.207),front(.261,y+.044),front(.261,y+.202),front(-.261,y-.049),red)
-  }
 }
 
 // Posts and wire continue beside the footway as the fields open up.

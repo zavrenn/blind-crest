@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {paintRoadSigns} from './roadsigns.js'
 import {canvasMap,color,TAU} from './geometry.js'
 import {heading,point,rng} from './track.js'
 
@@ -19,6 +20,7 @@ export function signPaint(){
   const map=canvasMap(2560,2048,ctx=>{
     ctx.textAlign='center'
     ctx.textBaseline='middle'
+    paintRoadSigns(ctx)
     // The brewery name is painted directly onto the blank end wall.
     ctx.fillStyle='#171a1d'
     ctx.font='bold 116px Georgia, serif'

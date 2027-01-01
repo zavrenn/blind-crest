@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,boundaries,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
+import {point,width,boundaries,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,mountainBoards,windyCountdown} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,bankPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -15,6 +15,7 @@ import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 import {sprints} from '../src/events.js'
 import {chequeredFlag,seatedRows,group,onBank} from '../src/spectators.js'
+import {mountainSigns} from '../src/roadsigns.js'
 import {railPoint} from '../src/railway.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -33,6 +34,30 @@ test('mountain fence spans clear the road and meet across streamed sections',()=
   for(let i=0;i<halves.length;i+=39){
     const [s,x]=roadCoordinates(44080,halves[i],halves[i+2])
     assert.ok(Math.abs(x)>width(s)+2.5)
+  }
+})
+
+test('A18 boards clear the road and low panels limit verge clearance',()=>{
+  const trim=new Batch(),sign=new Batch()
+  const collect=[...mountainBoards,...windyCountdown.map(([s])=>[s,-width(s)-1.29,'countdown',.44,.694])]
+  for(const [s,x,name,h,w] of collect){
+    const start=sign.vertices.length
+    let inner=Infinity
+    mountainSigns({trim,sign},heights,s,s+1)
+    const side=Math.sign(x)
+    for(let i=start;i<sign.vertices.length;i+=3){
+      const [t,d]=roadCoordinates(s,sign.vertices[i],sign.vertices[i+2])
+      if(side*d>0)inner=Math.min(inner,Math.abs(d)-width(t))
+    }
+    const edge=Math.abs(x)-width(s)-w*.5
+    if(name&&name!=='countdown')assert.ok(Math.abs(inner-edge)<.12&&inner>.69)
+    if(h<1.2&&edge<1.42){
+      assert.ok(vergeObstacles(side).some(([a,b,d])=>s>=a&&s<=b&&Math.abs(d-edge)<.02))
+    }
+  }
+  for(let i=0;i<sign.uv.length;i+=2){
+    assert.ok(sign.uv[i]>1&&sign.uv[i]<1.25)
+    assert.ok(sign.uv[i+1]>0&&sign.uv[i+1]<.34)
   }
 })
 
