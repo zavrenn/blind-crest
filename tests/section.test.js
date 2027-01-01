@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,boundaries,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,mountainBoards,windyCountdown} from '../src/track.js'
+import {point,width,boundaries,wallEdge,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,mountainBoards,windyCountdown} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,bankPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -140,6 +140,33 @@ test('the gable at Kate’s Cottage meets the stone pens and leaves a clear mars
   assert.ok(vergeObstacles(1).some(([a,b,d])=>a<s&&b>s&&Math.abs(d-house.inner)<.04))
   assert.ok(!boundaries(1).some(([a,b])=>b>54726.4&&a<54734))
   assert.ok(junctionClearance(54729,1,2)<0)
+})
+
+test('Glen Helen spectators stand behind the banners and leave the hotel drive open',()=>{
+  const {meshes}=transfer(15600)
+  assert.ok(!boundaries(-1).some(([a,b])=>a<15634&&b>15634))
+  assert.ok(junctionClearance(15634,-1,4)<0)
+  assert.ok(junctionClearance(15617,1,6)<0)
+  const walls=boundaries(1).filter(([a,b,h])=>a<15680&&b>15600&&h)
+  const crowd=meshes.filter(m=>m.name==='crowd')
+  const boards=meshes.filter(m=>m.name==='print')
+  assert.ok(crowd.length&&boards.length)
+  for(const mesh of [...crowd,...boards]){
+    const p=Object.fromEntries(mesh.attributes).position
+    for(let i=0;i<p.length;i+=3){
+      const [s,x]=roadCoordinates(15640,p[i],p[i+2])
+      const setback=x-width(s)
+      if(mesh.name==='crowd'){
+        assert.ok(setback>1)
+        // Allow for the projecting coping above the nominal wall height.
+        const wall=walls.find(([a,b])=>a<s&&b>s)
+        if(wall&&p[i+1]<point(s,x,wall[2]+.22)[1])assert.ok(x>wallEdge(s,1)+.54)
+      }else{
+        assert.ok(setback>.19)
+        assert.ok(vergeObstacles(1).some(([a,b,d])=>s>=a&&s<=b&&d<=setback))
+      }
+    }
+  }
 })
 
 test('the Glen Helen cutting changes sides and leaves room for the car park entrances',()=>{

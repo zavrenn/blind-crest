@@ -618,11 +618,12 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const paint=color(s<15?0x185456:pick([0x2b4540,0x762c26,0x384746,0x1c3641,0x24252a,0xe1e1d9,0x285656]))
   const row=rhencullenRow(s)
   const ballaugh=s===27673.5||s===27685||s===27694.8
-  const windowPaint=s===34188.3?color(0x5e3325):s===33218.7?color(0x663b29):s===33145.7?black:plot||s>=31690&&s<=31747||s===31008.2||s===31059.8||ballacaley||row||ballaugh||random()<.53?white:paint
+  const windowPaint=s===15619.6?white:s===34188.3?color(0x5e3325):s===33218.7?color(0x663b29):s===33145.7?black:plot||s>=31690&&s<=31747||s===31008.2||s===31059.8||ballacaley||row||ballaugh||random()<.53?white:paint
   if(s===31008.2)paint.set(0x836143)
   if(s===31059.8)paint.set(0xb4b2a6)
   if(ballacaley)paint.set(0x21375e)
   if(limewashed)tint.set(0xe3edff).multiplyScalar(1.69)
+  if(s===15619.6)tint.set(0xf3efe6).multiplyScalar(1.44)
   if(s===24510.8)tint.set(0xb9b4ac)
   if(s===23630.5)tint.set(0x7dcfd6).multiplyScalar(1.45)
   if(s===23638.2||s===24456.2)tint.set(0xefe1b2).multiplyScalar(1.5)
@@ -1237,6 +1238,7 @@ function street(batch,side,from,to,skew,heights){
   }
   if(side>0&&s>28001&&s<28008)return
   if(side<0&&(s>27640&&s<27677||s>27800&&s<27808))return
+  if(side>0&&(s>15511&&s<15519||s>15596&&s<15640))return // Race panels close the drives.
   if(side<0&&s>24132&&s<24191)return // shared garage forecourt
   const p=(u,d,h)=>{
     const t=s+u+d*skew
@@ -1449,7 +1451,7 @@ export function streets(section,batch,from,to,heights){
   if(from<=31880.5&&31880.5<to)stoneShelter(batch,31880.5,-6.47)
   if(from<=23714&&23714<to)busShelter(batch,23714,-8.24)
   if(from<=4418&&4418<to)fillingStation(batch)
-  for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
+  for(const [s,x] of [[1116,-11.8],[4369,8],[10704,12.8],[15617,10.47],[23301,5.7],[31851,-6.1],[38409,-12],[38879,9.9],[60129,-7.1]]){
     if(s>=from&&s<to)kiosk(batch,s,x)
   }
   for(const [s,x,length,depth,deg,kind,floors] of buildings){

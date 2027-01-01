@@ -550,6 +550,7 @@ export function planting(section,from,to,heights){
         const h=1.47+seed()*2.17+.84*Math.sin(.093*s)
         clump(leaves,field(s,d,-.35),3.37,h,shade,6)
         if(parking)clump(leaves,field(s,d+2,.21),4.13,h+3.8,green,7)
+        if(side>0&&s>=15644&&s<15709)clump(leaves,field(s,2.14,.12),2.31,h*.63,green,5)
         if(side>0&&s>15708&&Math.sin(s*.267)+.5*Math.sin(.12*s)>.93){
           for(let j=0;j<9;j++){
             clump(leaves,field(s+.27*j,d-1.1,h*(.31+.49*seed())),.36,.32,pink,4)
@@ -943,12 +944,13 @@ export function planting(section,from,to,heights){
         }
         if(s>15303&&s<15878){
           const bank=side<0?s<15496||s>15525&&s<15600||s>15642&&s<15776:s>15519&&s<15580
-          const cover=.46+.38*Math.cos(s*.17+side)+.31*Math.sin(s*.39)
+          const glen=side<0&&s>15642&&s<15735
+          const cover=(glen?.904:.46)+.38*Math.cos(s*.17+side)+.31*Math.sin(s*.39)
           if(bank&&h&&cover>.04){
             const foot=Math.max(.04,h-.95*cover)
             const yaw=heading(s)-side*Math.PI/2
             for(let k=0;k<4;k++){
-              spray(leaves,field(s+k*.082,d-.082,foot),.77,h+.27-foot,
+              spray(leaves,field(s+k*.082,d-.082,foot),.77,h+(glen?.61:.27)-foot,
                 yaw+.44*rand()-.22,.09*rand(),dark,.52,rand()*4|0,rand)
             }
             clump(leaves,field(s,d+.54,h-.23),1.08,.67+cover*.33,green,6)
@@ -975,6 +977,7 @@ export function planting(section,from,to,heights){
           if(growth>.81)clump(grass,field(s,.345,-.054),.44,.22*growth,tint,4)
           continue
         }
+        if(side<0&&s>15640&&s<15736)continue
         if(!town&&!(side>0&&s>=33250&&s<33289)&&!(side<0&&(s>2833&&s<2863||s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }

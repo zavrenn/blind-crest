@@ -804,7 +804,7 @@ const crowds=[
   [4,-1,10],[32,-1,14],[102,-1,17],[168,1,8],[239,1,7],[411,-1,9],[493,1,9],[525,-1,14],
   [552,-1,12],[578,-1,12],[598,-1,16],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
   [1855,1,7],
-  [4312,1,15],[6094,-1,10],[7684,1,14],[10647,-1,8],[12352,-1,17],[12390,-1,12],[15662,1,7],
+  [4312,1,15],[6094,-1,10],[7684,1,14],[10647,-1,8],[12352,-1,17],[12390,-1,12],
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
   [23152,1,9],[23223,-1,14],[23261,-1,8],[23343,-1,6],[23573,-1,10],[23703,-1,6],
@@ -875,6 +875,23 @@ export function audience(section,batch,from,to,heights){
       return onBank(heights,s,x)
     })
     group(section,batch,{s:start,side,n,places,area:marshal?'marshals':'bank'})
+  }
+  // The entries to the car park and the long parapet opposite the
+  // hotel form the public viewing area. Marshals guard the open lane.
+  if(from<15644&&to>15511){
+    for(const [start,n,d,post] of [
+      [15511.99,3,1.37,true],[15578,6,2.07],[15585,11,1.96],[15597.1,2,1.59,true],
+      [15599.8,11,1.72],[15610.64,8,1.91],[15618.6,9,1.89],[15627,3,1.97,true],
+      [15600.24,10,2.87],[15610.28,7,3.04],[15618.97,8,3.01],[15634.3,5,2.15]
+    ]){
+      if(start<from||start>=to)continue
+      const places=Array.from({length:n},(_,i)=>{
+        const s=start+.887*i+.061*Math.sin(i*2.1+start)
+        const x=width(s)+d+.185*Math.cos(i*2.41+start)
+        return onBank(heights,s,x)
+      })
+      group(section,batch,{s:start,side:1,n,places,area:post?'marshals':'paving'})
+    }
   }
   for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){
     if(s<from||s>=to)continue

@@ -1,6 +1,6 @@
 import {countdown} from './roadsigns.js'
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,quarterbridge,braddanBanners,jubileeOak,peelLights,junctionsBySide,lezayrePoles} from './track.js'
+import {point,heading,width,wallEdge,quarterbridge,braddanBanners,valleyBanners,jubileeOak,peelLights,junctionsBySide,lezayrePoles} from './track.js'
 import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -208,6 +208,29 @@ function boards(batch,start,end,side,label,reach){
       batch.trim.quad(pt(l,.39),pt(r,.39),pt(r,1.163),pt(l,1.163),blue)
     }
     batch.trim.line(pt(s,1.19),pt(t,1.19),.031,black)
+  }
+}
+
+// Flexible panels follow the stone wall. Across a driveway the
+// uprights stand on the apron behind the continuous face.
+function valleyBoards({trim,print},from,to){
+  for(const [a,b,side,d,finish,rows] of valleyBanners){
+    if(from>=b||to<=a)continue
+    const n=Math.round((b-a)/(finish==='gold'?5.21:3.47))
+    for(let i=0;i<n;i++){
+      const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n
+      if(s<from||s>=to)continue
+      const pt=(u,h,z=0)=>point(u,side*(width(u)+d+z),h)
+      const l=side>0?t:s,r=side>0?s:t
+      const height=.978*rows
+      trim.line(pt(s,-.17,.088),pt(s,height+.017,.088),.037,iron)
+      trim.line(pt(s,height,.06),pt(t,height,.06),.024,grey)
+      const id=finish==='gold'?22+i%2:21
+      for(let j=0;j<rows;j++){
+        const y=j*.978
+        print.sign(id,pt(l,y-.012),pt(r,y-.012),pt(r,y+.965),pt(l,y+.965))
+      }
+    }
   }
 }
 
@@ -752,6 +775,18 @@ export function landmarks(batch,from,to){
 
   if(to>12564&&from<13256)overhead(batch,from,to,12564,13256,-1,[12681,12876,13188])
   if(here(14219))boards(batch,14219,14244,-1,color(0xe7bc3c),.18)
+  valleyBoards(batch,from,to)
+  if(here(15618)){
+    // The post box stands on the roadside of the pole beside the red kiosk.
+    const at=(s,x,h)=>point(s,x,ground(s,x)+h)
+    const a=heading(15618)
+    batch.trim.line(at(15618.1,9.61,-.28),at(15618.1,9.61,7.64),.132,color(0x5a4c41),.083,9)
+    batch.trim.line(at(15617.8,9.12,-.12),at(15617.8,9.12,.83),.068,black)
+    batch.trim.box(at(15617.8,9.12,.67),.386,.683,.453,a,red)
+    batch.trim.box(at(15617.8,9.12,1.34),.417,.061,.476,a,red)
+    batch.trim.box(at(15617.8,8.921,1.21),.025,.046,.312,a,black)
+    batch.trim.box(at(15617.8,8.921,.81),.021,.214,.173,a,cream)
+  }
   if(here(15880))boards(batch,15880,15910,-1,white,.18)
   if(here(15910))boards(batch,15910,15955,-1,14,.18)
 

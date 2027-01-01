@@ -13,11 +13,10 @@ function airFence({pads,trim},start,side,n,distance,heights,taper=0){
   const rnd=rng(start*113)
   const web=color(0x282727)
   const blue=color(0x1c50a3)
-  const alternate=start===15646||start===15687?navy:cream
   for(let j=0;j<n;j++){
     const s=start+2.05*j
-    let panel=j%4<2?red:alternate
-    if(start===54374)panel=j%2?cream:red
+    let panel=j%4<2?red:cream
+    if(start===54374||start===15514)panel=j%2?cream:red
     else if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
     else if(bank||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
@@ -56,7 +55,7 @@ function airFence({pads,trim},start,side,n,distance,heights,taper=0){
 const graphite=color(0x242729),ivory=color(0xe8e7e3),glass=color(0x34454a)
 const labels=['MOUNTAIN COURSE','ISLE OF MAN','GRANDSTAND','MOTUL','BRADDAN BRIDGE','UNION MILLS',
   '300','250','200','150','100','50','START  /  FINISH','PIT LANE','BLIND CREST','RAMSEY',
-  'DOUGLAS','60.72 KM','ROAD RACING','BLIND CREST','METZELER']
+  'DOUGLAS','60.72 KM','ROAD RACING','BLIND CREST','METZELER','RST','ISLE OF MAN','ISLE OF MAN']
 const pitBoards=[14,0,17,1,1,16,18,19,14,14,13,0,17,1,16,1,18,14,19]
 function lettering(){
   const map=canvasMap(2048,128*labels.length,ctx=>{
@@ -75,6 +74,11 @@ function lettering(){
         ctx.restore()
       }
       ctx.fillStyle=light?'#141b21':'#edece6'
+      if(i===22||i===23){
+        ctx.fillStyle=i===22?'#bd873c':'#191717'
+        ctx.fillRect(0,0,2048,128)
+        ctx.fillStyle=i===22?'#fff6d7':'#d09c4d'
+      }
       if(flag)for(const x of [0,1792])for(let k=0;k<16;k++){
         const row=k%4
         ctx.fillRect(x+(Math.floor(k/4)*2+row%2)*32,row*32,32,32)
@@ -103,9 +107,17 @@ function lettering(){
         ctx.stroke()
         ctx.restore()
       }
+      if(i===22||i===23){
+        ctx.translate(0,23)
+        ctx.scale(1,.63)
+      }
       ctx.translate(i===20?885:crest?1136:1024,i===20?92:99)
-      ctx.scale((i===20?1480:i===3?1090:board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
-      ctx.fillText(text,0,0)
+      ctx.scale((i>=22?1190:i===20?1480:i===3?1090:board?1690:flag?1280:crest?1370:1720)/ctx.measureText(text).width,1)
+      if(i===21){
+        ctx.strokeStyle='#dce2ea'
+        ctx.lineWidth=4.36
+        ctx.strokeText(text,0,0)
+      }else ctx.fillText(text,0,0)
       ctx.restore()
     }
   })
@@ -943,6 +955,7 @@ export function guidePosts(trim,from,to){
 export function raceFurniture(section,batch,from,to,heights){
   batch.print=new RaceSigns()
   landmarks(batch,from,to)
+  if(from<=15634&&to>15634)displayCar(batch,heights,15634,-6.68,-1.289,0xa82d23)
   if(from<=2881&&2881<to)braddanChurchyard(batch,heights)
   for(const [s,n] of [[2865,21],[2878,22],[2892,20],[2904,17]]){
     if(from<=s&&s<to)braddanStand(section,batch,heights,s,n)

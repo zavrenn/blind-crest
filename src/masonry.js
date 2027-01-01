@@ -31,19 +31,26 @@ export function masonry(maps){
   return stone
 }
 
-// Twin corrugated steel beams in front of the cottage at Glen Helen.
-function guardrail(section,start,end){
-  const rail=new Batch(),steel=color(0x878d93),shade=color(0x3f474b)
+function hotelFence(section,start,end){
+  const rail=new Batch(),wood=color(0x3e3430),endGrain=color(0x241e1a)
+  const sill=color(0x8c8071),shade=color(0x51473f)
   const at=(s,d,h)=>point(s,-wallEdge(s,-1)-d,h)
-  for(let s=start;s<end;s+=.5){
-    const t=Math.min(s+.5,end)
-    if(s%2===0)rail.box(at(s,.14,-.24),.11,1.08,.15,heading(s),steel,shade)
-    for(const h of [.17,.53]){
-      const row=u=>[.046,-.06,-.06,.014,-.06,-.06,.046].map((d,i)=>at(u,d,h+i*.052))
-      const a=row(s),b=row(t)
-      for(let k=1;k<a.length;k++)
-        rail.quad(a[k-1],b[k-1],b[k],a[k],k%3===1?shade:steel)
+  // Four horizontal boards follow the gradient on a low concrete sill.
+  for(let s=start;s<end;s++){
+    const t=Math.min(s+1,end)
+    const face=(d,y)=>at(s,d,y),next=(d,y)=>at(t,d,y)
+    rail.quad(face(-.04,-.21),next(-.04,-.21),next(-.04,.29),face(-.04,.29),sill,1,1,0,0,shade)
+    rail.quad(face(-.04,.29),next(-.04,.29),next(.25,.29),face(.25,.29),sill)
+    if(s>start&&s%2===0)rail.box(face(.104,.22),.116,.94,.127,heading(s),wood,endGrain)
+    for(let i=0;i<4;i++){
+      const y=.307+.211*i,h=y+.193
+      rail.quad(face(0,y),next(0,y),next(0,h),face(0,h),wood,1,1,0,0,endGrain)
+      rail.quad(face(0,h),next(0,h),next(.05,h),face(.05,h),wood)
     }
+  }
+  for(const s of [start,end]){
+    rail.box(at(s,.1,.18),.108,.996,.118,heading(s),wood,endGrain)
+    rail.quad(at(s,-.04,-.21),at(s,.25,-.21),at(s,.25,.29),at(s,-.04,.29),shade)
   }
   section.add('trim',rail.geometry())
 }
@@ -55,7 +62,7 @@ const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21
 // Dressed stone around the houses gives way to irregular field walls.
 // Keep the chipped shoulders tight against the mortar between courses.
 export function wall(section,side,start,end,high){
-  if(side<0&&start>=15600&&start<15633)return guardrail(section,start,end)
+  if(side<0&&start>=15600&&start<15633)return hotelFence(section,start,end)
   const random=rng(918+start*147+side*43)
   const rand=(min,max)=>min+(max-min)*random()
   const edge=s=>wallEdge(s,side)
