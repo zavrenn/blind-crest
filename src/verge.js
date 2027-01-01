@@ -155,6 +155,16 @@ function countryHeight(s,x,d,natural,rough){
     const bank=smooth(.64,1.42,d)*(.94+.24*rough)+smooth(1.94,13,d)*1.13
     return -.047+mix(natural,bank,yard)
   }
+  if(x<0&&s>36711&&s<36742){
+    // The cottage sits below the footway behind the retaining wall.
+    const yard=smooth(36711,36715,s)*smooth(36742,36734,s)
+    return -.047+mix(natural,-1.59*smooth(1.51,2.61,d)+.18*rough,yard*smooth(23,14,d))
+  }
+  if(x>0&&s>36630&&s<36778){
+    const corner=smooth(36630,36695,s)*smooth(36778,36736,s)
+    const crown=smooth(.15,2.64,d)*(1.53+.36*rough)
+    return -.047+mix(natural,crown,corner*smooth(12,5,d))
+  }
   if(x<0&&s>31961&&s<32189){
     const field=smooth(31961,31979,s)*smooth(32189,32169,s)
     return -.047+mix(natural,smooth(1.65,3.71,d)*(.26+.57*rough+.012*Math.min(d,17)),field)

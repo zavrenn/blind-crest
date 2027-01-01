@@ -173,7 +173,8 @@ const sulbyFronts={
   33509.6:{wall:0xf7fcff,door:2,bays:6,porch:true},
   34188.3:{wall:0xf5d18c,door:3,bays:5},
   34325.1:{wall:0xe9e6db,door:1,bays:3},
-  35346:{wall:0xfff7e1,door:1,bays:3}
+  35346:{wall:0xfff7e1,door:1,bays:3,ridge:3.59,slate:0x57575e},
+  36726:{wall:0xffffff,door:2,bays:5,ridge:2.86,slate:0x393a40,stacks:2}
 }
 
 const rhencullenRow=s=>s===24731.7||s===24736.3||s===24740.4
@@ -639,7 +640,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const ballacaley=s===30585.4
   const plot=sulbyFronts[s]
   const hip=s===2189.8||s===25232.8?depth*.5:s===32294.4?4.17:0
-  const roof=s===35346?3.59:sarahs?1.93:plot?Math.min(2.36,depth*.249):s===31025?1.93:s===30616.8?1.44:ballacaley?1.68:elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
+  const roof=plot?.ridge??(sarahs?1.93:plot?Math.min(2.36,depth*.249):s===31025?1.93:s===30616.8?1.44:ballacaley?1.68:elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48))
   const eave=sarahs?5.42:stories*2.75+(plot?s===31865.1?.41:.092:terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
   const [px,cy,pz]=centre
@@ -705,7 +706,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     if(!d)batch.trim.line(pt(left,eave-.136,-.178),pt(right,eave-.136,-.178),.072,black,.072,9)
   }
   for(const t of [left,right]){
-    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&![15932.7,24456.2,27717.5,29704,33107.4,33145.7,33203.2,33218.7,33263.8,33321.7,33456.2,33509.6,34188.3].includes(s))gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
+    if((!terrace||s<39||plot?.stair)&&t===left&&!hip&&![15932.7,24456.2,27717.5,29704,33107.4,33145.7,33203.2,33218.7,33263.8,33321.7,33456.2,33509.6,34188.3,36726].includes(s))gable(batch,t,pt,box,eave,roof,depth,windowPaint,tint,extra,s===29617.5||plot?.stair)
     if(s===33509.6&&t===right)gable(batch,t,pt,box,eave,roof,depth,white,tint,extra,false,true)
     if(s===31025&&t===right){
       const d=depth*.47
@@ -776,7 +777,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
     }
     // Keep the same courses and tangent direction across the entire gable.
     const base=face.vertices.length/3
-    const endTint=(s===32109.7||s===32264.3)&&t===left?tint.clone().multiplyScalar(4.35):tint
+    const endTint=(s===32109.7||s===32264.3||s===36726)&&t===left?tint.clone().multiplyScalar(4.35):tint
     face.quad(pt(t,bottom),pt(t,bottom,depth),pt(t,eave,depth),pt(t,eave),endTint,depth/2,(eave-bottom)/2,0,0,low)
     const middle=depth*.5
     if(!hip){
@@ -787,15 +788,15 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
         batch.trim.line(pt(over,eave-.09,d),pt(over,eave+roof,middle),.076,grey)
       }
     }
-    const stack=plot?!hip&&s!==33509.6&&s!==34188.3&&s!==34325.1&&(t===left||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):sarahs||s===16471.9||s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
+    const stack=plot?!hip&&s!==33509.6&&s!==34188.3&&s!==34325.1&&(t===left||plot.stacks===2||s===31902.9||s===31842.4||s===32494.9||s===32682.6||s===33203.2||s===33218.7||s===33263.8||s===33321.7||s===33456.2):sarahs||s===16471.9||s===31736.35||s===31025||s===31059.8||ballacaley||elmville||s===28811.2||s===29617.5||s===30375.7||(hip?t===left:ballaugh?t===right:terrace?t===left||!row&&s>50:random()<.75)
     if(stack) {
       const chimney=sarahs&&t===left?-1.24:t-Math.sign(t)*(.345+hip)
-      const chimneyTint=tint.clone().multiplyScalar(sarahs?1:.583+.272*Math.cos(s*.472))
+      const chimneyTint=tint.clone().multiplyScalar(sarahs||plot?.stacks===2?1:.583+.272*Math.cos(s*.472))
       face.box(pt(chimney,eave+roof-.93,depth*.5),.94,2.16,.59,a,chimneyTint,tint)
       box(chimney,eave+roof-.42,depth*.5,.64,.479,1.014,grey,black)
       box(chimney,eave+roof+1.19,depth*.5,.74,.14,1.08,grey)
       box(chimney,eave+roof+1.31,depth*.5,.68,.06,1.02,stone)
-      for(const d of terrace||Math.cos(s+t)<.19?[-.207,.207]:[-.27,0,.27]){
+      for(const d of terrace||plot?.stacks===2||Math.cos(s+t)<.19?[-.207,.207]:[-.27,0,.27]){
         const dh=between(1.614,1.93)+(terrace?.247:0)
         const terra=color(pick([0xb27d54,0xd8bc92,0x814a36,0x8d7562]))
         batch.trim.line(pt(chimney,eave+roof+1.34,depth*.5+d),pt(chimney,eave+roof+dh,depth*.5+d),.105,terra,.085,9)
@@ -804,7 +805,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
       }
     }
   }
-  const slate=s===35346?color(0x57575e):s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
+  const slate=plot?.slate?color(plot.slate):s===30999?color(0x983d34):hip?color(0x888f96):color(s===27789.4||s===27810.8||s===23170.5||s===23891||s===24456.2||s>520&&s<1170&&Math.cos(s*1.52)>.17?0xd6815e:0xa1a5ad).multiplyScalar(between(.6,1))
   if(s===32682.6||s===34188.3){
     const t=s===32682.6?length*.1:0
     face.box(pt(t,eave+roof-.84,depth*.5),1.08,1.91,.73,a,tint)
@@ -1747,6 +1748,9 @@ export function streets(section,batch,from,to,heights){
       const mid=(a+b)/2
       if(mid>=from&&mid<to)street(batch,side,a,b,tan,heights)
     }
+  }
+  for(const s of [36353,36366]){
+    if(s>=from&&s<to)pad(batch,s-.085,-width(s)-1.57,1.46,color(0x245399),.663,.096)
   }
   if(from<=35909&&to>35909){
     // The K is brushed onto the fluted trunk just above its blue wrap.

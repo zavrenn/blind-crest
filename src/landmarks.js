@@ -1182,6 +1182,22 @@ export function landmarks(batch,from,to){
       for(const h of [.41,.76,1.04])batch.trim.line(post(s,h),post(s+3.6,h),.008,iron,.008,4)
     }
   }
+  if(to>36468&&from<36632){
+    wireFence(batch.trim,from,to,36468,36524,1)
+    wireFence(batch.trim,from,to,36532,36632,1)
+  }
+  if(here(36335)){
+    const p=(s,h)=>point(s,-width(s)-1.79,h)
+    for(const s of [36333.12,36337.88])batch.trim.box(p(s,-.23),.172,1.54,.173,heading(s),zinc,iron)
+    for(let i=0;i<6;i++)batch.trim.line(p(36333.19,.15+.182*i),p(36337.81,.15+.182*i),.024,iron)
+    batch.trim.line(p(36333.23,.16),p(36337.76,1.06),.032,iron)
+  }
+  if(here(36526)){
+    const p=(s,h)=>point(s,width(s)+4.41,h)
+    for(const s of [36524.6,36528.2])batch.trim.line(p(s,-.12),p(s,1.15),.073,zinc)
+    for(const h of [.32,.93])batch.trim.line(p(36524.6,h),p(36528.2,h),.037,grey)
+    batch.trim.box(p(36524.6,.65),.057,.44,.53,heading(36524.6),white)
+  }
   if(here(36201)){
     const p=(s,d,h)=>point(s,-width(s)-d,h)
     for(const s of [36186.33,36193.67,36209.34]){

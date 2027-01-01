@@ -22,7 +22,7 @@ function airFence({pads,trim},start,side,n,distance,heights,taper=0){
     else if(start===15935||start===15968)panel=red
     else if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
-    else if(bank||start===35309||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
+    else if(bank||start===36699||start===36712||start===35309||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue
     else if(start===32691||start===22957||start===26583||start===29934||start===29978)panel=j%2?red:cream
     const fabric=panel.clone().multiplyScalar(.82+.29*rnd())
     const height=.971+rnd()*.078
@@ -1090,6 +1090,7 @@ export function raceFurniture(section,batch,from,to,heights){
   if(from<=32550&&32550<to)displayCar(batch,heights,32550,8.89,3.17,0x173362,true)
   if(from<=32221&&32221<to)displayCar(batch,heights,32221,9.06,3.15,0x232429)
   if(from<=32224&&32224<to)displayCar(batch,heights,32224,10.16,3.27,0xf3f4f6,'van')
+  if(from<=36708&&36708<to)displayCar(batch,heights,36708,-9.04,1.03,0xe8e5e1,true)
   if(from<=36190&&36190<to)displayCar(batch,heights,36190,-9.43,.69,0xf3eee8,'van')
   if(from<=36206&&36206<to)displayCar(batch,heights,36206,-9.45,1.49,0x43464b,true)
   if(from<=35309&&35309<to)airFence(batch,35309,1,1,4.38,heights)

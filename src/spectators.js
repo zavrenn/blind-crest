@@ -1067,6 +1067,15 @@ export function audience(section,batch,from,to,heights){
     })
     group(section,batch,{s,side:1,n,area:'garden',places})
   }
+  if(from<=36456&&36456<to){
+    const places=[onBank(heights,36454.9,6.64),onBank(heights,36456.12,6.51)]
+    group(section,batch,{s:36456,side:1,n:2,area:'marshals',places})
+  }
+  if(from<=36707&&36707<to){
+    const places=[[36703.96,-6.13],[36705.6,-5.86],[36707.62,-5.36],[36708.54,-6.55],
+      [36709.68,-5.45],[36710.97,-5.46],[36711.36,-6.49]].map(([s,x])=>onBank(heights,s,x))
+    group(section,batch,{s:36707,side:-1,n:places.length,area:'marshals',places})
+  }
   if(from<=36201&&36201<to){
     const places=[[36195,-6.27],[36196.3,-6.89],[36198.5,-6.39],[36201.4,-6.64],
       [36203.3,-6.18],[36204.4,-6.65]].map(([s,x])=>onBank(heights,s,x))

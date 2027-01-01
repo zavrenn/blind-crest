@@ -341,7 +341,7 @@ function asphalt(maps,junction) {
       float d=abs(mod(y-.33+3.08*smoothstep(180.,428.,y)+2.26*smoothstep(802.,854.,y)+openRoad,period)-.5*period);
       float end=mix(1.75,1.514,openRoad);
       // Longer hazard markings link blind bends and mark the approaches to junctions.
-      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17562.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<36670.||
+      if(y>8350.&&y<12402.||y>12535.&&y<16590.||y>17562.&&y<21942.||y>22848.&&y<23052.||y>32563.&&y<36772.||
         y>50572.&&y<51036.||y>52164.&&y<55536.)end=period/3.;
       float dash=1.-smoothstep(end-.04,end+.04+fwidth(d),d+wear*.19+.036*wave);
       float edge=abs(edgeDistance-.228-.039*sin(.12*y));
@@ -364,9 +364,9 @@ function asphalt(maps,junction) {
       if(x<0.&&(y>25962.&&y<26036.||y>26093.&&y<26298.||y>26673.&&y<26790.||y>29149.7&&y<29159.3||y>29575.&&y<29656.||y>29870.&&y<30014.||y>30335.&&y<30372.||y>30709.&&y<30785.||y>31961.&&y<31972.||y>31061.&&y<31080.))whiteEdge=1.;
       if(x>0.&&(y>26072.&&y<26212.||y>26497.&&y<26565.||y>29908.&&y<30002.||y>30336.&&y<30548.||y>31052.&&y<31233.||y>31338.&&y<31404.||y>31542.&&y<31637.||y>31686.&&y<31725.||y>31778.&&y<31808.))whiteEdge=1.;
       if(y>=32951.&&y<34412.)whiteEdge=x>0.&&(y<33234.||y>33377.&&y<33448.||y>34141.&&y<34183.||y>34202.&&y<34232.||y>34285.&&y<34337.)?1.:0.;
-      if(y>=34412.&&y<36670.)whiteEdge=x<0.?
+      if(y>=34412.&&y<36772.)whiteEdge=x<0.?
         float(y>34824.&&y<34869.||y>35140.&&y<35239.):
-        float(y>35089.&&y<35159.||y>35222.&&y<35273.||y>35507.&&y<35683.);
+        float(y>35089.&&y<35159.||y>35222.&&y<35273.||y>35507.&&y<35683.||y>36670.&&y<36730.);
       if(x>0.&&y>=27640.&&y<=27714.)whiteEdge=1.;
       if(x>0.&&(y>49799.1&&y<49811.4||y>50906.8&&y<50916.4))whiteEdge=0.;
       float paint=max(line*dash*smoothstep(.824,.85,abs(toLine)+erosion),stripe*shoulderPaint*whiteEdge);
