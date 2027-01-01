@@ -5,7 +5,6 @@ import {heading,point,rng} from './track.js'
 const limestone=color(0xc9bca5), iron=color(0x252a28), cream=color(0xf5eace)
 const lead=color(0x565852),brass=color(0xb99b5d)
 const shops=[
-  ['THE QUARTERBRIDGE','#75352c'],
   ['RAILWAY INN','#264e48'],
   ['THE CROSBY','#294154'],
   ['THE MITRE','#313635'],
@@ -20,8 +19,16 @@ export function signPaint(){
   const map=canvasMap(2560,2048,ctx=>{
     ctx.textAlign='center'
     ctx.textBaseline='middle'
+    // The brewery name is painted directly onto the blank end wall.
+    ctx.fillStyle='#171a1d'
+    ctx.font='bold 116px Georgia, serif'
+    ctx.fillText("OKELL'S",303,74,479)
+    ctx.font='bold 58px Georgia, serif'
+    ctx.fillText('FINE ALES',303,197,345)
+    ctx.font='bold 87px Georgia, serif'
+    ctx.fillText('THE QUARTERBRIDGE',1066,68,883)
     for(const [i,[name,paint]] of shops.entries()){
-      const y=i*256
+      const y=(i+1)*256
       ctx.fillStyle=paint
       ctx.fillRect(0,y,1536,256)
       ctx.strokeStyle='#d6b974'
@@ -39,7 +46,7 @@ export function signPaint(){
       ctx.stroke()
       ctx.font='italic bold 146px Georgia, serif'
       ctx.fillText(name.replace(/^THE /,'')[0],1405,y+136)
-      const random=rng(i+8)
+      const random=rng(i+9)
       for(let j=0;j<4700;j++){
         ctx.fillStyle=j%2?'#fff1d919':'#0b0c102a'
         ctx.fillRect(random()*1528,y+random()*256,1+random()*4,random()*6)
@@ -408,7 +415,7 @@ export function signPaint(){
 }
 
 export function shopfront(batch,pt,box,s,side,length,eave){
-  const index=[2133.6,4213.6,7862.7,23159,23383.5,23437.4,23228.5].indexOf(s)
+  const index=[4213.6,7862.7,23159,23383.5,23437.4,23228.5].indexOf(s)
   if(index<0)return
   const {trim,sign}=batch,paint=color(shops[index][1])
   const span=length*.44,y=Math.min(2.67,eave-.68)
@@ -416,7 +423,7 @@ export function shopfront(batch,pt,box,s,side,length,eave){
   box(0,y,-.162,span*2,.492,.301,paint)
   box(0,y+.481,-.188,span*2+.14,.064,.407,lead)
   box(0,y-.018,-.158,span*2+.075,.057,.372,paint)
-  const v=.875-index*.125
+  const v=.75-index*.125
   const face=(i,h)=>pt(-side*span*i,y+h,-.314)
   sign.quad(face(-1,.036),face(1,.036),face(1,.48),face(-1,.48),cream,.609,.121,.003,v+.002)
   if(s===23159){
@@ -439,7 +446,7 @@ export function shopfront(batch,pt,box,s,side,length,eave){
   box(t,h-1.054,-.84,.104,.86,.84,iron)
   const q=(i,j)=>pt(t-.053,h-.624+j*.392,-.84+side*i*.392)
   sign.quad(q(-1,-1),q(1,-1),q(1,1),q(-1,1),cream,.119,.12,.628,v+.0025)
-  if(index===0||index>=3||y<2.5)return
+  if(index>=2||y<2.5)return
   const lo=-span+1.05,hi=span-.31
   for(const t of [lo,hi]){
     trim.line(pt(t,y-.68),pt(t,y-.415,-1.242),.022,iron)
@@ -479,6 +486,109 @@ function lancet(trim,face,centre,h,frame=lead){
     trim.line(at(0,h,.15),at(side*.43,h+.42,.15),.024,frame)
   }
   trim.line(at(-.77,-.03,.13),at(.77,-.03,.13),.104,cream,.104,4)
+}
+
+// A slate hip on a projecting timber fascia. Collapse the ridge to a
+// point on a square plan and keep the hip rolls on the slope.
+function hipRoof({roof,trim},p,t,d,h,length,depth,rise,run){
+  const l=length/2,w=depth/2,end=l-Math.min(l,run??w)
+  const slate=color(0x716d6d),roll=color(0x44413d)
+  const at=(u,v,y=0)=>p(t+u,h+y,d+v)
+  for(const sign of [-1,1]){
+    const tip=at(sign*end,0,rise)
+    roof.quad(at(-l,w*sign),at(l,w*sign),at(end,0,rise),at(-end,0,rise),slate,length*.52,w*.57)
+    roof.quad(at(l*sign,-w),at(l*sign,w),tip,tip,slate,depth*.51,w*.56)
+    for(const i of [-1,1])trim.line(at(l*sign,w*i),tip,.064,roll)
+    trim.line(at(-l,sign*w),at(l,sign*w),.089,iron)
+    trim.line(at(sign*l,w),at(sign*l,-w),.089,iron)
+  }
+  if(end>.01)trim.line(at(-end,0,rise),at(end,0,rise),.079,roll)
+  roof.ridges.push(new Float32Array([...at(-end,0,rise),...at(end,0,rise)]))
+}
+
+// At the Quarter Bridge Hotel the blank end wall faces the riders.
+// The entrance and two-storey bay look down New Castletown Road.
+export function quarterbridgeHotel(batch,site,a){
+  const {parget,roof,window,trim,sign}=batch
+  const [x,y,z]=site.centre,c=Math.cos(a),sn=Math.sin(a)
+  const p=(t,h,d)=>[x+t*sn+c*d,y+h,z-t*c+sn*d]
+  const box=(t,h,d,l,b,w,col)=>trim.box(p(t,h,d),w,b,l,a,col)
+  const render=color(0xf9faff).multiplyScalar(1.69),sill=color(0x273047),pane=color(0x5b6769)
+  const low=site.bottom
+  const wing=(t,d,length,depth,h)=>{
+    parget.box(p(t,low,d),depth,h-low,length,a,render,color(0xdedbd4))
+    box(t,h-.17,d,length+.39,.16,depth+.39,lead)
+    box(t,-.26,d,length+.08,.51,depth+.08,sill)
+  }
+  wing(.76,1.75,10.1,13.2,5.13)
+  hipRoof(batch,(d,h,t)=>p(t,h,d),1.75,.76,5.13,13.88,10.76,2.54,4.38)
+  wing(-6.34,.58,4.18,13.81,4.84)
+  hipRoof(batch,(d,h,t)=>p(t,h,d),.58,-6.34,4.84,14.19,4.58,1.31)
+  wing(-.56,-5.29,15.38,5.93,5.29)
+  hipRoof(batch,p,-.56,-5.29,5.29,15.91,6.33,1.95)
+  for(const [t,d,top,w] of [[-7.63,-2.91,6.9,.96],[-5.96,5.38,7.04,1.56],[.39,2.05,8.48,1.22]]){
+    parget.box(p(t,4.44,d),1.06,top-4.44,w,a,render)
+    box(t,top-.34,d,w+.09,.087,1.16,limestone)
+    box(t,top-.07,d,w+.19,.169,1.26,cream)
+    box(t,top+.09,d,w+.1,.056,1.16,lead)
+  }
+  // A continuous wall over the river, with two courses of dark coping.
+  box(.76,.06,8.39,10.15,1.21,.16,limestone)
+  box(.76,1.25,8.4,10.24,.091,.25,lead)
+  for(const t of [-4.23,5.78]){
+    trim.line(p(t,-.22,8.52),p(t,5.14,8.52),.046,iron)
+    for(const h of [.45,2.17,3.88])box(t,h,8.52,.176,.051,.13,lead)
+  }
+  const end=(t,h)=>p(.72+t,h,8.38)
+  sign.quad(end(-2.42,2.18),end(2.42,2.18),end(2.42,4.38),end(-2.42,4.38),cream,588/2048,245/2048,8/2048,1798/2048)
+  // The low, flat-roofed annex and its railing overlook Peel Road.
+  wing(-6.51,8.47,4.12,2.93,2.92)
+  for(let i=0;i<=12;i++){
+    const t=-8.64+i*.353
+    trim.line(p(t,2.92,9.97),p(t,3.88,9.97),i%4?.013:.025,iron)
+    if(i%4)continue
+    box(t,1.04,9.967,.092,1.46,.087,cream)
+  }
+  for(const h of [3.42,3.88])trim.line(p(-8.64,h,9.97),p(-4.26,h,9.97),.033,iron)
+  for(const d of [.09,3.37,6.66]){
+    for(const h of [.68,3.13]){
+      box(5.848,h,d,.123,1.47,1.26,cream)
+      box(5.928,h+.05,d,.06,1.36,1.1,iron)
+      const paneAt=(u,v)=>p(5.966,h+v,d+u)
+      window.quad(paneAt(-.55,.05),paneAt(.55,.05),paneAt(.55,1.41),paneAt(-.55,1.41),pane)
+      box(5.99,h+.71,d,.049,.063,1.12,cream)
+      box(5.99,h+.05,d,.049,1.38,.04,cream)
+      box(5.9,h-.1,d,.3,.121,1.41,sill)
+    }
+  }
+  box(6.43,2.32,1.87,1.68,.16,6.72,iron)
+  for(const d of [-1.24,1.46,4.99])box(7.04,.02,d,.11,2.31,.11,cream)
+  box(6.97,-.27,1.87,.26,1.02,6.42,limestone)
+  sign.quad(p(5.857,2.51,7.84),p(5.857,2.51,3.73),p(5.857,2.94,3.73),p(5.857,2.94,7.84),cream,
+    907/2048,109/2048,613/2048,1926/2048)
+  const bay=(i,h,r=3.23)=>{
+    const angle=(i-.5)*Math.PI/4
+    return p(5.33+r*Math.cos(angle),h,-5.53+r*Math.sin(angle))
+  }
+  const apex=p(5.33,8.44,-5.53)
+  for(let i=0;i<8;i++){
+    parget.quad(bay(i,low),bay(i+1,low),bay(i+1,6.52),bay(i,6.52),render,2.46,7.3,0,0,cream)
+    roof.quad(bay(i,6.51,3.56),bay(i+1,6.51,3.56),apex,apex,lead,1.4,2.14)
+    trim.line(bay(i,6.51,3.56),apex,.064,color(0x95523b))
+    for(const h of [1.13,3.82,6.49])trim.line(bay(i,h,3.36),bay(i+1,h,3.36),.104,sill)
+    if(i>1&&i<7)continue
+    for(const h of [1.22,4.04]){
+      const face=(u,v,r)=>{
+        const left=bay(i,h+v,r),right=bay(i+1,h+v,r)
+        return left.map((x,k)=>x+(right[k]-x)*u)
+      }
+      trim.quad(face(.13,0,3.26),face(.87,0,3.26),face(.87,2.06,3.26),face(.13,2.06,3.26),cream)
+      trim.quad(face(.18,.05,3.29),face(.82,.05,3.29),face(.82,1.96,3.29),face(.18,1.96,3.29),iron)
+      window.quad(face(.18,.05,3.31),face(.82,.05,3.31),face(.82,1.96,3.31),face(.18,1.96,3.31),pane)
+      trim.line(face(.18,1.19,3.36),face(.82,1.19,3.36),.031,cream)
+      trim.line(face(.5,.05,3.37),face(.5,2,3.37),.046,cream)
+    }
+  }
 }
 
 // The entrance looks diagonally across the junction. The classroom wing

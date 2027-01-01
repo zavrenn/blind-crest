@@ -5,7 +5,7 @@ import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
 import {ground,landPoint} from './terrain.js'
-import {signPaint,shopfront,church,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
+import {signPaint,shopfront,church,quarterbridgeHotel,upperSchool,roadsideGables,courthouse,bishopscourt,chapel,kiosk,busShelter,garageSign,fillingStation,carSales,raven,gingerHall,sulbyGlenHotel,sulbyChurch,sulbySchool,stStephen,stationRoadCorner,stoneShelter,saltBarn,depotBuildings} from './highstreet.js'
 import {surroundings} from './model.js'
 
 let random=rng(7729)
@@ -592,7 +592,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const elmville=s===29132.5
   const ballacaley=s===30585.4
   const plot=sulbyFronts[s]
-  const hip=s===25232.8?depth*.5:s===32294.4?4.17:0
+  const hip=s===2189.8||s===25232.8?depth*.5:s===32294.4?4.17:0
   const roof=plot?Math.min(2.36,depth*.249):s===31025?1.93:s===30616.8?1.44:ballacaley?1.68:elmville?1.69:hip?1.81:s===24456.2?1.84:terrace?Math.min(3,depth*.29):between(1.95,3.48)
   const eave=stories*2.75+(plot?s===31865.1?.41:.092:terrace?.51:between(.31,.74))
   const dx=Math.cos(a),dz=Math.sin(a)
@@ -600,7 +600,7 @@ function cottage(batch,s,x,length,stories,depth,a,terrace,{centre,bottom,slope})
   const cx=px-side*dx*depth*.5,cz=pz-side*dz*depth*.5
   const pt=(t,h,d=0)=>[cx+side*dx*d+dz*t,cy+h,cz+side*dz*d-dx*t]
   const box=(t,h,d,len,ht,w,c,base=c)=>batch.trim.box(pt(t,h,d),w,ht,len,a,c,base)
-  const limewashed=[8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9,
+  const limewashed=[2189.8,8914.8,11028.1,12375.2,12409.9,12437.9,13342,14363.5,15619.6,15932.7,17602.4,17893.3,19262.9,
     22767,22802,22844,22913,23035.1,23058.1,23078.3,23090.3,23101.3,23120.2,23137.3,23154.2,23159,23170.5,23192.9,23206,23215.9,23346,
     23375.1,23383.5,23417,23421.9,23427.4,23437.4,23514,23548.9,23622.9,23630.5,23638.2,23645.8,
     23800,23822,23825,23871,23891,23916,23943,23945.5,23963.2,23993.2,24010.6,24030.2,24086,
@@ -1397,18 +1397,17 @@ export function village(maps,frontages){
   mats.ashlar=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.stone,normalMap:maps.stoneN,roughness:.87})
   mats.parget=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map:maps.lime,normalMap:maps.limeN,normalScale:new T.Vector2(.13,.13),roughness:.82})
   mats.parget.onBeforeCompile=shader=>{
-    shader.uniforms.ash={value:maps.moss}
-    shader.fragmentShader='uniform sampler2D ash;\n'+shader.fragmentShader
-      .replace('#include <map_fragment>',`
-        vec2 st=vMapUv*.18;
-        float patina=texture2D(ash,st*vec2(2.1,.41)).r;
-        vec3 lime=texture2D(map,st).rgb;
-        float runoff=texture2D(ash,st*vec2(8.1,.74)+.61).g;
-        float brine=texture2D(ash,st*vec2(.88,1.16)+.28).r;
-        float streak=smoothstep(.035,.17,patina*.46+runoff*.31+brine*.51);
-        vec3 stain=vec3(.73,.69,.57)+vec3(.47,.48,.54)*streak;
-        diffuseColor.rgb*=(.29+.73*lime)*(.88+.16*smoothstep(.02,.29,patina))*stain;
-      `)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+      // Broken clouds of lime and vertical rain streaks on continuous
+      // render. The granular coat hides the individual masonry joints.
+      vec2 st=vMapUv;
+      vec3 coat=texture2D(map,st*.53).rgb;
+      vec2 drift=mat2(.932,.362,-.362,.932)*st*.092;
+      float patina=texture2D(map,drift).g;
+      float runoff=texture2D(map,st*vec2(.84,.105)+.13*patina).r;
+      float stain=1.-smoothstep(.353,.438,.67*patina+.33*runoff);
+      diffuseColor.rgb*=(.21+.925*coat)*(1.-vec3(.151,.166,.208)*stain);
+    `)
   }
   mats.asphalt=new T.MeshStandardMaterial({vertexColors:true,map:maps.road,normalMap:maps.roadN,side:T.DoubleSide})
   for(const [s,x,w,d] of buildings)if(Math.abs(x)-d*.5<16)
@@ -1469,7 +1468,11 @@ export function streets(section,batch,from,to,heights){
       continue
     }
     const site=houseSite(heights,s,x,length,depth,angle)
-    if(s===34344.3||s===34376.4){
+    if(s===2133.6){
+      quarterbridgeHotel(batch,site,a)
+    }else if(s===2189.8){
+      cottage(batch,s,x,length,1,depth,a,false,site)
+    }else if(s===34344.3||s===34376.4){
       depotBuildings(batch,site,a,length,depth,s===34344.3)
     }else if(s===29132.5){
       // On this square footprint the entrance is on the garden side.
