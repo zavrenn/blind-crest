@@ -566,13 +566,180 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
       sight.push(stanceYaw+aimBias,Math.abs(x))
     }
   }
+  addObservers(section,bodies,joints,sight,distant,starter)
+}
+
+function addObservers(section,bodies,joints,sight,distant,starter=false){
   // Clothing and skin are shaded entirely from the vertex colours.
   bodies.uv.length=0
   const observers=bodies.geometry()
   observers.setAttribute('joint',new T.Float32BufferAttribute(joints,4))
   observers.setAttribute('sight',new T.Float32BufferAttribute(sight,2))
-  if(!starter)distanceIndex(observers,[distant])
+  if(!starter&&distant.length)distanceIndex(observers,[distant])
   section.add(starter?'marshal':'crowd',observers)
+}
+
+const jackets=[0x323039,0x27436b,0xd3d4cf,0x962b24,0xb57c38,0x1b2024,0x141619,0x474b44,0x295151].map(color)
+const hair=[0x564134,0x2a1f19,0xaf9170,0x878486,0x322e2c].map(color)
+const faces=[0xd99978,0xc78b67,0xe5b392,0xa36345,0x7d4b32].map(color)
+const denim=[0x303747,0x232026,0x4a5063,0x252931,0x524940].map(color)
+const boot=color(0x1d2021)
+
+// The close rows at Braddan and the far side of the pit lane share
+// the same seats. Keep the hips planted and follow the bikes from the
+// shoulders up. The feet reach the tread below, even on a short row.
+export function seatedRows(section,step){
+  let bodies=new Batch(),joints=[],sight=[],distant=[]
+  function finish(){
+    if(!bodies.index.length)return
+    addObservers(section,bodies,joints,sight,distant)
+    bodies=new Batch()
+    joints=[];sight=[];distant=[]
+  }
+  function sit([x,y,z],angle,s,rand){
+    const pick=colors=>colors[rand()*colors.length|0]
+    const jacket=pick(jackets),skin=pick(faces),cap=rand()<.36
+    const crown=cap?pick(jackets):pick(hair),trousers=pick(denim)
+    const size=.81+rand()*.284,breadth=.163+.047*rand()
+    const lean=-.025+.232*rand(),tilt=rand()*.16-.08
+    const turn=rand()*.51-.076,yaw=angle+turn,c=Math.cos(yaw),k=Math.sin(yaw)
+    const p=(u,h,v)=>[x+c*u-k*v,y+h*size,z+k*u+c*v]
+    const axis=p(lean+.021,.594,tilt*.62),road=point(s)
+    const track=Math.hypot(road[0]-x,road[2]-z),lead=s+rand()*5-.79
+    const style=rng((13731*s+321*track)|0)
+    // The pit lane always separates the larger stand from the road.
+    const detail=track<16
+    const bias=Math.PI/2-turn+.17*(rand()-.5),follow=.75+.23*rand()
+    const vertex=(pt,col,w=0)=>{
+      bodies.vertex(pt,col,0,0)
+      joints.push(axis[0],axis[2],lead,-w*follow)
+      sight.push(bias,track)
+    }
+    // Connect the two profiles. At a distance go directly between
+    // the principal contours, keeping elbows and knees in silhouette.
+    function join(a,b,n,indices){
+      for(let i=0;i<n;i++){
+        const j=(i+1)%n
+        indices.push(a+i,b+i,a+j,a+j,b+i,b+j)
+      }
+    }
+    let last,coarse
+    function row(n,far){
+      const first=bodies.vertices.length/3
+      if(last!==undefined)join(last,first,n,bodies.index)
+      if(far&&detail){
+        if(coarse!==undefined)join(coarse,first,n,distant)
+        coarse=first
+      }
+      last=first
+    }
+    const ring=(h,u,d,r,front,back,w,far=true)=>{
+      if(!far&&!detail)return
+      row(6,far)
+      for(let i=0;i<6;i++){
+        const t=(i+.5)*Math.PI/3,du=d*Math.cos(t)
+        vertex(p(u+du,h-du*.16*w,tilt*h+r*Math.sin(t)),i===0||i===5?front:back,w)
+      }
+    }
+    ring(-.013,.052,.186,.177,trousers,trousers,0)
+    const folds=jacket.clone().multiplyScalar(.47)
+    ring(.161,.077,.19,breadth*.91,folds,folds,0,false)
+    ring(.497,lean,.146,breadth,jacket,jacket,.13)
+    ring(.579,lean,.11,.13,jacket,jacket,.16,false)
+    ring(.603,lean+.021,.078,.076,skin,crown,.23)
+    const beard=style()<.26
+    const jaw=beard?skin.clone().multiplyScalar(.4):skin
+    ring(.658,lean+.058,.092,.078,jaw,crown,.97,false)
+    ring(.744,lean+.049,.124,.098,skin,crown,1)
+    ring(.821,lean+.032,cap?.143:.114,.098,crown,crown,1,false)
+    ring(.882,lean+.021,.088,.074,crown,crown,1)
+    const top=bodies.vertices.length/3
+    vertex(p(lean+.023,.909,tilt*.9),crown,1)
+    for(let i=0;i<6;i++)bodies.index.push(last+i,top,last+(i+1)%6)
+    let shade=crown
+    const face=(u,h,v)=>vertex(p(lean+u,h-u*.16,tilt*h+v),shade,1)
+    if(cap){
+      const a=top+1
+      for(const u of [.094,.219])for(const side of [-1,1])
+        face(u,.839-u*.106,side*(.117-u*.162))
+      bodies.index.push(a,a+1,a+2,a+2,a+1,a+3)
+    }
+    if(detail){
+      // The sockets, nose and cap peak read against the sunlit cheek
+      // even when the entire face is only a dozen pixels high.
+      const shades=style()<.362,a=bodies.vertices.length/3
+      shade=skin
+      face(.156,.779,0)
+      face(.184,.727,0)
+      face(.14,.715,-.02)
+      face(.14,.715,.02)
+      bodies.index.push(a,a+1,a+2,a,a+3,a+1,a+1,a+3,a+2)
+      shade=shades?boot:skin.clone().multiplyScalar(.25)
+      for(const side of [-1,1]){
+        const n=bodies.vertices.length/3,r=shades?.078:.052
+        face(shades?.181:.164,.777,side*.009)
+        face(shades?.18:.164,shades?.741:.764,side*.015)
+        face(shades?.168:.162,shades?.748:.767,side*r)
+        face(shades?.17:.162,.778,side*r)
+        bodies.index.push(n,n+1,n+2,n,n+2,n+3)
+        if(shades){
+          face(.067,.776,side*.104)
+          bodies.index.push(n+2,n+3,n+4)
+        }
+      }
+      shade=skin.clone().multiplyScalar(.41)
+      const mouth=bodies.vertices.length/3
+      face(.152,.698,-.027)
+      face(.158,.686,0)
+      face(.152,.698,.027)
+      bodies.index.push(mouth,mouth+1,mouth+2)
+    }
+    const short=rand()<.33,lap=rand(),hand=style()>.5?1:-1
+    for(const side of [-1,1]){
+      // Sweep four-sided profiles around the bent limb. The depth
+      // vector turns from vertical at the thigh to forward at the shin.
+      const limb=(u,h,v,dx,dy,r,col,w=0,far=true)=>{
+        if(!far&&!detail)return
+        row(4,far)
+        vertex(p(u+dx,h+dy,v),col,w)
+        vertex(p(u,h,v-r),col,w)
+        vertex(p(u-dx,h-dy,v),col,w)
+        vertex(p(u,h,v+r),col,w)
+      }
+      const spread=side*(.092+.051*rand()),knee=.374+.05*rand()
+      const floor=-step/size
+      last=coarse=undefined
+      limb(.037,.094,side*.082,0,.114,.097,trousers)
+      limb(knee-.076,.096,spread,.033,.101,.094,trousers,0,false)
+      limb(knee,.061,spread,.085,.087,.091,trousers)
+      limb(knee-.021,floor+(detail?.098:.017),spread,.067,.017,.064,trousers)
+      limb(knee+.033,floor+.049,spread,.144,.004,.071,boot,0,false)
+      limb(knee+.033,floor,spread,.128,0,.069,boot,0,false)
+      last=coarse=undefined
+      const sleeve=short?skin:jacket
+      const gesture=style()
+      const elbow=side*(breadth+.012)
+      const lift=lap<.126&&side===hand
+      if(lift){
+        const high=gesture<.54,u=lean+(high?.103:.211),h=high?1.082:.822
+        limb(lean,.461,side*(breadth-.046),-.057,.004,.058,jacket,.13)
+        limb(lean+.044,.542,elbow,-.082,.026,.082,jacket,.13,false)
+        limb(lean+(high?.134:.279),high?.802:.641,side*.197,-.068,.036,.071,sleeve,.11)
+        limb(u,h-.056,side*.138,-.051,.012,.05,sleeve,.13,false)
+        limb(u,h,side*.103,-.049,.012,.051,skin,.15)
+        limb(u+.018,h+(high?.098:.008),side*.047,-.026,.006,.033,skin,.15,false)
+      }else{
+        limb(lean,.556,side*(breadth-.048),.057,.032,.059,jacket,.13)
+        limb(lean+.014,.455,elbow,.092,.012,.082,jacket,.12,false)
+        const reach=(lap>.72?.149:.272)+.095*gesture,h=(lap>.72?.355:.193)+.058*gesture
+        limb(lean+.021,.268,elbow,.086,-.042,.067,sleeve,.08)
+        limb(reach,h,side*.129,.021,-.057,.052,sleeve,0,false)
+        limb(reach+.052,h,side*.092,.027,-.052,.045,skin)
+        limb(reach+.092,h-.017,side*.054,.012,-.025,.014,skin,0,false)
+      }
+    }
+  }
+  return {sit,finish}
 }
 
 // Place spectators at walking distances along the barrier. The outside

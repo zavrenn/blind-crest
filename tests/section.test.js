@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,heading,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
+import {point,width,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -14,7 +14,7 @@ import {Batch} from '../src/geometry.js'
 import {courseShaders,stageSection} from '../src/world.js'
 import {visibility} from '../src/horizon.js'
 import {sprints} from '../src/events.js'
-import {chequeredFlag} from '../src/spectators.js'
+import {chequeredFlag,seatedRows} from '../src/spectators.js'
 import {railPoint} from '../src/railway.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
@@ -283,8 +283,38 @@ test('distant masonry selects just one complete set of faces at the current pixe
   }
 })
 
+test('seated spectators turn above the bench and plant both feet on the tread',()=>{
+  const rand=rng(116)
+  for(const [distance,step] of [[7,.458],[26,.418]]){
+    let mesh
+    const rows=seatedRows({add(name,g){
+      assert.equal(name,'crowd')
+      mesh=g
+    }},step)
+    for(let s=20;s<30;s+=.5){
+      const [x,,z]=point(s,-distance)
+      rows.sit([x,0,z],heading(s),s,rand)
+    }
+    rows.finish()
+    const {position,joint,sight}=mesh.attributes
+    assert.equal(position.count,joint.count)
+    assert.equal(position.count,sight.count)
+    assert.ok(mesh.index.array.every(i=>i<position.count))
+    const heads=new Set(),feet=new Map()
+    for(let i=0;i<position.count;i++){
+      const h=position.getY(i),lead=joint.getZ(i)
+      if(h<.1)assert.equal(Math.abs(joint.getW(i)),0)
+      if(h>.67&&joint.getW(i)<-.7)heads.add(lead)
+      if(Math.abs(h+step)<.003)feet.set(lead,(feet.get(lead)??0)+1)
+      assert.ok(Math.abs(sight.getY(i)-distance)<.01)
+    }
+    assert.equal(heads.size,20)
+    for(const id of heads)assert.ok(feet.get(id)>=2)
+  }
+})
+
 test('distant spectators use the same animated vertices and restore fine detail at close range',()=>{
-  const part=transfer(0).meshes.find(p=>p.name==='crowd')
+  const part=transfer(0).meshes.find(p=>p.name==='crowd'&&p.detailCount)
   const draw=visibleRange(part),full=part.detailCount,reduced=part.index.length-full
   assert.ok(reduced>0&&reduced<full*.5)
   assert.equal(reduced%3,0)

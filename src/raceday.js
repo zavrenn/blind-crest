@@ -3,6 +3,7 @@ import {Batch,canvasMap,color,vec} from './geometry.js'
 import {point,width,heading,rng,airFences,boards,mountain,paved,junctionClearance,boundaries,buildings} from './track.js'
 import {roadCoordinates,bankReach} from './course/survey.js'
 import {ground,landPoint,bankPoint} from './terrain.js'
+import {seatedRows} from './spectators.js'
 import {landmarks} from './landmarks.js'
 import {mountainFeatures} from './mountain.js'
 
@@ -177,43 +178,6 @@ function bridge({trim,print},s){
   }
 }
 
-// The seated rows are seen from across the pit lane. Share each ring
-// between the faces above and below it, including the folds at the neck.
-const jackets=[0x323039,0x27436b,0xd3d4cf,0x962b24,0xb57c38,0x1b2024,0x141619,0x474b44,0x295151].map(color)
-const hair=[0x564134,0x2a1f19,0xaf9170,0x878486,0x322e2c].map(color)
-const faces=[0xd99978,0xc78b67,0xe5b392,0xa36345,0x7d4b32].map(color)
-function seatedFan(trim,[x,y,z],angle,rand){
-  const pick=colors=>colors[rand()*colors.length|0]
-  const jacket=pick(jackets),skin=pick(faces),cap=rand()<.36
-  const crown=cap?pick(jackets):pick(hair)
-  const size=.87+rand()*.18,breadth=.19+.055*rand()
-  const lean=.03+.2*rand(),tilt=rand()*.12-.06
-  const yaw=angle+rand()*.92-.16,c=Math.cos(yaw),s=Math.sin(yaw)
-  const pt=(u,h,v)=>[x+c*u-s*v,y+h*size,z+s*u+c*v]
-  const first=trim.vertices.length/3
-  function ring(h,centre,depth,radius,front,back=front){
-    const a=trim.vertices.length/3
-    for(let i=0;i<6;i++){
-      const t=(i+.5)*Math.PI/3
-      const u=centre+depth*Math.cos(t),v=tilt*h+radius*Math.sin(t)
-      trim.vertex(pt(u,h,v),i===0||i===5?front:back,0,0)
-      if(a===first)continue
-      const j=a+i,k=a+(i+1)%6
-      trim.index.push(j-6,j,k-6,k-6,j,k)
-    }
-  }
-  ring(-.018,.045,.21,.174,navy)
-  ring(.138,.077,.229,breadth*.89,jacket.clone().multiplyScalar(.54))
-  ring(.511,lean,.157,breadth,jacket)
-  ring(.618,lean,.096,.109,jacket)
-  ring(.66,lean+.062,.102,.074,skin,crown)
-  ring(.794,lean+.052,.134,.1,skin,crown)
-  ring(.846,lean+.045,cap?.157:.114,.098,crown)
-  const top=trim.vertices.length/3
-  trim.vertex(pt(lean+.04,cap?.934:.912,tilt*.9),crown,0,0)
-  for(let i=0;i<6;i++)trim.index.push(top-6+i,top,top-6+(i+1)%6)
-}
-
 function braddanChurchyard({trim,ashlar},heights){
   const rand=rng(2881)
   const granite=color(0xd0d3d7).multiplyScalar(2.6)
@@ -264,7 +228,7 @@ function braddanStand(section,{trim},heights,s,n){
   const a=heading(s),sn=Math.sin(a),c=Math.cos(a)
   const p=(t,d,h)=>[x+t*sn-c*d,y+h,z-t*c-sn*d]
   const rail=(a,b,r=.031)=>trim.line(a,b,r,steel)
-  const seats=new Batch()
+  const seats=seatedRows(section,.458)
   const deck=color(0x43403b)
   for(let j=0;j<=back;j++){
     const d=.76*j,h=.712+.417*j
@@ -274,7 +238,7 @@ function braddanStand(section,{trim},heights,s,n){
     for(let i=0;i<n;i++){
       if(rand()<.071)continue
       const t=.56*(i+.5)-length*.5
-      seatedFan(seats,p(t,d+.061,h+.458),a,rand)
+      seats.sit(p(t,d+.117,h+.458),a,s+t,rand)
     }
   }
   const bays=Math.ceil(length/2.46)
@@ -293,8 +257,7 @@ function braddanStand(section,{trim},heights,s,n){
     rail(p(t,-.45,.45),p(t,4.27,2.63),.06)
     if(!i||i===bays)for(const h of [1.39,1.86])rail(p(t,-.45,h),p(t,4.27,h+2.16))
   }
-  seats.uv.length=0
-  section.add('trim',seats.geometry())
+  seats.finish()
 }
 
 function pits(section,batch,from,to){
@@ -302,8 +265,8 @@ function pits(section,batch,from,to){
   const fenceStart=60640,fenceEnd=168
   const random=rng(7568+from)
   // Isolate the seats from the long pit wall so the rows can leave
-  // the view together. Each section fits in a 16-bit index buffer.
-  const seats=new Batch(),fans=rng(4168+from)
+  // the view together.
+  const seats=seatedRows(section,.418),fans=rng(4168+from)
   for(let s=from;s<to;s+=2){
     if(s>=240&&s<fenceStart)continue
     const p=(t,d,y)=>point(s+t,-width(s+t)-d,y)
@@ -330,6 +293,8 @@ function pits(section,batch,from,to){
         p(0,.17,.15),p(2,.17,.15),p(2,.17,1.12),p(0,.17,1.12),s%8/8,.25)
     }
     if(s>=16&&s<134){
+      // Split the long rows into 16-bit batches at the aisles.
+      if(s%20===0)seats.finish()
       const a=heading(s)
       const box=(d,h,w,r,l,c)=>trim.box(p(1,d,h),w,r,l,a,c)
       box(25,0,11.5,3.3,2.04,grey)
@@ -346,7 +311,7 @@ function pits(section,batch,from,to){
         for(let j=0;j<4;j++){
           if(fans()<.067)continue
           const t=.25+.5*j+.06*(fans()-.5)
-          seatedFan(seats,p(t,d+.11*fans(),seat),a,fans)
+          seats.sit(p(t,d-.261+.066*fans(),seat),a,s+t,fans)
         }
       }
       if(s%8===0){
@@ -355,8 +320,7 @@ function pits(section,batch,from,to){
       }
     }
   }
-  seats.uv.length=0
-  section.add('trim',seats.geometry())
+  seats.finish()
   if(from===0){
     const s=78,a=heading(s)
     const box=(x,h,w,height,d,c)=>trim.box(point(s,x,h),w,height,d,a,c)
