@@ -252,6 +252,27 @@ test('fast approaches allow time to pass a stopped rider on straights and bends'
   }
 })
 
+test('a full steering input leaves room for the outside bike at Governor’s Dip',()=>{
+  const r=standingStart(sprints[5],{rivalPace:98}),p=r.player,[a,b,c]=r.rivals
+  gridTo(r,0,1)
+  place(a,60105,0,32)
+  place(c,60075,0,28)
+  place(p,60008,-.53,14.43,.75)
+  place(b,60009,.8,13.44,1.04)
+  r.effort=r.pressure=-1
+  for(const bike of [p,b])Object.assign(bike,{
+    frontSpeed:bike.v,rearSpeed:bike.v,gear:1,clutch:1,launching:0,rpm:5000,hips:-.8,shoulders:-.8
+  })
+  Object.assign(p,{lean:-.95,rollRate:-.04,gas:.09,brake:.04})
+  Object.assign(b,{lean:-.84,rollRate:.21,passTarget:0,passSide:1,gas:.19,brake:.27})
+  for(let i=0;i<2.6/STEP;i++){
+    step(r,referenceInput(r,.98))
+    assert.equal(r.contacts,0)
+    if(Math.abs(b.s-p.s)<1.1)assert.ok(b.x-p.x>.9)
+  }
+  assert.ok(p.s>60050&&b.s>60050)
+})
+
 test('a rival alongside leaves room for the inside bike to come off the kerb',()=>{
   const r=newRace(),[leader,inside,outside]=r.rivals
   place(r.player,33171,-.4,36)

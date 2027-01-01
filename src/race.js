@@ -693,6 +693,26 @@ function assistedLine(p,rivals){
   return line-side*leave*smooth(3,9,Math.abs(bend))
 }
 
+function steeringAssist(race){
+  const {player:p,effort,pressure,rivals}=race
+  const offset=assistedLine(p,rivals)-p.x
+  const correction=clamp(.94*offset,-1.78,1.78)
+  let gain=1-.81*Math.abs(effort)
+  // Holding a tight turn can use the full steering range. Keep
+  // authority to arrest an outward drift towards a rider alongside.
+  if(offset*effort>0&&effort*pressure>.6){
+    const side=Math.sign(effort)
+    for(const o of rivals){
+      const across=side*(p.x-o.x)
+      if(across<.3||Math.abs(p.s-o.s)>5)continue
+      const lane=across+.7*side*(p.vx-o.vx)
+      const overlap=smooth(2.75,1.18,Math.abs(p.s-o.s+.42*(p.v-o.v)))
+      gain=Math.max(gain,2.6*overlap*smooth(1.65,.85,lane)*smooth(.6,.97,effort*pressure))
+    }
+  }
+  return clamp(correction*gain,-1.78,1.78)*smooth(2,11,p.v)
+}
+
 // Only the strongest wake reaches a following bike. Never stack tows.
 function draftFor(b,field){
   let draft=0
@@ -1196,7 +1216,7 @@ export function step(race, input, dt=STEP) {
   else{
     const effort=steeringEffort(p)
     race.effort=damp(race.effort,effort,effort?12:6,dt)
-    const adjust=clamp((assistedLine(p,race.rivals)-p.x)*.94,-1.78,1.78)*(1-.81*Math.abs(race.effort))*smooth(2,11,p.v)
+    const adjust=steeringAssist(race)
     steer(p,Math.min(4.5,p.v*.25)*(race.pressure-race.effort)+adjust,dt)
   }
   travel(p,race,dt)
