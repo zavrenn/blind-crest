@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH,heading,curvature,elevation,position,width,roundabouts} from '../src/course/survey.js'
-import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,roadRelief,vergeObstacles} from '../src/track.js'
+import {buildings,boundaries,kerbs,junctionsBySide,junctionClearance,setback,paths,paved,peelLights,roadRelief,vergeObstacles} from '../src/track.js'
 import {racingLine,lineSlope,lineBend,pace,TOP_SPEED} from '../src/course/line.js'
 
 const near=(actual,target,tolerance)=>assert.ok(Math.abs(actual-target)<tolerance,
@@ -188,6 +188,20 @@ test('the Quarterbridge approach has one footway with the wooded bank tight on t
     assert.ok(bank[3]>2.5)
   }
   assert.ok(paved(2088,-1)&&paved(2088,1))
+})
+
+test('Peel Road narrows against the campsite wall and keeps the lamps on the opposite footway',()=>{
+  for(const s of [2244,2370,2494,2571,2715]){
+    assert.ok(!paved(s,-1)&&paved(s,1))
+    assert.ok(setback(s,-1)<.8&&setback(s,1)>1.8)
+    const wall=side=>boundaries(side).find(([a,b])=>a<=s&&s<b)
+    assert.ok(wall(-1)[2]>1&&wall(1)[2]<1)
+  }
+  for(const [s,d] of peelLights){
+    assert.ok(paved(s,1)&&d>.6&&setback(s,1)>d+.16)
+    assert.ok(junctionClearance(s,1,d)>.5)
+    assert.ok(vergeObstacles(1).some(([a,b,x])=>a<=s&&s<=b&&x<d))
+  }
 })
 
 test('walls and hedges respect the junctions and forecourts on both sides',()=>{

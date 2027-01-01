@@ -450,8 +450,7 @@ function asphalt(maps,junction) {
       if(y>=23786.&&y<24132.)restriction=(x<0.||y>23902.&&y<23989.)?1.:0.;
       if(y>=31809.&&y<34412.)restriction=(x>0.?y<31989.:y>31847.&&y<31893.)?1.:0.;
       float yellow=noParking*restriction*(.31+.63*agePaint)*(.59+.41*flake);
-      if(y>(x>0.?2109.:2097.)&&y<2248.)yellow=0.;
-      if(y>519.&&y<697.||y>3020.&&y<12535.||y>=27423.&&y<31809.)yellow=0.;
+      if(y>519.&&y<697.||y>(x>0.?2109.:2097.)&&y<12535.||y>=27423.&&y<31809.)yellow=0.;
       if(y>=23027.&&y<23786.){
         bool restricted=x<0.?(y<23146.||y>23440.&&y<23535.||y>23739.):(y>23181.&&y<23239.);
         if(!restricted||crossingD<31.)yellow=0.;

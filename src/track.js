@@ -324,7 +324,7 @@ const rightPaths=[[9467,9584],[10018,10117],[13744,13935,1.23],[14170,14279,1.18
 
 // The left footway ends above Alexander Drive. Only the island between
 // its two arms is paved before the spectators at Quarterbridge.
-const townPaths=side=>side>0?streets:[[0,1703],[1829,1884],[2075,streets[0][1]],...streets.slice(1)]
+const townPaths=side=>side>0?streets:[[0,1703],[1829,1884],[2075,2227],[2774,2795],...streets.slice(1)]
 
 // Blend the space behind the kerb from one path width to the next.
 // A joining pavement continues through the transition into a village.
@@ -417,7 +417,9 @@ const verges=[
   [558,.82,0,0,0],[587,.79,0,.72,0],[630,.52,0,.66,0],[695],
   [1703,.26,3.19,.81,1.96],[1829,1.34,0,.82,2.09],[1884,.52,2.71,.91,2.34],
   [1942,0,3.02,.64,1.98],[2014,0,2.87,.77,0],[2075,.57,0,.83,0],[2096,0,0,.79,0],[2129,0,0,.8,1.69],
-  [2149,0,0,.85,0],[2171,.57,1.94,.89,0],[2248],
+  [2149,0,0,.85,0],[2171,.57,1.94,.89,0],[2191,1.09,0,.82,0],[2224,0,0,.81,0],
+  [2233,1.16,0,.79,0],[2351,1.33,0,.78,0],[2466,1.19,0,.89,0],
+  [2564,1.26,0,.83,0],[2638,1.09,0,.96,0],[2747],
   [3020,.63,1.54,.86,1.92],[3140,0,1.77,0,2.14],[3500,.54,1.03,0,2.21],
   [3660,0,1.73,.46,1.26],[3886,.76,1.42,.56,1.75],[4030,.71,1.04,.43,1.39],
   [4153,0,0,.42,1.89],[4235,.69,0,.41,2.31],[4306,.56,1.25,0,0],
@@ -719,6 +721,21 @@ for(const [s,side,d] of lezayrePoles){
   const edge=side<0?leftObstacles:rightObstacles
   if(d)edge.push([s-.26,s+.26,d-.265])
 }
+// Small groups watch over the wall on the rugby ground side.
+export const peelGroups=[
+  [2224,3],[2344,2],[2387,1],[2413,3],[2438,4],[2466,4],[2476,5],
+  [2499.8,2],[2572,5],[2582,4],[2589,3],[2598,8],[2613,3],[2698,3],
+  [2705,6],[2719,4],[2730,6],[2743,4]
+]
+// Peel Road lamp columns stand along the footway. The third value is
+// the height of the lower edge of the temporary sign where fitted.
+export const peelLights=[
+  [2111.1,1.04],[2167,1.56,.24],[2208,1.58,.97],[2246,1.61,.98],
+  [2282,1.54,.95],[2318,1.59,1],[2357,1.64,.93],[2393,1.6,.99],
+  [2431,1.57,.94],[2472,1.62,.98],[2508,1.56,.91],[2548,1.57,.92],
+  [2588,1.56],[2632,1.52],[2680,1.41],[2724,1.38],[2761,.88]
+]
+for(const [s,d,h] of peelLights)rightObstacles.push([s-.17,s+.17,d-(h?.26:.105)])
 // Race barriers around the two mini-roundabouts, measured from the kerb.
 export const quarterbridge=[
   [-1,[[2077,.27],[2081,.27],[2085,.27],[2089,.27],[2093,.27],[2097,.27]]],
@@ -726,7 +743,8 @@ export const quarterbridge=[
   [-1,[[2109,6.06],[2111.5,6.29],[2114,6.57],[2116.5,6.59],[2119,6.18],
     [2121.5,5.33],[2124,4.02],[2126.5,2.83],[2129,1.73],[2132.6,1.11],[2136.6,1.08]],'covered'],
   [1,[[2110,1.21],[2116.7,1.27],[2123.4,1.37],[2129,1.6]]],
-  [-1,[[2171,.44],[2175,.43],[2179,.44],[2183,.46],[2187,.48]]]
+  [-1,[[2171,.44],[2175,.43],[2179,.44],[2183,.46],[2187,.48]]],
+  [-1,[[2223,1],[2226.6,.88],[2230.2,.78],[2233.8,.65]]]
 ]
 for(const [side,run] of quarterbridge){
   const edge=side<0?leftObstacles:rightObstacles

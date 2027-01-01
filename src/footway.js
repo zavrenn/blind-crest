@@ -61,11 +61,12 @@ export function pavement(b,side,start,end,from,to,flagsFrom=from){
     let t=Math.min(close,s+.786+.337*random())
     if(close-t<.31)t=close
     if(s<flagsFrom&&flagsFrom>from&&t>flagsFrom-.29&&flagsFrom<=close)t=flagsFrom
-    const grass=flagsFrom>from&&s<flagsFrom
+    const bank=side<0&&s>2188&&s<2223
+    const grass=bank||flagsFrom>from&&s<flagsFrom
     const worn=noise()*.017,stub=.013+.016*random()
     const tint=stone.clone().multiplyScalar((s>2094&&s<2160?1.83:1.36)*(.974+.427*noise()+.165*Math.cos(.588*s)))
-    const striped=side<0?s>2171&&s<2291||s>556&&s<575||s>15188&&s<15300||s>23027&&s<23149||s>23826&&s<24934||s>25412&&s<26070||s>26285&&s<26587||
-      s>27049&&s<27380||s>27702&&s<28198||s>28598&&s<29650||s>29773&&s<30395||s>30652&&s<30686||s>31078&&s<31129||s>31971&&s<32365||s>32902&&s<33465:(s>1088&&s<1162||s>2061&&s<2291||s>4176&&s<4257||s>6060&&s<6161||
+    const striped=side<0?s>2171&&s<2227||s>556&&s<575||s>15188&&s<15300||s>23027&&s<23149||s>23826&&s<24934||s>25412&&s<26070||s>26285&&s<26587||
+      s>27049&&s<27380||s>27702&&s<28198||s>28598&&s<29650||s>29773&&s<30395||s>30652&&s<30686||s>31078&&s<31129||s>31971&&s<32365||s>32902&&s<33465:(s>1088&&s<1162||s>2061&&s<2227||s>4176&&s<4257||s>6060&&s<6161||
       s>9470&&s<9580||s>10020&&s<10114||s>11222&&s<11315||s>13748&&s<13932||s>14175&&s<14236||
       s>16581&&s<17469||s>19334&&s<19628||s>20193&&s<20466||s>22894&&s<23176||s>27127&&s<27238||s>27657&&s<27686||s>29632&&s<29771||s>30008&&s<30164||s>32350&&s<32438||s>32711&&s<32878)
     const paint=side>0&&s>32350&&s<32438?4.63:1.88
@@ -85,7 +86,8 @@ export function pavement(b,side,start,end,from,to,flagsFrom=from){
         const gap=j===0||j===6
         const chip=.021*(random()**6)+.009*gap
         const x=d0(u)+chip*.39+noise()*.006,y=worn-.003*gap
-        const slice=[[0,-height(u)-.128],[0,y-stub-chip],[.009+chip,y-.004],[stub+chip,y],[.139,y-.001],[.151,y-.012],[.151,grass?-.24:-.045]]
+        const back=bank?.58:.151,fall=bank?.065:0
+        const slice=[[0,-height(u)-.128],[0,y-stub-chip],[.009+chip,y-.004],[stub+chip,y],[back-.012,y+fall-.001],[back,y+fall-.012],[back,grass?-.24:-.045]]
         const row=slice.map(([d,h])=>top(u,x+d,h))
         if(last)for(let k=1;k<row.length;k++){
           const c=k===2||k===5?lip.clone().multiplyScalar(1.216):lip

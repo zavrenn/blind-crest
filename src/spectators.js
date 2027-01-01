@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {Batch,color,TAU,distanceIndex} from './geometry.js'
-import {rng,width,point,heading,mix,clamp,smooth,urban,quarterbridge,stationGarden,paved as hasFootway,FINISH} from './track.js'
+import {rng,width,point,heading,mix,clamp,smooth,urban,quarterbridge,peelGroups,wallEdge,stationGarden,paved as hasFootway,FINISH} from './track.js'
 import {ground,landPoint,bankPoint} from './terrain.js'
 import {sprints} from './events.js'
 import {footwayHeight} from './footway.js'
 
 // Sections of freestanding barriers with projecting feet and rounded corners.
 function barrier(batch,start,side,n,paved,distance=.354){
-  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173||start===32362||start>=32529&&start<32666?0xfada58:0x8b8e90),shoe=color(0x585e5c)
+  const steel=color(start>550&&start<590||start>23040&&start<23120||start>23780&&start<23792||start>24130&&start<24216||start===2562.61||start===25852||start>=27521&&start<27580||start===29773||start===30596.7||start>=31057&&start<31080||start===31433||start>=31779&&start<31971||start===32173||start===32362||start>=32529&&start<32666?0xfada58:0x8b8e90),shoe=color(0x585e5c)
   const groundY=(s,x)=>paved&&hasFootway(s,side)?.091:ground(s,x)
   const pos=(s,h=0)=>{
     const x=side*(width(s)+distance)
@@ -607,7 +607,7 @@ function frontRow(section,batch,heights,start,run,open){
 const crowds=[
   [4,-1,10],[32,-1,14],[102,-1,17],[168,1,8],[239,1,7],[411,-1,9],[493,1,9],[525,-1,14],
   [552,-1,12],[578,-1,12],[598,-1,16],[730,-1,6],[860,1,7],[1107,-1,13],[1140,1,14],[1208,-1,10],[1258,1,8],
-  [1855,1,7],[2220,-1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
+  [1855,1,7],[2776,1,13],[2855,-1,14],[2890,-1,18],
   [4312,1,15],[6094,-1,10],[7684,1,14],[10647,-1,8],[12352,-1,17],[12390,-1,12],[15662,1,7],
   [17370,-1,16],[17416,-1,12],[17518,-1,5],[19187,1,9],
   [20414,-1,5],[20487,1,7],[20961,1,12],[20994,1,7],[21836,-1,3],[22774,-1,6],[23014,1,9],[23053,1,11],[23087,1,8],
@@ -646,6 +646,24 @@ export function audience(section,batch,from,to,heights){
         return {s,x,pos:bankPoint(heights,s,x)}
       })
       group(section,batch,{s:2138,side:-1,n:places.length,area:'marshals',places})
+    }
+  }
+  if(from<2750&&to>2220){
+    for(const [start,n] of peelGroups)if(start>=from&&start<to){
+      const places=Array.from({length:n},(_,i)=>{
+        const s=start+.84*i+.065*Math.sin(i*2.13)
+        const x=wallEdge(s,1)+1.02+.128*Math.cos(i*2.17)
+        return {s,x,pos:bankPoint(heights,s,x)}
+      })
+      group(section,batch,{s:start,side:1,n,places})
+    }
+    if(from<=2564&&to>2564){
+      barrier(batch.trim,2562.61,1,2,false,1.81)
+      const places=[2564.25,2565.37].map(s=>{
+        const x=width(s)+.93
+        return {s,x,pos:bankPoint(heights,s,x)}
+      })
+      group(section,batch,{s:2564,side:1,n:2,area:'marshals',places})
     }
   }
   for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){

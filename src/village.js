@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {color,TAU} from './geometry.js'
-import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide,stationGarden,lezayrePoles} from './track.js'
+import {width,point,rng,heading,mix,boundaries,paths,buildings,urban,junctionsBySide,stationGarden,lezayrePoles,peelLights} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {masonry,wall} from './masonry.js'
 import {flags,pavement} from './footway.js'
@@ -1313,6 +1313,7 @@ function street(batch,side,from,to,skew,heights){
     for(const u of [-4.56,-1.13])line(u,2.21,-2.85,6.76,.108)
     return
   }
+  if(side>0&&s>2561&&s<2569)return // Marshals close the rugby ground entrance.
   for(let x=-half+.3;x<half-.52;x+=1.21)
     batch.trim.quad(p(x,.18,.022),p(x+.63,.18,.022),p(x+.63,.37,.022),p(x,.37,.022),white)
   if(side>0&&s>27649&&s<27658){
@@ -1340,7 +1341,8 @@ function lamp(batch,s,side,d=.59){
     batch.trim.box(p(.674,7.503),.67,.084,.28,a,aluminium)
     batch.trim.box(p(.596,7.586),.448,.036,.241,a,aluminium)
     batch.trim.box(p(.785,7.479),.39,.024,.243,a,white)
-    pad(batch,s,x,1.88)
+    if(s<2100)pad(batch,s,x,1.88)
+    else batch.trim.line(p(0,0),p(0,1.42),.105,color(0x253c67),.089,9)
     return
   }
   const post=color(s===31086||s===31933?0x373940:0x949998)
@@ -1560,14 +1562,15 @@ export function streets(section,batch,from,to,heights){
   for(const [s,side,d,paint=0xffdc16] of lezayrePoles){
     if(d&&s>=from&&s<to)pad(batch,s,side*(width(s)+d),1.74,color(paint))
   }
-  for(const s of [1711,1745,1780,1819,1862,1899,1946,1987,2029,2061,2096,2167,2208,2246]){
+  for(const s of [1711,1745,1780,1819,1862,1899,1946,1987,2029,2061,2096]){
     if(s>=from&&s<to)lamp(batch,s,1,s>2050&&s<2100?.93:1.57)
   }
+  for(const [s,d] of peelLights)if(s>=from&&s<to)lamp(batch,s,1,d)
   for(const s of [23839,23883,27016,27642,31086,31933])if(s>=from&&s<to)lamp(batch,s,-1)
   for(const s of [22692,22736,22778,22826,22876,22922,23953,27602])if(s>=from&&s<to)lamp(batch,s,1)
   for(let j=Math.ceil((from-12)/34);12+j*34<to;j++){
     const s=12+34*j,side=j%2||s<247?1:-1
-    if(!urban(s)||s>1690&&s<2255||s>31000&&s<31140||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
+    if(!urban(s)||s>1690&&s<2795||s>31000&&s<31140||s>23027&&s<23176||s>23342&&s<23372||s>27423&&s<28230||s>10688&&s<11408||s>12388&&s<12430||side<0&&s>4399&&s<4436||junctionsBySide[side>0?1:0].some(([a,b])=>s>a-1&&s<b+1))continue
     lamp(batch,s,side)
   }
 }

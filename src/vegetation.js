@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings} from './track.js'
+import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings,peelGroups} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
@@ -847,6 +847,22 @@ export function planting(section,from,to,heights){
           const p=field(s,d+.99,.35)
           clump(leaves,p,.78+rand()*.68,hedgeHeight,tint,5)
           if(!town&&rand()>.6)clump(scrub,field(s,d+1.37,h*.66),1.7,1.43,rand()<.16?gold:dark,4)
+        }
+        // Ivy overhangs the low wall along the Peel Road footway.
+        if(side>0&&s>=2130&&s<2747&&clear(s,d,.46)){
+          const fall=.155+.32*growth+.16*rand()
+          if(fall>.2)clump(leaves,field(s,d-.063,h-fall*.71),.87+rand()*.3,fall+.34,tint,6)
+          if((s>2570||growth>.64)&&!peelGroups.some(([a,n])=>s>a-1&&s<a+.84*n+.54))
+            clump(leaves,field(s,d+.58,h-.28),1.42,.57+growth*.36,green,6)
+        }
+        if(side<0&&s>=2188&&s<2223){
+          clump(grass,field(s,.99,-.04),.82,.24+.19*rand(),tint,6,undefined,.27)
+          clump(grass,field(s,1.54,-.07),1.12,.26+.22*rand(),tint,6,undefined,.32)
+        }
+        if(side<0&&s>2232&&s<2747){
+          if(growth>.46)clump(leaves,field(s,d+.36,h-.19),.89,.25+growth*.39,tint,5)
+          if(growth>.81)clump(grass,field(s,.345,-.054),.44,.22*growth,tint,4)
+          continue
         }
         if(!town&&!(side>0&&s>=33250&&s<33289)&&!(side<0&&(s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)

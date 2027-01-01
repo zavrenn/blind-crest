@@ -1,5 +1,5 @@
 import {color} from './geometry.js'
-import {point,heading,width,wallEdge,quarterbridge,junctionsBySide,lezayrePoles} from './track.js'
+import {point,heading,width,wallEdge,quarterbridge,peelLights,junctionsBySide,lezayrePoles} from './track.js'
 import {ground} from './terrain.js'
 
 const zinc=color(0x6c6961),white=color(0xe6dfce),cream=color(0xd8d0bd)
@@ -652,6 +652,24 @@ export function landmarks(batch,from,to){
         batch.trim.line(rail(t,i?.12:-.2),rail(t,1.11),i?.014:.048,blue)
       }
     }
+  }
+  // Paired 40 mph signs at the entrance to the campsite.
+  if(here(2220))for(const side of [-1,1]){
+    const s=2220,a=heading(s),x=side*(width(s)+(side<0?1.64:1.49))
+    const p=(d,h)=>point(s-.088,x+d,h)
+    batch.trim.line(point(s,x,-.21),point(s,x,2.995),.056,zinc)
+    batch.trim.box(point(s-.061,x,2.16),.852,.852,.037,a,grey)
+    batch.sign.quad(p(-.394,2.192),p(.394,2.192),p(.394,2.98),p(-.394,2.98),
+      white,376/2048,376/2048,1604/2048,1652/2048)
+  }
+  // Vertical vinyl boards are strapped above the foot of the column.
+  for(const [s,d,h] of peelLights)if(h&&here(s)){
+    const a=heading(s)+.21,c=Math.cos(a),r=Math.sin(a)
+    const [x,y,z]=point(s,width(s)+d)
+    const p=(t,v,depth=.141)=>[x+c*t-r*depth,y+h+v,z+r*t+c*depth]
+    batch.trim.box(p(0,0,.114),.47,1.82,.036,a,red)
+    batch.print.sign(3,p(.235,0),p(.235,1.82),p(-.235,1.82),p(-.235,0),.13,.74)
+    for(const v of [.21,1.61])batch.trim.box(p(0,v,.052),.44,.044,.092,a,zinc)
   }
   for(const [side,stations,mesh] of quarterbridge)if(here(stations[0][0])){
     if(mesh!=='open')raceBanners(batch,side,stations)
