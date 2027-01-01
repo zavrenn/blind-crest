@@ -1,4 +1,4 @@
-import {point,width,station,urban,paved,mountain,mountainBank,junctionClearance,channelWidth,paths,roadRelief,tramway,elevation} from './track.js'
+import {point,width,station,urban,streetGrade,paved,mountain,mountainGrade,mountainBank,junctionClearance,channelWidth,paths,roadRelief,tramway,elevation} from './track.js'
 import {clamp,mix,smooth} from './math.js'
 
 export function ground(distance,x,clearance){
@@ -14,6 +14,10 @@ export function ground(distance,x,clearance){
     return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4-1.56*garden,edge))
   }
   return bankHeight(s,x,d)
+}
+
+function streetHeight(s,d,rough){
+  return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
 }
 
 function bankHeight(s,x,d){
@@ -33,7 +37,8 @@ function bankHeight(s,x,d){
     const channel=smooth(1.54,2.96,d)*smooth(10.17,5.52,Math.abs(offset))*smooth(30,17,d)
     if(channel>0)return mix(-.047,11.66+rough-point(s,x)[1],channel)
   }
-  if(urban(s)){
+  const town=streetGrade(s)
+  if(town===1){
     // The Ballaugh stream runs along the left gardens, then crosses
     // obliquely below the deck and turns away from Ballaugh Glen Road.
     if(s>27590&&s<27641&&d>.43){
@@ -50,12 +55,19 @@ function bankHeight(s,x,d){
     }
     if(x<0&&s>=4398&&s<=4437&&d<12.2)return -.052
     if(x<0&&(s<243||s>60639))return -.065+smooth(12,19,d)*(.27+rough)
-    return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
+    return streetHeight(s,d,rough)
   }
   const side=Math.sign(x)
   const rise=.061*Math.sin(s*.017+side)
   const start=d<4&&paved(s,side)?2.31:.25
   const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)
+  const hill=mountainGrade(s)
+  if(hill>0)return mix(natural-.047,mountainBank(s,x,d),hill)
+  if(town>0)return mix(countryHeight(s,x,d,natural,rough),streetHeight(s,d,rough),town)
+  return countryHeight(s,x,d,natural,rough)
+}
+
+function countryHeight(s,x,d,natural,rough){
   // The Neb runs below the car park. The road climbs out of the
   // cutting on the left before the hillside changes sides at Sarah's.
   if(s>15292&&s<16085){

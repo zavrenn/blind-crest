@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
-import {roadCoordinates} from '../src/course/survey.js'
-import {point,width,boundaries,wallEdge,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,mountainBoards,windyCountdown} from '../src/track.js'
+import {LENGTH,roadCoordinates} from '../src/course/survey.js'
+import {point,width,urban,mountain,boundaries,wallEdge,heading,rng,FINISH,forecourts,junctionsBySide,junctionClearance,boards,quarterbridge,braddanBanners,jubileeOak,vergeObstacles,mountainBoards,windyCountdown} from '../src/track.js'
 import {houseSite} from '../src/village.js'
 import {terrainHeight,landCover,ground,landPoint,bankPoint,fieldElevation,streamTerrain,terrain} from '../src/terrain.js'
 import {roadSurface} from '../src/landscape.js'
@@ -20,6 +20,19 @@ import {railPoint} from '../src/railway.js'
 
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
+
+test('the roadside slopes continue across the limits of the villages and Mountain',()=>{
+  let transitions=0
+  for(let s=1;s<LENGTH;s++){
+    if(urban(s)===urban(s-1)&&mountain(s)===mountain(s-1))continue
+    transitions++
+    for(const side of [-1,1])for(const d of [1.22,4.7,9.6,14,21]){
+      const y=t=>landPoint(heights,t,side*(width(t)+d))[1]
+      assert.ok(Math.abs(y(s)-y(s-.5))<.13,`bank discontinuity at ${s} m`)
+    }
+  }
+  assert.ok(transitions>0)
+})
 
 test('bank anchors follow both triangles of the sloping roadside',()=>{
   for(const from of [12240,49680]){

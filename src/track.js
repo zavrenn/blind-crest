@@ -120,10 +120,25 @@ export function point(s,x=0,h=0){
 const streets=[[0,3050],[3590,4610],[5980,6300],[7520,8230],
   [10688,11408],[12280,12520],[23027,23786],[27423,27924],[36990,39410],
   [58340,59658],[60100,LENGTH]]
-const paving=new Uint8Array(LENGTH)
-for(const [a,b] of streets)paving.fill(1,a,b)
-export const urban=s=>paving[Math.floor(station(s))]===1
+// Retain the binary street limits for footways and markings. Ease the
+// cut in the hillside into the pavement over the last few metres.
+const transition=18
+const toStreet=new Uint8Array(LENGTH+1).fill(transition)
+for(const [a,b] of streets){
+  toStreet.fill(0,a,b)
+  for(let d=1;d<transition;d++){
+    if(a>0)toStreet[a-d]=d
+    if(b<LENGTH)toStreet[b+d-1]=d
+  }
+}
+toStreet[LENGTH]=toStreet[0]
+export const urban=s=>toStreet[Math.floor(station(s))]===0
+export function streetGrade(s){
+  const u=station(s),i=Math.floor(u)
+  return smooth(transition,1,mix(toStreet[i],toStreet[i+1],u-i))
+}
 export const mountain=s=>s>=41400&&s<55300
+export const mountainGrade=s=>smooth(41382,41400,s)*smooth(55318,55300,s)
 
 // Side road directions are measured from the outward normal towards
 // the direction of travel. End walls and kerbs at the mouth of each road.

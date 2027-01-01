@@ -2,7 +2,7 @@ import * as T from 'three'
 import {fieldRows,fieldGeometry} from './pasture.js'
 import {grid} from './geometry.js'
 import {ocean} from './coast.js'
-import {point,width,urban,mountain,junctionClearance} from './track.js'
+import {point,width,streetGrade,mountainGrade,junctionClearance} from './track.js'
 import {ground,ballast,bankStrips} from './verge.js'
 import {LENGTH,position,roadCoordinates,bankReach} from './course/survey.js'
 import {mix,smooth} from './math.js'
@@ -36,7 +36,7 @@ export function landPoint(heights,s,x,clearance){
   const mill=x>0?smooth(31855,31871,s)*smooth(31931,31909,s):0
   const garden=x>0&&s>33473&&s<33526?smooth(33473,33485,s)*smooth(33526,33515,s):
     x>0&&s>34165&&s<34228?smooth(34165,34178,s)*smooth(34228,34211,s):0
-  const start=mountain(s)?1.35:urban(s)?10:6+4*parking+9*park+29*yard+36*school+14*mill+15*garden
+  const start=6+4*streetGrade(s)-4.65*mountainGrade(s)+4*parking+9*park+29*yard+36*school+14*mill+15*garden
   if(d>start){
     const target=terrainHeight(heights,p[0],p[2])
     const [east,,south]=point(s,Math.sign(x)*(w+start))
