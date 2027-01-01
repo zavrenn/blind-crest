@@ -55,7 +55,7 @@ function hotelFence(section,start,end){
   section.add('trim',rail.geometry())
 }
 
-const renderedWalls=[[12666,12734],[16298,16332],[20409,20458],[20484,20509],[21022,21044],[21824,21853],[23310,23369],[23443,23509],[23888,23906],[24121,24132],[24483,24517,1],
+const renderedWalls=[[12666,12734],[16360,16396],[20409,20458],[20484,20509],[21022,21044],[21824,21853],[23310,23369],[23443,23509],[23888,23906],[24121,24132],[24483,24517,1],
   [27722,27732,1],[27765,27768],[32720,32731],[32934,32951,1],[33139,33157],[33199,33211],[33250,33271,1],[33273,33289,1],
   [33479,33520,1],[33558,33585,1],[34177,34199,1],[54537,54549,1],[54670,54689,1]]
 
@@ -84,7 +84,8 @@ export function wall(section,side,start,end,high){
       const y=[-.24,high,high,high+.084,high+.084,-.36][k]
       const shade=[.86,1.62,1.35,1.62,1.21,.65][k]
       const wrap=[-.24,high,high+.03,high+.114,high+.678,high+2.43][k]
-      const pigment=side>0&&start>=34177&&end<=34199?[shade*.84,shade*.62,shade*.349]:
+      const pigment=side<0&&start>=16360&&end<=16396?(k<2?[shade*.42,shade*.39,shade*.34]:[.09,.082,.079]):
+        side>0&&start>=34177&&end<=34199?[shade*.84,shade*.62,shade*.349]:
         side>0&&start>=33250&&end<=33271&&k<2?[shade*.17,shade*.047,shade*.032]:[shade*.89,shade,shade*1.13]
       b.vertex(point(s,side*(edge(s)+d),y),pigment,s,wrap)
       return

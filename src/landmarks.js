@@ -467,6 +467,26 @@ function alpineShelter({trim,window}){
   trim.box(p(-3.3,3.59,.64),.11,.98,.23,a,red)
 }
 
+function chapelGate({trim,parget}){
+  const post=color(0xb2a797),top=color(0x49463f)
+  const at=(s,h)=>point(s,-wallEdge(s,-1)-.21,h)
+  const left=16370.4,right=16372.16
+  for(const s of [16360.2,left,right,16395.7]){
+    const a=heading(s)
+    parget.box(at(s,-.24),.563,1.52,.471,a,post,grey)
+    trim.box(at(s,1.27),.592,.089,.52,a,top)
+    if(s===left||s===right){
+      for(let n=0;n<10;n++){
+        const u=n*Math.PI/10,v=u+Math.PI/10
+        trim.line(at(s,1.49-.143*Math.cos(u)),at(s,1.49-.143*Math.cos(v)),
+          .143*Math.sin(u),cream,.143*Math.sin(v),10)
+      }
+    }
+  }
+  for(const h of [.22,1.06])trim.line(at(left,h),at(right,h),.037,iron,.037,4)
+  for(let s=left+.32;s<right-.22;s+=.128)trim.line(at(s,.22),at(s,1.11),.015,iron,.016,4)
+}
+
 function approachBoard({trim,sign},s,side){
   const a=heading(s),x=side*(width(s)+.98)
   const p=(d,h)=>point(s-.055,x+d,h)
@@ -800,6 +820,7 @@ export function landmarks(batch,from,to){
     }
     batch.trim.line(post(15898,.417),post(15902.6,1.472),.051,wood,.051,4)
   }
+  if(here(16370))chapelGate(batch)
   if(to>16204&&from<16412)overhead(batch,from,to,16204,16412,1,[16321])
   if(to>17195&&from<18295)overhead(batch,from,to,17195,18295,1,[17351,17585,17897])
   if(to>20066&&from<20583)overhead(batch,from,to,20066,20583,-1,[20339,20456])

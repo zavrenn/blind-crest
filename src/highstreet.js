@@ -1118,7 +1118,8 @@ export function bishopscourt(batch,site,a){
 
 // Small roadside chapels with lancets on the long walls. At Barregarrow
 // the three taller windows in the end gable face the crossroads.
-export function chapel(batch,site,angle,length,depth,stone=false){
+export function chapel(batch,site,angle,length,depth,s){
+  const stone=s===23923.3,lambfell=s===16375.5
   const {trim,roof}=batch
   const faceMaterial=stone?batch.stone:batch.lime
   const start=faceMaterial.vertices.length
@@ -1128,8 +1129,9 @@ export function chapel(batch,site,angle,length,depth,stone=false){
   const u=Math.cos(a),v=Math.sin(a)
   const pt=(d,h,t)=>[x+d*u+t*v,y+h,z+d*v-t*u]
   const l=.5*Math.max(length,depth),w=.5*Math.min(length,depth)
-  const eaves=across?5.54:5.19,pitch=.54*w
+  const eaves=lambfell?4.73:across?5.54:5.19,pitch=(lambfell?.828:.54)*w
   const tint=stone?color(0xc4dafa).multiplyScalar(2.17):(across?cream:limestone).clone().multiplyScalar(1.43)
+  if(lambfell)tint.set(0xe7dbca).multiplyScalar(1.21)
   const slate=color(0x73777d)
   const base=Math.min(-1.95,site.bottom)
   faceMaterial.box(pt(0,base,0),2*w,eaves-base,2*l,a,tint,limestone)
@@ -1145,13 +1147,44 @@ export function chapel(batch,site,angle,length,depth,stone=false){
       trim.box(pt(i*w,base,end),.37,eaves-base+.03,.37,a,limestone)
     }
     const wall=(d,h,r)=>pt(side*(w+r),h,d)
-    const n=Math.round(l*.56)
-    for(let j=0;j<n;j++)lancet(trim,wall,2*l*((j+.5)/n-.5),2.36)
+    const n=lambfell?4:Math.round(l*.56)
+    for(let j=0;j<n;j++){
+      const t=2*l*((j+.5)/n-.5)
+      if(lambfell)lancet(trim,(u,h,r)=>wall(t+.59*u,h-.11,r),0,2.47,cream)
+      else lancet(trim,wall,t,2.36)
+    }
+    if(lambfell&&side>0){
+      // The converted chapel has narrow lights set into the pitched roof.
+      const pane=(t,u,h=0)=>pt(edge*(1-u),eaves-.09+(pitch+.09)*u+h,t)
+      for(const t of [-5.37,-1.81,1.85,5.46]){
+        const l=t-.556,r=t+.556
+        roof.quad(pane(l,.264,.044),pane(r,.264,.044),pane(r,.619,.044),pane(l,.619,.044),iron)
+        batch.window.quad(pane(l+.071,.29,.076),pane(r-.071,.29,.076),
+          pane(r-.071,.594,.076),pane(l+.071,.594,.076),color(0x81919e))
+        for(const v of [.269,.612])trim.line(pane(l,v,.068),pane(r,v,.068),.052,lead,.052,4)
+        for(const edge of [l,r])trim.line(pane(edge,.264,.071),pane(edge,.619,.071),.053,lead,.053,4)
+      }
+    }
     trim.line(wall(.91*l,.11,.12),wall(.91*l,eaves,.12),.068,iron)
+  }
+  if(lambfell){
+    const corner=w-1.85,t=-l-1.23
+    faceMaterial.box(pt(corner,base,t),3.15,2.12-base,2.51,a,tint,limestone)
+    hipRoof(batch,pt,corner,t,2.09,3.52,2.91,.847)
+    trim.box(pt(corner,-.73,t-1.29),1.01,2.35,.112,a,color(0x343937))
+    for(const d of [-.53,.53])trim.box(pt(corner+d,-.73,t-1.36),.093,2.41,.096,a,cream)
+    trim.box(pt(corner,1.62,t-1.36),1.17,.076,.109,a,cream)
+    const b=corner+1.61
+    trim.box(pt(b,.24,t),.104,1.38,1.44,a,lead)
+    for(const h of [.23,.86,1.61])trim.box(pt(b+.05,h,t),.085,.071,1.53,a,cream)
+    for(const u of [-.72,0,.72])trim.box(pt(b+.047,.26,t+u),.086,1.39,.065,a,cream)
+    trim.box(pt(b+.068,.146,t),.205,.093,1.61,a,limestone)
+    trim.line(pt(0,eaves+pitch,-l-.25),pt(0,eaves+pitch,l+.25),.136,lead)
   }
   faceMaterial.heights??=[]
   for(let j=start+1;j<faceMaterial.vertices.length;j+=3)faceMaterial.heights.push(faceMaterial.vertices[j]-y)
   if(stone)for(let i=start/3*2;i<faceMaterial.uv.length;i++)faceMaterial.uv[i]*=.32
+  if(lambfell)return
   if(!across){
     const back=(d,h,r)=>pt(d,h,-l-r)
     for(const i of [-1,1])lancet(trim,back,i*w*.52,2.44)

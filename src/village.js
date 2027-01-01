@@ -1610,8 +1610,8 @@ export function streets(section,batch,from,to,heights){
       bishopscourt(batch,site,a)
     }else if(s===23128.6){
       courthouse(batch,site,a,length,depth)
-    }else if(kind===4&&(s===16314||s===20496.8||s===23277.6||s===23923.3||s===27663.2)){
-      chapel(batch,site,a,length,depth,s===23923.3)
+    }else if(kind===4&&(s===16375.5||s===20496.8||s===23277.6||s===23923.3||s===27663.2)){
+      chapel(batch,site,a,length,depth,s)
     }else if(s===31886.9){
       // The mill's long axis follows the road. Its painted end faces the yard.
       roadsideGables(batch,site,a+Math.PI/2,s,depth,length)

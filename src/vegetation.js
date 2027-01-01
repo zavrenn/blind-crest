@@ -537,6 +537,14 @@ export function planting(section,from,to,heights){
         clump(leaves,field(s,2.46,2.82),2.62,4.67+seed()*2.59,green,7)
       }
     }
+    if(side<0&&from<16404&&to>16322){
+      for(const [s,d,k,r] of [[16333,3.12,8,1.17],[16342,5.6,6,1.42],[16353,2.86,9,1.18],[16395,6.12,4,1.15]]){
+        if(s>=from&&s<to)trees.push({variant:k,position:field(s,d,-.39),shape:r,scale:r,ivy:k>=6,angle:s})
+      }
+      for(let s=Math.max(16337,from);s<Math.min(16361,to);s+=.93){
+        clump(leaves,field(s,2.28,-.49),3.06,2.24+1.38*Math.sin(s*.29),green,7)
+      }
+    }
     // The field boundary curls behind Sarah's Cottage. The hedge is
     // broken by the field gate and the mown bank below the house.
     if(side<0&&from<15975&&to>15840){
@@ -1007,7 +1015,7 @@ export function planting(section,from,to,heights){
           if(growth>.81)clump(grass,field(s,.345,-.054),.44,.22*growth,tint,4)
           continue
         }
-        if(side<0&&(s>15640&&s<15736||s>=15905&&s<15931))continue
+        if(side<0&&(s>15640&&s<15736||s>=15905&&s<15931||s>=16360&&s<16396))continue
         if(!town&&!(side>0&&s>=33250&&s<33289)&&!(side<0&&(s>2833&&s<2863||s>=32416&&s<32489||s>=32534&&s<32608||s>=32664&&s<32714))&&d>.36&&!obstacles.some(([a,b])=>s>a-.6&&s<b+.6))
           clump(grass,field(s,.411+rand()*.093,-.07),.37+rand()*.31,.16+.44*rand(),tint,4)
       }
@@ -1035,7 +1043,7 @@ export function planting(section,from,to,heights){
       const near=paved(s,side)?wallEdge(s,side)-width(s)+1.24:1.6
       const d=near+rand()**2*Math.min(17,Math.max(0,reach-near))
       if(!clear(s,d,mountain(s)?1.6:.5))continue
-      if(side<0&&s>15895&&s<15942&&d<21)continue
+      if(side<0&&(s>15895&&s<15942&&d<21||s>=16358&&s<16399&&d<14.5))continue
       if(side>0&&s>=33250&&s<33273&&d<3.9)continue
       if(side>0&&s>=32336&&s<32394&&d<4.18||side<0&&s>32358&&s<32370&&d<3.48)continue
       if(side<0&&s>32170&&s<32184&&d<5.6||side<0&&s>31768&&s<31809||s>=31809&&s<31970&&d<6||side>0&&s>31970&&s<32138&&d<8)continue
