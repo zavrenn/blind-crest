@@ -31,8 +31,8 @@ function asphalt(maps) {
     raceLines.value.set(race.event?.from??0,race.event?.to??FINISH)
     for(let i=0;i<count;i++){
       const b=race.rivals[i]??race.player
-      const {rear,front,slider,pipe,can}=contacts[i]
-      riders.value[i].set(b.x,b.s,b.wheelLift,Math.sin(b.lean))
+      const {rear,front,slider,pipe,can,lean}=contacts[i]
+      riders.value[i].set(b.x,b.s,b.wheelLift,Math.sin(lean))
       angles.value[i]=b.vx/Math.max(1,b.v)+slip(b)
       treads.value[i].set(rear.x,rear.y,front.x,front.y)
       bases.value[i].set(-rear.z,-front.z)

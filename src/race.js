@@ -310,6 +310,30 @@ function engine(b, gas, brake, draft, dt, rival=false,holding=false) {
   b.rearRoll-=b.rearSpeed*dt
 }
 
+// Steering works with the lean of the combined mass over the contact
+// patches. As the tyres roll onto the shoulder the patches move inwards.
+// Balance the 57 cm centre of mass about the mean arc of the two treads.
+const crown=.082,arm=.57-crown
+// The rider carries about a quarter of the weight, with more travel
+// at the shoulders than at the saddle.
+const massShift=(hips,shoulders)=>.035*hips+.03*shoulders
+const roadTilt=b=>Math.atan(bank(b.s)-.008*b.x)
+function chassisLean(b,hips=b.hips,shoulders=b.shoulders,slope=roadTilt(b)){
+  const shift=massShift(hips,shoulders)
+  return b.lean+Math.asin(crown*Math.sin(b.lean+slope)/Math.hypot(arm,shift))-Math.atan(shift/arm)
+}
+
+// Leave room for the inside peg at 58 degrees to the road. Invert the
+// same balance to find the load angle the rider can ask for. Compression
+// uses up clearance, hanging off buys more turn for the same bike angle.
+function clearPegs(b,target){
+  const side=Math.sign(target),limit=1.014+Math.min(0,b.heave)
+  const s=Math.sin(limit),c=Math.cos(limit)
+  const shift=side*massShift(b.hips,b.shoulders)
+  const load=Math.atan2(arm*s+shift*c,arm*c-shift*s+crown)
+  return side*Math.min(Math.abs(target),load-side*roadTilt(b))
+}
+
 function guidedLean(b,sideSpeed,g,gravityAssist){
   const {s,v,x,vx}=b
   // Read the line ahead, allowing time for countersteer and roll. At
@@ -343,7 +367,8 @@ function steer(b,input,dt,direct=false){
   // The front patch moves out from under the rider to start a roll.
   // Account for that motion when judging where the bike is headed.
   const lever=.21*smooth(3,13,v)
-  const lean=(direct?input*maxLean:guidedLean(b,input-lever*b.rollRate,g,gravityAssist))*smooth(0,7,v)
+  const target=direct?input*maxLean:guidedLean(b,input-lever*b.rollRate,g,gravityAssist)
+  const lean=clearPegs(b,target)*smooth(0,7,v)
   const rate=2.24-.72*smooth(33,69,v)
   const request=rate*Math.tanh((lean-b.lean)*6.7/rate)
   const limit=Math.min(20,9.8+2.6*Math.max(0,b.rollRate*(b.rollRate-request)))
@@ -1044,12 +1069,13 @@ function ride(b,race,dt){
 // between the rider's eye and the clearance test at the stone walls.
 export function ridingPose(race) {
   const b=race.player
-  // On a fast sweeper stay tucked into the bubble. The chassis
-  // carries more of the lean when the upper body stays over the tank.
   const low=deepTuck(b)
   const bankAngle=Math.abs(b.lean)
   const tuck=smooth(54,72,b.v)*(1-smooth(.61,.906,bankAngle))
-  const roll=b.lean-(.327-.079*tuck)*b.hips
+  const slope=roadTilt(b)
+  const roll=chassisLean(b,b.hips,b.shoulders,slope)
+  const angle=roll+slope
+  const rise=b.heave+b.ripple+crown*(1/Math.cos(angle)-1)
   // At full throttle keep the head in the bubble through shallow kinks.
   // Let the shoulders come across as drive eases or the bank steepens.
   const sheltered=tuck*(.76+.24*b.tuck)
@@ -1076,7 +1102,7 @@ export function ridingPose(race) {
   const forward=.076*fold+.081*hang*hang+.156*outside*Math.abs(hang)+.055*lift*(1-b.posture)
   const z=-.038-.023*b.tuck-.028*low+.109*b.posture+.046*Math.abs(race.look)-race.reach+.024*race.lift-.019*b.brace+.023*race.following-.52*b.surge+race.head
   const chin=.089*race.lift-.055*race.following-.38*b.nod+.43*race.head+.014*b.posture
-  return {x,y,z,roll,hang,forward,chin}
+  return {x,y,z,roll,rise,hang,forward,chin}
 }
 
 // Resolve the rider's line of sight at the physics rate. The neck filters
@@ -1121,11 +1147,11 @@ function helmet(r,dt){
 
 function hitsRoadside(race,outside) {
   const b=race.player,side=Math.sign(b.x)
-  const {roll,x,y,z}=ridingPose(race)
+  const {roll,x,y,z,rise}=ridingPose(race)
   const sn=side*Math.sin(roll),cs=Math.cos(roll)
   const reach=side*b.x
-  const helmet=reach+side*x*cs+y*sn+.148
-  const bars=reach+.405*cs+.907*sn+.54*side*(slip(b)+b.vx/Math.max(1,b.v))
+  const helmet=reach+side*x*cs+(y+rise)*sn+.148
+  const bars=reach+.405*cs+(.907+rise)*sn+.54*side*(slip(b)+b.vx/Math.max(1,b.v))
   for(const [from,to,height,hedge=0] of boundaries(side)){
     if(b.s+.6<from||b.s-.2>to)continue
     if(reach+.1>wallEdge(b.s,side))return true
@@ -1133,7 +1159,7 @@ function hitsRoadside(race,outside) {
     const edge=wallEdge(b.s-z,side)
     if(helmet<edge-.103||b.s-z+.148<from)continue
     const crown=Math.max(hedge,wallTop(b.s-z,height)+.162)+camber(b.s,side*edge)-camber(b.s,b.x)
-    if(y*cs-side*x*sn+b.heave+b.air-.15<crown)return true
+    if((y+rise)*cs-side*x*sn+b.air-.15<crown)return true
   }
   // Leaning over open ground is safe. Once the tyres run wide,
   // check the room actually left for them and the outside bar.
@@ -1386,13 +1412,13 @@ const posture={
   64:{lead:-.017,shift:1.02,hung:.97,back:-.028,elbow:.017}
 }
 export function ridingStyle(b,race){
-  if(b===race.player)return {lean:ridingPose(race).roll,check:race.look/.399}
+  if(b===race.player)return {lean:chassisLean(b),check:race.look/.399}
   const {lead,shift,hung}=posture[b.number]
   const entering=Math.sign(b.rollRate)*smooth(.19,.66,Math.abs(b.rollRate))
   const hips=clamp(shift*(b.hips+clamp(lead*b.hipsV,-.138,.138)),-.88,.88)
   const shoulders=clamp(hung*b.shoulders+.45*(hips-b.hips)+.32*lead*entering,-.91,.91)
   const gaze=b.gaze*(1+.77*lead)+.28*lead*b.gazeV
-  return {hips,shoulders,gaze,lean:b.lean-.059*hips-.098*shoulders}
+  return {hips,shoulders,gaze,lean:chassisLean(b,hips,shoulders)}
 }
 
 function riderResponse(b,race,dt){

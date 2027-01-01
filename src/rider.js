@@ -331,7 +331,7 @@ function joints(){
     radial.addScaledVector(axis,-axis.dot(radial)).normalize()
     origin.copy(center).addScaledVector(radial,radius).toArray(hinge)
   }
-  function contact(knee,n,height){
+  function contact(hinge,n,height){
     const gap=origin.dot(n)-height
     if(gap>0)return
     along.copy(n).addScaledVector(axis,-axis.dot(n))
@@ -339,8 +339,9 @@ function joints(){
     const cos=Math.min(1,(height-center.dot(n))/(scale*radius))
     along.divideScalar(scale)
     radial.addScaledVector(along,-along.dot(radial)).normalize()
-    center.addScaledVector(along,cos*radius)
-      .addScaledVector(radial,radius*Math.sqrt(Math.max(0,1-cos*cos))).toArray(knee)
+    origin.copy(center).addScaledVector(along,cos*radius)
+      .addScaledVector(radial,radius*Math.sqrt(Math.max(0,1-cos*cos))).toArray(hinge)
+    radial.copy(origin).sub(center).normalize()
   }
   // A bent arm can swing around the shoulder-to-grip axis, but it
   // has to clear the padded knee. On the elbow circle a minimum
@@ -563,8 +564,8 @@ export function racer(frame,m) {
       // Swing the boot back in the air before bringing it in over the peg.
       const sweep=i>0?b.legSweep:0
       const drop=smooth(.22,1,open)
-      ankle[0]=i*(.219+.314*open)
-      ankle[1]=.4+.124*Math.cos(pivot)+.104*Math.sin(pivot)+.123*open*(1-open)-.292*drop
+      ankle[0]=i*(.205+.328*open)
+      ankle[1]=.407+.124*Math.cos(pivot)+.104*Math.sin(pivot)+.123*open*(1-open)-.292*drop
       ankle[2]=.288+.104*Math.cos(pivot)-.124*Math.sin(pivot)-(.18+.069*open)*drop+.173*sweep
       foot.rotation.set(-.176-pivot-.136*drop-.129*sweep,-.396*open+.266*sweep,-.078*open)
       // The left boot supports the stationary machine. Keep the sole on
@@ -633,6 +634,11 @@ export function racer(frame,m) {
       el[1]+=b.reachOut*(.86+inside)-.016*(i>0?b.brake:0)*tone
       limbsIK.bend(shoulder,el,hand,.324,.37)
       limbsIK.clearKnee(el,knee.position)
+      // A tucked elbow can skim the road once the knee has folded in.
+      if(inside>.23){
+        ground.set(planeX,planeY,planeZ)
+        limbsIK.contact(el,ground,height+.054)
+      }
       armSkin(shoulder,el,hand,jacket,clothStep,shadow,around)
       const dz=el[2]-hand[2],dx=el[0]-hand[0]
       const throttle=i>0?.268*b.gas:0

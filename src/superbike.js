@@ -645,8 +645,8 @@ export function superbike(parent,m) {
   bar(ax,m.black,[.124,.427,.668],[.137,.427,.668],.006)
   tube(ax,m.rubber,[[.136,.426,.668],[.14,.439,.633],[.151,.427,.585],[.161,.445,.506],[.177,.49,.373],[.173,.528,.26]],.0026)
   tube(ax,black,[[.147,.38,.589],[.148,.426,.52],[.143,.432,.392],[.155,.511,.148]],.005)
-  bar(frame,black,[-.195,.444,-.032],[.195,.444,-.032],.188)
-  bar(frame,m.gun,[-.215,.426,.012],[.215,.426,.012],.108)
+  bar(frame,black,[-.169,.444,-.032],[.169,.444,-.032],.178)
+  bar(frame,m.gun,[-.184,.426,.012],[.184,.426,.012],.105)
   for(const i of [-1,1])for(let j=0;j<10;j++){
     const a=TAU*j/10,y=.426+.096*Math.sin(a),z=.012+.096*Math.cos(a)
     bar(frame,m.alloy,[i*.215,y,z],[i*.22,y,z],.005,.005,6)
@@ -697,7 +697,7 @@ export function superbike(parent,m) {
     bar(lower,m.alloy,[i*.115,.543,-.611],[i*.124,.543,-.611],.007,.0065,8)
     tube(frame,m.chrome,[[i*.106,.867,-.45],[i*.126,.949,-.51],[i*.187,.91,-.54]],.005)
     ring(frame,m.gun,[i*.136,.434,.087],.09,.012)
-    const guard=group(frame,[i*.193,.4,.288])
+    const guard=group(frame,[i*.175,.407,.288])
     const fastener=(y,z,r,mat)=>bar(guard,mat,[i*.013,y,z],[i*.027,y,z],r,r,8)
     bar(guard,m.ti,[0,0,0],[i*.094,0,0],.017,.014,14)
     for(let j=0;j<11;j++)ring(guard,m.alloy,[i*(.047+.004*j),0,0],.014,.0012)
@@ -740,21 +740,22 @@ export function superbike(parent,m) {
       end(m.ti,y,z,x+.003,.004,.0067,.0061,6)
       end(black,y,z,x+.007,.0005,.0031,.003,6)
     }
-    lathe([.398,.046],[[.121,.173],[.124,.19],[.119,.204],[.117,.207],[.103,.21],[.098,.216],
-      [.095,.226],[.09,.23],[.078,.233],[.07,.234],[.041,.237],[.029,.241],[.009,.242],[.001,.242]],cast)
-    ring(frame,m.steel,[i*.226,.398,.046],.094,.0019)
-    ring(frame,m.gun,[i*.23,.398,.046],.088,.0025)
+    const cover=.423
+    lathe([cover,.046],[[.121,.152],[.124,.169],[.119,.183],[.117,.186],[.103,.189],[.098,.195],
+      [.095,.205],[.09,.209],[.078,.212],[.07,.213],[.041,.216],[.029,.22],[.009,.221],[.001,.221]],cast)
+    ring(frame,m.steel,[i*.205,cover,.046],.094,.0019)
+    ring(frame,m.gun,[i*.209,cover,.046],.088,.0025)
     for(let j=0;j<11;j++){
       const a=TAU*(j+.14)/11,dy=Math.sin(a),dz=Math.cos(a)
-      const fix=(r,x)=>[i*x,.398+r*dy,.046+r*dz]
-      bar(frame,cast,fix(.12,.188),fix(.105,.219),.014,.012,9)
-      bar(frame,cast,fix(.099,.219),fix(.057,.231),.0067,.0036,7)
-      bolt(.398+.11*dy,.046+.11*dz,.218)
+      const fix=(r,x)=>[i*x,cover+r*dy,.046+r*dz]
+      bar(frame,cast,fix(.12,.167),fix(.105,.198),.014,.012,9)
+      bar(frame,cast,fix(.099,.198),fix(.057,.21),.0067,.0036,7)
+      bolt(cover+.11*dy,.046+.11*dz,.197)
     }
-    lathe([.398,.046],[[.066,.229],[.064,.234],[.058,.239],[.053,.2395],
-      [.043,.24],[.039,.244],[.025,.245],[.005,.245]],guardPolymer)
+    lathe([cover,.046],[[.066,.208],[.064,.213],[.058,.218],[.053,.2185],
+      [.043,.219],[.039,.223],[.025,.224],[.005,.224]],guardPolymer)
     for(let j=-2;j<=2;j++){
-      box(frame,cast,[i*.244,.4+j*.009,.044],[.005,.004,.054-.003*j*j],.002).rotation.x=.392
+      box(frame,cast,[i*.223,cover+.002+j*.009,.044],[.005,.004,.054-.003*j*j],.002).rotation.x=.392
     }
     const filler=group(frame,[i*.202,.486,.089])
     filler.rotation.z=-i*.89
@@ -764,8 +765,8 @@ export function superbike(parent,m) {
     box(filler,m.gun,[0,.031,0],[.017,.005,.005],.002)
     fixToParent(filler)
     // Crimped hose ends terminate on a pair of angled banjos.
-    const oil=[[.221,.45,.139],[.251,.444,.142],[.26,.407,.135],
-      [.267,.349,.091],[.236,.308,.007],[.222,.307,-.034],[.198,.328,-.08]]
+    const oil=[[.221,.45,.139],[.244,.461,.142],[.248,.45,.135],
+      [.247,.414,.091],[.239,.404,.007],[.223,.385,-.034],[.198,.347,-.08]]
     tube(frame,m.rubber,oil.map(([x,y,z])=>[x*i,y,z]),.0078,14)
     for(const id of [0,6]){
       const [x,y,z]=oil[id]
@@ -801,7 +802,7 @@ export function superbike(parent,m) {
   }),.0075,10)
   weld(damper)
   weld(shock)
-  // The short titanium silencer sits low between the belly pan and rearset.
+  // Carry the silencer past the rearset, rising over the swingarm.
   const straw=finish(0x897259,.216,.861),heat=finish(0x493b41,.228,.76)
   const sheet=canvasMap(512,256,(c,w,h)=>{
     const random=rng(6321)
@@ -822,23 +823,15 @@ export function superbike(parent,m) {
     }
   })
   const shell=finish(m.number===8?0x524a42:m.number===64?0x45494e:0xf2efeb,.265,.842,{map:sheet,anisotropy:.32,specularIntensity:.86})
-  tube(frame,straw,[[.064,.221,-.294],[.105,.203,-.119],[.127,.219,-.028],
-    [.143,.209,.058],[.17,.228,.181]],.032,24)
-  for(const s of [-1,1]){
-    tube(frame,heat,[[.12,.234+s*.031,-.272],[.137,.224+s*.026,-.123],[.142,.205,.016]],.0189)
-  }
-  const can=group(frame,[.212,.298,.33])
-  can.rotation.set(-.427,.274,0,'YXZ')
+  const can=group(frame,[.231,.516,.708])
+  can.rotation.set(-.527,.016,0,'YXZ')
   can.scale.set(.954,.954,1.032)
   if(m.number===8){
     can.scale.set(.81,.78,.89)
-    can.position.set(.21,.283,.314)
-    can.rotation.x=-.37
-    // A second short outlet runs up the other side of the swingarm.
-    tube(frame,heat,[[-.112,.225,-.141],[-.133,.192,.01],[-.17,.223,.184]],.031,24)
-    bar(frame,carbon,[-.186,.322,.281],[-.181,.401,.284],.01)
+    can.position.set(.229,.491,.665)
+    can.rotation.x=-.49
   }else if(m.number===64){
-    can.position.set(.23,.32,.383)
+    can.position.set(.231,.564,.765)
     can.scale.set(.89,.82,1.46)
     can.rotation.x=-.46
   }
@@ -898,9 +891,21 @@ export function superbike(parent,m) {
     [.063,0,-.101],[.058,0,-.098],[.056,0,-.101]],.00108)
   cap(strap,-.042,.026,.059,.061,true)
   for(const z of [-.042,-.016])ring(can,m.alloy,[0,0,z],.059+(z+.042)*.082,.0013,'z')
-  // Strap tab on the inside of the rearset carrier.
-  bar(frame,carbon,[.183,.338,.287],[.182,.404,.285],.009,.011,8)
-  bar(frame,m.alloy,[.164,.4,.288],[.2,.4,.288],.011,.011,12)
+  // The bend below the pegs meets the inlet on its own axis. Hang
+  // the strap from the subframe on both sides of the twin system.
+  can.updateMatrix()
+  const mount=(y,z)=>new T.Vector3(0,y,z).applyMatrix4(can.matrix).toArray()
+  for(const side of m.number===8?[1,-1]:[1]){
+    const at=([x,y,z])=>[side*x,y,z]
+    tube(frame,straw,[[.064,.221,-.294],[.095,.218,-.119],[.107,.231,-.028],
+      [.111,.239,.058],[.138,.276,.181],[.17,.307,.317],[.221,.371,.456],mount(0,-.193),mount(0,-.168)].map(at),.032,24)
+    const hanger=at(mount(.059,-.029))
+    bar(frame,carbon,hanger,[side*.113,.708,.486],.013,.009,8)
+    bar(frame,m.alloy,hanger,[side*.242,hanger[1],hanger[2]],.009,.009,12)
+  }
+  for(const s of [-1,1]){
+    tube(frame,heat,[[.102,.239+s*.031,-.272],[.107,.231+s*.026,-.123],[.112,.228,.016]],.0189)
+  }
   box(frame,black,[0,.697,.245],[.24,.108,.151],.022)
   const hugger=grid(16,18,(b,u,v)=>{
     const a=v*1.067+.433-.104*Math.cos((u-.5)*4.)
@@ -1037,6 +1042,7 @@ export function superbike(parent,m) {
     front.rotation.x=(b.frontRoll+b.frontArc)/.318
     turnChain(rear.rotation.x)
 
+    contacts.lean=b.lean
     const angle=b.lean+Math.atan(bank(b.s,b.x)-.008*b.x)
     // Droop is limited independently by tyre contact at each axle.
     const rearY=support(angle,.105,rearProfile,contacts.rear)
@@ -1083,11 +1089,11 @@ export function superbike(parent,m) {
     spring.position.y=.028
     spring.scale.y=(damper.position.y-.048-.028)/.195
     rear.position.z=contacts.rear.z=pivotZ+.611*Math.cos(swing)-.132*Math.sin(swing)
-    const exhaust=[contacts.pipe.set(.149,.213,.091),contacts.can.copy(can.position)]
+    const exhaust=[contacts.pipe.set(.123,.256,.124),contacts.can.copy(can.position)]
     if(contacts.leftCan){
       contacts.leftCan.copy(can.position)
       contacts.leftCan.x*=-1
-      exhaust.push(contacts.leftPipe.set(-.149,.213,.091),contacts.leftCan)
+      exhaust.push(contacts.leftPipe.set(-.123,.256,.124),contacts.leftCan)
     }
     for(const part of exhaust){
       part.applyQuaternion(frame.quaternion).add(frame.position).applyAxisAngle(vertical,-angle)

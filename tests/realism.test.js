@@ -1,9 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {newRace,practiceStart,referenceInput,ridingPose,rollIn,seatLift,step,STEP} from '../src/race.js'
-import {corneringForce,rollingRadius,rollTyres,tyreDrop,tyreForces} from '../src/tyres.js'
+import {newRace,practiceStart,referenceInput,ridingPose,ridingStyle,rollIn,seatLift,step,STEP} from '../src/race.js'
+import {corneringForce,profile,rearProfile,rollingRadius,rollTyres,support,tyreDrop,tyreForces} from '../src/tyres.js'
 import {disturb,leaves,perches,wakeState} from '../src/wake.js'
-import {cleared,mountain,paved,width,wooded} from '../src/track.js'
+import {bank,cleared,mountain,paved,width,wooded} from '../src/track.js'
 
 test('sustained bumps lift the rider on the pegs and the knees isolate the helmet',()=>{
   const r=practiceStart({from:37200,to:37600})
@@ -62,6 +62,41 @@ test('spare front grip cannot cover a sliding rear and the catch steers the bike
   assert.equal(corneringForce(b,-10,0,0),-caught)
   b.load=b.frontLoad=0
   assert.equal(corneringForce(b,10,0,1),0)
+})
+
+test('player and rivals balance the combined load over the rounded contact patches',()=>{
+  const r=newRace(),patch={}
+  for(const b of r.riders)for(const side of [-1,1]){
+    const lean=side*Math.PI/4
+    Object.assign(b,{s:11540,x:side,lean,hips:0,shoulders:0,rollRate:0})
+    const centred=ridingStyle(b,r).lean
+    // At 45 degrees the two patches sit about 6 cm inside the wheel centres.
+    assert.ok(side*(centred-lean)>.09&&side*(centred-lean)<.14)
+    b.hips=b.shoulders=.7*side
+    const pose=ridingStyle(b,r)
+    assert.ok(side*pose.lean<side*centred-.06)
+    if(b===r.player)assert.equal(pose.lean,ridingPose(r).roll)
+    const angle=pose.lean+Math.atan(bank(b.s)-.008*b.x)
+    let offset=0
+    for(const [w,section] of [[.063,profile],[.105,rearProfile]]){
+      support(angle,w,section,patch)
+      offset+=.5*patch.x*Math.cos(angle)
+    }
+    const height=.57+.5*(rollingRadius(pose.lean,b.s,b.x,true)+rollingRadius(pose.lean,b.s,b.x,false))-.327
+    const shift=.035*(pose.hips??b.hips)+.03*(pose.shoulders??b.shoulders)
+    assert.ok(Math.abs(pose.lean+Math.atan2(shift-offset,height)-lean)<.012)
+  }
+})
+
+test('full steering rolls up to the inside peg clearance on either side',()=>{
+  for(const side of [-1,1]){
+    const r=newRace(),b=r.player
+    r.directLean=true
+    for(let i=0;i<1/STEP;i++)step(r,{steer:side,gas:.3,brake:0})
+    const roll=side*(ridingPose(r).roll+Math.atan(bank(b.s)-.008*b.x))
+    assert.equal(r.result,'')
+    assert.ok(roll>.95&&roll<1.03)
+  }
 })
 
 test('direct lean countersteers both ways, holds the requested angle and releases to upright',()=>{

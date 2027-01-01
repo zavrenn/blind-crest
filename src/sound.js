@@ -463,8 +463,8 @@ export function audio(frontages){
       const reset=r.time<lastTime
       if(reset){lastLanding=-1;lastBump=0}
       lastTime=r.time
-      const {x,y,roll}=ridingPose(r)
-      const ear=x*Math.cos(roll)+y*Math.sin(roll)
+      const {x,y,roll,rise}=ridingPose(r)
+      const ear=x*Math.cos(roll)+(y+rise)*Math.sin(roll)
       for(const bounce of paths)bounce(b,ear)
       const speed=b.v/72
       let rush=0,pan=0
