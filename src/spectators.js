@@ -156,7 +156,7 @@ export function onBank(heights,s,x){
 }
 
 export function group(section,batch,{s:start,side,n,area,rails,deck,places,setback=0,heights}){
-  const starter=area==='finish',hillside=area==='hillside',bench=area==='bench'
+  const starter=area==='finish',hillside=area==='hillside',bench=area==='bench',chairRow=area==='chairs'
   const random=rng(2349+start*83)
   const pick=a=>a[Math.floor(random()*a.length)]
   const rand=(a,b)=>mix(a,b,random())
@@ -187,8 +187,8 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     const back=hillside?layout()<.137:!place&&!bench&&area!=='bank'&&!paved&&!behind&&layout()<.479
     behind=back
     const seat=place?.seat!==undefined
-    const seated=bench||seat||hillside&&!back
-    const chair=bench||seated&&!seat&&layout()<.217
+    const seated=bench||chairRow||seat||hillside&&!back
+    const chair=bench||chairRow||seated&&!seat&&layout()<.217
     const step=hillside?.936:area==='bank'?2.16:area==='fence'?1.065:rails?.679:.837
     const shift=back?(j&&j!==gap-1?-.312:.294):0
     const s=place?.s??start+step*j+shift+(rails?.045:.121)*pair+rand(-.043,.046)
@@ -239,7 +239,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
     }else if(!back&&!rails&&area!=='bank'){
       slack+=.094+.066*pair
     }
-    if(place)stanceYaw=seat?1.48:place.tread?.058+.07*pair:.39+.21*pair
+    if(place)stanceYaw=chairRow?1.45+.16*pair:seat?1.48:place.tread?.058+.07*pair:.39+.21*pair
     const yaw=(place?.yaw??heading(s))+side*stanceYaw
     const c=Math.cos(yaw),a=Math.sin(yaw)
     const offset=start===27667?stationGarden(s)-.354:setback+(rails?.distance??.354)-.354
@@ -341,7 +341,7 @@ export function group(section,batch,{s:start,side,n,area,rails,deck,places,setba
         const u=i*rand(.076,.246)
         let d=chair?rand(.404,.619):rand(.345,.762)
         // Keep the heel on the surface when the seat fixes the hips.
-        const lift=seat?.106:.086
+        const lift=seat||chairRow?.106:.086
         let y=turf(u,d)+lift
         while(Math.hypot(.92-y,d)>.897&&d>.327){
           d-=.032
@@ -898,6 +898,23 @@ export function audience(section,batch,from,to,heights){
         return onBank(heights,s,x)
       })
       group(section,batch,{s:start,side:1,n,places,area:post?'marshals':'paving'})
+    }
+  }
+  // The garden overlooks the road from behind the low, capped wall.
+  // Keep the folding chairs clear of the gate and the house steps.
+  if(from<15936&&to>15893){
+    for(const [start,n,offset,area] of [
+      [15894.1,3,1.26,'marshals'],[15906.8,18,1.59,'chairs'],
+      [15908.4,5,2.74,'bank'],[15915.8,6,2.95,'bank'],[15922.1,5,1.21,'bank'],
+      [15929.23,4,1.419,'marshals']
+    ]){
+      if(start<from||start>=to)continue
+      const places=Array.from({length:n},(_,i)=>{
+        const s=start+.818*i+.051*Math.sin(i*1.82+start)
+        const edge=start>15927?width(s)+1.63:wallEdge(s,-1)
+        return onBank(heights,s,-edge-offset-.071*Math.sin(i*2.37+start))
+      })
+      group(section,batch,{s:start,side:-1,n,places,area})
     }
   }
   for(const [s,n] of [[24281,16],[24338,15],[24418,8]]){

@@ -17,6 +17,8 @@ function airFence({pads,trim},start,side,n,distance,heights,taper=0){
     const s=start+2.05*j
     let panel=j%4<2?red:cream
     if(start===54374||start===15514)panel=j%2?cream:red
+    else if(start===15927)panel=color(0x1a2363)
+    else if(start===15935||start===15968)panel=red
     else if(start===32385)panel=color(0xc11c32)
     else if(start===27611||start===27702||start===32583||start===32670)panel=color(0x153562)
     else if(bank||start===33313||start===29716||start===29879||start===21831||start===22957&&j<5||start>=24568&&start<=24726)panel=blue

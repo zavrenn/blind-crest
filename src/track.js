@@ -147,7 +147,8 @@ junctionsBySide[1].sort((a,b)=>a[0]-b[0])
 // Paved pull-ins, measured from the edge of the carriageway.
 export const forecourts=[[558,589,1,13.6],[8878,8944,1,7.5],[12958,13008,-1,4.3],[13299,13351,-1,5.7],
   [14351,14396,-1,2.36],[14689,14736,1,3.51],
-  [15594,15640,1,8.6,1],[15629,15640,-1,8.6,1],[17685,17711,-1,3.8],[17873,17902,-1,3.1],
+  [15594,15640,1,8.6,1],[15629,15640,-1,8.6,1],[15897,15905.7,-1,10.3,1],
+  [17685,17711,-1,3.8],[17873,17902,-1,3.1],
   [23049,23107,1,12.2],[23140,23183,1,16],[23216,23241,-1,7.4],[23696,23723,-1,9.2],[24132,24191,-1,15.5],
   [26049,26061,-1,5.5],[26651,26666,-1,6.5],[26815,26844,-1,6.9],
   [27501,27526,1,11],[27512,27588,-1,13.4],[27641,27694,-1,15.8],[27641,27668,1,12],[27657,27693,1,16],
@@ -208,6 +209,10 @@ export function tramway(x){
 
 const braddanApron=s=>2.28*smooth(2830,2854,s)*smooth(2863,2855,s)
 
+// The garden wall recedes along the outside of the bend, then turns
+// away more sharply to meet the gable.
+const cottageWall=s=>4.7+.134*Math.max(0,s-15908.2)+.071*Math.max(0,s-15925)
+
 export function junctionClearance(s,side,d){
   // The yard widens behind the entrance and reaches the rear workshop.
   let yard=4
@@ -235,6 +240,14 @@ export function junctionClearance(s,side,d){
   if(side<0&&s>2830&&s<2863){
     const bay=braddanApron(s)
     return Math.min(4,Math.max(d-bay,.34-bay))
+  }
+  if(side<0&&s>15898&&s<15976){
+    // A narrow apron outside the garden opens onto the farm lane.
+    const reach=Math.min(4.61,cottageWall(s)-width(s))
+    const apron=Math.max(15902-s,s-15934,d-reach)
+    const lane=Math.max(Math.abs(s-15939-.25*d)-2.16,d-11)
+    const track=Math.max(15941-s,s-15971,Math.abs(d-10.72+.009*(s-15952)**2)-1.59)
+    yard=Math.min(apron,lane,track)
   }
   // The school drive turns behind the grass verge into the parking bays.
   if(side>0&&s>31134&&s<31215)yard=Math.max(31139-s,s-31210,14-d,d-28)
@@ -294,7 +307,7 @@ const clearings=[
   [558,593,1],[584,689,-1],[2090,2141,-1],[2775,2823,1],[2828,2973,-1],[4375,4441,-1],[5910,6135,1],[7580,7895,-1],[8325,8835,-1],[8690,9045,1],
   [9490,9647,-1],[10635,10774,1],[10768,10897,-1],[12338,12419],[12419,12464,-1],
   [12883,13038,-1],[13248,13355,-1],[13265,13407,1],[14208,14324,-1],
-  [14349,14397,-1],[14649,14733,1],[15554,15662,1],[15889,15961,-1],[15973,16093,1],
+  [14349,14397,-1],[14649,14733,1],[15554,15662,1],[15889,15969,-1],[15973,16093,1],
   [16262,16372,-1],[16302,16436,1],[16652,17295],[17462,17556,-1],
   [17670,17736,-1],[17998,18758,1],[18474,18676,-1],[19162,19274],[19448,19621,-1],
   [20216,20392,-1],[20447,20602],[20813,20919,-1],[21100,21340,1],[21415,21630,1],
@@ -320,7 +333,7 @@ export const cleared=(s,side)=>clearings.some(([a,b,bank])=>s>a&&s<b&&(!bank||ba
 export const airFences=[[0,-1,76,.33],[13,1,51,.42],[518,-1,14,.42],[557,1,12,.68],
   [1110,1,11,.19],[1136,-1,7,.47],
   [9770,1,6,.36],[10692,1,9,.47],[13978,-1,6,.3],[14408,1,5,.32],
-  [15514,1,2,.28],[21831,-1,8,.29],
+  [15514,1,2,.28],[15927,-1,3,1.63],[15935,-1,1,.26],[15968,-1,1,.27],[21831,-1,8,.29],
   [22957,-1,47,.34],[24568,-1,5,.47],[24604,-1,1,.5],
   [24718,1,2,.48],[24726,1,1,.43],[26583,-1,30,.45],[26657,-1,1,.63],
   [27611,1,12,.35],[27702,-1,12,1.39],[29716,-1,12,.41],
@@ -381,6 +394,7 @@ function widening(paths,side){
 const leftWidth=widening(leftPaths,-1),rightWidth=widening(rightPaths,1)
 export function setback(s,side){
   const u=station(s),i=Math.floor(u)
+  if(side<0&&u>=15905.7&&u<=15930.7)return cottageWall(u)-width(u)
   if(side>0&&u>54536&&u<54737)return .539+.19*smooth(54673,54715,u)+.7*smooth(54721,54736,u)
   const extra=side<0?leftWidth:rightWidth
   const path=mix(extra[i],extra[i+1],u-i)
@@ -416,7 +430,7 @@ function uninterrupted(side){
   if(side>0)gaps.push([54689,54693],[54712.48,54722.4],[54726.11,55340])
   // The bridge plinths replace the pavement up to the two side roads.
   gaps.push([side<0?27617:27635.6,27651])
-  if(side<0)gaps.push([0,246],[2102,2130],[2138,2171],[4399,4436],[15630,15640],[33086,33095],[60620,LENGTH])
+  if(side<0)gaps.push([0,246],[2102,2130],[2138,2171],[4399,4436],[15630,15640],[15897,15905.7],[15930.7,15970],[33086,33095],[60620,LENGTH])
   gaps.sort((a,b)=>a[0]-b[0])
   let start=0
   for(const [a,b] of [...gaps,[LENGTH,LENGTH]]){
@@ -732,7 +746,8 @@ const obstacles=side=>[[side<0?27617:27635.6,27641,.32],
 const leftObstacles=obstacles(-1),rightObstacles=obstacles(1)
 // Continuous race panels across the open drives in the Glen.
 export const valleyBanners=[
-  [15399,15511.5,1,.237,'gold',1],[15596,15709,1,.231,'black',1]
+  [15399,15511.5,1,.237,'gold',1],[15596,15709,1,.231,'black',1],
+  [15937,15968,-1,.241,'black',2]
 ]
 for(const [a,b,side,d] of valleyBanners){
   const edge=side<0?leftObstacles:rightObstacles

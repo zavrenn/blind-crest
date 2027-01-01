@@ -69,7 +69,8 @@ export function wall(section,side,start,end,high){
   const bridge=side>0&&start>=2014&&end<=2248
   const peel=start>=2129&&end<=2974
   const valley=start>=15303&&end<=15957
-  const fieldWall=side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
+  const garden=side<0&&start>=15905.7&&end<=15930.7
+  const fieldWall=garden||side<0&&(start>=32416&&end<=32489||start>=32664&&end<=32714||start>=33448&&end<=33463||start>=34242&&end<=34266)
   const sleepers=side>0&&start>=34276&&end<=34291
   const town=!bridge&&!peel&&!fieldWall&&urban((start+end)/2)
   const top=s=>fieldWall||sleepers?high:wallTop(s,high)
@@ -131,7 +132,15 @@ export function wall(section,side,start,end,high){
   const strips=Array.from({length:Math.ceil(length)},()=>[])
   const distant=strips.map(()=>[])
   // Thin courses of slate beneath a continuous pale concrete cap.
-  if(fieldWall){
+  if(garden){
+    const cap=grid(8,Math.ceil(length*2),(b,u,v,j)=>{
+      const s=start+v*length
+      const d=[.54,.54,.49,.39,.218,.04,-.058,-.105,-.105][j]
+      const h=[-.041,.06,.113,.164,.186,.164,.113,.06,-.041][j]
+      b.vertex(point(s,-edge(s)-d,high+h),[1.32,1.25,1.14],s*.52,j*.079)
+    })
+    section.add('parget',cap)
+  }else if(fieldWall){
     const cap=grid(3,Math.ceil(length*2),(b,u,v,j)=>{
       const s=start+v*length
       const d=[.53,.53,-.143,-.143][side<0?j:3-j],h=j===1||j===2?.107:-.024

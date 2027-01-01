@@ -224,6 +224,7 @@ function valleyBoards({trim,print},from,to){
       const l=side>0?t:s,r=side>0?s:t
       const height=.978*rows
       trim.line(pt(s,-.17,.088),pt(s,height+.017,.088),.037,iron)
+      if(i===n-1)trim.line(pt(t,-.17,.088),pt(t,height+.017,.088),.037,iron)
       trim.line(pt(s,height,.06),pt(t,height,.06),.024,grey)
       const id=finish==='gold'?22+i%2:21
       for(let j=0;j<rows;j++){
@@ -787,9 +788,18 @@ export function landmarks(batch,from,to){
     batch.trim.box(at(15617.8,8.921,1.21),.025,.046,.312,a,black)
     batch.trim.box(at(15617.8,8.921,.81),.021,.214,.173,a,cream)
   }
-  if(here(15880))boards(batch,15880,15910,-1,white,.18)
-  if(here(15910))boards(batch,15910,15955,-1,14,.18)
 
+  if(here(15900)){
+    // Five-bar gate at the top of the field entrance.
+    const a=heading(15900.3),wood=color(0x796455)
+    const post=(s,h)=>point(s,-13.8,h)
+    for(const s of [15898,15902.6])batch.trim.box(post(s,-.47),.187,2.24,.184,a,wood,grey)
+    for(let i=0;i<5;i++){
+      const h=.417+.264*i
+      batch.trim.line(post(15898,h),post(15902.6,h),.051,wood,.051,4)
+    }
+    batch.trim.line(post(15898,.417),post(15902.6,1.472),.051,wood,.051,4)
+  }
   if(to>16204&&from<16412)overhead(batch,from,to,16204,16412,1,[16321])
   if(to>17195&&from<18295)overhead(batch,from,to,17195,18295,1,[17351,17585,17897])
   if(to>20066&&from<20583)overhead(batch,from,to,20066,20583,-1,[20339,20456])

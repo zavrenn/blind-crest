@@ -9,7 +9,9 @@ export function ground(distance,x,clearance){
     const depot=x>0&&s>34260&&s<34409
     const sideRoad=-.012+(depot?2.03*smooth(.3,18,d):.16*smooth(.3,8,d))
     if(edge<.18)return sideRoad
-    return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4,edge))
+    // A retaining wall lifts the lawn sharply behind the apron.
+    const garden=x<0&&s>15903&&s<15929?smooth(15903,15906,s)*smooth(15929,15926,s):0
+    return mix(sideRoad,bankHeight(s,x,d),smooth(.18,2.4-1.56*garden,edge))
   }
   return bankHeight(s,x,d)
 }
@@ -61,6 +63,10 @@ function bankHeight(s,x,d){
       const approach=smooth(15292,15375,s)*smooth(15589,15545,s)
       const exit=smooth(15638,15652,s)*smooth(15799,15745,s)
       const bank=(2.4*approach+1.61*exit)*smooth(.64,3.68,d)
+      if(s>15903&&s<15929){
+        const lawn=smooth(15903,15907,s)*smooth(15929,15924,s)*smooth(11,6,d)
+        return mix(natural-.047,.553+rough*.22+.018*d,lawn)
+      }
       return -.047+natural+bank*smooth(24,9,d)
     }
     const cutting=smooth(15715,15790,s)*smooth(16085,15991,s)

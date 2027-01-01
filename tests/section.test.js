@@ -189,6 +189,31 @@ test('Glen Helen spectators stand behind the banners and leave the hotel drive o
   }
 })
 
+test("Sarah's Cottage has a clear drive, a recessed viewing wall and a protected exit",()=>{
+  assert.ok(junctionClearance(15901,-1,7)<0)
+  assert.ok(!boundaries(-1).some(([a,b])=>a<15901&&b>15901))
+  assert.ok(wallEdge(15925,-1)>wallEdge(15908,-1)+2)
+  const meshes=[...transfer(15840).meshes,...transfer(15920).meshes]
+  let seats=0,upper=0
+  for(const {name,attributes} of meshes){
+    if(name!=='print'&&name!=='crowd')continue
+    const p=Object.fromEntries(attributes).position
+    for(let i=0;i<p.length;i+=3){
+      const [s,x]=roadCoordinates(15920,p[i],p[i+2])
+      if(name==='crowd'&&s>15906&&s<15926){
+        assert.ok(x<-wallEdge(s,-1)-.54)
+        seats++
+      }
+      if(name==='print'&&s>15937&&s<15968){
+        assert.ok(-x>width(s)+.19)
+        assert.ok(vergeObstacles(-1).some(([a,b,d])=>s>=a&&s<=b&&d<=-x-width(s)))
+        if(p[i+1]>point(s,x,1.8)[1])upper++
+      }
+    }
+  }
+  assert.ok(seats>0&&upper>0)
+})
+
 test('the Glen Helen cutting changes sides and leaves room for the car park entrances',()=>{
   const rise=(s,side)=>ground(s,side*(width(s)+3.7))
   assert.ok(rise(15409,-1)>rise(15409,1)+1.6)
