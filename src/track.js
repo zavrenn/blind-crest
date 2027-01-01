@@ -847,6 +847,11 @@ for(const [s] of windyCountdown)leftObstacles.push([s-.08,s+.08,.94])
 
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles
 
+export function channelWidth(s){
+  if(s<54717||s>54787)return 0
+  return .13+smooth(54717,54728,s)*smooth(54787,54779,s)*(.674+.046*Math.sin(.42*s))
+}
+
 // A shallow drainage channel cuts into the shoulder below the lip of
 // the bank. Posts stand in this profile before the surveyed slope begins.
 export function mountainBank(s,x,d){
@@ -854,10 +859,20 @@ export function mountainBank(s,x,d){
   const drain=smooth(.73,.06,Math.abs(d-ditch))*(.107+.059*Math.cos(.25*s))
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
   const hollow=.21*Math.sin(.29*x+.061*s)+.16*Math.cos(.63*x-.13*s)+.073*Math.cos(.47*s+.68*x)
+  const turf=smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
   // The inside of Keppel Gate is a steep cut below the field track.
-  const cutting=x<0&&s>54318&&s<54474?smooth(54318,54343,s)*smooth(54474,54397,s)
-    *smooth(1.23,3.91,d)*smooth(17,7,d)*(1.27+.68*rough):0
-  return -.047-drain+cutting+smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
+  if(x<0&&s>54318&&s<54474){
+    const cutting=smooth(54318,54343,s)*smooth(54474,54397,s)*smooth(1.23,3.91,d)*smooth(17,7,d)
+    return -.047-drain+turf+cutting*(1.27+.68*rough)
+  }
+  // A narrow concrete gutter runs below the exposed face at Kate’s.
+  if(x<0&&s>54494&&s<54991){
+    const ledge=smooth(54494,54582,s)*smooth(54991,54887,s)
+    const apex=smooth(54640,54736,s)*smooth(54830,54759,s)
+    const cutting=smooth(.42+.42*apex,2.02+1.73*apex,d)*smooth(18,7,d)
+    return -.047+turf-drain*(1-ledge)+ledge*cutting*(.56+1.16*apex+rough)
+  }
+  return -.047-drain+turf
 }
 
 // Reflectors follow the exposed edge of each straight and close up in

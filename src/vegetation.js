@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,color,TAU} from './geometry.js'
-import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings,peelGroups,jubileeOak} from './track.js'
+import {width,point,heading,rng,smooth,urban,paved,forecourts,mountain,channelWidth,wooded,cleared,wallEdge,boundaries,boards,vergeObstacles,junctionClearance,buildings,peelGroups,jubileeOak} from './track.js'
 import {bankReach} from './course/survey.js'
 import {tree,branchRange} from './trees.js'
 import {foliage} from './pasture.js'
@@ -257,6 +257,13 @@ export function planting(section,from,to,heights){
         trees.push({variant,position:field(s,d,-.45),shape,scale,angle})
       }
       s+=spacing*(.56+rand()*.86)
+    }
+    // Wind-pruned thorn trees below the cottage and above the cutting.
+    if(from<54880&&to>54745){
+      for(const [s,x,variant,size] of [[54752,9.24,13,.55],[54763,8.92,15,.34],[54783,-9.7,12,.45],[54823,-11.6,16,.33]]){
+        if(Math.sign(x)===side&&from<=s&&s<to)
+          trees.push({variant,position:field(s,Math.abs(x)-width(s),-.24),shape:size*1.08,scale:size,angle:s})
+      }
     }
     if(side>0&&from<=jubileeOak[0]&&to>jubileeOak[0]){
       const [s,x]=jubileeOak
@@ -918,6 +925,7 @@ export function planting(section,from,to,heights){
       if(!mountain(s)||paved(s,side))continue
       if(side>0&&s>=54537&&s<54737)continue
       const d=.53+verge()*1.13
+      if(side<0&&d<channelWidth(s)+.26)continue
       if(!clear(s,d,1.4)||d+.4>bankReach(s,side)-width(s))continue
       const patch=.5+.27*Math.sin(s*.53+side)+.23*Math.cos(s*.154+1.8*d)
       const h=.191+(.087+.249*patch)*(d-.29)

@@ -1,5 +1,5 @@
 import {Batch,color} from './geometry.js'
-import {heading,point,width,mix} from './track.js'
+import {heading,point,width,mix,channelWidth} from './track.js'
 import {roadCoordinates} from './course/survey.js'
 import {bankPoint} from './terrain.js'
 import {group,onBank} from './spectators.js'
@@ -429,8 +429,36 @@ function racingKerb(trim,from,to,start,end,side){
   }
 }
 
+// The channel beside the apex has a shallow V section. Match the
+// half-metre samples of the asphalt so its inner edge follows the camber.
+function channel({paving},from,to){
+  const concrete=color(0xf2f4f9).multiplyScalar(1.82),silt=color(0xd4dadb),seam=color(0x756f66)
+  function column(s){
+    const p=(x,y)=>point(s,-width(s)-x,y)
+    const d=channelWidth(s)
+    return [p(.014,-.003),p(d*.61,-.023),p(d,-.004),p(d+.081,-.1)]
+  }
+  const v=[.01,.47,.76,.89]
+  const raised=p=>[p[0],p[1]+.002,p[2]]
+  for(let s=Math.max(from,54717);s<Math.min(to,54787);s+=.5){
+    const a=column(s),b=column(s+.5)
+    const stain=.92+.14*Math.sin(s*.207)+.07*Math.cos(s*1.07)
+    const hue=concrete.clone().multiplyScalar(stain)
+    for(let j=0;j<3;j++){
+      paving.quad(a[j],b[j],b[j+1],a[j+1],j===2?silt:hue,.5,v[j+1]-v[j],s%17,v[j],j===1?hue:j===2?seam:silt)
+    }
+    if(s%4===0&&channelWidth(s)>.34){
+      const c=column(s+.016)
+      for(let j=0;j<2;j++){
+        paving.quad(raised(a[j]),raised(c[j]),raised(c[j+1]),raised(a[j+1]),seam)
+      }
+    }
+  }
+}
+
 export function mountainFeatures(section,batch,from,to,heights){
   mountainSigns(batch,heights,from,to)
+  if(from<54787&&to>54717)channel(batch,from,to)
   if(from<=54710&&54710<to)pens(batch,heights)
   for(const [s,x,seated] of [[50657.6,-7.64],[51898.2,-7.71],[52194.48,-6.51,true],[53569,8.5]]){
     if(from<=s&&s<to)flagPost(section,batch,heights,s,x,seated)

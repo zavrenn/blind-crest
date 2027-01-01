@@ -142,6 +142,23 @@ test('the gable at Kate’s Cottage meets the stone pens and leaves a clear mars
   assert.ok(junctionClearance(54729,1,2)<0)
 })
 
+test('the inside bank at Kate’s rises behind a shallow concrete drain',()=>{
+  const s=54744,w=width(s)
+  const edge=point(s,-w)[1]
+  const rise=bankPoint(heights,s,-w-3.3)[1]-edge
+  assert.ok(rise>1.5&&rise<2.3)
+  const {meshes}=transfer(Math.floor(s/sectionLength)*sectionLength)
+  const p=Object.fromEntries(meshes.find(m=>m.name==='paving').attributes).position
+  const profile=[]
+  for(let i=0;i<p.length;i+=3){
+    const [u,x]=roadCoordinates(s,p[i],p[i+2])
+    if(Math.abs(u-s)<.005)profile.push([-x-w,p[i+1]-edge])
+  }
+  assert.ok(profile.some(([d,y])=>d>.4&&d<.55&&y< -.019&&y> -.026))
+  assert.ok(profile.some(([d,y])=>d>.74&&d<.88&&Math.abs(y)<.008))
+  assert.ok(profile.every(([d])=>d>0))
+})
+
 test('the Keppel Gate closure follows the chevron and spans the access track',()=>{
   const [s]=mountainBoards.find(([s,,face])=>s>54300&&face==='chevron')
   const [a,b,d]=vergeObstacles(1).find(([a,b])=>a<54387&&b>54387)
