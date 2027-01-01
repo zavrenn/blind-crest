@@ -57,23 +57,37 @@ export function landPoint(heights,s,x,clearance){
 export const bankScale=(s,side,w)=>(Math.min(90,bankReach(s,side)-w)-2.4)/(90-2.4)
 export const bankOffset=(d,scale)=>d<=2.4?d:2.4+(d-2.4)*scale
 
-// A person stands on the rendered slope between samples. Evaluating the
-// underlying height field again can put their feet above a wide strip.
+export function bankVertex(heights,s,x,strip,clearance){
+  const p=landPoint(heights,s,x,clearance)
+  if(strip<0)p[1]-=.14
+  if(strip>90)p[1]-=smooth(90,119,strip)*8
+  return p
+}
+
+// Match the two triangles in each half-metre row of roadside terrain.
+// The diagonal changes sides across the road. On a steep bank even a
+// small mismatch leaves spectators' shoes or fence posts in the air.
 export function bankPoint(heights,s,x){
   const w=width(s),d=Math.abs(x)-w,side=Math.sign(x)
   const scale=bankScale(s,side,w)
-  let a=0
-  for(let i=1;i<bankStrips.length;i++){
-    const b=bankOffset(bankStrips[i],scale)
-    if(d>=a&&d<=b){
-      const here=point(s,x)
-      const y=t=>landPoint(heights,s,side*(w+t))[1]
-      here[1]=mix(y(a),y(b),(d-a)/(b-a))
-      return here
-    }
-    a=b
+  let i=1
+  while(i<bankStrips.length&&d>bankOffset(bankStrips[i],scale))i++
+  if(d<0||i===bankStrips.length)return landPoint(heights,s,x)
+  const at=(u,k)=>{
+    const road=width(u),span=bankOffset(bankStrips[k],bankScale(u,side,road))
+    return bankVertex(heights,u,side*(road+span),bankStrips[k])
   }
-  return landPoint(heights,s,x)
+  const lo=Math.floor(2*s)*.5,hi=lo+.5
+  const first=side<0?i:i-1,last=side<0?i-1:i
+  const a=at(lo,first),b=at(hi,last),p=point(s,x)
+  const dx=b[0]-a[0],dz=b[2]-a[2],px=p[0]-a[0],pz=p[2]-a[2]
+  const cross=dx*pz-dz*px
+  const c=cross>0?at(lo,last):at(hi,first)
+  const ux=c[0]-a[0],uz=c[2]-a[2]
+  const area=dx*uz-dz*ux
+  if(Math.abs(area)<1e-7)return landPoint(heights,s,x)
+  p[1]=a[1]+((px*uz-pz*ux)*(b[1]-a[1])+cross*(c[1]-a[1]))/area
+  return p
 }
 
 // Group nearby road samples by terrain cell. Keep both arms of a

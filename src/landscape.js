@@ -5,7 +5,7 @@ import {FINISH,CREST,smooth,point,width,resurfaced,crossingAt,roadRelief,urban,w
 import {racingLine,pace} from './course/line.js'
 import {roadLip} from './verge.js'
 import {grid,Batch} from './geometry.js'
-import {landPoint,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
+import {bankVertex,fieldColours,bankStrips,bankScale,bankOffset} from './terrain.js'
 import {paintMask} from './markings.js'
 
 function asphalt(maps,junction) {
@@ -650,9 +650,7 @@ function roadside(section,heights,side,from,to){
       const lateral=bankOffset(d,scale)
       const x=side*(lateral+w)
       const edge=junctionClearance(s,side,lateral)
-      const p=landPoint(heights,s,x,edge)
-      if(d<0)p[1]-=.14
-      if(d>90)p[1]-=smooth(90,119,d)*8
+      const p=bankVertex(heights,s,x,d,edge)
       const shade=(.86+.074*Math.sin(s*.21+d*.8)+.035*Math.cos(s*.053-d))*(trees?.76:1)
       const heather=smooth(180,305,p[1])*smooth(.42,4,lateral)
       const dry=side<0&&s>32417&&s<32526?smooth(32417,32426,s)*smooth(32518,32512,s+lateral/2.34)

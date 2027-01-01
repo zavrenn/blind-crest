@@ -21,6 +21,26 @@ import {railPoint} from '../src/railway.js'
 const heights=new Int16Array(readFileSync(new URL('../public/terrain.bin',import.meta.url)).buffer)
 const finishes=['stone','moss','lime','slate','sign','roof','pads','paving','window','lichen','milk','trim','ashlar','parget','asphalt']
 
+test('bank anchors follow both triangles of the sloping roadside',()=>{
+  for(const from of [12240,49680]){
+    const {meshes}=transfer(from)
+    const counts=[0,0]
+    for(const {name,index,attributes} of meshes){
+      if(name!=='turf')continue
+      const p=Object.fromEntries(attributes).position
+      for(let j=0;j<index.length;j+=15){
+        const centre=k=>(p[3*index[j]+k]+p[3*index[j+1]+k]+p[3*index[j+2]+k])/3
+        const [s,x]=roadCoordinates(from+40,centre(0),centre(2))
+        const d=Math.abs(x)-width(s)
+        if(d<.17||d>13)continue
+        assert.ok(Math.abs(bankPoint(heights,s,x)[1]-centre(1))<.003)
+        counts[x>0?1:0]++
+      }
+    }
+    assert.ok(counts.every(n=>n>100))
+  }
+})
+
 test('mountain fence spans clear the road and meet across streamed sections',()=>{
   const fence=(a,b)=>{
     const trim=new Batch()
