@@ -435,9 +435,10 @@ function roadInput(b,tilt,dt){
   b.rearEdge=r?r*vergeLoss(behind,b.x-dx,rearEdge):0
   const edge=Math.max(frontEdge,rearEdge)>-kerbReach
   const angle=edge?chassisLean(b)+roadTilt(b):0
-  const offset=edge?dx+halfBase*slip(b):dx
-  const fStep=edge?tyreRelief(ahead,b.x+offset,angle,false):roadRelief(ahead,b.x+dx)
-  const rStep=edge?tyreRelief(behind,b.x-offset,angle,true):roadRelief(behind,b.x-dx)
+  const yaw=edge?dx/halfBase+slip(b):0
+  const offset=halfBase*yaw
+  const fStep=edge?tyreRelief(ahead,b.x+offset,angle,false,null,yaw):roadRelief(ahead,b.x+dx)
+  const rStep=edge?tyreRelief(behind,b.x-offset,angle,true,null,yaw):roadRelief(behind,b.x-dx)
   const front=b.frontLoad>0?fStep*touch:0
   const rear=b.load>b.frontLoad?rStep*touch:0
   const pitch=halfBase*b.rockV

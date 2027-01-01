@@ -1,5 +1,5 @@
 import {SplineCurve,Vector2} from 'three'
-import {kerbProfile,wheelRelief} from './verge.js'
+import {kerbProfile,pavingTop,wheelRelief} from './verge.js'
 import {bank,width,station,roadRelief,clamp,damp,smooth} from './track.js'
 
 export const halfBase=.706
@@ -116,28 +116,36 @@ export const kerbReach=.44
 
 // Support a round shoulder against a raised edge even before the crown
 // reaches it. Project the same transverse profile used by the wheel mesh.
-export function tyreRelief(s,x,angle,rear,patch){
+export function tyreRelief(s,x,angle,rear,patch,yaw=0){
   const d=Math.abs(x)-width(s)
   if(d<-kerbReach)return roadRelief(s,x+(patch?.x??0))
   const section=rear?rearProfile:profile,w=rear?.105:.063
   patch??={}
   const h=support(angle,w,section,patch)
   const base=wheelRelief(s,x+patch.x)
-  const side=Math.sign(x),kerb=kerbProfile(station(s),side)
-  if(!kerb||d+kerbReach<kerb.near||d-kerbReach>kerb.far)return base
+  const side=Math.sign(x),kerb=kerbProfile(station(s),side,rear?.336:.318)
+  if(!kerb)return base
+  const {ds,near,far}=kerb
+  const edge=ds?Math.abs(x+ds*yaw)-width(s+ds):d
+  if(edge+kerbReach<near||edge-kerbReach>far)return base
   const sn=Math.sin(angle),cs=Math.cos(angle)
   // As the fork compresses the tread moves sideways with the tilt.
   // Intersect its path with the bevel at each side of the kerbstone.
-  const shift=side*kerb.height*sn/cs
+  const top=ds&&!kerb.painted&&!kerb.flush?pavingTop(kerb,edge+side*patch.x):kerb.height
+  const shift=side*top*sn/cs
   let lift=base
   for(const p of section){
-    const rise=(h-p.x)*cs-p.y*w*sn
-    if(kerb.height-rise<=lift)continue
-    const across=d+side*p.y*w/cs+shift
-    const near=1+(across-kerb.near)/Math.max(.012,.007-shift)
-    const far=1+(kerb.far-across)/Math.max(.012,.007+shift)
-    const weight=Math.min(1,near,far)
-    if(weight>0)lift=Math.max(lift,weight*kerb.height-rise)
+    // At either end of a kerb, take the chord of each tread ring
+    // through the point of contact ahead of or behind the axle.
+    if(Math.abs(ds)>p.x)continue
+    const radius=ds?Math.sqrt(p.x*p.x-ds*ds):p.x
+    const rise=(h-radius)*cs-p.y*w*sn
+    if(top-rise<=lift)continue
+    const across=edge+side*p.y*w/cs+shift
+    const inner=1+(across-near)/Math.max(.012,.007-shift)
+    const outer=1+(far-across)/Math.max(.012,.007+shift)
+    const weight=Math.min(1,inner,outer)
+    if(weight>0)lift=Math.max(lift,weight*top-rise)
   }
   return lift
 }

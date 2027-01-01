@@ -240,25 +240,32 @@ export const racingHeight=s=>.126+.006*Math.cos(s*1.61)
 export const kerbOffset=(s,side)=>.112+.032*Math.sin(s*.76)+.013*Math.cos(s*3.44)+.027*Math.cos(.287*s+side)
 export const roadLip=(s,side,town)=>town?.025:.076+.023*Math.cos(s*3.27+side)+.041*Math.sin(s*7.247*side+.14*s)
 
-const kerbRun=(s,side)=>pavingRuns(side).find(([a,b])=>s>=a-.69&&s<=b+.64)
+const kerbRun=(s,side,reach=0)=>pavingRuns(side).find(([a,b])=>s>=a-.69-reach&&s<=b+.64+reach)
 function apron(s,x){
   if(x<0&&(s<240||s>=60640))return .002
   if(s>=4399&&s<4436&&x<=-3.99)return .009+.066*clamp((-x-3.99)/1.01)
 }
 
-// Limits of the raised surface, relative to the road edge.
-export function kerbProfile(s,side){
+export const pavingTop=(kerb,d)=>kerb.height+.016*Math.max(0,d-kerb.near-.153)
+
+// Sample under the axle first, then at the nearest end within reach.
+export function kerbProfile(s,side,reach=0){
   if(mountain(s)){
-    for(const [a,b,bank] of racingKerbs)if(side===bank&&s>=a&&s<=b)
-      return {near:.037,far:.24,height:racingHeight(a+kerbLength*Math.floor((s-a)/kerbLength)),painted:true}
+    for(const [a,b,bank] of racingKerbs)if(side===bank&&s>=a-reach&&s<=b+reach){
+      const u=clamp(s,a,b)
+      const height=racingHeight(a+kerbLength*Math.floor((u-a)/kerbLength))
+      return {near:.037,far:.24,height,painted:true,ds:u-s}
+    }
     return
   }
-  const run=kerbRun(s,side)
+  let run=kerbRun(s,side)
+  if(!run&&reach)run=kerbRun(s,side,reach)
   if(!run)return
   const [from,to,flags=from]=run
-  if(flushPath(s,side))return {near:0,far:pathEdge(s,side),height:kerbHeight(s,side,from,to),flush:true}
-  const near=kerbOffset(s,side)
-  return {near,far:flags>from&&s<flags?near+.15:Infinity,height:kerbHeight(s,side,from,to)}
+  const u=clamp(s,from-.69,to+.64),height=kerbHeight(u,side,from,to)
+  if(flushPath(u,side))return {near:0,far:pathEdge(u,side),height,flush:true,ds:u-s}
+  const near=kerbOffset(u,side)
+  return {near,far:flags>from&&u<flags?near+.15:Infinity,height,ds:u-s}
 }
 
 // A side road still carries grit but offers much more grip than the
@@ -294,7 +301,7 @@ export function wheelRelief(s,x){
     if(d>kerb.far)return base
     if(kerb.flush)return Math.max(base,kerb.height+pathRise(kerb.height,d))
     // Round the sharp corner over the width of the contact patch.
-    const top=kerb.height+Math.max(0,z-.153)*.016
+    const top=pavingTop(kerb,d)
     return mix(Math.max(road,.001),top,smooth(-.005,.014,z))
   }
   const size=side<0?channelWidth(s):0

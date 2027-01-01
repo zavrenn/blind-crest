@@ -149,9 +149,10 @@ function slick(roadPlane,sweep,deflection){
 // Follow the path under both contact patches, including sideways travel.
 function axleHeight(b,z,patch,angle){
   const s=b.s-z*Math.cos(b.pitch)
-  const axis=b.x-z*(b.vx/Math.max(1,b.v)+slip(b))
+  const yaw=b.vx/Math.max(1,b.v)+slip(b)
+  const axis=b.x-z*yaw
   const across=axis+patch.x
-  const height=tyreRelief(s,axis,angle,z>0,patch)
+  const height=tyreRelief(s,axis,angle,z>0,patch,yaw)
   return surfaceY(s,across)+camber(s,across)+height
 }
 

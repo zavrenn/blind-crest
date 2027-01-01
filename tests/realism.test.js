@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {newRace,practiceStart,referenceInput,ridingPose,ridingStyle,rollIn,seatLift,step,STEP} from '../src/race.js'
-import {corneringForce,profile,rearProfile,rollingRadius,rollTyres,support,tyreDrop,tyreForces} from '../src/tyres.js'
+import {corneringForce,profile,rearProfile,rollingRadius,rollTyres,support,tyreDrop,tyreForces,tyreRelief} from '../src/tyres.js'
 import {disturb,leaves,perches,wakeState} from '../src/wake.js'
 import {bank,cleared,mountain,paved,width,wooded} from '../src/track.js'
 
@@ -179,6 +179,22 @@ test('a sustained slide costs more grip than a brief torque pulse',()=>{
   b.frontLoad=b.load=0
   assert.equal(tyreForces(b,12,11,STEP).force,0)
   assert.equal(b.cornerGrip,0)
+})
+
+test('both tyres follow a rolling arc onto and off the end of a raised kerb',()=>{
+  for(const [s,sign] of [[49667,-1],[49746,1]]){
+    const x=-width(s)-.14
+    for(const rear of [false,true]){
+      const at=d=>tyreRelief(s+sign*d,x,0,rear)
+      const r=rear?.336:.318
+      assert.ok(at(0)>.11&&at(.36)<0)
+      assert.ok(Math.abs(at(.18)-at(0)+r-Math.sqrt(r*r-.18*.18))<.001)
+    }
+    // Only the oblique approach brings the shoulder onto the block.
+    const y=-width(s)+.026
+    assert.ok(tyreRelief(s+sign*.158,y,0,false,null,.32*sign)>.06)
+    assert.ok(tyreRelief(s+sign*.158,y,0,false)<.01)
+  }
 })
 
 test('tyres flatten under load, roll faster at lean and keep their spin in flight',()=>{
