@@ -548,6 +548,25 @@ test('leaning over an open verge with both tyres on asphalt is safe',()=>{
   assert.equal(r.offTime,0)
 })
 
+test('a race-speed lean can clip a mountain reflector between physics samples',()=>{
+  function sweep(station,side,room,lean,speed){
+    const r=newRace(),b=r.player
+    place(b,station-.8,side*(width(station)-room),speed)
+    Object.assign(b,{lean:side*lean,hips:side*.85,shoulders:side*.89})
+    while(b.s<station+.85&&!r.result)step(r,{...open,steer:side*.8})
+    assert.ok(Math.abs(b.x)<width(b.s))
+    return r.result
+  }
+  for(const [s,side] of [[50921,-1],[52330,1]]){
+    for(const speed of [45.3,82]){
+      assert.equal(sweep(s,side,.12,.94,speed),'Off course')
+      assert.equal(sweep(s,side,.52,.94,speed),'')
+      assert.equal(sweep(s,side,.12,.44,speed),'')
+      assert.equal(sweep(s+4,side,.12,.94,speed),'')
+    }
+  }
+})
+
 test('extended and deep departures still end the race',()=>{
   const grass=wide(43700,-1,.44)
   const outward={gas:0,brake:0,steer:-.34}

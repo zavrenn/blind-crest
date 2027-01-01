@@ -1,7 +1,7 @@
 import {racingLine,lineSlope,lineBend,crestRisk,pace,TOP_SPEED} from './course/line.js'
 import {corners,cornerIndex} from './course/guidance.js'
 import {FINISH, bank, clamp, curvature, damp, surfaceY, grade, heading, smooth, width, rng, CREST, TURN_IN, PRACTICE_START, BEND_EXIT,
-  urban, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
+  urban, mountain, guidePost, boundaries, wallEdge, wallTop, camber, roadRelief, vergeObstacles} from './track.js'
 import {disturb,wakeState} from './wake.js'
 import {corneringForce,halfBase,rollTyres,tyreForces,uprightRearRatio} from './tyres.js'
 import {fullCourse} from './events.js'
@@ -1192,6 +1192,21 @@ function hitsRoadside(race,outside) {
     if(helmet<edge-.103||b.s-z+.148<from)continue
     const crown=Math.max(hedge,wallTop(b.s-z,height)+.162)+camber(b.s,side*edge)-camber(b.s,b.x)
     if((y+rise)*cs-side*x*sn+b.air-.15<crown)return true
+  }
+  // At race speed the whole reflector can pass between steps. Test the
+  // swept bar end, then the helmet against the top and sides of the post.
+  if(mountain(b.s)&&outside>-.74){
+    for(let s=Math.ceil(b.lastS-.48);s<=b.s+.61;s++){
+      const post=guidePost(s,side)
+      if(!post)continue
+      const edge=Math.abs(post.x)-.075
+      const top=post.base+post.height+camber(s,side*width(s))-camber(b.s,b.x)-b.air
+      if(s>=b.lastS+.43&&bars+.05>edge&&(.907+rise)*cs-.405*sn<top+.05)return true
+      const dx=Math.max(0,edge-helmet+.148)
+      const dy=Math.max(0,(y+rise)*cs-side*x*sn-top)
+      const dz=Math.max(0,b.lastS-z-s-.04,s-.04-b.s+z)
+      if(dx*dx+dy*dy+dz*dz<.148**2)return true
+    }
   }
   // Leaning over open ground is safe. Once the tyres run wide,
   // check the room actually left for them and the outside bar.

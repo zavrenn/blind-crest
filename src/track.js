@@ -795,3 +795,43 @@ for(const [side,run] of [...quarterbridge,...braddanBanners]){
   }
 }
 export const vergeObstacles=side=>side<0?leftObstacles:rightObstacles
+
+// A shallow drainage channel cuts into the shoulder below the lip of
+// the bank. Posts stand in this profile before the surveyed slope begins.
+export function mountainBank(s,x,d){
+  const ditch=1.42+.21*Math.sin(.11*s+Math.sign(x))
+  const drain=smooth(.73,.06,Math.abs(d-ditch))*(.107+.059*Math.cos(.25*s))
+  const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
+  const hollow=.21*Math.sin(.29*x+.061*s)+.16*Math.cos(.63*x-.13*s)+.073*Math.cos(.47*s+.68*x)
+  return -.047-drain+smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
+}
+
+// Reflectors follow the exposed edge of each straight and close up in
+// the bends. The mesh and the rider use the same post and foot height.
+const markerRuns=[
+  [41504,41728,1,16],[41760,41808,1,16],[41840,43008,1,16],
+  [42048,42112,-1,16],[43152,43248,-1,16],[43152,45984,1,16],
+  [43696,43760,-1,16],[45904,45904,-1,16],[46128,47376,1,16],
+  [47184,47232,-1,16],[47536,47616,1,16],[47552,48496,-1,16],
+  [47696,47712,1,16],[48656,49648,-1,16],[48896,49024,1,16],
+  [49648,49648,1,16],[49792,49840,-1,16],[49824,49824,1,16],
+  [49856,49960,-1,11],[49856,50596,1,12],
+  [50602,50847,1,10],[50852,50991,1,8],
+  [50809,51008,-1,8],[51001,52244,1,12],
+  [51583,51783,-1,10],[51897,51939,-1,10],
+  [52188,52322,-1,11],[52250,52391,1,8],[52397,52556,1,12],
+  [52560,54352,1,16],[53392,53424,-1,16],[54224,54272,-1,16],
+  [54512,54512,1,16],[54608,55296,1,16]
+]
+const posts=new Map()
+for(const [start,end,side,pitch] of markerRuns){
+  const walls=boundaries(side)
+  for(let s=start;s<=end;s+=pitch){
+    const d=pitch===16?1.23+.06*Math.sin(s):1.15+.042*Math.sin(s)
+    if(paved(s,side)||junctionClearance(s,side,d)<4||walls.some(([a,b])=>s>a-3&&s<b+3))continue
+    const x=side*(width(s)+d)
+    const base=mountainBank(s,x,d),height=1.09+.032*Math.cos(s*.71)
+    posts.set(s*side,{x,base,height})
+  }
+}
+export const guidePost=(s,side)=>posts.get(s*side)

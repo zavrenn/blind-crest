@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch,canvasMap,color,vec} from './geometry.js'
-import {point,width,heading,rng,airFences,boards,mountain,paved,junctionClearance,boundaries,buildings} from './track.js'
+import {point,width,heading,rng,airFences,guidePost,boards,mountain,junctionClearance,boundaries,buildings} from './track.js'
 import {roadCoordinates,bankReach} from './course/survey.js'
 import {ground,landPoint,bankPoint} from './terrain.js'
 import {seatedRows} from './spectators.js'
@@ -779,49 +779,16 @@ export function stockFence(trim,from,to,heights){
   }
 }
 
-// The rows close up in the turns. Distances are from the Grandstand,
-// with black and white posts on both sides through the lefts and the
-// downhill side only on the exposed straights.
-const markerRuns=[
-  [49856,49960,-1,11],[49856,50596,1,12],
-  [50602,50847,1,10],[50852,50991,1,8],
-  [50809,51008,-1,8],[51001,52244,1,12],
-  [51583,51783,-1,10],[51897,51939,-1,10],
-  [52188,52322,-1,11],[52250,52391,1,8],[52397,52556,1,12]
-]
-
-function *markers(from,to,side){
-  for(const [start,end,bank,pitch] of markerRuns){
-    if(side!==bank||from>end||to<=start)continue
-    const first=start+pitch*Math.max(0,Math.ceil((from-start)/pitch))
-    for(let s=first;s<=end&&s<to;s+=pitch)yield [s,true]
-  }
-  for(let s=Math.ceil(from/16)*16;s<to;s+=16){
-    if(s<49854||s>=52560)yield [s,false]
-  }
-}
-
-// Mark the downhill edge of open moor and the outside of sharper bends.
-// Sample well beyond the drainage channel to read the hillside, and use
-// course distance for the spacing so adjacent sections share one rhythm.
-export function guidePosts(trim,from,to,heights){
+export function guidePosts(trim,from,to){
   const rubber=color(0x24272a),white=color(0xdeddd6),lens=color(0xb9c3ca)
   for(const side of [-1,1]){
-    const walls=boundaries(side).filter(([a,b])=>a<to+3&&b>from-3)
-    for(const [s,mapped] of markers(from,to,side)){
-      const d=mapped?1.15+.042*Math.sin(s):1.23+.06*Math.sin(s)
-      if(!mountain(s)||s>49660&&s<49776||paved(s,side)||junctionClearance(s,side,d)<4||
-        walls.some(([a,b])=>s>a-3&&s<b+3))continue
-      const w=width(s),x=side*(w+d)
-      const [east,y,south]=bankPoint(heights,s,x)
-      if(!mapped){
-        const drop=y-landPoint(heights,s,side*(w+20))[1]
-        const bend=side*(heading(s+40)-heading(s-40))
-        if(drop<1&&bend>-.21)continue
-      }
+    for(let s=Math.ceil(from);s<to;s++){
+      const post=guidePost(s,side)
+      if(!post)continue
+      const {x,base,height:top}=post
+      const [east,y,south]=point(s,x,base)
       const a=heading(s),sn=Math.sin(a),cs=Math.cos(a)
       const p=(u,h,z=0)=>[east+cs*u-sn*z,y+h,south+sn*u+cs*z]
-      const top=1.09+.032*Math.cos(s*.71)
       trim.box(p(0,-.15),.153,.42,.083,a,rubber)
       trim.box(p(0,.27),.148,top-.58,.078,a,white,steel)
       // Fit the reflector into the black surround. Overlapping a dark
@@ -854,7 +821,7 @@ export function raceFurniture(section,batch,from,to,heights){
   if(mountain(from)||mountain(to)){
     mountainFeatures(section,batch,from,to,heights)
     stockFence(batch.trim,from,to,heights)
-    guidePosts(batch.trim,from,to,heights)
+    guidePosts(batch.trim,from,to)
     if(from<=50911&&50911<to){
       // Park along Brandywell Road behind the B10 closure.
       for(const [s,x,a,paint,type] of [

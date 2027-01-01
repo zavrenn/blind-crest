@@ -2,7 +2,7 @@ import * as T from 'three'
 import {fieldRows,fieldGeometry} from './pasture.js'
 import {grid} from './geometry.js'
 import {ocean} from './coast.js'
-import {point,width,station,urban,paved,mountain,junctionClearance,tramway,elevation} from './track.js'
+import {point,width,station,urban,paved,mountain,mountainBank,junctionClearance,tramway,elevation} from './track.js'
 import {LENGTH,position,roadCoordinates,bankReach} from './course/survey.js'
 import {mix,smooth} from './math.js'
 
@@ -29,6 +29,7 @@ export function ground(distance,x,clearance){
 }
 
 function bankHeight(s,x,d){
+  if(mountain(s))return mountainBank(s,x,d)
   const rough=.053*Math.cos(1.09*s+.967*x)+.087*Math.sin(s*.31-.713*x)
   // River Dhoo under Braddan Bridge. Carry the deck beneath the
   // parking apron on the left and the footway along the right bank.
@@ -64,14 +65,6 @@ function bankHeight(s,x,d){
     return -.05+smooth(1.85,3.33,d)*.178+smooth(2.6,8,d)*(.12+rough+.15*Math.cos(s*.097))
   }
   const side=Math.sign(x)
-  if(mountain(s)){
-    // Water cuts a shallow grip below the rough lip of the bank.
-    // Leave the graded surface at the road and the outer join intact.
-    const ditch=1.42+.21*Math.sin(.11*s+side)
-    const drain=smooth(.73,.06,Math.abs(d-ditch))*(.107+.059*Math.cos(.25*s))
-    const hollow=.21*Math.sin(.29*x+.061*s)+.16*Math.cos(.63*x-.13*s)+.073*Math.cos(.47*s+.68*x)
-    return -.047-drain+smooth(.32,4,d)*(.32+rough+.24*Math.cos(.047*s)+smooth(3,9,d)*hollow)
-  }
   const rise=.061*Math.sin(s*.017+side)
   const start=d<4&&paved(s,side)?2.31:.25
   const natural=smooth(start,4,d)*(rough+rise*Math.min(d,15)+.29*Math.cos(.047*s)+.416)

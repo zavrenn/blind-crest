@@ -39,7 +39,7 @@ test('mountain fence spans clear the road and meet across streamed sections',()=
 test('mountain guide posts follow the drop and keep their spacing across a section join',()=>{
   function markers(from,to){
     const batch=new Batch()
-    guidePosts(batch,from,to,heights)
+    guidePosts(batch,from,to)
     const posts=new Set()
     for(let i=0;i<batch.vertices.length;i+=3){
       const [s,x]=roadCoordinates((from+to)/2,batch.vertices[i],batch.vertices[i+2])
